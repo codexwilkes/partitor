@@ -304,7 +304,7 @@ def cmd_detect(a: argparse.Namespace) -> int:
     for m in bar_mismatches(effective_systems(entries, bar_rules), bar_rules):
         _warn(f"bars:  {mismatch_text(m)}")
         _note("Check the proof. The parts follow the source score unless you say "
-              "otherwise: partitor bars <id> (k keeps the printed numbers; j / a mend "
+              "otherwise: partitor bars <id> (k keeps the printed numbers; a / d mend "
               "a misread barline; f N=B sets the number of system N)")
     for sid_, ids_ in unchecked_after_split(effective_systems(entries, bar_rules), bar_rules):
         _warn(f"bars:  {unchecked_text(sid_, ids_)}")
@@ -535,7 +535,7 @@ def cmd_build(a: argparse.Namespace) -> int:
         for m in open_bars:
             _fail(f"bars:  {mismatch_text(m)}")
         _note("The parts follow the source score only when you confirm it. Run: "
-              "partitor bars <id>  (k N keeps the printed numbers; j / a mend a "
+              "partitor bars <id>  (k N keeps the printed numbers; a / d mend a "
               "misread barline; f N=B sets the number of system N)")
         return _summary(start)
     for k_, s_ in enumerate(eff_sys):

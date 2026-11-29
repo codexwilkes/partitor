@@ -1399,16 +1399,16 @@ class TestLibrary(unittest.TestCase):
         data = pt.load_item(next((self.share / "library").iterdir()))
         self.assertEqual(data["bar_rules"]["marks_add"], [2, 3])
 
-    def test_bars_menu_join_add_undo_and_build(self):
+    def test_bars_menu_delete_add_undo_and_build(self):
         make_score_pdf(str(self.share / "inbox" / "chorale.pdf"))
         r = self.run_cli("new", stdin="1\n\nTest Chorale\nJ. H. Schein\n\nA,T,B\n\n\n")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         item = next((self.share / "library").iterdir())
         raw = pt.load_item(item)["systems"][0]["bars"]
-        r = self.run_cli("bars", "1", stdin="j 1 1\nb 1\nj 1 9\na 1 1 40\nu 1\n\n")
+        r = self.run_cli("bars", "1", stdin="d 1:1\nb 1\nd 1:9\na 1:1 40\nu 1\n\n")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("bars edited", r.stdout)
-        self.assertIn("join needs a bar", r.stdout)                 # bar 9 does not exist
+        self.assertIn("no barline to delete after bar 9", r.stdout)  # bar 9 does not exist
         data = pt.load_item(item)
         self.assertEqual(data["bar_rules"]["bar_edits"], [f"p1.s1:j1/{raw}"])   # a: then u removed it
         self.assertEqual(data["systems"][0]["bars"], raw)           # detection stays as detected

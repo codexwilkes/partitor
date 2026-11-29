@@ -291,8 +291,8 @@ notehead, slur or word goes whole to one owner.
      are.
    - The CLI asks about each proposal (`new`): a pickup (Enter), an incipit
      (`i`) or neither (`n`), and Y/n for a split bar. `partitor bars ID`
-     corrects by hand: pickup on/off (`p N`), incipit on/off (`i N`), split on/off, line start fixed (`f 3=16`); the
-     lines after it follow.
+     corrects by hand: pickup on/off (`p N`), incipit on/off (`i N`), split on/off (`s N:I`), line start fixed
+     (`f 3=16`); the lines after it follow. Barlines: `a N:I [P]` adds, `d N:I` deletes, `u N` undoes.
    - Weak barlines: `ownership.detect_barlines(weak_out=...)` reports the barlines kept without a stroke
      through a gap (evidence C): stems, digits or a clef edge at one x on several staves pass the other
      tests. They are stored as `weak` (indexes of the barlines) per system, follow the bar edits
@@ -1237,10 +1237,13 @@ Details:
   paper, margin_top, margin_bottom, margin_side, gutter, binding, duplex, foldouts, foldside).
   Bad keys or values change nothing.
 - `bars ID`: one line per system with its first bar and letters; `p N` pickup
-  on/off (movement starts), `s N` split on/off (bars after a repeat), `f N=B`
+  on/off (movement starts), `s N:I` split on/off (bar I of system N), `a N:I [P]`
+  add and `d N:I` delete a barline (`d` is stored as op `j`), `u N` undo, `f N=B`
   line N starts at bar B (`f N=` clears), `m B [B ...]` rehearsal marks on/off
   at the printed bar numbers; Enter saves. Each line shows its bar range ("bars
-  93-98") and its marks. An unknown bar names the valid range.
+  93-98") and its marks. An unknown bar names the valid range. N is the number in
+  the list or the system id (`p8.s2`). In the bars and cue menus `d` removes and
+  `k` keeps; the cue menu removes cue N with `d N`.
 - Rehearsal marks: `bar_rules.marks_add` / `marks_drop` hold bar numbers. The
   marks found after repeats, minus marks_drop, plus marks_add (first bar with
   that number), are lettered A, B, ... in bar order per movement. A mark added

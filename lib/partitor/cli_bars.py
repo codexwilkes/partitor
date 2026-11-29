@@ -67,7 +67,7 @@ def confirm_bar_mismatches(item: Path) -> None:
             rules["bars_ack"] = ack
             changed = True
         else:
-            _note(f"{m['id']}: left open. Mend the barlines (partitor bars: j join, a add), "
+            _note(f"{m['id']}: left open. Mend the barlines (partitor bars: d delete, a add), "
                   "keep the printed numbers (k), or set the number (f N=B); the build stops until then")
     if changed:
         data["bar_rules"] = rules
@@ -116,50 +116,52 @@ _COL = 40     # width of the left column of the help; the right column is 40 wid
 
 _HELP_LEFT = [
     "NUMBERS",
-    "k N      keep the printed numbers",
-    "f N=B    system N starts at bar B",
-    "f N=     clear that number",
-    "p N      pickup: starts at bar 0",
-    "i N      incipit: shown, no number",
-    "s N I    bar I joins the bar before",
-    "s K      the same, at repeat sign K",
+    "k N        keep the printed numbers",
+    "f N=B      fix: system N starts at B",
+    "f N=       clear that number",
+    "p N        pickup: starts at bar 0",
+    "i N        incipit: shown, no number",
+    "s N:I      split bar: bar I ends the",
+    "           bar before (one number)",
     "(the same command again = off)",
     "",
     "CHECK",
-    "v [N]    draw proof.pdf (not saved)",
-    "?        notes and an example",
-    "Enter    save and finish",
+    "v [N]      draw proof.pdf (not saved)",
+    "?          notes and an example",
+    "Enter      save and finish",
 ]
 _HELP_RIGHT = [
     "BARLINES (a wrong one in the proof)",
-    "j N I      join bar I with the next",
-    "a N I [P]  add a barline, P % from left",
-    "u N        undo the last j / a of N",
+    "a N:I [P]  add a barline in bar I at P %",
+    "d N:I      delete barline after bar I",
+    "u N        undo the last a / d of N",
     "b N        list the bars of system N",
     "",
     "REHEARSAL LETTERS",
     "m B [B..]  letter on/off at bar B",
     "m N:I      letter at bar I of system N",
 ]
-_HELP_LEGEND = "N system (list above)  I bar in system  B bar number  K repeat sign  P percent"
+_HELP_LEGEND = "N system (number or p8.s2)  I bar in system  B bar number  P percent"
 
 
 BARS_HELP = columns(_HELP_LEFT, _HELP_RIGHT, _COL) + f"\n  {_HELP_LEGEND}\n"
 
 BARS_NOTES = """\
+  N     the number of the system in the list, or its name on the proof (p8.s2).
   k N   keep the printed numbers of the source at system N (when the count and the
         source differ and the source is right).
   i N   incipit: the first bar of the movement at system N shows the original
         notation. It stays in the part with no number; the next bar is 1.
         p and i on the same system replace each other; the same command again = off.
-  s N I bar I of system N completes the bar before it: both keep one number (a bar
+  s N:I bar I of system N completes the bar before it: both keep one number (a bar
         cut by a system break, a repeat sign or a change of mensuration).
         The same command again = off.
-  a N I [P]  I may also be the bar after the last barline (a barline missed before
-        a sign at the end of the system). Uncertain barlines (with a time or
-        mensuration sign close beside them) stand under a difference.
-  j N I a clef stub before a repeat sign (a first bar under 8 sp wide): j N 1;
-        the repeat sign stays.
+  a N:I [P]  add a barline in bar I at P % of its width (50 without P). I
+        may also be the bar after the last barline (a barline missed before a
+        sign at the end of the system). Uncertain barlines (with a time or mensuration sign
+        close beside them) stand under a difference.
+  d N:I delete the barline after bar I. For a clef stub before a repeat sign (a
+        first bar under 8 sp wide): d N:1; the repeat sign stays.
   v     bar numbers in magenta above the top staff, a tick at each barline, boxed
         letters. v N tells the proof page of system N.
 """
@@ -169,8 +171,8 @@ BARS_EXAMPLE = """\
   first bar after the clef and the repeat sign on system 22 (p8.s1, a new
   mensuration). Both halves are bar 48. A letter E marks the start of system 22.
     b 22      bar 1 is only 5.7 sp wide: a clef stub, not a bar
-    j 22 1    join the stub with the next bar (the repeat sign stays)
-    s 22 1    bar 1 of system 22 completes the bar before it (both are 48)
+    d 22:1    delete the barline after the stub (the repeat sign stays)
+    s 22:1    bar 1 of system 22 completes the bar before it (both are 48)
     m 22:1    letter at bar 1 of system 22 (m 48 would mark the half bar of system 21)
     m 22:2    the automatic letter after a repeat sign now stands on bar 2 of
               system 22 (the first full bar): remove it. The list below each m
@@ -218,7 +220,7 @@ def bars_listing(sy: dict, ef: dict, rules: dict, ln: int) -> list[str]:
         if i in marks:
             tags.append(f"letter {marks[i]}")
         if i == 0 and stub_bar(ef):
-            tags.append(f"clef stub: j {ln} 1")
+            tags.append(f"clef stub: d {ln}:1")
         out.append(f"   {i + 1}: bar {num}  width {wd[i]:g}" if i < len(wd)
                    else f"   {i + 1}: bar {num}")
         if tags:
@@ -226,13 +228,26 @@ def bars_listing(sy: dict, ef: dict, rules: dict, ln: int) -> list[str]:
     return out
 
 
-def _line(arg: str, n: int) -> int:
-    """_line -> the line number in `arg` when 1 <= number <= n, else ValueError (the menu
-    numbers lines from 1: 0 or a negative number must not reach the last lines)."""
-    v = int(arg)
-    if not 1 <= v <= n:
+def _line(arg: str, systems: list[dict]) -> int:
+    """_line -> the list number (from 1) of the system that `arg` names: its number in the
+    list or its id (p8.s2). Else ValueError (0 or a negative number must not reach the last
+    systems)."""
+    word = arg.strip()
+    for n, e in enumerate(systems, 1):
+        if e["id"] == word:
+            return n
+    v = int(word)
+    if not 1 <= v <= len(systems):
         raise ValueError(arg)
     return v
+
+
+def _at(word: str, systems: list[dict]) -> tuple[int, int]:
+    """_at 'N:I' -> (list number, I); N as in _line, I = a bar of the system, from 1."""
+    n, sep, i = word.rpartition(":")
+    if not sep or not i.isdigit():
+        raise ValueError(word)
+    return _line(n, systems), int(i)
 
 
 @locks_item
@@ -305,20 +320,23 @@ def cmd_bars(a: argparse.Namespace) -> int:
                     print(f"     system {ln_}: {mismatch_text(m)}")
                     ef_ = eff[ln_ - 1] if isinstance(ln_, int) else {}
                     for sid_, n_, p_ in possible_barlines(systems, rules, m):
-                        print(f"       uncertain barline in {sid_}: a {line_of[sid_]} {n_} {p_}")
+                        print(f"       uncertain barline in {sid_}: a {line_of[sid_]}:{n_} {p_}")
                     if ef_ and stub_bar(ef_):
                         print(f"       its first bar is only {float(ef_['widths'][0]):g} sp wide "
-                              f"(a clef before a repeat sign, no music): j {ln_} 1 joins it")
+                              f"(a clef before a repeat sign, no music): d {ln_}:1 removes it")
                 print("     The parts should follow the source. Fix with:")
                 print("       k N  keep the printed numbers      f N=B  set the number of system N")
-                print("       j / a  mend a barline              s N I  join the halves of a split bar")
+                print("       a / d  mend a barline")
+                print("       s N:I  split bar: the halves get one number")
             for sid_, ids_ in unchecked_after_split(eff, rules):
                 _warn(f"bars:  {unchecked_text(sid_, ids_)}")
             print(BARS_HELP, end="")
             if cands:
-                print("  Repeat signs (s K): " +
-                      "  ".join(f"{j}={c}{'*' if c in rules['split'] else ''}"
-                                for j, c in enumerate(cands, 1)) + "   (* = on)")
+                places = []
+                for c in cands:
+                    sid_, _, i_ = c.rpartition(":")
+                    places.append(f"{line_of[sid_]}:{int(i_) + 1}{'*' if c in rules['split'] else ''}")
+                print("  Repeat signs (s N:I): " + "  ".join(places) + "   (* = on)")
             for t_ in last:
                 print(t_)
             cmd = ask(">", "").strip()
@@ -331,7 +349,7 @@ def cmd_bars(a: argparse.Namespace) -> int:
                     print(BARS_NOTES + "\n" + BARS_EXAMPLE, end="")
                     continue
                 if op == "v":
-                    ln_ = _line(arg, len(systems)) if arg.strip() else None
+                    ln_ = _line(arg, systems) if arg.strip() else None
                     if not item_file(item, "proof.pdf").is_file():
                         print(f"     {YLW}no proof.pdf: analyse again makes it{RST}")
                         continue
@@ -343,7 +361,7 @@ def cmd_bars(a: argparse.Namespace) -> int:
                            f"(source page {g_})" if g_ else ""))
                     continue
                 if op == "p":
-                    sid = systems[_line(arg, len(systems)) - 1]["id"]
+                    sid = systems[_line(arg, systems) - 1]["id"]
                     if sid not in movement_first:
                         print(f"     {YLW}system {arg} does not start a movement{RST}")
                         continue
@@ -354,7 +372,7 @@ def cmd_bars(a: argparse.Namespace) -> int:
                     else:
                         rules["pickup"].append(sid)
                 elif op == "i":
-                    sid = systems[_line(arg, len(systems)) - 1]["id"]
+                    sid = systems[_line(arg, systems) - 1]["id"]
                     if sid not in movement_first:
                         print(f"     {YLW}system {arg} does not start a movement{RST}")
                         continue
@@ -365,10 +383,14 @@ def cmd_bars(a: argparse.Namespace) -> int:
                     else:
                         rules["incipit"].append(sid)
                 elif op == "s":
-                    w_ = arg.split()
-                    if len(w_) == 2:                       # s N I: bar I of system N
-                        ln, i = _line(w_[0], len(systems)), int(w_[1])
-                        sy, ef = systems[ln - 1], eff[ln - 1]
+                    word_, = arg.split()                   # s N:I: bar I of system N
+                    ln, i = _at(word_, systems)
+                    sy, ef = systems[ln - 1], eff[ln - 1]
+                    key = f"{sy['id']}:{i - 1}"
+                    if key in rules["split"]:              # off needs no check: a bar edit may
+                        rules["split"].remove(key)         # have made the place wrong
+                        print(f"     split off: {ln}:{i}")
+                    else:
                         cur = int(ef.get("bars") or 0)
                         if not 1 <= i <= cur:
                             print(f"     {YLW}system {ln} has {cur} bar(s): bar 1-{cur}{RST}")
@@ -377,32 +399,22 @@ def cmd_bars(a: argparse.Namespace) -> int:
                             print(f"     {YLW}system {ln} starts a movement: no bar before it{RST}")
                             continue
                         if i == 2 and stub_bar(ef):
-                            print(f"     {YLW}bar 1 of system {ln} is a clef stub: join it first "
-                                  f"(j {ln} 1), then s {ln} 1{RST}")
+                            print(f"     {YLW}bar 1 of system {ln} is a clef stub: delete its barline "
+                                  f"first (d {ln}:1), then s {ln}:1{RST}")
                             continue
-                        key = f"{sy['id']}:{i - 1}"
-                    elif len(w_) == 1 and cands:           # s K: bar after repeat sign K
-                        key = cands[_line(w_[0], len(cands)) - 1]
-                    else:
-                        raise ValueError(arg)
-                    if key in rules["split"]:
-                        rules["split"].remove(key)
-                        print(f"     split off: {key}")
-                    else:
                         rules["split"].append(key)
-                        print(f"     split on: {key} completes the bar before it")
+                        print(f"     split on: {ln}:{i} completes the bar before it")
                 elif op == "m":
                     words_ = arg.replace(",", " ").split()
                     if not words_:
                         raise ValueError(arg)
                     for w_ in words_:
                         if ":" in w_:                      # m N:I
-                            ln, _, i = w_.partition(":")
-                            ln = _line(ln, len(systems))
-                            if int(i) < 1:
+                            ln, i = _at(w_, systems)
+                            if i < 1:
                                 raise ValueError(w_)
-                            tgt = (systems[ln - 1]["id"], int(i) - 1)
-                            label = f"bar {int(i)} of system {ln}"
+                            tgt = (systems[ln - 1]["id"], i - 1)
+                            label = f"bar {i} of system {ln}"
                         else:
                             tgt, label = int(w_), f"bar {int(w_)}"
                         try:
@@ -420,43 +432,45 @@ def cmd_bars(a: argparse.Namespace) -> int:
                             f"{m_[1]} = bar {e_['bar_nums'][m_[0]]} (system {n_}, bar {m_[0] + 1})"
                             for n_, e_ in enumerate(systems, 1) for m_ in e_.get("marks") or []
                             if m_[0] < len(e_.get("bar_nums") or [])) or "none"))
-                elif op in ("j", "a"):
+                elif op in ("d", "a"):
                     w_ = arg.split()
-                    ln, n = _line(w_[0], len(systems)), int(w_[1])
+                    if not 1 <= len(w_) <= (2 if op == "a" else 1):
+                        raise ValueError(arg)
+                    ln, n = _at(w_[0], systems)
                     sy = systems[ln - 1]
                     raw = int(sy.get("bars") or 0)
                     cur = int(eff[ln - 1].get("bars") or 0)
-                    if op == "j":
+                    if op == "d":                          # stored as op j (config.py)
                         if not 1 <= n <= cur - 1:
-                            print(f"     {YLW}system {ln} has {cur} bar(s): join needs a bar "
-                                  f"1-{cur - 1}{RST}")
+                            print(f"     {YLW}system {ln} has {cur} bar(s): no barline to delete "
+                                  f"after bar {n}{RST}")
                             continue
                         if n == 1 and stub_bar(eff[ln - 1]):
-                            print(f"     clef stub joined; the repeat sign stays at the start "
-                                  f"of bar 1")
+                            print("     clef stub removed; the repeat sign stays at the start "
+                                  "of bar 1")
                         rules["bar_edits"].append(format_bar_edit(sy["id"], "j", n, raw))
                     else:
-                        pc = int(w_[2]) if len(w_) > 2 else 50
+                        pc = int(w_[1]) if len(w_) > 1 else 50
                         after = n == cur + 1 and float(eff[ln - 1].get("tail") or 0) > 0
                         if not (1 <= n <= cur or after) or not 5 <= pc <= 95:
                             print(f"     {YLW}system {ln} has {cur} bar(s); place 5-95 %{RST}")
                             continue
                         rules["bar_edits"].append(format_bar_edit(sy["id"], "a", n, raw, pc))
                 elif op == "u":
-                    sid = systems[_line(arg, len(systems)) - 1]["id"]
+                    sid = systems[_line(arg, systems) - 1]["id"]
                     mine = [t for t in rules["bar_edits"]
                             if parse_bar_edit(t) and parse_bar_edit(t)["sid"] == sid]
                     if not mine:
-                        print(f"     {YLW}no bar edit on system {arg}{RST}")
+                        print(f"     {YLW}no a or d edit on system {arg}{RST}")
                         continue
                     rules["bar_edits"].remove(mine[-1])
                 elif op == "b":
-                    ln = _line(arg, len(systems))
+                    ln = _line(arg, systems)
                     for t_ in bars_listing(systems[ln - 1], eff[ln - 1], rules, ln):
                         print(f"     {t_}")
                     continue
                 elif op == "k":
-                    sid = systems[_line(arg, len(systems)) - 1]["id"]
+                    sid = systems[_line(arg, systems) - 1]["id"]
                     hit = [m for m in ms if m["id"] == sid]
                     if not hit:
                         print(f"     {YLW}no difference at system {arg}{RST}")
@@ -464,7 +478,7 @@ def cmd_bars(a: argparse.Namespace) -> int:
                     rules["bars_ack"].extend(m["key"] for m in hit)
                 elif op == "f":
                     ln, _, val = arg.partition("=")
-                    sid = systems[_line(ln, len(systems)) - 1]["id"]
+                    sid = systems[_line(ln, systems) - 1]["id"]
                     if val.strip():
                         rules["fix"][sid] = int(val)
                     else:

@@ -402,7 +402,8 @@ def toggle_mark(rules: dict, systems: list[dict], bar) -> str:
 
 # ── Bar edits: the operator corrects a misread barline (bar_rules.bar_edits) ─
 # One string per edit, applied in order to the detected barlines of a line:
-#   "<system id>:j<N>/<R>"        join bar N with the next one (a false barline)
+#   "<system id>:j<N>/<R>"        join bar N with the next one (a false barline;
+#                                 bars menu: d SYSTEM:N)
 #   "<system id>:a<N>@<P>/<R>"    add a barline in bar N at P % of its width
 #                                 (a missed barline)
 # N counts the bars of the line from 1 as they stand when the edit is made;

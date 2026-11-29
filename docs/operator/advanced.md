@@ -35,13 +35,18 @@ A dropped system counts no bars. The proof marks it “dropped”. Every later a
 
 ## Bar numbers {#bars eyebrow="Menu key n"}
 
+A system is its number in the list of the menu, or its name on the proof: `b p8.s2` and `d p8.s2:3` work. `22:1` is bar 1 of system 22.
+
 | Type | Does |
 |---|---|
 | `p 1` | pickup on or off |
 | `i 1` | incipit on or off |
-| `s 22 1` | bar 1 of system 22 completes the bar before it (a bar split over a system break keeps one number) |
+| `s 22:1` | bar 1 of system 22 completes the bar before it (a bar split over a system break keeps one number) |
 | `f 3=16` | system 3 starts at bar 16 |
-| `j 4 1` | join a false barline |
+| `a 4:1 40` | add a missed barline in bar 1 of system 4, at 40 % of its width. Without a number: 50 % |
+| `d 4:1` | delete a false barline: the one after bar 1 |
+| `u 4` | undo the last `a` or `d` of system 4 |
+| `k 4` | keep the number that the source prints at system 4. It adds no barline |
 | `b 4` | list the bars of system 4 |
 | `m 95` | rehearsal mark at bar 95, on or off |
 | `m 95 110 120` | several marks |
@@ -49,7 +54,7 @@ A dropped system counts no bars. The proof marks it “dropped”. Every later a
 | `?` | help, with an example |
 | <kbd>v</kbd> | draw the proof with the edits. Open it, then press <kbd>Enter</kbd> to save |
 
-The proof shows barline ticks, bar numbers (magenta) and rehearsal letters (boxed), and under the name of each system how many bars partitor counts in it. A number is red where the count and the source disagree: `78 (printed 75)` where the source prints another number at that bar, `5 (after 6)` where a system does not follow the number the system before it ended with. A red number usually means a false barline: look at the ticks of that system and join the bar with `j`. `partitor proof 12` draws it again from the saved file.
+The proof shows barline ticks, bar numbers (magenta) and rehearsal letters (boxed), and under the name of each system how many bars partitor counts in it. A number is red where the count and the source disagree: `78 (printed 75)` where the source prints another number at that bar, `5 (after 6)` where a system does not follow the number the system before it ended with. A red number usually means a false barline: look at the ticks of that system and delete the barline with `d`.
 
 A tick is orange and its number has a `?` where the barline has no stroke through the gaps between the staves: a note stem, a time-signature digit or the edge of a clef that stands at one place on several staves looks the same. Most orange ticks are real barlines, but a false one is nearly always orange. When no barline of the score has such a stroke, none is orange; the page header says so. `partitor proof 12` draws it again from the saved file.
 
@@ -75,7 +80,7 @@ A cue is a small staff of another voice above a rest, or a word. Nothing is adde
 |---|---|
 | `3=97-98` | the music of part 3 (number or name), bars 97 to 98, from the same bars of the source. One bar: `3=97` |
 | `"Canto"=97` | the word, at bar 97 |
-| `x 2` | takes cue 2 away |
+| `d 2` | takes cue 2 away |
 
 Cues kept under a part or group name that no longer exists are dropped when you open the cue menu, with a message.
 

@@ -11,6 +11,7 @@ Shared helpers: tests/support.py.
 """
 import builtins
 import contextlib
+import io
 import os
 import subprocess
 import sys
@@ -391,7 +392,7 @@ class TestHalfBarOverStub(unittest.TestCase):
         self.assertEqual(pt.bar_mismatches(eff, lay["bar_rules"]), [])
 
     def test_split_without_the_join_misnumbers(self):
-        # the stub counted as a bar: this is why s N I tells to join first
+        # the stub counted as a bar: this is why s N:I asks for d first
         lay = self.lay(split=["p2.s1:1"])
         self.assertNotEqual(self.nums(lay)["p2.s2"], [9, 10, 11])
 
@@ -461,7 +462,7 @@ class TestHalfBarOverStub(unittest.TestCase):
         self.assertIn("1: bar 6  width 38.4   completes the bar before it", txt)
         self.assertIn("3: bar 8  width 37   source prints 8", txt)
         raw = "\n".join(pt.bars_listing(lay["systems"][2], half_bar_like()[2], {}, 3))
-        self.assertIn("clef stub: j 3 1", raw)
+        self.assertIn("clef stub: d 3:1", raw)
 
 
 @needs_deps
@@ -634,9 +635,11 @@ class TestBarRules(unittest.TestCase):
         lines = cli_bars.BARS_HELP.splitlines()
         self.assertLessEqual(max(len(x) for x in lines), 80)
         text = cli_bars.BARS_HELP
-        for key in ("k N", "f N=B", "p N", "i N", "s N I", "s K", "j N I", "a N I [P]",
-                    "u N", "b N", "m B [B..]", "m N:I", "v [N]", "?", "Enter"):
+        for key in ("k N", "f N=B", "p N", "i N", "s N:I", "d N:I", "a N:I [P]",
+                    "u N", "b N", "m B [B..]", "m N:I", "v [N]", "?", "Enter", "p8.s2"):
             self.assertIn(key, text)
+        for gone in ("s K", "j N I", "K repeat sign", "s N I", "a N I"):
+            self.assertNotIn(gone, text + cli_bars.BARS_NOTES + cli_bars.BARS_EXAMPLE)
 
     def test_bars_help_notes_keep_the_long_explanations(self):
         from partitor import cli_bars
@@ -648,14 +651,14 @@ class TestBarRules(unittest.TestCase):
         out = self.out.getvalue()
         self.assertIn("(no edits yet)", out)
         self.assertIn("(edits not saved: Enter saves)", out)
-        legend = "N system (list above)"
+        legend = "N system (number or p8.s2)"
         self.assertEqual(out.count(legend), 3)          # a draw before each of two commands, and one after
         at = [i for i in range(len(out)) if out.startswith(legend, i)]
         self.assertIn("system 1 p1.s1:", out[at[1]:at[2]])     # the result stands under the next help
         self.assertIn("✔  p 1", out)
 
     def test_bars_menu_refuses_line_zero(self):
-        data = self.run_bars_menu("f 0=5", "b 0", "j 0 1", "k 0", "u 0", "m 0:1", "s 0 1")
+        data = self.run_bars_menu("f 0=5", "b 0", "d 0:1", "k 0", "u 0", "m 0:1", "s 0:1", "a 0:1")
         self.assertNotIn("bar_rules", data)             # nothing changed, nothing saved
         self.assertFalse(data.get("pending"))
 
@@ -663,6 +666,60 @@ class TestBarRules(unittest.TestCase):
         data = self.run_bars_menu("p -1", "i -1", "f -2=5")
         self.assertNotIn("bar_rules", data)
         self.assertFalse(data.get("pending"))
+
+    def test_bars_menu_takes_a_system_id(self):
+        data = self.run_bars_menu("p p1.s1", "f p2.s1=30", "b p1.s2", "i p1.s1", "i p1.s1", "p p1.s1")
+        br = data["bar_rules"]
+        self.assertEqual((br["pickup"], br["fix"]), (["p1.s1"], {"p2.s1": 30}))
+        self.assertIn("system 2 p1.s2:", self.out.getvalue())
+        data = self.run_bars_menu("f p2.s1=30", "f p2.s1=", "k p1.s2", "u p1.s2", "v p1.s2")
+        self.assertEqual(data["bar_rules"]["fix"], {})
+        out = self.out.getvalue()
+        self.assertIn("no difference at system p1.s2", out)
+        self.assertIn("no a or d edit on system p1.s2", out)
+        self.assertIn("no proof.pdf", out)
+
+    def test_bars_menu_id_and_number_save_the_same(self):
+        by_n = self.run_bars_menu("d 2:1", "a 3:2 40", "s 4:2", "m 2:2")
+        by_id = self.run_bars_menu("d p1.s2:1", "a p1.s3:2 40", "s p2.s1:2", "m p1.s2:2")
+        self.assertEqual(by_n["bar_rules"], by_id["bar_rules"])
+        self.assertEqual(by_n["bar_rules"]["bar_edits"], ["p1.s2:j1/8", "p1.s3:a2@40/6"])
+
+    def test_bars_menu_unknown_id_and_old_forms_change_nothing(self):
+        data = self.run_bars_menu("b p9.s9", "d p9.s9:1", "j 2 1", "a 2 1", "s 2 1", "s 1")
+        self.assertNotIn("bar_rules", data)
+        self.assertIn("unknown: j 2 1", self.out.getvalue())
+
+    def test_bars_menu_bad_bar_words_change_nothing(self):
+        bad = ("d 2", "d 2:", "d 2:-1", "d 2:1 5", "s 2:1 2", "a 2:1 40 9", "d", "a", "s")
+        data = self.run_bars_menu(*bad)
+        self.assertNotIn("bar_rules", data)
+        self.assertEqual(self.out.getvalue().count("not understood:"), len(bad))
+
+    def test_bars_menu_delete_needs_a_barline(self):
+        data = self.run_bars_menu("d 2:8", "d 2:0")
+        self.assertNotIn("bar_rules", data)
+        self.assertEqual(self.out.getvalue().count("no barline to delete after bar"), 2)
+
+    def test_bars_menu_add_takes_a_percent(self):
+        data = self.run_bars_menu("a 2:1 40", "a 3:1")
+        self.assertEqual(data["bar_rules"]["bar_edits"], ["p1.s2:a1@40/8", "p1.s3:a1@50/6"])
+
+    def test_bars_menu_undo_takes_back_add_then_delete(self):
+        data = self.run_bars_menu("d 2:1", "a 2:1 40", "u 2")
+        self.assertEqual(data["bar_rules"]["bar_edits"], ["p1.s2:j1/8"])
+        data = self.run_bars_menu("d 2:1", "a 2:1 40", "u 2", "u 2")
+        self.assertNotIn("bar_edits", data["bar_rules"])
+
+    def test_bars_menu_lists_repeat_places_that_can_be_typed(self):
+        data = self.run_bars_menu("s 2:3")
+        self.assertIn("Repeat signs (s N:I):", self.out.getvalue())
+        self.assertIn("2:3*", self.out.getvalue())
+        self.assertIn("split on: 2:3", self.out.getvalue())
+        self.assertEqual(data["bar_rules"]["split"], ["p1.s2:2"])
+        data = self.run_bars_menu("s 2:3", "s 2:3")
+        self.assertEqual(data["bar_rules"]["split"], [])
+        self.assertIn("split off: 2:3", self.out.getvalue())
 
     def test_proposals_from_widths(self):
         r = pt.propose_bar_rules(bach_like())
@@ -817,7 +874,7 @@ class TestBarRules(unittest.TestCase):
             pt.save_item(item, {"id": f"{year}-004", "slug": "x", "systems": sy,
                                 "bar_rules": {"pickup": [], "split": [], "fix": {}}})
             env = dict(os.environ, PARTITOR_ALLOW_ROOT="1", PARTITOR_LIBRARY=str(share))
-            r = subprocess.run([sys.executable, SRC, "bars", "4"], input="p 1\ns 1\nf 4=30\n\n",
+            r = subprocess.run([sys.executable, SRC, "bars", "4"], input="p 1\ns 2:3\nf 4=30\n\n",
                                capture_output=True, text=True, env=env, timeout=120)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             data = pt.load_item(item)
@@ -848,15 +905,15 @@ class TestBarRules(unittest.TestCase):
     def test_bars_menu_half_bar_over_a_clef_stub(self):
         with tempfile.TemporaryDirectory() as d:
             item, env = self.half_bar_item(d)
-            script = ("b 3\ns 3 2\nj 3 1\ns 3 1\nm 3:1\nm 3:2\nv 3\nb 3\n?\n\n")
+            script = ("b 3\ns 3:2\nd 3:1\ns 3:1\nm 3:1\nm 3:2\nv 3\nb 3\n?\n\n")
             r = subprocess.run([sys.executable, SRC, "bars", "4"], input=script,
                                capture_output=True, text=True, env=env, timeout=120)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             out = r.stdout
-            self.assertIn("clef stub: j 3 1", out)                    # b 3 before the join
-            self.assertIn("join it first (j 3 1)", out)               # s 3 2 refused
-            self.assertIn("clef stub joined", out)
-            self.assertIn("split on: p2.s1:0 completes the bar before it", out)
+            self.assertIn("clef stub: d 3:1", out)                    # b 3 before the delete
+            self.assertIn("delete its barline first (d 3:1)", out)    # s 3:2 refused
+            self.assertIn("clef stub removed", out)
+            self.assertIn("split on: 3:1 completes the bar before it", out)
             self.assertIn("mark at bar 1 of system 3: added", out)
             self.assertIn("mark at bar 2 of system 3: removed", out)
             self.assertIn("letters now: A = bar 6 (system 3, bar 1)", out)
@@ -877,7 +934,7 @@ class TestBarRules(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             item, env = self.half_bar_item(d)
             r = subprocess.run([sys.executable, SRC, "bars", "4"],
-                               input="s 1 1\ns 3 9\nm 9:1\nm 3:9\nm x\ns\nz\n\n",
+                               input="s 1:1\ns 3:9\nm 9:1\nm 3:9\nm x\ns\nz\n\n",
                                capture_output=True, text=True, env=env, timeout=120)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn("system 1 starts a movement: no bar before it", r.stdout)
@@ -894,8 +951,20 @@ class TestBarRules(unittest.TestCase):
             r = subprocess.run([sys.executable, SRC, "bars", "4"], input="\n",
                                capture_output=True, text=True, env=env, timeout=120)
             self.assertIn("its first bar is only 5.7 sp wide", r.stdout)
-            self.assertIn("j 3 1 joins it", r.stdout)
-            self.assertIn("s N I  join the halves of a split bar", r.stdout)
+            self.assertIn("d 3:1 removes it", r.stdout)
+            self.assertIn("s N:I  split bar: the halves get one number", r.stdout)
+
+    def test_a_stored_split_can_be_turned_off_when_the_checks_refuse_it(self):
+        for key, word in (("p2.s1:1", "s 3:2"), ("p2.s1:8", "s 3:9")):     # behind a stub; out of range
+            with self.subTest(key=key), tempfile.TemporaryDirectory() as d:
+                item, env = self.half_bar_item(d)
+                data = pt.load_item(item)
+                data["bar_rules"]["split"] = [key]
+                pt.save_item(item, data)
+                r = subprocess.run([sys.executable, SRC, "bars", "4"], input=word + "\n\n",
+                                   capture_output=True, text=True, env=env, timeout=120)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertEqual(pt.load_item(item)["bar_rules"]["split"], [])
 
     def test_proof_command_draws_again(self):
         with tempfile.TemporaryDirectory() as d:
@@ -1043,6 +1112,38 @@ class TestMissedBarlines(unittest.TestCase):
             finally:
                 builtins.input = real
             return pt.load_item(item)["bar_rules"], prompts
+
+    def test_the_uncertain_barline_hint_works_as_typed(self):
+        with tempfile.TemporaryDirectory() as d:
+            share = Path(d, "share")
+            (share / "inbox").mkdir(parents=True)
+            item = share / "library" / f"{time.localtime().tm_year}-004-x"
+            item.mkdir(parents=True)
+            sy = self.systems()
+            for e in sy:
+                e["map"] = ["?"]
+            pt.save_item(item, {"id": f"{time.localtime().tm_year}-004", "slug": "x",
+                                "systems": sy, "bar_rules": {}})
+            env = dict(os.environ, PARTITOR_ALLOW_ROOT="1", PARTITOR_LIBRARY=str(share))
+            r = subprocess.run([sys.executable, SRC, "bars", "4"], input="a 2:3 32\n\n",
+                               capture_output=True, text=True, env=env, timeout=120)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("uncertain barline in p1.s2: a 2:3 32", r.stdout)
+            self.assertEqual(pt.load_item(item)["bar_rules"]["bar_edits"], ["p1.s2:a3@32/6"])
+
+    def test_an_open_mismatch_names_the_delete_and_add_keys(self):
+        with tempfile.TemporaryDirectory() as d:
+            item = Path(d)
+            pt.save_item(item, {"id": "2026-001", "slug": "x", "systems": self.systems(maybe_a=()),
+                                "bar_rules": {}, "bar_rules_status": "confirmed"})
+            real, buf = builtins.input, io.StringIO()
+            builtins.input = lambda prompt="": "n"
+            try:
+                with contextlib.redirect_stdout(buf):
+                    pt.confirm_bar_rules(item)
+            finally:
+                builtins.input = real
+            self.assertIn("partitor bars: d delete, a add", buf.getvalue())
 
     def test_prompt_offers_each_uncertain_barline_first(self):
         rules, prompts = self.ask_item(["n", "y"], self.systems(maybe_a=((2, 40), (3, 32))))

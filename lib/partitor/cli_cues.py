@@ -159,12 +159,12 @@ def _edit_target(data: dict, item, target: str) -> None:
         print("  cues:" + ("" if mine else "  none"))
         for i, e in enumerate(mine, 1):
             print(f"   {i}  {cues.entry_text(e)}")
-        print("  VOICE=BARS  e.g. 3=97-98 or Canto=97   \"word\"=97   x N remove   Enter = done")
+        print("  VOICE=BARS  e.g. 3=97-98 or Canto=97   \"word\"=97   d N remove   Enter = done")
         print(CUE_OPTIONS)
         ans = ask("cue", "")
         if not ans:
             return
-        if ans.startswith("x "):
+        if ans.startswith("d "):
             err = remove_cue(data, target, int(ans[2:]) if ans[2:].strip().isdigit() else 0)
         else:
             err = add_cue(data, target, ans)

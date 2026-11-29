@@ -202,7 +202,8 @@ LAYOUT_HELP = """\
 #   detected in the line when the edit was made (a join of a clef stub keeps
 #   its repeat start, stored as repeats [-1, start]); an edit is skipped (and
 #   warned) when the line has another number of bars after a new analysis.
-#   Set with partitor bars <id> (j, a, u). The analysis writes `a` edits
+#   Set with partitor bars <id> (d, a, u; d is stored as j).
+#   The analysis writes `a` edits
 #   itself where a printed number says N bars are missing and the lines
 #   before it hold exactly N uncertain barlines. N may be the bar after the
 #   last barline (bars + 1); bars_found lists the edits made that way. A new

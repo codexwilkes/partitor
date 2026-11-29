@@ -1115,16 +1115,22 @@ class TestCueCommands(unittest.TestCase):
         self.assertNotIn("cues", pt.load_item(self.item))
 
     def test_the_menu_adds_lists_and_removes(self):
-        _, out = self.run_cmd(cli_cues.cmd_cues, ["Bass", "1=5-6", '"Canto"=9', "x 1", "", ""], part=None)
+        _, out = self.run_cmd(cli_cues.cmd_cues, ["Bass", "1=5-6", '"Canto"=9', "d 1", "", ""], part=None)
         # (the part prompt takes Bass, then three lines, then Enter ends the part, Enter ends the menu)
         self.assertEqual(pt.load_item(self.item)["cues"], {"Bass": [{"text": "Canto", "bar": 9}]})
 
     def test_a_removed_cue_is_gone_from_the_saved_file_also_the_last_of_a_part(self):
         self.run_cmd(cli_cues.cmd_cues, ["Bass", "1=5-6", "1=9", "", ""], part=None)
-        self.run_cmd(cli_cues.cmd_cues, ["Bass", "x 2", "", ""], part=None)
+        self.run_cmd(cli_cues.cmd_cues, ["Bass", "d 2", "", ""], part=None)
         self.assertEqual(pt.load_item(self.item)["cues"], {"Bass": [{"src": "Canto", "bars": [5, 6]}]})
-        self.run_cmd(cli_cues.cmd_cues, ["Bass", "x 1", "", ""], part=None)
+        self.run_cmd(cli_cues.cmd_cues, ["Bass", "d 1", "", ""], part=None)
         self.assertNotIn("cues", pt.load_item(self.item))             # no empty key stays
+
+    def test_the_old_remove_key_x_removes_nothing(self):
+        _, out = self.run_cmd(cli_cues.cmd_cues, ["Bass", "1=5-6", "x 1", "", ""], part=None)
+        self.assertEqual(len(pt.load_item(self.item)["cues"]["Bass"]), 1)
+        self.assertIn("d N remove", out)
+        self.assertNotIn("x N", out)
 
     def test_the_cues_of_a_name_that_is_not_a_part_or_a_group_are_dropped_and_saved(self):
         data = pt.load_item(self.item)

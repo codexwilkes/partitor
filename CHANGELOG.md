@@ -6,6 +6,18 @@ Format: [SemVer](https://semver.org). Entries list user-visible changes. The
 engine file (`lib/partitor-engine`) keeps the detailed history of the private
 development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
+## 0.20.0 — 2026-11-29
+
+### Changed
+- BREAKING (bar menu): `a N:I [P]` and `s N:I` replace the forms with a space. Bar I of system N now has one form, `N:I`, as `m N:I` already had.
+- BREAKING (bar menu): `d N:I` deletes the barline after bar I. It replaces `j N I`. Saved bar edits do not change.
+- BREAKING (bar menu): `s K` (by repeat sign number) is gone. The menu lists the places after repeat signs as `N:I`.
+- BREAKING (cue menu): `d N` removes cue N. It replaces `x N`.
+- The help, the notes, the example and the hints of the bar menu and the build use the new commands.
+
+### Added
+- The bar menu takes a system id from the proof (`p8.s2`, `d p8.s2:3`) wherever it takes a system number.
+
 ## 0.19.4 — 2026-11-29
 
 Developer tools and documents only. The program works as in 0.19.3.
