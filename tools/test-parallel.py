@@ -36,6 +36,11 @@ from pathlib import Path
 MARK = "TEST-PARALLEL-RESULT "
 
 
+def class_key(test: unittest.TestCase) -> str:
+    """class_key -> `module.Class` of a test, the unit of the split."""
+    return ".".join(test.id().split(".")[:2])
+
+
 def discover(root: Path) -> tuple[dict[str, int], list[str]]:
     """discover -> ({`module.Class`: number of tests}, ids of files that do not import),
     found as CI finds them."""
@@ -60,7 +65,7 @@ def discover(root: Path) -> tuple[dict[str, int], list[str]]:
             elif type(t).__name__ == "_FailedTest":
                 broken.append(t.id())
             else:
-                key = ".".join(t.id().split(".")[:2])
+                key = class_key(t)
                 counts[key] = counts.get(key, 0) + 1
 
     walk(suite)
@@ -94,7 +99,17 @@ def child(root: Path, modules: list[str]) -> int:
     """Run the test classes in this process. Print one result line for the parent."""
     tests = root / "tests"
     sys.path.insert(0, str(tests))
-    suite = unittest.defaultTestLoader.loadTestsFromNames(modules)
+    # found by discovery, as in the parent: a class that a load_tests loader brings in
+    # (the platform packs, tests/test_packs.py) has a module name that no import finds
+    found: dict[str, list] = {}
+    todo = [unittest.defaultTestLoader.discover(str(tests), top_level_dir=str(tests))]
+    while todo:
+        t = todo.pop(0)
+        if isinstance(t, unittest.TestSuite):
+            todo[:0] = list(t)
+        else:
+            found.setdefault(class_key(t), []).append(t)
+    suite = unittest.TestSuite(t for m in modules for t in found.get(m, []))
     res = unittest.TextTestRunner(stream=sys.stderr, verbosity=0).run(suite)
     print(MARK + json.dumps({"ran": res.testsRun, "skipped": len(res.skipped),
                              "failures": len(res.failures), "errors": len(res.errors)}))

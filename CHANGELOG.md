@@ -10,6 +10,10 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ### Changed
 - `docs/RELEASING.md` describes the steps from a commit to a tag to a release, when to release, and the Windows setup program of a stable release.
+- The local full gate runs the quick checks first and the full suite with `tools/test-parallel.py`. CI is unchanged.
+
+### Fixed
+- `tools/test-parallel.py` could not run the tests of the platform packs: it found them, but a worker process could not import them by name, so the run failed with fewer tests than found.
 
 ## 0.19.3 — 2026-11-29
 

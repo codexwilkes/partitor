@@ -124,7 +124,21 @@ CI runs the full test suite on every push. The local gate depends on what the ch
 | Change | Local gate | Tag |
 |---|---|---|
 | Only `README.md`, `CHANGELOG.md`, `VERSION`, `docs/` and the version line of `lib/partitor/__init__.py` | `tools/doc-gate.sh` (about 1 minute): the tests that read docs, and `tools/check-repo.sh` | After green CI on the commit |
-| Anything under `lib/`, `tests/` or `tools/`, or a change to the help text (it changes `docs/cli.json` and `docs/COMMANDS.md`) | The full suite, `bash -n` and `shellcheck` for Bash, and the G0 checks | After green CI on the commit |
+| Anything under `lib/`, `tests/` or `tools/`, or a change to the help text (it changes `docs/cli.json` and `docs/COMMANDS.md`) | The full gate below | After green CI on the commit |
+
+### Order of the full gate
+
+Quick checks come first, so that a small fault does not cost a long run. Fix a failure and start the step again.
+Change no file while a long step runs; after a change, run the gate on the final tree.
+
+1. Seconds: `tools/check-repo.sh`; `bash -n` and `shellcheck -S warning` for Bash; the tests that read documents:
+   `python -m unittest tests.test_docs tests.test_cli_doc tests.test_operator_prose tests.test_operator_doc tests.test_ci tests.test_architecture tests.test_modules`.
+2. About 2 minutes: the G0 check on real pages, when the change can move pixels, text or output.
+3. The full suite with `tools/test-parallel.py` (same tests as CI, 4 processes; it fails when the number that ran
+   differs from the number found).
+4. The main G0 check.
+
+CI runs the full suite in one process on every push, and the tag waits for it.
 
 `tools/doc-gate.sh` refuses a change outside the first row. `tests/test_ci.py` checks that every test that reads `docs/` is on its list.
 

@@ -44,6 +44,17 @@ class TestD(unittest.TestCase):
     def test_exit(self): os._exit(3)
 """
 BROKEN = "import module_that_does_not_exist\n"
+# a loader like tests/test_packs.py: the module it loads has a name no import can find
+LOADER = """
+import sys, types, unittest
+def load_tests(loader, standard_tests, pattern):
+    mod = sys.modules.get("made_up_name")
+    if mod is None:
+        mod = sys.modules["made_up_name"] = types.ModuleType("made_up_name")
+        exec("import unittest\\nclass TestMade(unittest.TestCase):\\n    def test_made(self): pass\\n",
+             mod.__dict__)
+    return loader.loadTestsFromModule(mod)
+"""
 
 
 def make_root(files, weights=None):
@@ -64,6 +75,17 @@ def run_tool(root, jobs):
     with contextlib.redirect_stdout(buf):
         rc = tp.run(root, jobs)
     return rc, buf.getvalue()
+
+
+class TestLoadedModules(unittest.TestCase):
+    """Tests that a load_tests loader brings in under a name of its own (the platform packs)."""
+
+    def test_they_run_in_a_child_process(self):
+        tmp, root = make_root({"test_loader.py": LOADER, "test_a.py": PASSING})
+        with tmp:
+            rc, out = run_tool(root, 2)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("Ran 4 tests", out)
 
 
 class TestSplit(unittest.TestCase):
