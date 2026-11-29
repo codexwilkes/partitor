@@ -117,3 +117,4 @@ class RestRun:
     first: int | None            # number of the first bar (None: unknown)
     movement: bool = False       # the run starts a movement
     header: tuple | None = None  # (bool img, dx from staff start, gap above staff), movement title
+    mark: str | None = None      # rehearsal letter at the first bar of the run

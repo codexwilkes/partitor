@@ -82,6 +82,55 @@ def courtesy_barline(ink: np.ndarray, sts: list[Staff], sp: float,
     return max(near)
 
 
+SIGN_GAP_SP = 0.6         # a sign "close beside" a barline starts within this distance ...
+SIGN_W_SP = 2.5           # ... is no wider than this ...
+SIGN_H_SP = 1.4           # ... at least this high (a notehead is about 1 sp; a C sign 1.6) ...
+SIGN_CLEAR_SP = 1.0       # ... and has this much blank space after it
+SIGN_ALIKE = 0.7          # median overlap of the sign between the staves (0-1)
+
+
+def sign_barline(ink: np.ndarray, sts: list[Staff], sp: float, thick: int, x: int) -> bool:
+    """sign_barline -> True when the possible barline at x is a barline with a
+    time or mensuration sign close on its right. On every staff (2 or more):
+    the line does not go past the outer staff lines (a stem mostly does); a
+    narrow, high mark starts close beside it, with blank space after it; and
+    the mark is nearly the same on the staves (notes differ)."""
+    if len(sts) < 2:
+        return False
+    marks = []
+    for st in sts:
+        t, b = int(st.top), int(st.bottom)
+        x0 = max(0, x - int(0.4 * sp))
+        full = np.flatnonzero(ink[t:b + 1, x0:x + int(0.4 * sp) + 1].mean(axis=0) >= 0.92)
+        if not full.size:
+            return False
+        c0, c1 = x0 + int(full[0]), x0 + int(full[-1]) + 1
+        edge, far = max(2, int(0.2 * sp)), int(0.7 * sp)
+        for out in (ink[max(0, t - far):max(0, t - edge), c0:c1], ink[b + edge + 1:b + far + 1, c0:c1]):
+            if out.size and out.any(axis=1).mean() > 0.2:
+                return False                       # the line goes past the staff
+        right = ink[t:b + 1, c1:c1 + int((SIGN_GAP_SP + SIGN_W_SP + SIGN_CLEAR_SP) * sp) + 1].copy()
+        for ly in st.lines:
+            y = int(round(ly)) - t
+            right[max(0, y - thick):max(0, y + thick + 1)] = False
+        cols = np.flatnonzero(right.any(axis=0))
+        if not cols.size or cols[0] > SIGN_GAP_SP * sp:
+            return False
+        first = end = int(cols[0])
+        for c in cols:
+            if c - end > SIGN_CLEAR_SP * sp:       # blank space: the sign has ended
+                break
+            end = int(c)
+        mark = right[:, first:end + 1]
+        rows = np.flatnonzero(mark.any(axis=1))
+        if mark.shape[1] > SIGN_W_SP * sp or rows[-1] - rows[0] + 1 < SIGN_H_SP * sp:
+            return False
+        marks.append(cv2.resize(mark.astype(np.float32), (24, 64)) > 0.3)
+    alike = [float((a & c).sum()) / max(1, int((a | c).sum()))
+             for i, a in enumerate(marks) for c in marks[i + 1:]]
+    return float(np.median(alike)) >= SIGN_ALIKE
+
+
 def detect_barlines(owner: np.ndarray, conn: np.ndarray, ink: np.ndarray,
                     staves: list[Staff], idxs: list[int], sp: float,
                     thick: int, dotted_out: list[int] | None = None,
@@ -1148,8 +1197,13 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
         fx = final_barline(ink, grp, sp)
         if fx is not None and bls and fx - bls[-1] >= 4 * sp:
             res.barlines[g] = bls = bls + [fx]
-        res.maybe[g] = [x for x in res.maybe.get(g, [])
-                        if all(abs(x - b) > 1.5 * sp for b in bls)]
+        left = [x for x in res.maybe.get(g, []) if all(abs(x - b) > 1.5 * sp for b in bls)]
+        # a barline with a time or mensuration sign close beside it is counted
+        signed = [x for x in left if sign_barline(ink, grp, sp, thick, x)]
+        if signed:
+            res.barlines[g] = sorted(bls + signed)
+            res.weak[g] = sorted(res.weak.get(g, []) + signed)   # no stroke through the gaps
+        res.maybe[g] = [x for x in left if x not in signed]
 
     # movement start: page title, or a large header text at a system start
     for members in groups:

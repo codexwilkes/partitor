@@ -1838,6 +1838,34 @@ class TestMergeRestBars(unittest.TestCase):
         c = pt.merge_rest_bars([self.line(rests=(0,))], {"rests": "keep"}, pre=[(self.PRE, 0)])[0]
         self.assertEqual((c.rest_in, c.rest_out), (0, 0))             # rests: keep records nothing
 
+    def test_a_letter_cuts_the_rest_of_an_absent_part(self):
+        from partitor.build import rest_runs
+        runs = rest_runs(6, 55, True, None, [[3, "C"]], [55, 56, 57, 58, 59, 60])
+        self.assertEqual([(r.bars, r.first, r.movement, r.mark) for r in runs],
+                         [(3, 55, True, None), (3, 58, False, "C")])
+        self.assertEqual([(r.bars, r.mark) for r in rest_runs(4, 9, False, None, [[0, "B"]], [])],
+                         [(4, "B")])
+
+    def test_a_letter_on_a_shared_bar_moves_to_the_next_system(self):
+        from partitor.build import late_marks
+        sy = [{"id": "p7.s3", "map": ["Canto"]}, {"id": "p7.s4", "map": ["Canto", "Alto"]}]
+        marks = {"p7.s3": [[1, "C"]]}
+        self.assertEqual(late_marks(sy, marks, {"p7.s3": 1}), {"p7.s4": [("C", ["Canto"])]})
+        self.assertEqual(late_marks(sy, marks, {"p7.s3": 2}), {})       # the bar is its own
+        self.assertEqual(late_marks(sy, marks, {}), {})
+
+    def test_a_rest_line_with_a_letter_shows_it_and_is_not_joined(self):
+        from partitor.model import RestRun
+        plain = self.rest_line(71)
+        out = pt.fill_rests([self.line(), RestRun(3, 14), RestRun(5, 17, mark="C"),
+                             RestRun(2, 22)], {})
+        self.assertEqual([[t for _, t in s.marks] for s in out], [[], [], ["C"]])
+        self.assertEqual([s.rest_src[2].bars for s in out[1:]], [3, 7])
+        wide = pt.justify(out[2], out[2].img.shape[1] + 50)
+        self.assertEqual([t for _, t in wide.marks], ["C"])             # kept when drawn again
+        joined = pt.coalesce_rest_lines([out[1], out[2], plain], {})
+        self.assertEqual(len(joined), 3)
+
     def test_a_merge_that_saves_nothing_is_not_made(self):
         import dataclasses
         narrow = dataclasses.replace(self.line(), bars_x=[60, 90, 120, 150])

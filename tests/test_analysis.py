@@ -1108,6 +1108,39 @@ class TestUncertainBarlines(unittest.TestCase):
         self.assertIsNone(ownership.courtesy_barline(ink, sts, self.SP, [941], [942]))
         self.assertEqual(ownership.courtesy_barline(ink, sts, self.SP, [941], [600]), 941)
 
+    def signed(self, rows=(10, 70), width=30, gap=6, shift=0, overshoot=0, staves=2):
+        """A barline at x 600 with a block beside it on each staff; shift: the
+        block of the second staff stands elsewhere in its rows."""
+        ink, sts = self.staves(staves)
+        self.bar(ink, sts, 600)
+        for i, s in enumerate(sts):
+            a, b = rows
+            if i and shift:
+                a, b = a + shift, b + shift
+            ink[s.top + a:s.top + b, 603 + gap:603 + gap + width] = True
+            if overshoot:
+                ink[s.top - overshoot:s.top, 600:603] = True
+        return ownership.sign_barline(ink, sts, self.SP, 2, 601)
+
+    def test_a_barline_with_the_same_sign_on_every_staff_is_certain(self):
+        self.assertTrue(self.signed())
+
+    def test_a_line_past_the_staff_is_no_signed_barline(self):
+        self.assertFalse(self.signed(overshoot=14))
+
+    def test_a_low_mark_is_no_sign(self):
+        self.assertFalse(self.signed(rows=(22, 38)))              # a notehead
+
+    def test_a_wide_or_distant_mark_is_no_sign(self):
+        self.assertFalse(self.signed(width=70))
+        self.assertFalse(self.signed(gap=18))
+
+    def test_marks_that_differ_between_staves_are_no_sign(self):
+        self.assertFalse(self.signed(rows=(2, 36), shift=40))
+
+    def test_one_staff_is_never_enough(self):
+        self.assertFalse(self.signed(staves=1))
+
     def test_running_head(self):
         self.assertTrue(ownership.running_head("7 Canzon Prima", 6))
         self.assertTrue(ownership.running_head("Canzon Prima 3", 2))

@@ -656,6 +656,43 @@ def recover_barlines(systems: list[dict], rules: dict | None
     return out
 
 
+def stale_edits(systems: list[dict], rules: dict | None) -> list[str]:
+    """stale_edits -> the bar edits that no longer fit: their line has another
+    number of detected bars than when the edit was made (or is gone). Such an
+    edit is never applied. systems: as detected."""
+    raw = {e["id"]: int(e.get("bars", e.get("nbars", 0)) or 0) for e in systems}
+    out = []
+    for t in (rules or {}).get("bar_edits") or []:
+        ed = parse_bar_edit(t)
+        if ed and raw.get(ed["sid"]) != ed["raw"]:
+            out.append(t)
+    return out
+
+
+def unchecked_after_split(systems: list[dict], rules: dict | None) -> list[tuple[str, list[str]]]:
+    """unchecked_after_split -> [(split system id, ids)] per movement with a
+    split bar rule: the lines from that system on that have a printed number,
+    which bar_mismatches does not check."""
+    split = {str(k).split(":")[0] for k in (rules or {}).get("split") or []}
+    pick = zero_first(rules or {})
+    out = []
+    for seg in _movements(systems):
+        if any(systems[k]["id"] in pick for k in seg):
+            continue
+        cut = next((j for j, k in enumerate(seg) if systems[k]["id"] in split), None)
+        if cut is None:
+            continue
+        ids = [systems[k]["id"] for k in seg[cut:] if systems[k].get("anchors")]
+        if ids:
+            out.append((systems[seg[cut]]["id"], ids))
+    return out
+
+
+def unchecked_text(sid: str, ids: list[str]) -> str:
+    return (f"split bar in {sid}: the printed numbers of {len(ids)} system(s) from there on "
+            f"({ids[0]} to {ids[-1]}) are not checked; compare them on the proof")
+
+
 def mismatch_text(m: dict) -> str:
     where = f" (after {m['prev']})" if m.get("prev") else ""
     return (f"{m['id']}{where}: the barlines count bar {m['counted']}, the printed "

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from .bars import (
     _boundaries, _flat_bars, _movements, bar_mismatches, barline_edits, effective_systems, format_bar_edit,
-    possible_barlines,
+    possible_barlines, unchecked_after_split, unchecked_text,
     mismatch_text, parse_bar_edit, renumber, toggle_mark,
 )
 from .cli_common import _item_or_die, bar_summary, locks_item, saved
@@ -282,8 +282,12 @@ def cmd_bars(a: argparse.Namespace) -> int:
                     tags.append("incipit")
                 if e["id"] in rules["fix"]:
                     tags.append("fixed")
-                if any(parse_bar_edit(t) and parse_bar_edit(t)["sid"] == e["id"]
-                       for t in rules["bar_edits"]):
+                mine_ = [t for t in rules["bar_edits"]
+                         if parse_bar_edit(t) and parse_bar_edit(t)["sid"] == e["id"]]
+                found_ = rules.get("bars_found") or []
+                if any(t in found_ for t in mine_):
+                    tags.append("barline added from printed numbers")
+                if any(t not in found_ for t in mine_):
                     tags.append("bars edited")
                 bn_ = e.get("bar_nums") or []
                 if any(k_.startswith(e["id"] + ":") for k_ in rules["split"]):
@@ -308,6 +312,8 @@ def cmd_bars(a: argparse.Namespace) -> int:
                 print("     The parts should follow the source. Fix with:")
                 print("       k N  keep the printed numbers      f N=B  set the number of system N")
                 print("       j / a  mend a barline              s N I  join the halves of a split bar")
+            for sid_, ids_ in unchecked_after_split(eff, rules):
+                _warn(f"bars:  {unchecked_text(sid_, ids_)}")
             print(BARS_HELP, end="")
             if cands:
                 print("  Repeat signs (s K): " +
@@ -476,7 +482,8 @@ def cmd_bars(a: argparse.Namespace) -> int:
         out.close()
     if not changed:
         return 0
-    for k_ in ("bar_edits", "bars_ack", "incipit"):
+    rules["bars_found"] = [t for t in rules.get("bars_found") or [] if t in rules["bar_edits"]]
+    for k_ in ("bar_edits", "bars_ack", "bars_found", "incipit"):
         if not rules.get(k_):
             rules.pop(k_, None)
     data["bar_rules"] = rules

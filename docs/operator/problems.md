@@ -32,7 +32,7 @@ Answer <kbd>j</kbd> in the choices, or `partitor analyse ID --join p5:4`. The ba
 
 ## Bar numbers are off from some system on
 
-Press <kbd>n</kbd>. If the printed number is ahead of the count, barlines are missing. The analysis adds them when its uncertain barlines (a time or mensuration sign close beside them) fit that number: check them on the proof, `u N` takes one back. If they do not fit, the choices ask about each one. `a N I` adds a barline, `j N I` removes a misread one. `k N` keeps the printed number of system N but adds no barline. `f N=B` sets system N to bar B; the later systems count on from there.
+Press <kbd>n</kbd>. If the printed number is ahead of the count, barlines are missing. The analysis adds them when its uncertain barlines (a time or mensuration sign close beside them) fit that number, and names them: check the proof, `u N` takes one back. If they do not fit, the choices ask about each one. `a N I` adds a barline, `j N I` removes a misread one. `k N` keeps the printed number of system N but adds no barline. `f N=B` sets system N to bar B; the later systems count on.
 
 ## A part rests for whole systems
 

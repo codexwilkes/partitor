@@ -995,6 +995,40 @@ class TestMissedBarlines(unittest.TestCase):
         out, notes = pt.edit_bars(e, ed)
         self.assertEqual((out["bars"], len(notes)), (2, 1))
 
+    def test_stale_edits(self):
+        rules = {"bar_edits": ["p1.s2:a3@32/6", "p1.s2:a3@32/5", "p9.s9:j1/3"]}
+        self.assertEqual(pt.stale_edits(self.systems(), rules), ["p1.s2:a3@32/5", "p9.s9:j1/3"])
+
+    def test_a_split_bar_says_which_numbers_are_not_checked(self):
+        out = pt.unchecked_after_split(self.systems(), {"split": ["p1.s2:0"]})
+        self.assertEqual(out, [("p1.s2", ["p1.s2", "p2.s1"])])
+        self.assertIn("not checked", pt.unchecked_text(*out[0]))
+        self.assertEqual(pt.unchecked_after_split(self.systems(), {}), [])
+
+    def test_the_bars_menu_names_an_added_barline(self):
+        with tempfile.TemporaryDirectory() as d:
+            share = Path(d, "share")
+            (share / "inbox").mkdir(parents=True)
+            item = share / "library" / f"{time.localtime().tm_year}-004-x"
+            item.mkdir(parents=True)
+            sy = bach_like()
+            for e in sy:
+                e["map"] = ["?"]
+            a, b = (f"{sy[i]['id']}:a1@50/{sy[i]['bars']}" for i in (0, 1))
+            pt.save_item(item, {"id": f"{time.localtime().tm_year}-004", "slug": "x",
+                                "systems": sy, "bar_rules": {
+                                    "pickup": [], "split": [], "fix": {},
+                                    "bar_edits": [a, b], "bars_found": [a]}})
+            env = dict(os.environ, PARTITOR_ALLOW_ROOT="1", PARTITOR_LIBRARY=str(share))
+            r = subprocess.run([sys.executable, SRC, "bars", "4"], input="u 1\n\n",
+                               capture_output=True, text=True, env=env, timeout=120)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertEqual(r.stdout.count("(barline added from printed numbers)"), 1)
+            self.assertIn("(bars edited", r.stdout)
+            rules = pt.load_item(item)["bar_rules"]
+            self.assertEqual(rules["bar_edits"], [b])
+            self.assertNotIn("bars_found", rules)          # undone: no longer listed
+
     def ask_item(self, answers, systems):
         with tempfile.TemporaryDirectory() as d:
             item = Path(d)

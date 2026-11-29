@@ -205,7 +205,8 @@ LAYOUT_HELP = """\
 #   Set with partitor bars <id> (j, a, u). The analysis writes `a` edits
 #   itself where a printed number says N bars are missing and the lines
 #   before it hold exactly N uncertain barlines. N may be the bar after the
-#   last barline (bars + 1). bars_ack: printed bar numbers
+#   last barline (bars + 1); bars_found lists the edits made that way. A new
+#   analysis removes an edit that no longer fits its system. bars_ack: printed bar numbers
 #   the operator kept where they differ from the barline count (k).
 #   bar_rules_status: proposed (by detect) or confirmed (by the CLI).
 """

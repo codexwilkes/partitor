@@ -6,6 +6,19 @@ Format: [SemVer](https://semver.org). Entries list user-visible changes. The
 engine file (`lib/partitor-engine`) keeps the detailed history of the private
 development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
+## 0.19.3 — 2026-11-29
+
+### Changed
+- A barline with a time or mensuration sign close beside it is now counted directly, without a printed bar number. This applies when, on every staff of a system with 2 or more staves, the line stays within the outer staff lines, a narrow sign at least 1.4 staff spaces high starts close on its right, blank space follows it, and the sign is nearly the same on the staves. A line that fails stays an uncertain barline, as before.
+- `partitor bars` names a system with a barline that the analysis added from the printed numbers: `barline added from printed numbers`. `bars edited` is for your own edits.
+- A new analysis removes a bar edit that no longer fits its system, with one note. Before, the edit was kept, never applied, and warned at each build.
+
+### Added
+- A warning when a split bar rule stops the check of the printed bar numbers: it names the systems that are not checked. The analysis and `partitor bars` show it.
+
+### Fixed
+- A rehearsal letter was lost in a part with no staff in the system of the letter: inside a multi-bar rest, and on a bar that a system break cuts.
+
 ## 0.19.2 — 2026-11-29
 
 ### Changed

@@ -433,7 +433,8 @@ def make_rest_strip(tpl: Strip, src: Strip | None, cw: int, run: RestRun,
                  rest_bar=style,
                  movement=run.movement,
                  rest_label=((x0 + x1) / 2, str(run.bars)) if run.bars > 1 else None,
-                 rest_src=(src, cw, run))
+                 rest_src=(src, cw, run),
+                 marks=[(x_staff, run.mark)] if run.mark else [])
 
 
 def fill_rests(items: list, opts: dict) -> list[Strip]:
@@ -478,11 +479,11 @@ def fill_rests(items: list, opts: dict) -> list[Strip]:
 
     for k, x in enumerate(items):
         if isinstance(x, RestRun):
-            if run is not None and not x.movement:
+            if run is not None and not x.movement and not x.mark:    # a letter starts a line
                 run.bars += x.bars
             else:
                 flush(k)
-                run, run_at = RestRun(x.bars, x.first, x.movement, x.header), k
+                run, run_at = RestRun(x.bars, x.first, x.movement, x.header, x.mark), k
         else:
             flush(k)
             out.append(x)
@@ -707,7 +708,7 @@ def _all_rest_bars(s: Strip) -> int:
     if not _single(s):
         return 0
     if s.rest_src is not None:
-        return int(s.rest_src[2].bars)
+        return 0 if s.marks else int(s.rest_src[2].bars)    # a letter keeps its own line
     if not s.rest_counts or not s.bars_x or not all(c > 0 for c in s.rest_counts):
         return 0
     if s.courtesy:                       # a rest line would lose the warning sign

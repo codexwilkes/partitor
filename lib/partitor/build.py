@@ -21,7 +21,7 @@ from .analysis import (
 )
 from .bars import (
     assign_bars, bar_edits_by_system, bar_mismatches, effective_systems, mismatch_text,
-    recover_barlines,
+    recover_barlines, stale_edits, unchecked_after_split, unchecked_text,
     propose_bar_rules, renumber,
 )
 from .clef import ambitus_for, refresh_ambitus
@@ -261,11 +261,26 @@ def cmd_detect(a: argparse.Namespace) -> int:
                          ).get("bar_rules") or {}
         except yaml.YAMLError:
             old_rules = {}
-    keep_rules = {k: list(old_rules[k]) for k in ("bar_edits", "bars_ack") if old_rules.get(k)}
+    keep_rules = {k: list(old_rules[k]) for k in ("bar_edits", "bars_ack", "bars_found")
+                  if old_rules.get(k)}
+    # an edit whose line was detected with another number of bars is dropped
+    # (it is never applied, and would warn at every build)
+    stale = stale_edits(entries, keep_rules)
+    if stale:
+        keep_rules["bar_edits"] = [t for t in keep_rules["bar_edits"] if t not in stale]
+        for t in stale:
+            _note(f"bars:  old bar edit {t} removed: that system is detected with another "
+                  "number of bars now")
     found = recover_barlines(entries, keep_rules)
     if found:
         keep_rules["bar_edits"] = keep_rules.get("bar_edits", []) + [
             t for _, _, edits in found for t in edits]
+    new_edits = {t for _, _, edits in found for t in edits}
+    # which edits the printed numbers made (the bars menu names them)
+    auto = [t for t in keep_rules.get("bar_edits", [])
+            if t in new_edits or t in keep_rules.get("bars_found", [])]
+    keep_rules = {**keep_rules, "bars_found": auto}
+    keep_rules = {k: v for k, v in keep_rules.items() if v}
     edit_notes: list[str] = []
     eff_entries = effective_systems(entries, keep_rules, edit_notes)
     for t in edit_notes:
@@ -278,7 +293,6 @@ def cmd_detect(a: argparse.Namespace) -> int:
         _ok(f"bars:  counted from barlines, checked against {used} printed number(s)")
     else:
         _warn("bars:  no printed bar numbers found to check the count")
-    new_edits = {t for _, _, edits in found for t in edits}
     kept = [t for t in keep_rules.get("bar_edits", []) if t not in new_edits]
     if kept:
         _note(f"bars:  {len(kept)} bar edit(s) kept from the earlier analysis")
@@ -292,6 +306,8 @@ def cmd_detect(a: argparse.Namespace) -> int:
         _note("Check the proof. The parts follow the source score unless you say "
               "otherwise: partitor bars <id> (k keeps the printed numbers; j / a mend "
               "a misread barline; f N=B sets the number of system N)")
+    for sid_, ids_ in unchecked_after_split(effective_systems(entries, bar_rules), bar_rules):
+        _warn(f"bars:  {unchecked_text(sid_, ids_)}")
     nrep = sum(len(e.get("repeats") or []) for e in entries)
     if nrep:
         _ok(f"repeats:  {nrep} repeat sign(s); rehearsal letters "
@@ -351,6 +367,35 @@ def load_layout(path: Path) -> dict:
 REST_FREE_SP = 14.0     # staff start (clef, key, time) skipped by the empty-staff check
 REST_STEM_SP = 2.6      # a vertical ink run this long is a stem, not a rest
 REST_BAND_SP = 3.5      # rows checked above and below the staff
+
+
+def rest_runs(bars: int, first: int | None, movement: bool, header: tuple | None,
+              marks: list, nums: list) -> list[RestRun]:
+    """rest_runs -> the rest of a part in a system without its staff: one
+    run, cut before each bar with a rehearsal letter, which that run carries.
+    marks: [[bar index, letter]] of the system; nums: its bar numbers."""
+    at = {int(i): str(t) for i, t in marks if 0 <= int(i) < bars}
+    cuts = sorted({0, *at})
+    out = []
+    for i, end in zip(cuts, [*cuts[1:], bars]):
+        n = first if i == 0 else (int(nums[i]) if i < len(nums) else
+                                  None if first is None else first + i)
+        out.append(RestRun(end - i, n, movement and i == 0, header if i == 0 else None, at.get(i)))
+    return out
+
+
+def late_marks(systems: list[dict], marks_of: dict, span: dict) -> dict:
+    """late_marks -> {system id: [(letter, map of the system before)]} for
+    each letter on a bar that the system before shares with it (a bar cut by
+    the line break): a part without a staff there rests past that bar only in
+    this system, so the letter stands at its start."""
+    out: dict[str, list[tuple[str, list]]] = {}
+    for a, b in zip(systems, systems[1:]):
+        n = span.get(a["id"], 0)
+        for i, t in marks_of.get(a["id"]) or []:
+            if 0 < n <= int(i):
+                out.setdefault(b["id"], []).append((str(t), list(a.get("map") or [])))
+    return out
 
 
 def staff_is_empty(res: "PageResult", idx: int) -> bool:
@@ -503,6 +548,12 @@ def cmd_build(a: argparse.Namespace) -> int:
     bar_of = {}
     marks_of = {s_["id"]: s_.get("marks") or [] for s_ in lay["systems"]}
     nums_of = {s_["id"]: s_.get("bar_nums") or [] for s_ in lay["systems"]}
+    carried = late_marks(lay["systems"], marks_of, span)
+
+    def late(sid: str, names: list) -> list[str]:
+        """late -> letters moved to the start of sid for these parts."""
+        return [t for t, before in carried.get(sid, []) if not any(x in before for x in names)]
+
     if opts["bar_numbers"] == "start":
         for j, srec in enumerate(lay["systems"]):
             b = srec.get("bar")
@@ -563,16 +614,19 @@ def cmd_build(a: argparse.Namespace) -> int:
                                 x0h - int(min(st.x0 for st in sys_st)),
                                 max(0, int(round(tst.top)) - y1h))
                 new_move = res is not None and gsys in res.restart
-                rest = lambda: RestRun(nb_, b0_, new_move, hdr_)
+                rest = lambda names: rest_runs(nb_, b0_, new_move, hdr_,
+                                         [*(marks_of.get(srec["id"]) or []),
+                                          *[[0, t] for t in late(srec["id"], names)]],
+                                         nums_of.get(srec["id"]) or [])
                 for part in ap:
                     if part not in m or part in idle:
-                        ap[part].append(rest())
+                        ap[part].extend(rest([part]))
                 for gname, gparts in groups.items():
                     if gname not in ag:
                         continue
                     here = [x for x in gparts if x in m]
                     if not here or all(x in idle for x in here):
-                        ag[gname].append(rest())
+                        ag[gname].extend(rest(gparts))
                         idle_g.add(gname)
             if res is None:
                 continue
@@ -586,6 +640,7 @@ def cmd_build(a: argparse.Namespace) -> int:
                 edges = [min(res.staves[i].x0 for i in idx)] + res.barlines.get(gsys, [])
                 mk = [(edges[i], str(t)) for i, t in marks_of.get(srec["id"], [])
                       if 0 <= i < len(edges)]
+                mk += [(edges[0], t) for t in late(srec["id"], [part])]
                 po = own_opts(part)
                 darker = po["ink"] == "darker"
                 gg = own_group_gap(lay, part, opts)
@@ -615,6 +670,7 @@ def cmd_build(a: argparse.Namespace) -> int:
                 edges = [min(res.staves[i].x0 for i in idx)] + res.barlines.get(gsys, [])
                 mk = [(edges[i], str(t)) for i, t in marks_of.get(srec["id"], [])
                       if 0 <= i < len(edges)]
+                mk += [(edges[0], t) for t in late(srec["id"], gparts)]
                 go = own_opts(gname)
                 darker = go["ink"] == "darker"
                 order = list(dict.fromkeys(x for x in m if x in gparts))
