@@ -195,5 +195,40 @@ class TestG0PageImages(unittest.TestCase):
         self.assertIn("pages     --engine", self.g0.__doc__)
 
 
+@unittest.skipUnless(HAVE_DEPS, "pymupdf or yaml missing")
+class TestG0YamlComments(unittest.TestCase):
+    """The help comment of layout.yaml / score.yaml is not compared; their data is."""
+
+    def setUp(self):
+        self.g0 = load_tool()
+
+    def case(self, text, art="text:layout.yaml"):
+        return {"cases": {"build:x": {"artifacts": {art: {"text": text}}}}}
+
+    def test_a_changed_comment_is_no_difference(self):
+        old = self.case("# help\n# old words\nbars: 4\n")
+        new = self.case("# help\n# new words\n# one more\nbars: 4\n")
+        for art in ("text:layout.yaml", "lib:new:text:<ID>-score.yaml"):
+            a, b = (self.case(c["cases"]["build:x"]["artifacts"]["text:layout.yaml"]["text"], art)
+                    for c in (old, new))
+            self.assertEqual(self.g0.compare(a, b), [], art)
+            self.assertEqual(self.g0.comment_only(a, b), [f"build:x: {art}"], art)
+
+    def test_a_changed_value_shows_beside_a_changed_comment(self):
+        d = self.g0.compare(self.case("# old\nbars: 4\n"), self.case("# new\nbars: 5\n"))
+        self.assertEqual(len(d), 1)
+        self.assertIn("+bars: 5", d[0])
+        self.assertNotIn("# new", d[0])                   # the diff shows data only
+
+    def test_a_hash_inside_a_line_or_indented_is_data(self):
+        for a, b in (("key: 'a # b'\n", "key: 'a # c'\n"), ("t: |\n  # one\n", "t: |\n  # two\n")):
+            self.assertEqual(len(self.g0.compare(self.case(a), self.case(b))), 1, a)
+
+    def test_other_text_keeps_its_comment_lines(self):
+        a, b = (self.case(t, "text:build-stdout") for t in ("# one\n", "# two\n"))
+        self.assertEqual(len(self.g0.compare(a, b)), 1)
+        self.assertEqual(self.g0.comment_only(a, b), [])
+
+
 if __name__ == "__main__":
     unittest.main()

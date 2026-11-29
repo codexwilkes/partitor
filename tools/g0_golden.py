@@ -29,6 +29,9 @@ What is recorded, per case
           pixels at 100 dpi. PDF file bytes are never hashed (they carry dates).
   text    normalised stdout (and layout.yaml / score.yaml): ANSI codes, dates,
           times, durations, temp paths, version and item ids are replaced.
+          `check` leaves out the comment lines ("#" in the first column) of the
+          YAML files on both sides: the help text written into them. It says how
+          many files differ in those lines only. Data lines are compared whole.
   names   sorted file names of an output folder (the library layout contract).
 
 Case groups
@@ -513,6 +516,27 @@ def describe(k, x, y):
     return f"{k}: changed"
 
 
+def comparable(name, art):
+    """comparable -> the artifact as compared. In layout.yaml and score.yaml the comment
+    lines (a "#" in the first column) are left out: they are the help text that the program
+    writes into the file. A change there is no change of the layout; the data lines and
+    every other artifact are compared whole. Done at compare time, for the golden and the
+    run, so goldens keep the full text."""
+    if art and "text" in art and name.endswith(".yaml"):
+        return {**art, "text": "".join(l for l in art["text"].splitlines(True) if not l.startswith("#"))}
+    return art
+
+
+def comment_only(old, new):
+    """comment_only -> ["case: artifact"] that differ in YAML comment lines alone."""
+    out = []
+    for k in sorted(set(old["cases"]) & set(new["cases"])):
+        a, b = (c["cases"][k].get("artifacts") or {} for c in (old, new))
+        out += [f"{k}: {f}" for f in sorted(set(a) & set(b))
+                if a[f] != b[f] and comparable(f, a[f]) == comparable(f, b[f])]
+    return out
+
+
 def compare(old, new):
     diffs = []
     for k in sorted(set(old["cases"]) | set(new["cases"])):
@@ -527,7 +551,7 @@ def compare(old, new):
                 diffs.append(f"{k}: error state differs: {a.get('error')} / {b.get('error')}")
             continue
         for f in sorted(set(a["artifacts"]) | set(b["artifacts"])):
-            x, y = a["artifacts"].get(f), b["artifacts"].get(f)
+            x, y = (comparable(f, c["artifacts"].get(f)) for c in (a, b))
             if x != y:
                 diffs.append(f"{k}: " + describe(f, x, y))
     return diffs
@@ -668,6 +692,9 @@ def main():
                   + (" (the run differs from the golden there)" if missing else ""))
             return 1 if missing else 0
         d = compare(old, res) + res["invariants"]
+        n = len(comment_only(old, res))
+        if n:                                       # said, so that it is never silent
+            print(f"g0: {n} YAML file(s) differ in comment lines only (not counted)")
         print(f"g0 check: {len(res['cases'])} cases, {len(d)} difference(s)")
         for x in d:
             print("  ", x)

@@ -1416,6 +1416,8 @@ lists what a run would change (exit 0).
   that ran differs from the number found, so the split cannot lose a test. It is not a CI step:
   CI runs `unittest discover -s tests` in one process. The tests of different classes make their
   own temp and library folders, so they can run side by side; keep it so.
+- `check` of the golden tool does not count a change of the comment lines of `layout.yaml` /
+  `score.yaml` (the help text of `config.LAYOUT_HELP`); it prints how many files differ only there.
 - `tools/g0_golden.py` records and checks "golden" renders: page images at 100
   dpi and normalised text of 52 cases. Use it for a refactor: record before,
   check after (`--tests tests/support.py`, the default). Goldens depend on the
