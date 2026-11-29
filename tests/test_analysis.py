@@ -1114,6 +1114,18 @@ class TestUncertainBarlines(unittest.TestCase):
         self.assertFalse(ownership.running_head("Canzon Prima 3", 0))     # page 1: a title
         self.assertFalse(ownership.running_head("Sonata 7", 2))
 
+    def test_a_page_number_at_the_edge_makes_a_running_head(self):
+        """The printed number need not be the PDF page number."""
+        self.assertTrue(ownership.running_head("7 Canzon Prima", 2, True))
+        self.assertFalse(ownership.running_head("7 Canzon Prima", 2, False))
+        self.assertFalse(ownership.running_head("Canzon Prima", 2, True))      # no number
+        self.assertFalse(ownership.running_head("7 Canzon Prima", 0, True))    # page 1
+
+    def test_margin_item(self):
+        self.assertTrue(ownership.margin_item((50, 0, 70, 20), 1000, 10.0))    # narrow, outer edge
+        self.assertFalse(ownership.margin_item((480, 0, 500, 20), 1000, 10.0))  # centred
+        self.assertFalse(ownership.margin_item((20, 0, 200, 20), 1000, 10.0))   # too wide
+
     def test_places_count_the_bar_after_the_last_barline(self):
         res = types.SimpleNamespace(barlines={0: [200, 400]}, maybe={0: [300, 480]}, sp=20.0)
         grp = [types.SimpleNamespace(x0=0, x1=500, system=0)]

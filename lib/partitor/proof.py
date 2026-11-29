@@ -55,7 +55,24 @@ LETTER_FS = 12.0   # rehearsal letters
 ID_FS = 14.0       # system id (p3.s1)
 
 
-def proof_bars(page, e: dict, ef: dict, rules: dict, f: float, sts: list, prev_last: int | None = None) -> None:
+UNSTROKED_MIN = 8   # barlines a score needs before "no stroke anywhere" is trusted
+
+
+def unstroked_score(systems: list[dict]) -> bool:
+    """unstroked_score -> no barline of the score has a stroke through the
+    gaps between the staves (barlines drawn per staff; one-staff scores):
+    the mark then says nothing about any one of them. systems: as detected."""
+    total = 0
+    for e in systems:
+        inner = max(0, int(e.get("bars", 0) or 0) - 1)     # barlines between two bars
+        if len(set(e.get("weak") or [])) < inner:
+            return False
+        total += inner
+    return total >= UNSTROKED_MIN
+
+
+def proof_bars(page, e: dict, ef: dict, rules: dict, f: float, sts: list, prev_last: int | None = None,
+               plain: bool = False) -> None:
     """Draw the bars of one system on a proof page: a tick at each barline
     above the top staff, the bar number after it (magenta; '48 cont.' for a
     bar that completes the bar before it) and a boxed rehearsal letter
@@ -77,7 +94,8 @@ def proof_bars(page, e: dict, ef: dict, rules: dict, f: float, sts: list, prev_l
     sp = (bot - top) / 4.0
     ty = top * f                                  # top line of the top staff
     letters = {int(m[0]): m[1] for m in e.get("marks") or []}
-    weak = {int(i) for i in ef.get("weak") or []}                          # barlines that may be false
+    # barlines that may be false; plain: the whole score has no stroke, none is marked
+    weak = set() if plain else {int(i) for i in ef.get("weak") or []}
     printed = {int(a[0]): int(a[1]) for a in ef.get("anchors") or []}     # bar index -> the number the source prints there
     split = set(rules.get("split") or [])
     incipit = set(rules.get("incipit") or [])
@@ -141,6 +159,9 @@ def annotate_proof(item: Path, data: dict | None = None) -> None:
     rules_ = data.get("bar_rules") or {}
     renumber(data)                      # bar numbers and letters follow the bar rules
     eff_ = {e["id"]: e for e in effective_systems(data.get("systems") or [], rules_)}
+    plain = unstroked_score(data.get("systems") or [])
+    ticks = ("no barline has a stroke between the staves: none is marked" if plain
+             else "orange tick, ?: no stroke between the staves")
     src = pymupdf.open(proof)
     pages = _proof_pages(data)
     out = pymupdf.open()
@@ -183,7 +204,7 @@ def annotate_proof(item: Path, data: dict | None = None) -> None:
         need = [e for e in by_page.get(pno, []) if "?" in (e.get("map") or [])]
         head = (f"source page {pno}" + (f"  -  {len(need)} system(s) to choose (red)"
                                          if need else "")
-                + "  |  bars: magenta numbers (red: not the printed number; orange tick, ?: no stroke between the staves), boxed letters")
+                + f"  |  bars: magenta numbers (red: not the printed number; {ticks}), boxed letters")
         hw = pymupdf.get_text_length(head, fontname="hebo", fontsize=12)
         hfs = min(12.0, 12.0 * (page.rect.width - 16) / max(hw, 1.0))
         page.insert_text((8, 16), head, fontsize=hfs, fontname="hebo",
@@ -215,7 +236,7 @@ def annotate_proof(item: Path, data: dict | None = None) -> None:
                                  color=PROOF_BAR)
             maps = e.get("map") or []
             sug = e.get("suggest") or []
-            proof_bars(page, e, eff_.get(e["id"], e), rules_, f, sts, prev_last.get(e["id"]))
+            proof_bars(page, e, eff_.get(e["id"], e), rules_, f, sts, prev_last.get(e["id"]), plain)
             for j, (x0, t, b) in enumerate(sts):
                 name = maps[j] if j < len(maps) else "?"
                 if name == "?":

@@ -6,6 +6,14 @@ Format: [SemVer](https://semver.org). Entries list user-visible changes. The
 engine file (`lib/partitor-engine`) keeps the detailed history of the private
 development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
+## 0.19.2 — 2026-11-29
+
+### Changed
+- Proof: when no barline of a score has a stroke between the staves (barlines drawn per staff; one-staff scores), no barline is marked with an orange `?`. The mark said nothing about any one of them. The page header of the proof says so. This applies to a score of 8 barlines or more.
+
+### Fixed
+- A page header with a page number near the outer edge of its row is no longer read as a movement title, also when that number differs from the page number in the PDF.
+
 ## 0.19.1 — 2026-11-29
 
 ### Fixed

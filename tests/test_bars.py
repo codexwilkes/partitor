@@ -916,6 +916,26 @@ class TestBarRules(unittest.TestCase):
 
 
 @needs_deps
+class TestUnstrokedScore(unittest.TestCase):
+    """No barline of a score has a stroke between the staves: none is marked."""
+
+    def systems(self, n=3, weak=(0, 1, 2)):
+        return [{"id": f"p1.s{i + 1}", "bars": 4, "weak": list(weak)} for i in range(n)]
+
+    def test_all_weak(self):
+        self.assertTrue(pt.unstroked_score(self.systems()))
+
+    def test_one_stroked_barline_keeps_the_marks(self):
+        sy = self.systems()
+        sy[1]["weak"] = [0, 2]
+        self.assertFalse(pt.unstroked_score(sy))
+
+    def test_too_few_barlines_to_tell(self):
+        self.assertFalse(pt.unstroked_score(self.systems(n=2)))
+        self.assertFalse(pt.unstroked_score([]))
+
+
+@needs_deps
 class TestMissedBarlines(unittest.TestCase):
     """A printed bar number that is ahead of the count shows missed barlines."""
 

@@ -33,11 +33,28 @@ from .vision import (
 DOTTED_MIN_SP = 6.0       # least distance from the staff start of a barline known only from
 
 
-def running_head(title: str, pno: int) -> bool:
-    """running_head -> the "title" of a later page begins or ends with that
-    page's number ("7 Canzon ..."): a page header, no movement start."""
+MARGIN_NUMBER_W_SP = 5.0  # a lone page number is narrower than this ...
+MARGIN_NUMBER_OFF = 0.3   # ... and this far from the page centre (page widths)
+
+
+def margin_item(box: tuple[int, int, int, int], width: int, sp: float) -> bool:
+    """margin_item -> a narrow item near an outer edge of the page (x0, y0,
+    x1, y1): where a page number stands in a page header."""
+    x0, _, x1, _ = box
+    return x1 - x0 <= MARGIN_NUMBER_W_SP * sp \
+        and abs((x0 + x1) / 2 - width / 2) > MARGIN_NUMBER_OFF * width
+
+
+def running_head(title: str, pno: int, margin: bool = False) -> bool:
+    """running_head -> the "title" of a later page is a page header, no
+    movement start: it begins or ends with that page's number ("7 Canzon
+    ..."), or with any number when its row has an item near an outer edge
+    (margin: the printed number of a page can differ from the PDF page)."""
     words = title.split()
-    return pno > 0 and len(words) > 1 and str(pno + 1) in (words[0], words[-1])
+    if pno <= 0 or len(words) < 2:
+        return False
+    ends = (words[0], words[-1])
+    return str(pno + 1) in ends or (margin and any(w.isdigit() for w in ends))
 
 
 COURTESY_MIN_SP = 1.0     # a barline before a warning sign stands this far from the staff end ...
@@ -728,6 +745,7 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
         return mem_c, box
 
     # Title: the tallest centred text line above the first staff.
+    at_margin = False              # the title row has an item near an outer edge
     if staves and groups:
         med = float(np.median(heights)) if heights else 0.0
         best = None
@@ -765,6 +783,9 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
                 y1m = int(max(stats[c][1] + stats[c][3] for c in members))
                 if min(y1m, gy1) - max(y0m, gy0) >= 0.5 * (gy1 - gy0):
                     mem += members
+                    at_margin = at_margin or margin_item(
+                        (int(min(stats[c][0] for c in members)), y0m,
+                         int(max(stats[c][0] + stats[c][2] for c in members)), y1m), w, sp)
                     gx0 = min(gx0, int(min(stats[c][0] for c in members)))
                     gx1 = max(gx1, int(max(stats[c][0] + stats[c][2] for c in members)))
             best = (best[0], mem, (gx0, gy0, gx1, gy1))
@@ -1163,7 +1184,7 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
                 mb = re.search(r"[\(\[{]\s*([A-Za-zÀ-ÿ]{3}[^\)\]}]*)", t2)
                 if mb:
                     first.label = clean_label(mb.group(1))
-    if res.title and systems and not running_head(res.title, pno):
+    if res.title and systems and not running_head(res.title, pno, at_margin):
         res.restart.add(staves[0].system)
 
     for i, st in enumerate(staves):
