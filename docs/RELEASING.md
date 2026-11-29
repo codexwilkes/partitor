@@ -56,11 +56,52 @@ The gate `tools/check-repo.sh` fails when one of these is wrong:
 
 The tag has no `v`. It is annotated. The tag points to the commit that passed CI.
 
+## Commit, tag, release
+
+These are three separate steps. **A tag means "ready to test". A release means "recommended to others".**
+
+| Step | What happens | Who it affects | To undo it |
+|---|---|---|---|
+| Commit and push | The change goes to `main`; CI tests it | Readers of the repository | A new commit that reverts it |
+| Tag | A fixed version on a commit that passed CI; GitHub makes a **draft** release | Anyone who checks out the tag. The tag is public; the draft is not | Treat it as permanent: fix with a new version |
+| Release | The draft is published, with a Windows setup program; the website shows it | People who download partitor or visit the website | Do not plan to: people may have it. Fix forward |
+
+Not every tag is released. One release can cover several tags.
+
+The tag example in `README.md` and `docs/INSTALL.md` must equal `VERSION` (see below), so on `main` it can name a
+tag that is not released yet.
+
 ## Procedure
 
-The steps are in the maintainer's release procedure. In short: green CI on `main`, release edit (version, CHANGELOG heading,
-generated docs), all gates on the final tree, one release commit, push, wait for CI, push the tag, read the draft release,
-publish it. Windows is separate: the setup program is built with the manual workflow only when someone needs it.
+### Tag
+
+1. Release edit: version, CHANGELOG heading, generated docs.
+2. All gates on the final tree (see "Gates by kind of change").
+3. One release commit, push, wait for green CI on that commit.
+4. Push the annotated tag.
+5. Install the tag and test it with a real score. Look at the proof and the parts; a command that runs is not enough.
+6. A fault: fix it and make a new tag. The faulty one is not released.
+
+### When to release
+
+Release when all of these are true:
+
+- That exact tag passed the test with a real score.
+- No serious fault is known in it. Wrong bar numbers or missing music are serious.
+- Other users gain from it: a useful feature or an important fix.
+
+A serious fault in the released version: release the tested fix soon.
+
+### Release
+
+1. Confirm which tag was tested.
+2. Wait for the draft release that the tag made (see "Release notes"). Do not build Windows before it exists: the
+   Windows workflow would make its own draft, with other notes.
+3. Start the workflow `windows-release` for the tag. Check that the setup file and its `.sha256` are on the draft.
+4. When tags since the last release were not released, add a short "Since X.Y.Z" summary to the notes.
+5. Read the notes, then publish.
+6. Update the website at once (run the deploy workflow of the website; it also rebuilds daily). This changes the
+   live site. Then check the version and the Windows download link there.
 
 ## Release notes
 
@@ -71,7 +112,7 @@ publish it. Windows is separate: the setup program is built with the manual work
 
 ## Windows builds
 
-- A Windows setup program is built on request, never by a tag. The workflow `windows-release` is started by hand with an existing tag (`platforms/windows/README.md`). Windows has no users now, and an automatic build would only use runner time on every tag.
+- A Windows setup program is built for a stable release, never by a tag. The workflow `windows-release` is started by hand with an existing tag (`platforms/windows/README.md`). An automatic build would only use runner time on tags that are not released.
 - The setup file is an asset of the release of the same tag. There is no separate Windows tag or release.
 - A stable release keeps its Windows assets, so that the download links stay valid. The site links the newest stable release only. A release without a Windows asset shows no Windows download.
 - A tag or a release is never deleted for this (R9). Only the Windows assets of a pre-release may be removed with `gh release delete-asset`.
