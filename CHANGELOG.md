@@ -6,6 +6,19 @@ Format: [SemVer](https://semver.org). Entries list user-visible changes. The
 engine file (`lib/partitor-engine`) keeps the detailed history of the private
 development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
+## 0.19.0 — 2026-11-29
+
+### Added
+- Missed barlines are found from the printed bar numbers. A barline with a time or mensuration sign close beside it is now kept as an uncertain barline. Where a printed number is N bars ahead of the count, and the systems before it hold exactly N such lines, the analysis adds them as `a` bar edits and names each one. Check them on the proof; `partitor bars` `u` takes one back. Earlier `k` answers do not stop this. Analyse an item again to get it.
+- Where the number does not fit, the choices offer each uncertain barline before they ask to keep the printed numbers, and `partitor bars` lists them under the difference. `a` can now add a barline after the last one of a system.
+
+### Changed
+- When bars are missing, "keep the printed numbers" defaults to no. Keeping a number adds no barline: two bars stay one.
+
+### Fixed
+- The last bar of a piece was not counted when it was narrow and ended in a thin and thick final barline.
+- A page header that begins or ends with its page number was read as a movement title, so the bar count started again at 1.
+
 ## 0.18.7 — 2026-11-26
 
 ### Fixed

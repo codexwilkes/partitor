@@ -913,3 +913,91 @@ class TestBarRules(unittest.TestCase):
                                text=True, env=env, timeout=120)
             self.assertNotEqual(r.returncode, 0)
             self.assertIn("no proof.pdf", r.stdout + r.stderr)
+
+
+@needs_deps
+class TestMissedBarlines(unittest.TestCase):
+    """A printed bar number that is ahead of the count shows missed barlines."""
+
+    def systems(self, maybe_a=((3, 32),), maybe_b=()):
+        return [{"id": "p1.s1", "bars": 4, "widths": [20.0] * 4, "restart": True},
+                {"id": "p1.s2", "bars": 6, "widths": [20.0] * 6, "anchors": [[0, 5]],
+                 "maybe": [list(x) for x in maybe_a]},
+                {"id": "p2.s1", "bars": 5, "anchors": [[0, 12]],
+                 "maybe": [list(x) for x in maybe_b]}]
+
+    def test_mismatch_says_how_many_are_short_and_where(self):
+        m = pt.bar_mismatches(self.systems(), {})[0]
+        self.assertEqual((m["id"], m["short"], m["span"]), ("p2.s1", 1, ["p1.s2"]))
+
+    def test_exact_count_is_recovered(self):
+        found = pt.recover_barlines(self.systems(), {})
+        self.assertEqual([f[2] for f in found], [["p1.s2:a3@32/6"]])
+        rules = {"bar_edits": found[0][2]}
+        self.assertEqual(pt.bar_mismatches(pt.effective_systems(self.systems(), rules), rules), [])
+
+    def test_earlier_keep_answer_does_not_stop_the_search(self):
+        self.assertTrue(pt.recover_barlines(self.systems(), {"bars_ack": ["p2.s1:11:12"]}))
+
+    def test_other_counts_are_left_to_the_operator(self):
+        self.assertEqual(pt.recover_barlines(self.systems(maybe_a=()), {}), [])
+        two = self.systems(maybe_a=((2, 40), (3, 32)))
+        self.assertEqual(pt.recover_barlines(two, {}), [])
+        m = pt.bar_mismatches(two, {})[0]
+        self.assertEqual(len(pt.possible_barlines(two, {}, m)), 2)
+
+    def test_no_search_where_the_count_is_right(self):
+        sy = self.systems(maybe_b=((2, 50),))
+        sy[2]["anchors"] = [[0, 11]]
+        self.assertEqual(pt.recover_barlines(sy, {}), [])
+
+    def test_an_edited_line_is_left_alone(self):
+        rules = {"bar_edits": ["p1.s2:a1@50/6", "p1.s2:j1/6"]}
+        self.assertEqual(pt.recover_barlines(self.systems(), rules), [])
+
+    def test_two_places_in_one_bar(self):
+        edits = pt.barline_edits([{"id": "p1.s1", "bars": 3}],
+                                 [("p1.s1", 2, 25), ("p1.s1", 2, 75)])
+        self.assertEqual(edits, ["p1.s1:a2@75/3", "p1.s1:a2@33/3"])
+        bl, *_ = pt.edit_barlines([pt.parse_bar_edit(t) for t in edits], [100, 500, 600], 0)
+        for got, want in zip(bl, [100, 200, 400, 500, 600], strict=True):
+            self.assertAlmostEqual(got, want, delta=1)     # whole percents
+
+    def test_add_after_the_last_barline(self):
+        e = {"id": "p8.s1", "bars": 2, "widths": [20.0, 20.0], "tail": 10.0}
+        ed = [pt.parse_bar_edit("p8.s1:a3@80/2")]
+        out, notes = pt.edit_bars(e, ed)
+        self.assertEqual((out["bars"], out["widths"], out["tail"], notes),
+                         (3, [20.0, 20.0, 8.0], 2.0, []))
+        bl, *_ = pt.edit_barlines(ed, [100, 200], 0, x1=300)
+        self.assertEqual(bl, [100, 200, 280])
+        del e["tail"]                              # no room: refused
+        out, notes = pt.edit_bars(e, ed)
+        self.assertEqual((out["bars"], len(notes)), (2, 1))
+
+    def ask_item(self, answers, systems):
+        with tempfile.TemporaryDirectory() as d:
+            item = Path(d)
+            pt.save_item(item, {"id": "2026-001", "slug": "x", "systems": systems,
+                                "bar_rules": {}, "bar_rules_status": "confirmed"})
+            it, prompts = iter(answers), []
+            real = builtins.input
+            builtins.input = lambda prompt="": (prompts.append(prompt), next(it))[1]
+            try:
+                with open(os.devnull, "w") as dn, contextlib.redirect_stdout(dn):
+                    pt.confirm_bar_rules(item)
+            finally:
+                builtins.input = real
+            return pt.load_item(item)["bar_rules"], prompts
+
+    def test_prompt_offers_each_uncertain_barline_first(self):
+        rules, prompts = self.ask_item(["n", "y"], self.systems(maybe_a=((2, 40), (3, 32))))
+        self.assertEqual(rules["bar_edits"], ["p1.s2:a3@32/6"])
+        self.assertNotIn("bars_ack", rules)
+        self.assertEqual(len(prompts), 2)
+        self.assertIn("uncertain barline", prompts[0])
+
+    def test_prompt_does_not_keep_by_default_when_bars_are_missing(self):
+        rules, prompts = self.ask_item([""], self.systems(maybe_a=()))
+        self.assertNotIn("bars_ack", rules)
+        self.assertIn("[y/N]", prompts[0])

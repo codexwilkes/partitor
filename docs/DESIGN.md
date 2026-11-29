@@ -233,6 +233,13 @@ notehead, slur or word goes whole to one owner.
    - Group scores: §4.3 item 11.
 3. **Measure numbers** at the start of every line (engraver practice for
    parts). Counted from barlines and checked against the printed bar numbers.
+   A barline with a sign close on one side (a new mensuration, 0.19.0) fails
+   the clear-on-both-sides test of a staff barline. It is kept as an uncertain
+   barline when every staff of the system (2 or more) has it. Where a printed
+   number is N bars ahead of the count, the lines since the last printed
+   number are searched: exactly N uncertain barlines are added as `a` bar
+   edits, any other number is asked. A thin and a thick line at the end of
+   every staff is a final barline.
    If the count disagrees with a printed number, the line goes to review. A
    wrong number is worse than no number. Overrides per system for pickup
    bars, repeats and volta endings. The printed source numbers are removed
@@ -1561,7 +1568,7 @@ This map comes from function names and headings. Check it when a module exists.
 - **`global`.** `global NAME` is allowed only for a name that the same module assigns
   or defines at top level. For a name of another module write `owner.NAME = value`.
 - **Size.** At most 1 100 definition lines per module. One module is exempt
-  (`ownership`: `analyse_page` is one function of 834 lines).
+  (`ownership`: `analyse_page` is one function of 847 lines).
 - **Pickles.** Saved `.lines` files hold class paths. Files of 0.4.2 say `__main__.Strip`;
   files written since 0.5.0-dev.2 say `partitor.model.Strip`. The reader (`_LinesUnpickler`, in `lines`)
   accepts `__main__`, `partitor`, `pt` and every `partitor.*` path for `Strip` and `RestRun`

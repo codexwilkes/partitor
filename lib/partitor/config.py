@@ -92,6 +92,9 @@ LAYOUT_HELP = """\
 # systems[].weak: indexes (from 0) of the barlines the analysis found without
 #   a stroke through the gaps between the staves: they may be a note stem, a
 #   digit or the edge of a clef (the proof draws them orange, with a ?).
+# systems[].maybe: [bar, percent of its width] of each uncertain barline: a
+#   line on every staff with a sign close on one side (a new mensuration).
+#   Not counted. systems[].tail: width after the last barline, staff spaces.
 # systems[].bar: number of the first bar of the system (counted from the
 #   barlines, checked against printed numbers). Computed: to correct it,
 #   use bar_rules (below), not this value.
@@ -198,7 +201,10 @@ LAYOUT_HELP = """\
 #   detected in the line when the edit was made (a join of a clef stub keeps
 #   its repeat start, stored as repeats [-1, start]); an edit is skipped (and
 #   warned) when the line has another number of bars after a new analysis.
-#   Set with partitor bars <id> (j, a, u). bars_ack: printed bar numbers
+#   Set with partitor bars <id> (j, a, u). The analysis writes `a` edits
+#   itself where a printed number says N bars are missing and the lines
+#   before it hold exactly N uncertain barlines. N may be the bar after the
+#   last barline (bars + 1). bars_ack: printed bar numbers
 #   the operator kept where they differ from the barline count (k).
 #   bar_rules_status: proposed (by detect) or confirmed (by the CLI).
 """

@@ -454,6 +454,7 @@ def edit_bars(e: dict, edits: list[dict]) -> tuple[dict, list[str]]:
     repeats = [(int(r[0]), r[1]) for r in e.get("repeats") or []]
     weak = [int(i) for i in e.get("weak") or []]            # barlines without a stroke through a gap
     nb = raw
+    tail = float(e.get("tail") or 0)         # sp after the last barline
     for ed in edits:
         if ed["raw"] != raw:
             notes.append(f"{e.get('id')}: edit {ed['text']} not applied: the system has {raw} "
@@ -474,12 +475,17 @@ def edit_bars(e: dict, edits: list[dict]) -> tuple[dict, list[str]]:
             weak = [i if i < d else i - 1 for i in weak if i != d]
             nb -= 1
         else:
-            if not 1 <= n <= nb or not 5 <= ed["pct"] <= 95:
+            after = n == nb + 1 and tail > 0           # after the last barline
+            if not (1 <= n <= nb or after) or not 5 <= ed["pct"] <= 95:
                 notes.append(f"{e.get('id')}: edit {ed['text']} not applied: no bar {n}, "
                              "or a place outside 5-95 %")
                 continue
             b, pc = n - 1, ed["pct"] / 100.0
-            if widths:
+            if after:
+                if widths:
+                    widths.append(tail * pc)
+                tail *= 1 - pc
+            elif widths:
                 w = widths[b]
                 widths[b:b + 1] = [w * pc, w * (1 - pc)]
             anchors = [(bb if bb <= b else bb + 1, v) for bb, v in anchors]
@@ -497,6 +503,8 @@ def edit_bars(e: dict, edits: list[dict]) -> tuple[dict, list[str]]:
         out["repeats"] = [[x, k] for x, k in repeats]
     if e.get("weak") is not None:
         out["weak"] = weak
+    if e.get("tail") is not None:
+        out["tail"] = round(tail, 2)
     return out, notes
 
 
@@ -517,11 +525,13 @@ def effective_systems(systems: list[dict], rules: dict | None,
 
 
 def edit_barlines(edits: list[dict], barlines: list[int], x0: int,
-                  repeats: list | None = None, mensur: list | None = None
+                  repeats: list | None = None, mensur: list | None = None,
+                  x1: int | None = None
                   ) -> tuple[list[int], list, list, list[str]]:
     """edit_barlines -> (barlines, repeats, mensur, notes) of one system
     with the same edits as edit_bars applied to the detected positions.
-    x0: where the system's staves start (the left edge of bar 1)."""
+    x0: where the system's staves start (the left edge of bar 1); x1: where
+    they end (needed to add a barline after the last one)."""
     bl = [int(x) for x in barlines]
     rp = [(int(r[0]), r[1]) for r in repeats or []]
     mn = [int(x) for x in mensur or []]
@@ -542,11 +552,13 @@ def edit_barlines(edits: list[dict], barlines: list[int], x0: int,
             stub = [(-1, k) for i, k in rp if i == d == 0 and k == "start"]
             rp = sorted([(i if i < d else i - 1, k) for i, k in rp if i != d] + stub)
         else:
-            if not 1 <= n <= len(bl) or not 5 <= ed["pct"] <= 95:
+            after = n == len(bl) + 1 and x1 is not None and bool(bl)
+            if not (1 <= n <= len(bl) or after) or not 5 <= ed["pct"] <= 95:
                 continue
             b = n - 1
             left = bl[b - 1] if b > 0 else int(x0)
-            bl.insert(b, int(round(left + ed["pct"] / 100.0 * (bl[b] - left))))
+            right = int(x1) if after else bl[b]
+            bl.insert(b, int(round(left + ed["pct"] / 100.0 * (right - left))))
             rp = [(i if i < b else i + 1, k) for i, k in rp]
     return bl, [[i, k] for i, k in rp], mn, notes
 
@@ -577,6 +589,7 @@ def bar_mismatches(systems: list[dict], rules: dict | None) -> list[dict]:
         cut = next((j for j, k in enumerate(seg) if systems[k]["id"] in split), len(seg))
         seg = seg[:cut]                       # from a split bar on the numbers differ from the count on purpose
         plain, delta, shift = 1, 0, 0
+        seen = 0                              # last line with a printed number
         for j, k in enumerate(seg):
             sid = systems[k]["id"]
             if sid in fix:                  # `f N=B`: the operator set this number
@@ -587,12 +600,59 @@ def bar_mismatches(systems: list[dict], rules: dict | None) -> list[dict]:
                 delta = d                   # settled: later lines follow it
             elif d != delta:
                 m = {"id": systems[k]["id"], "prev": systems[seg[j - 1]]["id"] if j else None,
-                     "counted": plain, "printed": int(starts[k])}
+                     "counted": plain, "printed": int(starts[k]),
+                     "short": d - delta,
+                     "span": [systems[i]["id"] for i in seg[seen:j]]}
                 m["key"] = f"{m['id']}:{m['counted']}:{m['printed']}"
                 if m["key"] not in ack:
                     out.append(m)
                 delta = d
+            if sid in fix or recs[k]["anchors"]:
+                seen = j
             plain += recs[k]["nbars"]
+    return out
+
+
+def possible_barlines(systems: list[dict], rules: dict | None, m: dict) -> list[tuple[str, int, int]]:
+    """possible_barlines -> [(system id, bar, percent)] of the possible
+    barlines in the lines where mismatch m lacks bars. systems: as detected.
+    A line that has a bar edit is left out (its bar numbers changed)."""
+    if m.get("short", 0) <= 0:
+        return []
+    edited = bar_edits_by_system(rules)
+    return [(e["id"], int(n), int(p)) for e in systems
+            if e["id"] in (m.get("span") or []) and e["id"] not in edited
+            for n, p in e.get("maybe") or []]
+
+
+def barline_edits(systems: list[dict], places: list[tuple[str, int, int]]) -> list[str]:
+    """barline_edits -> `a` edit strings that add all these places (as
+    detected). Per line from right to left, so each bar number stays; a
+    second place in one bar is measured in the part left of the first."""
+    raw = {e["id"]: int(e.get("bars", e.get("nbars", 0)) or 0) for e in systems}
+    out: list[str] = []
+    cut: dict[tuple[str, int], int] = {}      # (line, bar) -> percent cut last
+    for sid, n, pct in sorted(places, reverse=True):
+        right = cut.get((sid, n), 100)
+        cut[(sid, n)] = pct
+        out.append(format_bar_edit(sid, "a", n, raw[sid],
+                                   max(5, min(95, int(round(100.0 * pct / right))))))
+    return out
+
+
+def recover_barlines(systems: list[dict], rules: dict | None
+                     ) -> list[tuple[dict, list[tuple[str, int, int]], list[str]]]:
+    """recover_barlines -> [(mismatch, places, edits)]: where a printed number
+    says N bars are missing and the lines in question hold exactly N possible
+    barlines, those are the missing ones. The printed numbers are the proof:
+    earlier `k` answers do not stop the search. Any other count is left to
+    the operator."""
+    rules = {**(rules or {}), "bars_ack": []}
+    out = []
+    for m in bar_mismatches(effective_systems(systems, rules), rules):
+        places = possible_barlines(systems, rules, m)
+        if places and len(places) == m["short"]:
+            out.append((m, places, barline_edits(systems, places)))
     return out
 
 

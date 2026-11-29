@@ -33,16 +33,28 @@ from .vision import (
 DOTTED_MIN_SP = 6.0       # least distance from the staff start of a barline known only from
 
 
+def running_head(title: str, pno: int) -> bool:
+    """running_head -> the "title" of a later page begins or ends with that
+    page's number ("7 Canzon ..."): a page header, no movement start."""
+    words = title.split()
+    return pno > 0 and len(words) > 1 and str(pno + 1) in (words[0], words[-1])
+
+
 def detect_barlines(owner: np.ndarray, conn: np.ndarray, ink: np.ndarray,
                     staves: list[Staff], idxs: list[int], sp: float,
                     thick: int, dotted_out: list[int] | None = None,
-                    weak_out: list[int] | None = None) -> list[int]:
+                    weak_out: list[int] | None = None,
+                    maybe_out: list[int] | None = None) -> list[int]:
     """detect_barlines -> x of the barlines in one system (system start
     excluded), left to right. dotted_out (when given) receives the x of the
     barlines found by (D) only: Mensurstriche, drawn in the gaps. weak_out
     (when given) receives the x of the barlines kept without (C), no stroke
     through a gap: a note stem, a digit or the edge of a clef that stands at
     one x on several staves looks the same (score C: five false bars).
+    maybe_out (when given, 2+ staves) receives the x of possible barlines:
+    lines as in (B) but clear on one side only, on every staff, and not kept
+    (a barline with a mensuration sign close beside it). They are not
+    counted: only a printed bar number or the operator adds one.
 
     Evidence: (C) connector pixels in a gap between two staves (barlines
     through the system); (D) a thin column at least 45% ink across a gap,
@@ -60,6 +72,7 @@ def detect_barlines(owner: np.ndarray, conn: np.ndarray, ink: np.ndarray,
     reach into the gaps at one x and look like Mensurstriche (score B
     p4.s1: a false bar at 3.65 sp counted a bar too many)."""
     pts: list[tuple[float, str]] = []
+    half: list[tuple[float, int]] = []            # (x, staff): clear on one side
     sts = [staves[i] for i in idxs]
     x0 = min(s.x0 for s in sts)
     x1 = max(s.x1 for s in sts)
@@ -103,9 +116,11 @@ def detect_barlines(owner: np.ndarray, conn: np.ndarray, ink: np.ndarray,
             lo1, lo0 = int(u - 0.6 * sp), int(u - 0.25 * sp)
             hi0, hi1 = int(v + 0.25 * sp), int(v + 0.6 * sp)
             sides = [icov[max(0, lo1):max(0, lo0)], icov[hi0:hi1]]
-            busy = max((sd.mean() for sd in sides if sd.size), default=1.0)
-            if busy < 0.06:                       # clear on both sides
+            fill = [sd.mean() for sd in sides if sd.size]
+            if max(fill, default=1.0) < 0.06:     # clear on both sides
                 pts.append((st.x0 + (u + v) / 2.0, f"B{i}"))
+            elif min(fill, default=1.0) < 0.06:   # one side only: possible
+                half.append((st.x0 + (u + v) / 2.0, i))
     pts.sort()
     clusters: list[list[tuple[float, str]]] = []
     for p in pts:
@@ -131,7 +146,39 @@ def detect_barlines(owner: np.ndarray, conn: np.ndarray, ink: np.ndarray,
                 dotted_out.append(int(round(xc)))
             if not has_c and weak_out is not None:
                 weak_out.append(int(round(xc)))
+    if maybe_out is not None and len(idxs) >= 2:
+        groups_: list[list[tuple[float, int]]] = []
+        for p_ in sorted(half):
+            if groups_ and p_[0] - groups_[-1][-1][0] <= 0.8 * sp:
+                groups_[-1].append(p_)
+            else:
+                groups_.append([p_])
+        for cl_ in groups_:
+            xc = float(np.mean([x for x, _ in cl_]))
+            if len({i for _, i in cl_}) == len(idxs) and xc > x0 + DOTTED_MIN_SP * sp:
+                maybe_out.append(int(round(xc)))
     return out
+
+
+def final_barline(ink: np.ndarray, sts: list[Staff], sp: float) -> int | None:
+    """final_barline -> x of a final barline (a thin line and, right of it, a
+    thick one) at the end of every staff of the system, else None. The thick
+    line stands 0.25-0.6 sp beside the thin one, so (B) of detect_barlines
+    rejects the pair."""
+    ends = []
+    for st in sts:
+        c0 = max(0, int(st.x1 - 2.0 * sp))
+        band = ink[int(st.top):int(st.bottom) + 1, c0:int(st.x1 + 0.3 * sp) + 1]
+        full = band.mean(axis=0) >= 0.92
+        d = np.diff(np.concatenate(([0], full.astype(np.int8), [0])))
+        runs = list(zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1)))
+        if len(runs) < 2:
+            return None
+        (u0, v0), (u1, v1) = runs[-2], runs[-1]
+        if v1 - u1 < 0.3 * sp or v0 - u0 >= 0.7 * (v1 - u1) or u1 - v0 > sp:
+            return None
+        ends.append(c0 + int(v1) - 1)
+    return int(round(float(np.mean(ends)))) if ends else None
 
 
 def chain_owners(pending: list[int], stats: np.ndarray, lab_owner: np.ndarray,
@@ -821,8 +868,10 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
         idxs = [st.idx for st in grp]
         dotted: list[int] = []
         weak: list[int] = []
+        maybe: list[int] = []
         res.barlines[g] = detect_barlines(owner, conn, ink | conn, staves, idxs, sp,
-                                          thick, dotted, weak)
+                                          thick, dotted, weak, maybe)
+        res.maybe[g] = maybe
         res.mensur[g] = dotted
         res.weak[g] = weak
         # Mensurstriche: their dashes in the gaps belong to no staff
@@ -1036,6 +1085,17 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
         if len(widths) and xend - bls[-1] >= 0.75 * float(np.median(widths)):
             res.barlines[g] = list(bls) + [int(xend)]
 
+    # a final barline after a narrow last bar (the rule above needs a wide
+    # one); then drop the possible barlines that a rule did count
+    for g in sorted({st.system for st in staves}):
+        grp = [st for st in staves if st.system == g]
+        bls = list(res.barlines.get(g) or [])
+        fx = final_barline(ink, grp, sp)
+        if fx is not None and bls and fx - bls[-1] >= 4 * sp:
+            res.barlines[g] = bls = bls + [fx]
+        res.maybe[g] = [x for x in res.maybe.get(g, [])
+                        if all(abs(x - b) > 1.5 * sp for b in bls)]
+
     # movement start: page title, or a large header text at a system start
     for members in groups:
         own = int(lab_owner[members[0]])
@@ -1069,7 +1129,7 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
                 mb = re.search(r"[\(\[{]\s*([A-Za-zÀ-ÿ]{3}[^\)\]}]*)", t2)
                 if mb:
                     first.label = clean_label(mb.group(1))
-    if res.title and systems:
+    if res.title and systems and not running_head(res.title, pno):
         res.restart.add(staves[0].system)
 
     for i, st in enumerate(staves):
@@ -1280,7 +1340,7 @@ def merge_sizes(a: PageResult, b: PageResult, sys_base: int,
         for src_res, old in srcs[k]:
             (sysmap_a if src_res is a else sysmap_b)[old] = gsys
         first = srcs[k][0]
-        for fld in ("barlines", "anchors", "num_boxes", "mensur", "repeats", "weak"):
+        for fld in ("barlines", "anchors", "num_boxes", "mensur", "repeats", "weak", "maybe"):
             d = getattr(first[0], fld).get(first[1])
             if d is not None:
                 getattr(res, fld)[gsys] = d

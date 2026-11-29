@@ -81,7 +81,8 @@ def analyse_one(doc: "pymupdf.Document", pno: int, dpi: int, nsys: int, ocr: boo
         sy = grp[0].system
         bl, rp, mn, nt = edit_barlines(eds, res.barlines.get(sy, []),
                                        min(s.x0 for s in grp),
-                                       res.repeats.get(sy), res.mensur.get(sy))
+                                       res.repeats.get(sy), res.mensur.get(sy),
+                                       max(s.x1 for s in grp))
         res.barlines[sy] = bl
         if sy in res.repeats:
             res.repeats[sy] = [tuple(r) for r in rp]
@@ -104,6 +105,8 @@ def analyse_one(doc: "pymupdf.Document", pno: int, dpi: int, nsys: int, ocr: boo
                      "restart": grp[0].system in res.restart,
                      "title_above": grp[0].system in titled,
                      "widths": bar_widths(res, grp),
+                     "tail": bar_tail(res, grp),
+                     "maybe": bar_places(res, grp),
                      "geom": {"h": int(res.shape[0]),
                               "staves": [[int(st.x0), int(st.top), int(st.bottom)]
                                          for st in grp]},
@@ -140,6 +143,30 @@ def bar_widths(res: PageResult, grp: list[Staff]) -> list[float]:
     barline. One value per counted bar."""
     edges = [min(s.x0 for s in grp)] + res.barlines.get(grp[0].system, [])
     return [round((b - a) / res.sp, 2) for a, b in zip(edges, edges[1:])]
+
+
+def bar_tail(res: PageResult, grp: list[Staff]) -> float:
+    """bar_tail -> width in staff spaces from the last barline of a system to
+    the end of its staves (0 without a barline)."""
+    bl = res.barlines.get(grp[0].system, [])
+    return round(max(0, max(s.x1 for s in grp) - bl[-1]) / res.sp, 2) if bl else 0.0
+
+
+def bar_places(res: PageResult, grp: list[Staff]) -> list[list[int]]:
+    """bar_places -> [bar, percent of its width] of each possible barline, as
+    an `a` bar edit takes it. The bar after the last barline (bars + 1) runs
+    to the end of the staves."""
+    bl = res.barlines.get(grp[0].system, [])
+    edges = [min(s.x0 for s in grp)] + bl + [max(s.x1 for s in grp)]
+    out = []
+    for x in res.maybe.get(grp[0].system, []):
+        n = sum(1 for b in bl if b < x) + 1
+        left, right = edges[n - 1], edges[n]
+        if right > left:
+            pct = int(round(100.0 * (x - left) / (right - left)))
+            if 5 <= pct <= 95:
+                out.append([n, pct])
+    return out
 
 
 def check_page(res: PageResult) -> None:

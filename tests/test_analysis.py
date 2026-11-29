@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -1022,6 +1023,80 @@ CORPUS = {
 
 
 CORPUS_DIR = os.environ.get("PARTITOR_CORPUS")
+
+
+@needs_deps
+class TestUncertainBarlines(unittest.TestCase):
+    """A barline with a sign close beside it, the thin and thick final barline,
+    and a page header that is no title."""
+
+    SP = 20
+
+    def staves(self, n=2):
+        """n synthetic staves 0-999 px wide, 5 lines 2 px thick, 20 px apart."""
+        ink = np.zeros((200 * n + 100, 1000), bool)
+        sts = []
+        for i in range(n):
+            lines = [100 + 200 * i + 20 * k for k in range(5)]
+            for y in lines:
+                ink[y - 1:y + 1, :] = True
+            sts.append(types.SimpleNamespace(x0=0, x1=999, top=lines[0], bottom=lines[-1],
+                                             lines=lines))
+        return ink, sts
+
+    def bar(self, ink, sts, x, w=3):
+        for s in sts:
+            ink[s.top - 1:s.bottom + 2, x:x + w] = True
+
+    def detect(self, ink, sts):
+        owner = np.full(ink.shape, -1, np.int32)
+        for i, s in enumerate(sts):
+            sub = ink[s.top - 5:s.bottom + 6]
+            owner[s.top - 5:s.bottom + 6][sub] = i
+        maybe = []
+        bl = pt.detect_barlines(owner, np.zeros_like(ink), ink, sts, list(range(len(sts))),
+                                self.SP, 2, maybe_out=maybe)
+        return bl, maybe
+
+    def test_a_sign_beside_the_barline_makes_it_uncertain(self):
+        ink, sts = self.staves()
+        self.bar(ink, sts, 300)
+        self.bar(ink, sts, 600)
+        for s in sts:                                    # the sign, right of the second
+            ink[s.top:s.bottom, 609:625] = True
+        bl, maybe = self.detect(ink, sts)
+        self.assertEqual(len(bl), 1)
+        self.assertAlmostEqual(bl[0], 301, delta=2)
+        self.assertEqual(len(maybe), 1)
+        self.assertAlmostEqual(maybe[0], 601, delta=2)
+
+    def test_not_uncertain_on_only_some_staves(self):
+        ink, sts = self.staves()
+        self.bar(ink, sts[:1], 600)
+        ink[sts[0].top:sts[0].bottom, 609:625] = True
+        self.assertEqual(self.detect(ink, sts)[1], [])
+
+    def test_final_barline(self):
+        ink, sts = self.staves()
+        self.assertIsNone(ownership.final_barline(ink, sts, self.SP))
+        self.bar(ink, sts, 996, 4)
+        self.assertIsNone(ownership.final_barline(ink, sts, self.SP))   # one line only
+        ink2, _ = self.staves()
+        self.bar(ink2, sts, 978, 4)                       # thin, then thick
+        self.bar(ink2, sts, 988, 12)
+        self.assertAlmostEqual(ownership.final_barline(ink2, sts, self.SP), 999, delta=1)
+
+    def test_running_head(self):
+        self.assertTrue(ownership.running_head("7 Canzon Prima", 6))
+        self.assertTrue(ownership.running_head("Canzon Prima 3", 2))
+        self.assertFalse(ownership.running_head("Canzon Prima 3", 0))     # page 1: a title
+        self.assertFalse(ownership.running_head("Sonata 7", 2))
+
+    def test_places_count_the_bar_after_the_last_barline(self):
+        res = types.SimpleNamespace(barlines={0: [200, 400]}, maybe={0: [300, 480]}, sp=20.0)
+        grp = [types.SimpleNamespace(x0=0, x1=500, system=0)]
+        self.assertEqual(pt.bar_places(res, grp), [[2, 50], [3, 80]])
+        self.assertEqual(pt.bar_tail(res, grp), 5.0)
 
 
 def _chain_reference(pending, stats, lab_owner, sp):

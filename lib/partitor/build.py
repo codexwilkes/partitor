@@ -21,6 +21,7 @@ from .analysis import (
 )
 from .bars import (
     assign_bars, bar_edits_by_system, bar_mismatches, effective_systems, mismatch_text,
+    recover_barlines,
     propose_bar_rules, renumber,
 )
 from .clef import ambitus_for, refresh_ambitus
@@ -236,6 +237,10 @@ def cmd_detect(a: argparse.Namespace) -> int:
             e["repeats"] = r["repeats"]
         if r.get("weak"):
             e["weak"] = [int(i) for i in r["weak"]]
+        if r.get("maybe"):
+            e["maybe"] = [[int(n), int(p)] for n, p in r["maybe"]]
+        if r.get("tail", 0) >= 3:             # room for a barline after the last
+            e["tail"] = float(r["tail"])
         if r.get("anchors"):
             e["anchors"] = [[int(x[0]), int(x[1])] for x in r["anchors"]]
         if any(r.get("steps") or []):
@@ -257,6 +262,10 @@ def cmd_detect(a: argparse.Namespace) -> int:
         except yaml.YAMLError:
             old_rules = {}
     keep_rules = {k: list(old_rules[k]) for k in ("bar_edits", "bars_ack") if old_rules.get(k)}
+    found = recover_barlines(entries, keep_rules)
+    if found:
+        keep_rules["bar_edits"] = keep_rules.get("bar_edits", []) + [
+            t for _, _, edits in found for t in edits]
     edit_notes: list[str] = []
     eff_entries = effective_systems(entries, keep_rules, edit_notes)
     for t in edit_notes:
@@ -269,8 +278,15 @@ def cmd_detect(a: argparse.Namespace) -> int:
         _ok(f"bars:  counted from barlines, checked against {used} printed number(s)")
     else:
         _warn("bars:  no printed bar numbers found to check the count")
-    if keep_rules.get("bar_edits"):
-        _note(f"bars:  {len(keep_rules['bar_edits'])} bar edit(s) kept from the earlier analysis")
+    new_edits = {t for _, _, edits in found for t in edits}
+    kept = [t for t in keep_rules.get("bar_edits", []) if t not in new_edits]
+    if kept:
+        _note(f"bars:  {len(kept)} bar edit(s) kept from the earlier analysis")
+    for m, places, _ in found:
+        _warn(f"bars:  {m['short']} missed barline(s) added, as the printed number at "
+              f"{m['id']} requires: "
+              + ", ".join(f"{sid} bar {n} at {p} %" for sid, n, p in sorted(places))
+              + " — check the proof (partitor bars <id>: u takes one back)")
     for m in bar_mismatches(effective_systems(entries, bar_rules), bar_rules):
         _warn(f"bars:  {mismatch_text(m)}")
         _note("Check the proof. The parts follow the source score unless you say "

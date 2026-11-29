@@ -10,7 +10,8 @@ import time
 from pathlib import Path
 
 from .bars import (
-    _boundaries, _flat_bars, _movements, bar_mismatches, effective_systems, format_bar_edit,
+    _boundaries, _flat_bars, _movements, bar_mismatches, barline_edits, effective_systems, format_bar_edit,
+    possible_barlines,
     mismatch_text, parse_bar_edit, renumber, toggle_mark,
 )
 from .cli_common import _item_or_die, bar_summary, locks_item, saved
@@ -22,25 +23,53 @@ from .proof import _proof_pages, annotate_proof
 def confirm_bar_mismatches(item: Path) -> None:
     """Where the printed bar numbers of the source disagree with the count
     of barlines, ask the operator, one place at a time. The parts should
-    follow the source score: Y keeps the printed numbers (recorded, not
-    asked again); n leaves it open (the build stops until it is settled:
-    mend the barlines with `partitor bars`, or keep the printed numbers)."""
+    follow the source score. Where bars are missing, each possible barline
+    is offered first (default no); then the question to keep the printed
+    numbers, which adds no barline (default no there, yes elsewhere). Y
+    keeps them (recorded, not asked again); n leaves the place open (the
+    build stops until it is settled: partitor bars)."""
     data = load_item(item)
+    systems = data.get("systems") or []
     rules = dict(data.get("bar_rules") or {})
-    ms = bar_mismatches(effective_systems(data.get("systems") or [], rules), rules)
-    if not ms:
-        return
-    _head("Bar numbers: the barline count and the printed numbers differ")
     ack = list(rules.get("bars_ack") or [])
-    for m in ms:
+    asked: set[str] = set()
+    changed = False
+    headed = False
+    while True:                 # an added barline changes the later places
+        ms = [m for m in bar_mismatches(effective_systems(systems, rules), rules)
+              if m["key"] not in asked]
+        if not ms:
+            break
+        m = ms[0]
+        asked.add(m["key"])
+        if not headed:
+            _head("Bar numbers: the barline count and the printed numbers differ")
+            headed = True
         _warn(f"bars:  {mismatch_text(m)}")
-        if yes(f"{m['id']}: keep the printed numbers (the source's own numbering)?"):
+        short = m.get("short", 0)
+        if short > 0:
+            places = possible_barlines(systems, rules, m)
+            _warn(f"bars:  {short} barline(s) may be missing in {', '.join(m['span'])}; "
+                  f"{len(places)} uncertain barline(s) found there")
+            picked = [pl for pl in places
+                      if yes(f"{pl[0]}: add the uncertain barline in bar {pl[1]} at {pl[2]} % "
+                             "of its width?", False)]
+            if picked:
+                rules["bar_edits"] = list(rules.get("bar_edits") or []) + \
+                    barline_edits(systems, picked)
+                changed = True
+                if len(picked) >= short:
+                    continue
+            _note("Keeping the printed numbers adds no barline: where one is missed, "
+                  "two bars stay one. See the proof; add it with partitor bars (a)")
+        if yes(f"{m['id']}: keep the printed numbers (the source's own numbering)?", short <= 0):
             ack.append(m["key"])
+            rules["bars_ack"] = ack
+            changed = True
         else:
             _note(f"{m['id']}: left open. Mend the barlines (partitor bars: j join, a add), "
                   "keep the printed numbers (k), or set the number (f N=B); the build stops until then")
-    if ack != list(rules.get("bars_ack") or []):
-        rules["bars_ack"] = ack
+    if changed:
         data["bar_rules"] = rules
         mark_pending(data, "bar numbers")
         save_item(item, data)
@@ -126,6 +155,9 @@ BARS_NOTES = """\
   s N I bar I of system N completes the bar before it: both keep one number (a bar
         cut by a system break, a repeat sign or a change of mensuration).
         The same command again = off.
+  a N I [P]  I may also be the bar after the last barline (a barline missed before
+        a sign at the end of the system). Uncertain barlines (with a time or
+        mensuration sign close beside them) stand under a difference.
   j N I a clef stub before a repeat sign (a first bar under 8 sp wide): j N 1;
         the repeat sign stays.
   v     bar numbers in magenta above the top staff, a tick at each barline, boxed
@@ -268,6 +300,8 @@ def cmd_bars(a: argparse.Namespace) -> int:
                     ln_ = line_of.get(m['id'], '?')
                     print(f"     system {ln_}: {mismatch_text(m)}")
                     ef_ = eff[ln_ - 1] if isinstance(ln_, int) else {}
+                    for sid_, n_, p_ in possible_barlines(systems, rules, m):
+                        print(f"       uncertain barline in {sid_}: a {line_of[sid_]} {n_} {p_}")
                     if ef_ and stub_bar(ef_):
                         print(f"       its first bar is only {float(ef_['widths'][0]):g} sp wide "
                               f"(a clef before a repeat sign, no music): j {ln_} 1 joins it")
@@ -397,7 +431,8 @@ def cmd_bars(a: argparse.Namespace) -> int:
                         rules["bar_edits"].append(format_bar_edit(sy["id"], "j", n, raw))
                     else:
                         pc = int(w_[2]) if len(w_) > 2 else 50
-                        if not 1 <= n <= cur or not 5 <= pc <= 95:
+                        after = n == cur + 1 and float(eff[ln - 1].get("tail") or 0) > 0
+                        if not (1 <= n <= cur or after) or not 5 <= pc <= 95:
                             print(f"     {YLW}system {ln} has {cur} bar(s); place 5-95 %{RST}")
                             continue
                         rules["bar_edits"].append(format_bar_edit(sy["id"], "a", n, raw, pc))
