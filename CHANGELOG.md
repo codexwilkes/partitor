@@ -6,6 +6,12 @@ Format: [SemVer](https://semver.org). Entries list user-visible changes. The
 engine file (`lib/partitor-engine`) keeps the detailed history of the private
 development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
+## 0.19.1 — 2026-11-29
+
+### Fixed
+- A warning time or mensuration sign at the end of a system: the barline before it is now counted by itself, with no later printed number. Before, it was missed, or a barline was placed at the staff end after the sign.
+- In a part, a system that ends with such a sign now merges its rest bars into a multi-bar rest, and the sign stays beside its barline.
+
 ## 0.19.0 — 2026-11-29
 
 ### Added

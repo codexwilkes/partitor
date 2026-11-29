@@ -40,6 +40,31 @@ def running_head(title: str, pno: int) -> bool:
     return pno > 0 and len(words) > 1 and str(pno + 1) in (words[0], words[-1])
 
 
+COURTESY_MIN_SP = 1.0     # a barline before a warning sign stands this far from the staff end ...
+COURTESY_MAX_SP = 4.0     # ... and no farther
+
+
+def courtesy_barline(ink: np.ndarray, sts: list[Staff], sp: float,
+                     maybe: list[int], counted: list[int] = ()) -> int | None:
+    """courtesy_barline -> x of the barline before a warning sign at the end
+    of a system (a time or mensuration sign for the next system), else None.
+    It is a possible barline (detect_barlines) 1-4 sp before the staff end,
+    where no staff has a full-height line at the end itself: the staves run
+    on past the barline to hold the sign. A line within 1.5 sp of a counted
+    barline is that barline: no change."""
+    xend = min(st.x1 for st in sts)
+    near = [x for x in maybe if COURTESY_MIN_SP * sp <= xend - x <= COURTESY_MAX_SP * sp
+            and all(abs(x - b) > 1.5 * sp for b in counted)]
+    if not near:
+        return None
+    for st in sts:
+        band = ink[int(st.top):int(st.bottom) + 1,
+                   max(0, int(st.x1 - 0.8 * sp)):int(st.x1 + 0.3 * sp) + 1]
+        if band.size and (band.mean(axis=0) >= 0.92).any():
+            return None
+    return max(near)
+
+
 def detect_barlines(owner: np.ndarray, conn: np.ndarray, ink: np.ndarray,
                     staves: list[Staff], idxs: list[int], sp: float,
                     thick: int, dotted_out: list[int] | None = None,
@@ -1071,6 +1096,15 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
                 if c not in touch:
                     owner[yb:][lb == c] = D_FOOTER
 
+    # the barline before a warning sign at the system end: it ends the last
+    # bar; what follows is no bar (an "end" found at or after it is dropped)
+    for g in sorted({st.system for st in staves}):
+        grp = [st for st in staves if st.system == g]
+        cx = courtesy_barline(ink, grp, sp, res.maybe.get(g, []), res.barlines.get(g, []))
+        if cx is not None:
+            res.barlines[g] = [b for b in res.barlines.get(g, []) if b < cx - 1.5 * sp] + [cx]
+            res.courtesy.add(g)
+
     # a system end without its barline (page curl, score B p6.s1): a
     # last segment as wide as a bar is a bar, not a bar cut by the line
     # break (that bar lost its number before)
@@ -1344,6 +1378,8 @@ def merge_sizes(a: PageResult, b: PageResult, sys_base: int,
             d = getattr(first[0], fld).get(first[1])
             if d is not None:
                 getattr(res, fld)[gsys] = d
+        if any(old in src_res.courtesy for src_res, old in srcs[k]):
+            res.courtesy.add(gsys)
         if any(old in src_res.restart for src_res, old in srcs[k]):
             res.restart.add(gsys)
     res.systems = groups

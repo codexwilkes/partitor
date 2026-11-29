@@ -211,6 +211,7 @@ def group_strip(res: PageResult, sys_staves: list[int], runs: list[tuple[str, li
         st.bar_nums = nn
         end = max(res.staves[i].x1 for i in idx_all) + off
         st.ends_at_bar = bool(st.bars_x) and end - st.bars_x[-1] <= BAR_END_SP * sp
+        st.courtesy = res.staves[idx_all[0]].system in res.courtesy
         st.end_gap_sp = (end - st.bars_x[-1]) / sp if st.bars_x else -1.0
         st.bars_why = why or ("" if st.ends_at_bar else "the system does not end at a barline")
         return st
@@ -441,6 +442,7 @@ def set_bar_geometry(stp: Strip, res: PageResult, idx: list[int], gsys: int,
     end = max(res.staves[i].x1 for i in idx) + off
     # a repeat or final barline (thin + thick) is found at its middle
     stp.ends_at_bar = bool(stp.bars_x) and end - stp.bars_x[-1] <= BAR_END_SP * stp.sp
+    stp.courtesy = gsys in res.courtesy
     stp.end_gap_sp = (end - stp.bars_x[-1]) / stp.sp if stp.bars_x else -1.0
 
 

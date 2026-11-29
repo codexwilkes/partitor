@@ -1093,7 +1093,7 @@ class TestLineEndAtBarline(unittest.TestCase):
     def ends(self, gap_sp):
         from types import SimpleNamespace
         res = SimpleNamespace(staves=[SimpleNamespace(x0=0, x1=1000)], sp=10.0,
-                              barlines={0: [300, 600, int(1000 - gap_sp * 10)]})
+                              barlines={0: [300, 600, int(1000 - gap_sp * 10)]}, courtesy=set())
         s = flow_line([], [10], width=1000)
         pt.set_bar_geometry(s, res, [0], 0, [1, 2, 3])
         return s
@@ -1891,6 +1891,37 @@ class TestMergeRestBars(unittest.TestCase):
         self.assertEqual(len(pt.staff_lines(s)), 3)
         wide = pt.justify(s, s.img.shape[1] + 120)
         self.assertEqual(len(pt.staff_lines(wide)), 3)
+
+    def courtesy_line(self):
+        """The line ends 40 px after its last barline: room for a warning sign."""
+        s = self.line()
+        s.img[:, 432:] = False
+        for k in range(5):
+            s.img[40 + 10 * k, 430:] = True
+        s.img[42:79, 430 + 8:430 + 9] = False
+        s.ends_at_bar, s.courtesy = False, True
+        return s
+
+    def test_a_warning_sign_after_the_last_barline_does_not_stop_the_merge(self):
+        s = self.courtesy_line()
+        self.assertEqual(pt.rest_bar_runs(s, self.PRE), [(0, 2)])
+        s.courtesy = False
+        self.assertEqual(pt.rest_bar_runs(s, self.PRE), [])
+
+    def test_a_line_with_a_warning_sign_keeps_its_own_line(self):
+        s = self.rest_line(71)
+        s.courtesy = True
+        self.assertEqual(pt.coalesce_rest_lines([s, self.rest_line(75)], {"rests": "compress"})[0].courtesy,
+                         True)
+        self.assertEqual(len(pt.coalesce_rest_lines([s, self.rest_line(75)], {})), 2)
+
+    def test_justify_adds_nothing_after_the_barline_before_a_warning_sign(self):
+        s = self.courtesy_line()
+        s.img = s.img[:, :440]
+        tail = pt.staff_end(s) - s.bars_x[-1]
+        wide = pt.justify(s, s.img.shape[1] + 120)
+        self.assertEqual(pt.staff_end(wide) - wide.bars_x[-1], tail)
+        self.assertGreater(pt.staff_end(wide), pt.staff_end(s) + 100)
 
     def test_a_merged_rest_at_a_line_edge_is_recorded(self):
         out = self.merged(staves=3)                                   # bars 0-2 merged, bar 3 music

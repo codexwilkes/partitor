@@ -86,6 +86,8 @@ def justify(s: Strip, target: int) -> Strip:
         return s
     x0 = s.staff_x0 + int(4.5 * sp)
     x1 = end - int(0.3 * sp)
+    if s.courtesy and s.bars_x:          # the warning sign stays beside its barline
+        x1 = min(x1, s.bars_x[-1])
     if x1 <= x0:
         return s
     rows = s.img[:, x0:x1].mean(axis=1) > 0.6            # staff line rows
@@ -592,7 +594,8 @@ def rest_only_bars(s: Strip, pre_x: int | None, need_end: bool = True, text_ok: 
     never judged). [] for a line that is not read: a rest line, no final barline, no staff.
     need_end False: a line that does not end at a barline is read too (a cue only asks which of
     its bars are rests; merge_rest_bars asks for need_end)."""
-    if s.rest_src is not None or (need_end and not s.ends_at_bar) or not s.bars_x:
+    ends = s.ends_at_bar or s.courtesy       # a warning sign may follow the last barline
+    if s.rest_src is not None or (need_end and not ends) or not s.bars_x:
         return []
     lines = staff_lines(s)
     if not lines or abs(lines[0][0] - s.staff_top) > max(2, int(0.2 * s.sp)):   # (the line centre is off by a pixel)
@@ -707,6 +710,8 @@ def _all_rest_bars(s: Strip) -> int:
         return int(s.rest_src[2].bars)
     if not s.rest_counts or not s.bars_x or not all(c > 0 for c in s.rest_counts):
         return 0
+    if s.courtesy:                       # a rest line would lose the warning sign
+        return 0
     if s.marks or s.movement or s.hdr.any() or (s.num_mask is not None and s.num_mask.any()):
         return 0
     return int(sum(s.rest_counts))
@@ -801,7 +806,7 @@ LINES_FORMAT = 1
 # written before the field loads (the lines have none of it); any other
 # difference in the fields still means "rebuild the part".
 _FIELD_DEFAULTS = {"name_labels": list, "rest_labels": list, "rest_in": int, "rest_out": int, "rest_counts": list,
-                   "rest_bar": lambda: "engraved", "cue_labels": list, "cue_todo": list, "cue_boxes": list}
+                   "rest_bar": lambda: "engraved", "courtesy": bool, "cue_labels": list, "cue_todo": list, "cue_boxes": list}
 _NP_OK = {"_reconstruct", "ndarray", "dtype", "scalar", "_frombuffer"}
 
 

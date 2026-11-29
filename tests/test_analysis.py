@@ -1086,6 +1086,28 @@ class TestUncertainBarlines(unittest.TestCase):
         self.bar(ink2, sts, 988, 12)
         self.assertAlmostEqual(ownership.final_barline(ink2, sts, self.SP), 999, delta=1)
 
+    def courtesy(self, at, end_line=False):
+        ink, sts = self.staves()
+        self.bar(ink, sts, at)
+        if end_line:
+            self.bar(ink, sts, 996, 4)
+        return ownership.courtesy_barline(ink, sts, self.SP, [at + 1])
+
+    def test_the_barline_before_a_warning_sign(self):
+        self.assertEqual(self.courtesy(940), 941)           # 2.9 sp before the end
+
+    def test_no_courtesy_barline_far_from_the_end_or_before_an_end_barline(self):
+        self.assertIsNone(self.courtesy(880))               # 5.9 sp before the end
+        self.assertIsNone(self.courtesy(940, end_line=True))
+        ink, sts = self.staves()
+        self.assertIsNone(ownership.courtesy_barline(ink, sts, self.SP, []))
+
+    def test_a_counted_barline_is_not_replaced(self):
+        ink, sts = self.staves()
+        self.bar(ink, sts, 940)
+        self.assertIsNone(ownership.courtesy_barline(ink, sts, self.SP, [941], [942]))
+        self.assertEqual(ownership.courtesy_barline(ink, sts, self.SP, [941], [600]), 941)
+
     def test_running_head(self):
         self.assertTrue(ownership.running_head("7 Canzon Prima", 6))
         self.assertTrue(ownership.running_head("Canzon Prima 3", 2))

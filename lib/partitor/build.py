@@ -546,7 +546,7 @@ def cmd_build(a: argparse.Namespace) -> int:
                     if all(i < len(stp_) and not stp_[i] for i in ii):
                         if all(staff_is_empty(res, srec["staves"][i]) for i in ii):
                             idle.add(part)
-                        else:
+                        elif gsys not in res.courtesy:   # (its warning sign is ink)
                             _warn(f"rests:  {srec['id']}  {part}: ink that is not a rest, "
                                   "kept as engraved")
             if nb_ > 0:

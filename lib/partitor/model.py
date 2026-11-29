@@ -61,6 +61,7 @@ class PageResult:
     maybe: dict[int, list[int]] = field(default_factory=dict)      # system -> x of possible barlines (not counted)
     num_boxes: dict[int, list[tuple[int, int, int, int]]] = field(default_factory=dict)
     # system -> boxes of printed mid-line bar numbers (kept as ink)
+    courtesy: set[int] = field(default_factory=set)  # systems with a warning sign after the last barline
     restart: set[int] = field(default_factory=set)  # systems that start a movement
     mensur: dict[int, list[int]] = field(default_factory=dict)  # system -> dotted bar x
     repeats: dict[int, list[tuple[int, str]]] = field(default_factory=dict)
@@ -88,6 +89,7 @@ class Strip:
     bars_x: list = field(default_factory=list)   # barline x in img (re-flow)
     bar_nums: list = field(default_factory=list) # number of each bar
     ends_at_bar: bool = False   # the line ends at a barline (re-flow may cut it)
+    courtesy: bool = False      # a warning sign stands after the last barline
     bars_why: str = ""          # why a group line has no barline to cut at (report)
     end_gap_sp: float = -1.0    # staff end minus last barline, in sp (-1: no barline)
     num_mask: np.ndarray | None = None  # ink of printed mid-line bar numbers (same shape)
