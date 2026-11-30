@@ -5,6 +5,7 @@
 # tools/test-parallel.py uses them to balance its processes. A class that is not listed counts
 # 0.05 s per test. Old numbers only make the split less even; they never change what runs.
 # Format: MODULE.CLASS SECONDS
+test_live_script.TestLiveScript 165.3
 test_library.TestLibrary 77.1
 test_render.TestRepage 75.9
 test_analysis.TestDetectParallel 74.9

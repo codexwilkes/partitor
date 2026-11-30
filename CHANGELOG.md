@@ -6,6 +6,13 @@ Format: [SemVer](https://semver.org). Entries list user-visible changes. The
 engine file (`lib/partitor-engine`) keeps the detailed history of the private
 development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
+## 0.20.1 — 2026-11-29
+
+Developer tools and documents only. The program works as in 0.20.0.
+
+### Added
+- `tools/test-live.sh` tests an installed partitor: every command, every key of the item menu and the keys of the bar and cue menus, on a synthetic score. It changes no other library item. See `docs/RELEASING.md`, "Live test".
+
 ## 0.20.0 — 2026-11-29
 
 ### Changed

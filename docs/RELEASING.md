@@ -79,7 +79,7 @@ tag that is not released yet.
 2. All gates on the final tree (see "Gates by kind of change").
 3. One release commit, push, wait for green CI on that commit.
 4. Push the annotated tag.
-5. Install the tag and test it with a real score. Look at the proof and the parts; a command that runs is not enough.
+5. Install the tag, run the [live test](#live-test), and test it with a real score. Look at the proof and the parts; a command that runs is not enough.
 6. A fault: fix it and make a new tag. The faulty one is not released.
 
 ### When to release
@@ -141,6 +141,26 @@ Change no file while a long step runs; after a change, run the gate on the final
 CI runs the full suite in one process on every push, and the tag waits for it.
 
 `tools/doc-gate.sh` refuses a change outside the first row. `tests/test_ci.py` checks that every test that reads `docs/` is on its list.
+
+## Live test
+
+`tools/test-live.sh` tests the installed program, not the tree: it runs every command in `docs/cli.json`,
+every key of the item menu and the keys of the bar and cue menus on a synthetic score, and checks what is
+saved. It fails when a command or an item-menu key has no test. The options of the commands and the keys of
+the other sub-menus are not all tested. It does not replace the test with a real score.
+
+1. Install the commit to test. The script stops when the installed version differs from `VERSION`
+   (two commits with one version look the same to it).
+2. Allow your user to run `/usr/local/sbin/partitor` with `sudo` without a password, with a file in
+   `/etc/sudoers.d/` that you remove after the test. Allow nothing else. Never allow the script, `git` or
+   `partitor-install`: you can change what they run, so the rule would give root.
+3. Empty the inbox. Run `tools/test-live.sh` as your own user.
+4. Remove the test item with the command that the script prints. The script changes no other item and
+   checks this by their file hashes.
+
+`pieces`, `detect` and `build` are skipped until `test-live.pdf` is in the work folder (the script prints the
+commands). `analyse --all` runs only when the library holds no other item. `reid` is tested only as a
+refusal: it needs an item with an old id.
 
 ## Websites and other readers
 

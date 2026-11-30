@@ -76,7 +76,7 @@ cd /opt/partitor      # or your clone
 venv/bin/python3 -m unittest discover -s tests -v
 tools/check-repo.sh                           # also runs tools/check-modules.py --static and tools/build-operator-doc.py --check
 tools/release-notes.py "$(cat VERSION)" >/dev/null   # the CHANGELOG has a section for this version
-shellcheck -S warning bin/partitor bin/partitor-init bin/partitor-install tools/check-repo.sh tools/bench-start.sh   # if installed
+shellcheck -S warning bin/partitor bin/partitor-init bin/partitor-install tools/check-repo.sh tools/bench-start.sh tools/test-live.sh   # if installed
 ```
 
 While you work, run only the tests of the files you touch, for example
