@@ -1152,7 +1152,7 @@ class TestCueCommands(unittest.TestCase):
     def test_the_menu_of_the_item_has_key_u(self):
         with contextlib.redirect_stdout(io.StringIO()):
             real = builtins.input
-            answers = iter(["u Bass", "1=5", "", "b"])
+            answers = iter(["u Bass", "1=5", "", ""])
             builtins.input = lambda prompt="": next(answers)
             try:
                 pt.item_menu(self.item)

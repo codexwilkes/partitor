@@ -595,18 +595,15 @@ class TestLedger(unittest.TestCase):
             img[40 + 10 * k, :] = True
         return [pt.Strip(img.copy(), 0, 40, 80, 10.0, np.zeros_like(img)) for _ in range(n)]
 
-    def test_table_set_key_and_menu_cycle(self):
+    def test_table_and_set_key(self):
         self.assertEqual(pt.PAPER["ledger"], (1224.0, 792.0))
         data = {"title": "A", "layout": {}}
         pt.apply_set(data, ["paper=ledger"])
         self.assertEqual(data["layout"]["paper"], "ledger")
         with self.assertRaises(ValueError):
             pt.apply_set(data, ["paper=a3"])
-        cur, seen = "letter", []
-        for _ in range(3):
-            cur = pt.PAPER_NEXT[cur]
-            seen.append(cur)
-        self.assertEqual(seen, ["a4", "ledger", "letter"])
+        from partitor.library import SET_KEYS
+        self.assertEqual(SET_KEYS["paper"][1], ("letter", "a4", "ledger"))     # menu l offers these
 
     def test_paper_is_a_per_part_key(self):
         """0.8.4: one part on Letter while the item is on ledger, and the other way round."""

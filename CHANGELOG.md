@@ -6,6 +6,29 @@ Format: [SemVer](https://semver.org). Entries list user-visible changes. The
 engine file (`lib/partitor-engine`) keeps the detailed history of the private
 development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
+## 0.21.0 — 2026-11-30
+
+### Changed
+- **BREAKING:** the item menu has new keys. A key is now the first letter of the word in its menu text. The menu has three sections: edit, check and build, advanced. The command names did not change.
+
+  | Job | Before | Now |
+  |---|---|---|
+  | title, composer | `m` | `t` |
+  | part names | `t` | `p` |
+  | bar numbers and marks | `n` | `b` |
+  | paper and number of pages | `a`, `p` | `l` |
+  | analyse again | `y` | `a` |
+  | see and move page turns | `l` | `m` |
+  | back to the list | `b` | Enter |
+
+- **BREAKING:** `l` asks for the paper, then for the number of pages, with the current values as defaults. No key steps through the paper sizes any more.
+- `e`, `c` and `l` take a part after the key (`l Trombones`). Without one they ask, as before.
+- An unknown key in the item menu is named (`no key y`).
+
+### Fixed
+- In the item menu, Enter at the page-count question set the count to `auto`. A part with its own number of pages lost it. Enter now keeps the current value.
+- The part prompt of `e`, `c` and `l` numbers the parts as the part files and `rebuild` do. Before, a part that was not extracted moved the later numbers down.
+
 ## 0.20.2 — 2026-11-29
 
 ### Fixed

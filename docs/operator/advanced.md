@@ -33,7 +33,7 @@ lede: >-
 
 A dropped system counts no bars. The proof marks it “dropped”. Every later analysis keeps it. A failed analysis leaves a proof, with the problem in red.
 
-## Bar numbers {#bars eyebrow="Menu key n"}
+## Bar numbers {#bars eyebrow="Menu key b"}
 
 A system is its number in the list of the menu, or its name on the proof: `b p8.s2` and `d p8.s2:3` work. `22:1` is bar 1 of system 22.
 
@@ -127,7 +127,7 @@ Pick a part. Type its range (`F3-A4`), `auto`, `off` or `on`. <kbd>Enter</kbd> k
 
 | Setting | Does |
 |---|---|
-| <kbd>a</kbd> | paper: Letter, A4, Ledger |
+| <kbd>l</kbd> or `paper=a4` | paper: Letter, A4, Ledger |
 | `cutline=marks` | short crop marks on the large-print copy (`off`: none) |
 | `gap=7` | space between systems |
 | `Trombones:group_gap=5` | staff spaces between the staves of a group |
@@ -137,7 +137,7 @@ Pick a part. Type its range (`F3-A4`), `auto`, `off` or `on`. <kbd>Enter</kbd> k
 
 **Re-flow** (experimental, off by default): when the systems of the score are long, partitor offers to cut them at barlines, with the clef copied, for a staff up to 8 mm on more pages. It shows the size and pages before and after. You keep it or not. A group is cut only at barlines that all its staves have, and stays within 1.5 times its pages unless you set `pages`. The build prints a `re-flow:` line: how many systems can be cut, and why the others stay whole.
 
-## Page turns {#turns eyebrow="Menu keys f, l, x"}
+## Page turns {#turns eyebrow="Menu keys f, m, x"}
 
 A page turn falls only beside a multi-bar rest. A turn while playing is a warning, with page and bar. Full guide: `PLAN-AND-FOLDOUTS.md`.
 
@@ -145,7 +145,7 @@ A page turn falls only beside a multi-bar rest. A turn while playing is a warnin
 |---|---|
 | Best paper and staff size for a part | <kbd>f</kbd> `Trombones`. Read-only until you pick: `f Trombones 4`, then <kbd>r</kbd> |
 | Try a group the piece does not have | `partitor plan ID --group AltTen=Alto,Tenor` |
-| Pages of a built part, with the turn after each | <kbd>l</kbd> `Trombones` |
+| Pages of a built part, with the turn after each | <kbd>m</kbd> `Trombones` |
 | Move a system to the next page | `partitor pages ID Trombones --move 26=1`. Add `--dry-run` to save nothing |
 | Remove the manual breaks and pins of a part | `partitor pages ID Trombones --clear` |
 | New page breaks, no new analysis | <kbd>x</kbd> `Trombones` (needs one build with this version or later) |
@@ -167,14 +167,16 @@ Some menu keys have a command-line form.
 
 | Key | Command |
 |---|---|
-| <kbd>m</kbd> | `partitor meta ID`. After a change partitor offers to rename the folder to match: `partitor rename ID` |
-| <kbd>y</kbd> | `partitor analyse ID` |
+| <kbd>t</kbd> | `partitor meta ID`. After a change partitor offers to rename the folder to match: `partitor rename ID` |
+| <kbd>p</kbd> | `partitor parts ID` |
+| <kbd>b</kbd> | `partitor bars ID` |
+| <kbd>a</kbd> | `partitor analyse ID` |
 | <kbd>v</kbd> | `partitor show ID` |
 | <kbd>f</kbd> | `partitor plan ID Trombones` |
-| <kbd>l</kbd> | `partitor pages ID Trombones` |
+| <kbd>m</kbd> | `partitor pages ID Trombones` |
 | <kbd>h</kbd> | short names: pick a part, type its short form or `auto` |
-| <kbd>e</kbd> / <kbd>c</kbd> | `partitor expand` / `partitor contract`: one step larger or smaller (pages, then space between staves). Asks for a part; <kbd>Enter</kbd> = all |
-| <kbd>p</kbd> | pages: `auto` or 1–99 |
+| <kbd>e</kbd> / <kbd>c</kbd> | `partitor expand` / `partitor contract`: one step larger or smaller (pages, then space between staves). `e Trombones`, or <kbd>e</kbd> and then a part; <kbd>Enter</kbd> = all |
+| <kbd>l</kbd> | `partitor set ID paper=a4 pages=3`, or for one part `"Trombones:pages=3"`. Paper: `letter`, `a4`, `ledger`. Pages: `auto` or 1–99. Only a changed value is saved. A value for all parts does not replace the own value of a part |
 
 ## macOS {#macos eyebrow="Best effort"}
 

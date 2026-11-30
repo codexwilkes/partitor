@@ -404,7 +404,7 @@ class TestPartialBuild(unittest.TestCase):
         calls = []
         real = cli_items.cmd_rebuild
         cli_items.cmd_rebuild = lambda ns: calls.append((ns.parts, ns.jobs)) or 0
-        answers = iter(["r Trombones 2-3", "R", "b"])
+        answers = iter(["r Trombones 2-3", "R", ""])
         real_in = builtins.input
         builtins.input = lambda prompt="": next(answers)
         try:
@@ -662,8 +662,113 @@ class TestLibrary(unittest.TestCase):
         data["groups"] = {"Low": ["Tenor", "Bass"]}
         pt.save_item(item, data)
         with mock.patch.dict(os.environ, {"PARTITOR_LIBRARY": str(self.share)}):
-            self.quiet_input(["h", "2", "B.", "", "b"], pt.item_menu, item)
+            self.quiet_input(["h", "2", "B.", "", ""], pt.item_menu, item)
         self.assertEqual(pt.load_item(item)["layout"]["parts"], {"Bass": {"short": "B."}})
+
+    def menu(self, item, *answers):
+        """item_menu with typed answers; every one must be used. -> the output."""
+        left = list(answers)
+        real = builtins.input
+        builtins.input = lambda prompt="": left.pop(0)
+        buf = io.StringIO()
+        try:
+            with mock.patch.dict(os.environ, {"PARTITOR_LIBRARY": str(self.share)}), \
+                    contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+                pt.item_menu(item)
+        finally:
+            builtins.input = real
+        self.assertEqual(left, [])
+        return buf.getvalue()
+
+    def item_with_layout(self, layout):
+        item = self.item_with_choice()
+        data = pt.load_item(item)
+        data["layout"] = layout
+        pt.save_item(item, data)
+        return item
+
+    def test_item_menu_part_prompt_uses_the_part_file_numbers(self):
+        item = self.item_with_choice()
+        data = pt.load_item(item)
+        data["parts"], data["skip"] = ["Canto", "Alto", "Bass"], ["Alto"]
+        data.pop("groups", None)
+        pt.save_item(item, data)
+        out = self.menu(item, "l", "2", "3", "a4", "", "")      # 2 is not extracted
+        self.assertIn("1 Canto  3 Bass", out)
+        self.assertIn("no part 2", out)
+        self.assertEqual(pt.load_item(item)["layout"]["parts"], {"Bass": {"paper": "a4"}})
+
+    def test_item_menu_l_enter_keeps_the_page_count_of_a_part(self):
+        layout = {"paper": "a4", "parts": {"Bass": {"page_count": 4}}}
+        item = self.item_with_layout(layout)
+        self.menu(item, "l Bass", "", "", "")
+        data = pt.load_item(item)
+        self.assertEqual(data["layout"], layout)        # no new override, pages=4 stays
+        self.assertFalse(data.get("pending"))
+
+    def test_item_menu_l_enter_keeps_the_values_of_all_parts(self):
+        layout = {"paper": "a4", "page_count": 4, "parts": {"Bass": {"page_count": 2}}}
+        item = self.item_with_layout(layout)
+        out = self.menu(item, "l", "", "", "", "")
+        self.assertEqual(pt.load_item(item)["layout"], layout)
+        self.assertIn("Bass: own paper or pages", out)
+        self.menu(item, "l all", "ledger", "", "")
+        self.assertEqual(pt.load_item(item)["layout"], {**layout, "paper": "ledger"})
+
+    def test_item_menu_l_sets_only_what_changed_for_one_part(self):
+        item = self.item_with_layout({"paper": "a4"})
+        self.menu(item, "l 3", "", "2", "")             # 3: the number of Bass
+        self.assertEqual(pt.load_item(item)["layout"]["parts"], {"Bass": {"page_count": 2}})
+        self.menu(item, "l ten", "LETTER", "", "")      # the start of a name
+        self.assertEqual(pt.load_item(item)["layout"]["parts"]["Tenor"], {"paper": "letter"})
+
+    def test_item_menu_l_bad_value_or_q_saves_nothing(self):
+        item = self.item_with_layout({"paper": "a4"})
+        for answers in (("ledger", "100"), ("a3", ""), ("ledger", "many"), ("ledger", "q")):
+            with self.subTest(answers=answers):
+                self.menu(item, "l Bass", *answers, "")
+                self.assertEqual(pt.load_item(item)["layout"], {"paper": "a4"})
+        self.menu(item, "l Bass", "q", "")
+        self.assertEqual(pt.load_item(item)["layout"], {"paper": "a4"})
+
+    def test_item_menu_e_c_l_take_a_part_or_ask(self):
+        from partitor import cli_main
+        item = self.item_with_choice()
+        for key, name in (("e", "cmd_expand"), ("c", "cmd_contract")):
+            with self.subTest(key=key), mock.patch.object(cli_main, name) as run:
+                self.menu(item, f"{key} Tenor", f"{key} all", key, "3", "")
+                self.assertEqual([c.args[0].part for c in run.call_args_list], ["Tenor", None, "Bass"])
+
+    def test_item_menu_wrong_part_changes_nothing(self):
+        from partitor import cli_main
+        item = self.item_with_choice()
+        for line in ("e Oboe", "c 1-2", "l Oboe"):
+            with self.subTest(line=line), mock.patch.object(cli_main, "cmd_expand") as e, \
+                    mock.patch.object(cli_main, "cmd_contract") as c, \
+                    mock.patch.object(cli_main, "layout_menu") as lay:
+                out = self.menu(item, line, "")
+                self.assertIn("part:", out)
+                self.assertEqual((e.call_count, c.call_count, lay.call_count), (0, 0, 0))
+
+    def test_item_menu_reused_letters_do_their_new_job(self):
+        from partitor import cli_main
+        item = self.item_with_choice()
+        names = ("cmd_meta", "cmd_parts", "cmd_bars", "cmd_analyse", "cmd_pages")
+        for line, want in (("t", "cmd_meta"), ("p", "cmd_parts"), ("b", "cmd_bars"),
+                           ("a", "cmd_analyse"), ("m Bass", "cmd_pages")):
+            with self.subTest(line=line):
+                patches = {n: mock.DEFAULT for n in names}
+                with mock.patch.multiple(cli_main, **patches) as got:
+                    self.menu(item, line, *([""] if line.startswith("m") else []), "")
+                self.assertEqual([n for n in names if got[n].called], [want])
+
+    def test_item_menu_names_an_unknown_key(self):
+        item = self.item_with_choice()
+        before = pt.load_item(item)
+        out = self.menu(item, "y", "n", "")
+        self.assertIn("no key y", out)
+        self.assertIn("no key n", out)
+        self.assertEqual(pt.load_item(item), before)
 
     def test_per_part_layout(self):
         data = {"parts": ["Canto", "Continuo"], "groups": {"Tutti": ["Canto"]},
@@ -1029,7 +1134,8 @@ class TestLibrary(unittest.TestCase):
         self.assertLessEqual(max(len(x) for x in lines), 80)
         import re
         keys = set(re.findall(r"(?:^  |(?<=\s{2}))([a-z])  (?=\S)", cli_main.ITEM_MENU_HELP, re.M))
-        self.assertEqual(keys, set("mtgnecpakhsuvyrflxb"))      # no key removed
+        self.assertEqual(keys, set("tpbgkhlecsavrufmx"))        # Enter is not a letter
+        self.assertIn("Enter  back", cli_main.ITEM_MENU_HELP)
 
     def test_menu_names_the_documentation_once(self):
         from partitor import cli_main
@@ -1975,7 +2081,7 @@ class TestCliModules(unittest.TestCase):
         seen = []
         real = cli_items.cmd_rebuild
         cli_items.cmd_rebuild = lambda ns: seen.append(ns.id) or 0
-        answers = iter(["r", "b"])
+        answers = iter(["r", ""])
         real_in = builtins.input
         builtins.input = lambda prompt="": next(answers)
         with tempfile.TemporaryDirectory() as tmp:

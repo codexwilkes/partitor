@@ -61,7 +61,7 @@ library/2026-10-0001-bach-example-piece/2026-10-0001-proof.pdf
 
 <p class="note proof"><b>Red frame.</b> partitor is not sure of a system in a red frame. Its staves show <code>? name</code>, the suggestion. You answer these in stage 3.</p>
 
-To analyse again, press <kbd>y</kbd> in the item menu, or run `partitor analyse ID`.
+To analyse again, press <kbd>a</kbd> in the item menu, or run `partitor analyse ID`.
 
 ## Edit: names, choices, layout {#edit eyebrow="Stage 3"}
 
@@ -69,7 +69,7 @@ The wizard asks these in order. Each answer is saved at once. Nothing is built. 
 
 ### Title and composer
 
-Title, composer (full name, as printed on page 1), then the short form for the page heads (suggested: the surname). Change them later with <kbd>m</kbd>.
+Title, composer (full name, as printed on page 1), then the short form for the page heads (suggested: the surname). Change them later with <kbd>t</kbd>.
 
 ### Part names
 
@@ -114,27 +114,31 @@ Open it at any time: run `partitor`, then type the number of the item. The statu
 
 | Key | Edit (saved, not built) |
 |---|---|
-| <kbd>m</kbd> | title, subtitle, composer |
-| <kbd>t</kbd> | part names |
+| <kbd>t</kbd> | title, subtitle, composer |
+| <kbd>p</kbd> | part names |
+| <kbd>b</kbd> | bar numbers and rehearsal marks |
 | <kbd>g</kbd> | groups |
-| <kbd>n</kbd> | bar numbers and rehearsal marks |
-| <kbd>e</kbd> / <kbd>c</kbd> | larger / smaller staves |
-| <kbd>p</kbd> | number of pages |
-| <kbd>a</kbd> | paper: Letter, A4, Ledger |
 | <kbd>k</kbd> | ambitus of a part |
 | <kbd>h</kbd> | short names of staves in a group score |
-| <kbd>u</kbd> | cues |
+| <kbd>l</kbd> | layout: paper (Letter, A4, Ledger), then number of pages. <kbd>Enter</kbd> keeps each value |
+| <kbd>e</kbd> / <kbd>c</kbd> | larger / smaller staves |
 | <kbd>s</kbd> | any setting as `key=value` |
 
-| Key | Other |
+<kbd>l</kbd>, <kbd>e</kbd> and <kbd>c</kbd> act on one part or all. Type the part after the key (`l Trombones`). Without one, partitor asks.
+
+| Key | Check and build |
 |---|---|
+| <kbd>a</kbd> | analyse again. Asks first. Names, groups and settings stay |
 | <kbd>v</kbd> | review (stage 4) |
-| <kbd>y</kbd> | analyse again. Names, groups and settings stay |
-| <kbd>f</kbd> | fit: paper and staff size for the best page turns |
-| <kbd>l</kbd> | pages of a built part, with the turn after each |
-| <kbd>x</kbd> | repage: new page breaks, no new analysis |
 | <kbd>r</kbd> | build (stage 5) |
-| <kbd>b</kbd> | back to the list |
+
+| Key | Advanced |
+|---|---|
+| <kbd>u</kbd> | cues |
+| <kbd>f</kbd> | fit: paper and staff size for the best page turns |
+| <kbd>m</kbd> | move page turns: the pages of a built part, then a move |
+| <kbd>x</kbd> | repage: new page breaks, no new analysis. Later builds keep this way of turning |
+| <kbd>Enter</kbd> | back to the list |
 
 Details of these keys: [Advanced](advanced.md).
 
@@ -164,7 +168,7 @@ Check the parts, the groups and the title. If something is wrong, go back to sta
 
 | Status | Means | Next |
 |---|---|---|
-| <span class="pill wait">not analysed</span> | the analysis did not finish | <kbd>y</kbd> or <kbd>r</kbd> |
+| <span class="pill wait">not analysed</span> | the analysis did not finish | <kbd>a</kbd> or <kbd>r</kbd> |
 | <span class="pill act">needs choices</span> | red systems still open | <kbd>r</kbd> asks them first |
 | <span class="pill go">ready to build</span> | all set, never built | <kbd>r</kbd> |
 | <span class="pill act">changes not built</span> | edits since the last build | <kbd>v</kbd>, then <kbd>r</kbd> |

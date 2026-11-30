@@ -49,7 +49,6 @@ ITEM_HELP = """\
 #   Edits are saved, not built: `pending` lists them; partitor rebuild <id>
 #   builds. composer: full name (page 1); composer_short: interior pages.
 """
-PAPER_NEXT = {"letter": "a4", "a4": "ledger", "ledger": "letter"}   # menu `a`
 SET_KEYS = {          # set key -> (layout key or None for metadata, parser)
     "title": (None, str), "subtitle": (None, str), "composer": (None, str),
     "composer_short": (None, str),
@@ -568,7 +567,7 @@ def parse_parts(data: dict, words: list[str]) -> list[str] | None:
         raise ValueError("no part named")
     gone = [nm for nm in dict.fromkeys(chosen) if nm in skip]
     if gone:
-        raise ValueError(f"not extracted: {', '.join(gone)} (menu t: N=+ extracts it)")
+        raise ValueError(f"not extracted: {', '.join(gone)} (menu p: N=+ extracts it)")
     ordered = [nm for nm in names if nm in set(chosen)]
     if set(ordered) >= {nm for nm in names if nm not in skip}:
         return None

@@ -112,7 +112,7 @@ sys.exit(0 if eval(sys.argv[2]) else 1)' "$ITEM/$ID-score.yaml" "$2"; then
 # key KEY REGEX INPUT [NAME]: one key of the item menu, then back and quit.
 key() {
   SEEN_KEY["$1"]=1
-  t "item menu ${4:-$1}" 0 "$2" "$ID\n$3""b\nq\n" menu
+  t "item menu ${4:-$1}" 0 "$2" "$ID\n$3""\nq\n" menu
 }
 
 relocate() { ITEM="$(find "$LIBRARY/library" -mindepth 1 -maxdepth 1 -type d -name "$ID-*" | head -n 1)"; }
@@ -220,26 +220,33 @@ done
 
 # ── item menu: every key ───────────────────────────────────────────────────
 t "rebuild before the item menu" 0 'rebuilt:' '' rebuild "$ID"
-key m 'Title and composer' 'm\n\n\n\n\n'
-key t 'Parts \(names come' 't\n\n'
+key t 'Title and composer' 't\n\n\n\n\n'
+key p 'Parts \(names come' 'p\n\n'
 key g '== Groups:|══ Groups:' 'g\n\n'
-key n 'Bar numbers: ' 'n\n\n'
+key b 'Bar numbers: ' 'b\n\n'
 key e 'expand:' 'e\n\n'
-key c 'contract:' 'c\n\n'
-key p 'set: +pages' 'p\n\nauto\n'
-key a 'set: +paper' 'a\n'
+key c 'contract:' 'c A\n'
+key l 'set: +paper' 'l\n\na4\n3\n'
+saved "item menu l" 'd["layout"]["paper"] == "a4" and d["layout"]["page_count"] == 3'
+sum_before="$(sha256sum "$ITEM/$ID-score.yaml")"
+key l 'pages \(auto or 1-99\) \[3\]|paper \(letter, a4, ledger\) \[a4\]' 'l\n\n\n\n' "l: Enter keeps"
+[[ "$(sha256sum "$ITEM/$ID-score.yaml")" == "$sum_before" ]] \
+  && ok "item menu l: Enter changes nothing" || bad "item menu l: Enter changed the item"
+key l 'set: +pages' 'l\n\n\nauto\n' "l: pages auto"
+saved "item menu l auto" 'd["layout"].get("page_count") is None'
 key k 'part \(Enter = done\)' 'k\n\n'
 key h '\(rule\)' 'h\n\n'
 key s 'set: +gap' 's\ngap=11\n'
-saved "item menu a and s" 'd["layout"]["paper"] == "a4" and d["layout"]["gap"] == 11.0'
+saved "item menu s" 'd["layout"]["gap"] == 11.0'
 key u 'Cues of A' 'u A\n\n'
 key r 'rebuilt:' 'r\n'
 key v 'settings: ' 'v\n'
-key y 'Analyse again\?' 'y\n\n'
+key a 'Analyse again\?' 'a\n\n'
 key f 'Plan: A' 'f A\n\n'
-key l 'pages: A' 'l A\n\n'
+key m 'pages: A' 'm A\n\n'
 key x '— repage$' 'x\n'
-key b 'new from inbox' ''
+t "item menu Enter: back" 0 'new from inbox' "$ID\n\nq\n" menu
+t "item menu: unknown key" 0 'no key y' "$ID\ny\n\nq\n" menu
 
 # ── title, rename, analyse ─────────────────────────────────────────────────
 t "meta" 0 'folder kept' 'Test Live Two\n\n\n\nn\n' meta "$ID"

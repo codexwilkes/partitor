@@ -117,7 +117,7 @@ html { scroll-behavior: smooth; }
 
 <div class="wrap">
 <header>
-  <span class="eyebrow">partitor 0.20.2</span>
+  <span class="eyebrow">partitor 0.21.0</span>
   <h1>From score to parts</h1>
   <p class="lede">Turn a score PDF into large-print parts. You work in a terminal. Make every change first, review, then build once. Only the build takes long.</p>
 </header>
@@ -198,7 +198,7 @@ html { scroll-behavior: smooth; }
 <li>Each staff shows its part. Follow one part down the pages: it must continue without gaps.</li>
 </ul>
 <p class="note proof"><b>Red frame.</b> partitor is not sure of a system in a red frame. Its staves show <code>? name</code>, the suggestion. You answer these in stage 3.</p>
-<p>To analyse again, press <kbd>y</kbd> in the item menu, or run <code>partitor analyse ID</code>.</p>
+<p>To analyse again, press <kbd>a</kbd> in the item menu, or run <code>partitor analyse ID</code>.</p>
 </section>
 
 <div class="staff" role="presentation"></div>
@@ -207,7 +207,7 @@ html { scroll-behavior: smooth; }
   <div class="sec-head"><span class="eyebrow">Stage 3</span><h2>Edit: names, choices, layout</h2></div>
 <p>The wizard asks these in order. Each answer is saved at once. Nothing is built. Press <kbd>q</kbd> to stop and come back later.</p>
 <h3>Title and composer</h3>
-<p>Title, composer (full name, as printed on page 1), then the short form for the page heads (suggested: the surname). Change them later with <kbd>m</kbd>.</p>
+<p>Title, composer (full name, as printed on page 1), then the short form for the page heads (suggested: the surname). Change them later with <kbd>t</kbd>.</p>
 <h3>Part names</h3>
 <p>The names come from the printed staff labels. Type one change at a time. Press <kbd>Enter</kbd> when done.</p>
 <div class="tablewrap"><table>
@@ -295,32 +295,20 @@ html { scroll-behavior: smooth; }
 </thead>
 <tbody>
 <tr>
-<td><kbd>m</kbd></td>
+<td><kbd>t</kbd></td>
 <td>title, subtitle, composer</td>
 </tr>
 <tr>
-<td><kbd>t</kbd></td>
+<td><kbd>p</kbd></td>
 <td>part names</td>
+</tr>
+<tr>
+<td><kbd>b</kbd></td>
+<td>bar numbers and rehearsal marks</td>
 </tr>
 <tr>
 <td><kbd>g</kbd></td>
 <td>groups</td>
-</tr>
-<tr>
-<td><kbd>n</kbd></td>
-<td>bar numbers and rehearsal marks</td>
-</tr>
-<tr>
-<td><kbd>e</kbd> / <kbd>c</kbd></td>
-<td>larger / smaller staves</td>
-</tr>
-<tr>
-<td><kbd>p</kbd></td>
-<td>number of pages</td>
-</tr>
-<tr>
-<td><kbd>a</kbd></td>
-<td>paper: Letter, A4, Ledger</td>
 </tr>
 <tr>
 <td><kbd>k</kbd></td>
@@ -331,8 +319,12 @@ html { scroll-behavior: smooth; }
 <td>short names of staves in a group score</td>
 </tr>
 <tr>
-<td><kbd>u</kbd></td>
-<td>cues</td>
+<td><kbd>l</kbd></td>
+<td>layout: paper (Letter, A4, Ledger), then number of pages. <kbd>Enter</kbd> keeps each value</td>
+</tr>
+<tr>
+<td><kbd>e</kbd> / <kbd>c</kbd></td>
+<td>larger / smaller staves</td>
 </tr>
 <tr>
 <td><kbd>s</kbd></td>
@@ -340,40 +332,55 @@ html { scroll-behavior: smooth; }
 </tr>
 </tbody>
 </table></div>
+<p><kbd>l</kbd>, <kbd>e</kbd> and <kbd>c</kbd> act on one part or all. Type the part after the key (<code>l Trombones</code>). Without one, partitor asks.</p>
 <div class="tablewrap"><table>
 <thead>
 <tr>
 <th>Key</th>
-<th>Other</th>
+<th>Check and build</th>
 </tr>
 </thead>
 <tbody>
+<tr>
+<td><kbd>a</kbd></td>
+<td>analyse again. Asks first. Names, groups and settings stay</td>
+</tr>
 <tr>
 <td><kbd>v</kbd></td>
 <td>review (stage 4)</td>
 </tr>
 <tr>
-<td><kbd>y</kbd></td>
-<td>analyse again. Names, groups and settings stay</td>
+<td><kbd>r</kbd></td>
+<td>build (stage 5)</td>
+</tr>
+</tbody>
+</table></div>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Advanced</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><kbd>u</kbd></td>
+<td>cues</td>
 </tr>
 <tr>
 <td><kbd>f</kbd></td>
 <td>fit: paper and staff size for the best page turns</td>
 </tr>
 <tr>
-<td><kbd>l</kbd></td>
-<td>pages of a built part, with the turn after each</td>
+<td><kbd>m</kbd></td>
+<td>move page turns: the pages of a built part, then a move</td>
 </tr>
 <tr>
 <td><kbd>x</kbd></td>
-<td>repage: new page breaks, no new analysis</td>
+<td>repage: new page breaks, no new analysis. Later builds keep this way of turning</td>
 </tr>
 <tr>
-<td><kbd>r</kbd></td>
-<td>build (stage 5)</td>
-</tr>
-<tr>
-<td><kbd>b</kbd></td>
+<td><kbd>Enter</kbd></td>
 <td>back to the list</td>
 </tr>
 </tbody>
@@ -414,7 +421,7 @@ html { scroll-behavior: smooth; }
 <tr>
 <td><span class="pill wait">not analysed</span></td>
 <td>the analysis did not finish</td>
-<td><kbd>y</kbd> or <kbd>r</kbd></td>
+<td><kbd>a</kbd> or <kbd>r</kbd></td>
 </tr>
 <tr>
 <td><span class="pill act">needs choices</span></td>
@@ -470,9 +477,9 @@ html { scroll-behavior: smooth; }
       <tr><td>“library folder not readable”</td><td>The folder exists, but your user may not enter it (folder mode or group). Give your user read access (see <code>INSTALL.md</code>: the group <code>partitor</code>), log in again after a change of group, run <code>partitor</code> again.</td></tr>
       <tr><td>“library folder not set up”</td><td>The folder exists but has no <code>inbox</code> and <code>library</code> inside. Run the set-up again (see <code>INSTALL.md</code>), or point partitor at the right folder.</td></tr>
       <tr><td>The wizard stopped (<kbd>q</kbd>, lost connection)</td><td>The item is kept. Open it from the menu and continue; <kbd>r</kbd> asks what is still open.</td></tr>
-      <tr><td>A part is missing on some systems</td><td>Check the red systems on the proof; correct with <kbd>t</kbd> or analyse again with <kbd>y</kbd>.</td></tr>
+      <tr><td>A part is missing on some systems</td><td>Check the red systems on the proof; correct with <kbd>p</kbd> or analyse again with <kbd>a</kbd>.</td></tr>
       <tr><td>A page shows two systems (for example 4 and 13 staves) where the score has one</td><td>Answer <kbd>j</kbd> in the choices, or <code>partitor analyse ID --join p5:4</code>. The bar numbers of that page are then counted once.</td></tr>
-      <tr><td>Bar numbers are off from some system on</td><td>Press <kbd>n</kbd>. If the printed number is ahead of the count, barlines are missing. The analysis adds them when its uncertain barlines (a time or mensuration sign close beside them) fit that number, and names them: check the proof, <code>u N</code> takes one back. If they do not fit, the choices ask about each one. <code>a N:I</code> adds a barline in bar I, <code>d N:I</code> deletes the misread one after bar I. <code>k N</code> keeps the printed number of system N but adds no barline. <code>f N=B</code> sets system N to bar B; the later systems count on.</td></tr>
+      <tr><td>Bar numbers are off from some system on</td><td>Press <kbd>b</kbd>. If the printed number is ahead of the count, barlines are missing. The analysis adds them when its uncertain barlines (a time or mensuration sign close beside them) fit that number, and names them: check the proof, <code>u N</code> takes one back. If they do not fit, the choices ask about each one. <code>a N:I</code> adds a barline in bar I, <code>d N:I</code> deletes the misread one after bar I. <code>k N</code> keeps the printed number of system N but adds no barline. <code>f N=B</code> sets system N to bar B; the later systems count on.</td></tr>
       <tr><td>A part rests for whole systems</td><td>Normal: those bars become one multi-bar rest with the count (for example 14), so the numbers continue.</td></tr>
     </tbody>
   </table></div>
@@ -480,7 +487,7 @@ html { scroll-behavior: smooth; }
 
 <footer>
   <div class="staff" role="presentation"></div>
-  <p>partitor 0.20.2. Install: <code>INSTALL.md</code>; Windows: <code>platforms/windows/README.md</code>. Storage: <code>STORAGE-LOCAL.md</code>, <code>STORAGE-SMB.md</code>. Every command: <code>COMMANDS.md</code>. Design: <code>DESIGN.md</code>. Less common features: <a href="advanced.md">Advanced</a>.</p>
+  <p>partitor 0.21.0. Install: <code>INSTALL.md</code>; Windows: <code>platforms/windows/README.md</code>. Storage: <code>STORAGE-LOCAL.md</code>, <code>STORAGE-SMB.md</code>. Every command: <code>COMMANDS.md</code>. Design: <code>DESIGN.md</code>. Less common features: <a href="advanced.md">Advanced</a>.</p>
 </footer>
 </div>
 </body>

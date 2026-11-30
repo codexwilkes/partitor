@@ -23,7 +23,7 @@ turns where the player rests.
 | You want to | Use | Menu key |
 |---|---|---|
 | choose paper and staff size before a build | `partitor plan ID PART` | `f` |
-| see the pages of a built part and move a system to another page | `partitor pages ID PART` | `l` |
+| see the pages of a built part and move a system to another page | `partitor pages ID PART` | `m` |
 | apply a changed setting (turns, breaks, fold-outs) without a new build | `partitor repage ID PART` | `x` |
 | change any setting | `partitor set ID PART:key=value` | `s` |
 | build or rebuild | `partitor rebuild ID PART` | `r` |
@@ -208,7 +208,7 @@ size, re-flow) drops the pins and keeps your manual breaks; it says so.
 on by themselves. The `<- move a system?` mark shows only when the next page has
 room for a system. A move pages the part again with `turns=rest` and keeps that
 setting; if the repage fails, the settings are put back. In the item menu (key
-`l`) `pages` asks for a move after the table.
+`m`) `pages` asks for a move after the table.
 
 A move up to a page with no room is refused: a break is a limit, so the page would
 only get shorter. Move a system off that page first.

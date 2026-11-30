@@ -15,7 +15,7 @@ from .config import PART_LAYOUT_KEY, SKIP_KEY
 from .console import Abort, DIM, RST, YLW, _die, _fail, _head, _note, _ok, _reset_counts, _warn, ask, yes
 from .bars import system_dropped
 from .library import (
-    drop_systems, item_file, load_item, mark_pending, merge_item_keys, part_names, save_item,
+    build_names, drop_systems, item_file, load_item, mark_pending, merge_item_keys, part_names, save_item,
 )
 from .mapping import clefs_compatible
 from .proof import _proof_pages, annotate_proof, proof_from_preview
@@ -619,15 +619,18 @@ def cmd_groups(a: argparse.Namespace) -> int:
 
 
 def ask_part(data: dict) -> str | None:
-    """ask_part -> one part or group by number, None for all (Enter)."""
+    """ask_part -> one part or group by number or name, None for all (Enter).
+    The numbers are those of the part files (build_names), as for `rebuild`: a part
+    that is not extracted keeps its number and is not in the list."""
     names = part_names(data)
-    print("  " + "  ".join(f"{i} {n}" for i, n in enumerate(names, 1)))
+    by_num = {n: nm for n, nm in build_names(data) if nm in names}
+    print("  " + "  ".join(f"{n} {nm}" for n, nm in by_num.items()))
     while True:
         v = ask("part (Enter = all parts)", "")
         if not v:
             return None
-        if v.isdigit() and 1 <= int(v) <= len(names):
-            return names[int(v) - 1]
+        if v.isdigit() and int(v) in by_num:
+            return by_num[int(v)]
         if v in names:
             return v
         _warn(f"part:  no part {v}")

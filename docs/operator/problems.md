@@ -24,7 +24,7 @@ The item is kept. Open it from the menu and continue; <kbd>r</kbd> asks what is 
 
 ## A part is missing on some systems
 
-Check the red systems on the proof; correct with <kbd>t</kbd> or analyse again with <kbd>y</kbd>.
+Check the red systems on the proof; correct with <kbd>p</kbd> or analyse again with <kbd>a</kbd>.
 
 ## A page shows two systems (for example 4 and 13 staves) where the score has one
 
@@ -32,7 +32,7 @@ Answer <kbd>j</kbd> in the choices, or `partitor analyse ID --join p5:4`. The ba
 
 ## Bar numbers are off from some system on
 
-Press <kbd>n</kbd>. If the printed number is ahead of the count, barlines are missing. The analysis adds them when its uncertain barlines (a time or mensuration sign close beside them) fit that number, and names them: check the proof, `u N` takes one back. If they do not fit, the choices ask about each one. `a N:I` adds a barline in bar I, `d N:I` deletes the misread one after bar I. `k N` keeps the printed number of system N but adds no barline. `f N=B` sets system N to bar B; the later systems count on.
+Press <kbd>b</kbd>. If the printed number is ahead of the count, barlines are missing. The analysis adds them when its uncertain barlines (a time or mensuration sign close beside them) fit that number, and names them: check the proof, `u N` takes one back. If they do not fit, the choices ask about each one. `a N:I` adds a barline in bar I, `d N:I` deletes the misread one after bar I. `k N` keeps the printed number of system N but adds no barline. `f N=B` sets system N to bar B; the later systems count on.
 
 ## A part rests for whole systems
 

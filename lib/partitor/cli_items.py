@@ -153,7 +153,7 @@ def cmd_new(a: argparse.Namespace) -> int:
             return _summary(start)
         if not go:
             _ok(f"saved:  {item.name} ({item_status(load_item(item))})")
-            _note(f"Edit in the menu (g groups, s set, m title/composer), then r to build; "
+            _note(f"Edit in the menu (g groups, s set, t title/composer), then r to build; "
                   f"or: partitor groups {iid}; partitor rebuild {iid}")
             return _summary(start)
         rc = build.run_build(item, jobs=jobs)

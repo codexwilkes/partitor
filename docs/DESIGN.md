@@ -91,7 +91,7 @@ Rules:
 - Slug: `<composer-surname>-<short-title>`. Lowercase ASCII, words joined by
   hyphens, no underscores. German letters become ae, oe, ue, ss; other
   accents are dropped. The slug follows a corrected title or composer only by
-  `partitor rename ID`, or by the offer after the `m` edit.
+  `partitor rename ID`, or by the offer after the `t` edit.
 - Part file: `<NN>-<part>-<Composer>-<Title>--<id>.pdf`. Part number in score
   order first, then the part, then the piece (composer surname and first
   title word), then the id. `NN` has two digits so 10 or more parts still
@@ -1254,15 +1254,22 @@ Details:
   group staff label, §4.3 item 11; any part of the score, also one not
   extracted on its own). `set ID "Continuo:pages=2"`
   (`:pages=auto` clears); `expand ID [part]`, `contract ID [part]`; the menu keys
-  `e`, `c`, `p` ask for a part (Enter = all). Build options on the command line
+  `e`, `c`, `l` take a part (`l Trombones`) or ask for one (Enter = all). A part number is the number in the part file
+  name; a part that is not extracted keeps its number. Build options on the command line
   win. A rename in `parts` moves the part's layout with it, and a rename or a join keeps the part
   in its groups (0.8.80); the ambitus of a part, also one set by hand, follows a rename (0.8.81).
-- Item menu: edits `m` title/composer, `t` part names, `g` groups, `n` bar
-  numbers, `e` expand, `c` contract, `p` pages, `a` paper (Letter -> A4 ->
-  Ledger -> Letter), `k` ambitus (parts numbered with their range; LOW-HIGH,
-  auto, off, on; Enter keeps), `h` short names (the group staff labels, numbered;
-  a new text, or auto for the rule; Enter keeps), `s` set; `v` review, `y` analyse again, `x`
-  repage, `r` build, `b` back. The status line shows the changes not built.
+- Item menu: a key is the first letter of the word in its menu text, in three
+  sections. Edit: `t` title/composer, `p` part names, `b` bar numbers, `g` groups,
+  `k` ambitus (parts numbered with their range; LOW-HIGH, auto, off, on; Enter
+  keeps), `h` short names (the group staff labels, numbered; a new text, or auto
+  for the rule; Enter keeps), `l` layout (paper, then pages; the current values
+  are the defaults; only a changed value is saved), `e` expand, `c` contract,
+  `s` set. Check and build: `a` analyse again (asks first), `v` review, `r` build.
+  Advanced: `u` cues, `f` fit, `m` move page turns, `x` repage. Enter goes back;
+  an unknown key is named. `k`, `h` and `u` are not first letters. No key changes
+  a setting without a prompt or a typed part, with one exception: `x` saves
+  `turns=rest` at once, and the menu says that it is kept. The status line shows
+  the changes not built.
 - Stages:
   1. Analyse: `new` (or `partitor analyse ID` again) reads the score and writes
      `<id>-proof.pdf` (part per staff, continuity); no part PDFs. Analysing again
@@ -1323,7 +1330,7 @@ Details:
 - Composer, long and short: `composer` (full name) on the title page or under the
   title band; `composer_short` (default the last word of `composer`) in the
   running head of interior pages. The wizard asks both; `partitor meta ID` (menu
-  `m`) edits title, subtitle and both composer forms.
+  `t`) edits title, subtitle and both composer forms.
 
 ### 6.3 Republish
 

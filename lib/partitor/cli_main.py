@@ -21,51 +21,87 @@ from .cli_items import (
 )
 from .cli_cues import CUE_OPTIONS, cmd_cue, cmd_cues
 from .cli_parts import ambitus_menu, ask_part, cmd_groups, cmd_parts, short_menu
-from .config import LAYOUT_DEFAULTS, PAGE_HEADER_SP, PAPER
-from .console import Abort, BOLD, DIM, RST, YLW, _die, _warn, ask, columns
+from .config import LAYOUT_DEFAULTS, PAGE_HEADER_SP, PAPER, PART_LAYOUT_KEY
+from .console import Abort, BOLD, DIM, RST, YLW, _die, _note, _warn, ask, columns
 from .library import (
-    PAPER_NEXT, _id_parts, find_item, id_order, inbox_pdfs, item_dirs, item_id, item_line,
-    item_mtime, item_status, library_root, load_item, work_mark,
+    SET_KEYS, _id_parts, find_item, id_order, inbox_pdfs, item_dirs, item_id, item_line,
+    item_mtime, item_status, library_root, load_item, parse_parts, part_layout, set_value, work_mark,
 )
 
 
 _ITEM_LEFT = [
     "EDIT (saved, not built)",
-    "m  title, composer",
-    "t  part names",
+    "t  title, composer",
+    "p  part names",
+    "b  bar numbers and marks",
     "g  groups",
-    "n  bar numbers and marks",
-    "e  expand (larger staves)",
-    "c  contract (smaller staves)",
-    "p  pages (auto or 1-99)",
-    "a  paper",
     "k  ambitus",
     "h  short names",
+    "l  layout: paper, pages",
+    "e  larger staves",
+    "c  smaller staves",
     "s  set key=value",
-    "u  cues: small staves above a rest",
 ]
 _ITEM_RIGHT = [
-    "BUILD AND CHECK",
-    "r  build  (r Trombones, r 2-4)",
+    "CHECK AND BUILD",
+    "a  analyse again",
     "v  review",
-    "y  analyse again",
+    "r  build  (r Trombones, r 2-4)",
+    "",
+    "ADVANCED",
+    "u  cues: small staves above a rest",
     "f  fit: paper, staff size, turns",
-    "l  pages: see and move page turns",
-    "x  repage: turns while resting",
-    "",
-    "b  back",
-    "",
-    "u r f l x take parts: u Trombones,",
-    "r 2-4. e c p ask which part.",
+    "m  move page turns",
+    "x  repage: turns while resting (kept)",
+    "Enter  back",
 ]
-ITEM_MENU_HELP = columns(_ITEM_LEFT, _ITEM_RIGHT)
+ITEM_MENU_HELP = (columns(_ITEM_LEFT, _ITEM_RIGHT)
+                  + "\n  A part key takes a part: l Trombones. Without one it asks.")
+
+
+def menu_part(data: dict, text: str) -> tuple[bool, str | None]:
+    """menu_part -> (ok, part) for a key that acts on one part or on all (e, c, l).
+    No text: ask (None = all parts). Text names a part as `rebuild` takes it. A wrong
+    name or more than one part: a warning, and ok is False."""
+    if not text:
+        return True, ask_part(data)
+    try:
+        names = parse_parts(data, [text])
+    except ValueError as e:
+        _warn(f"part:  {e}")
+        return False, None
+    if names is None:                       # every part
+        return True, None
+    if len(names) != 1:
+        _warn(f"part:  one part or all, not {', '.join(names)}")
+        return False, None
+    return True, names[0]
+
+
+def layout_menu(data: dict, part: str | None) -> None:
+    """Menu key l: paper, then the number of pages, of one part or all. Each prompt
+    has the current value as its default. Only a changed value is saved."""
+    lay = part_layout(data, part)
+    now = {k: set_value(k, lay.get(SET_KEYS[k][0])) for k in ("paper", "pages")}
+    if part is None:
+        plays = (data.get("layout") or {}).get(PART_LAYOUT_KEY) or {}
+        own = [n for n, v in plays.items() if {"paper", "page_count"} & set(v)]
+        if own:
+            _note(f"layout:  {', '.join(own)}: own paper or pages; a value for all parts "
+                  "does not replace it")
+    new = {"paper": ask(f"paper ({', '.join(SET_KEYS['paper'][1])})", now["paper"]),
+           "pages": ask("pages (auto or 1-99)", now["pages"])}
+    pre = f"{part}:" if part else ""
+    pairs = [f"{pre}{k}={v.lower()}" for k, v in new.items() if v.lower() != now[k]]
+    if pairs:
+        cmd_set(argparse.Namespace(id=data["id"], pairs=pairs, build=False))
 
 
 def item_menu(item: Path) -> None:
     """Menu for one item (DESIGN.md §6.2 sketch). Letters act at once."""
     iid = item_id(item)
     while True:
-        if not item.is_dir():                 # renamed (m, rename): find it by its id
+        if not item.is_dir():                 # renamed (t, rename): find it by its id
             try:
                 item = find_item(item.parent, iid)
             except ValueError:
@@ -76,49 +112,43 @@ def item_menu(item: Path) -> None:
         print(f"  status: {st_}" + (f" — {', '.join(data['pending'])}" if data.get("pending") else ""))
         print(ITEM_MENU_HELP)
         try:
-            raw = ask(">", "b").strip()
+            raw = ask(">").strip()
         except Abort:
             return
         k, _, rest = raw.partition(" ")             # r Trombones: a key and its words
         k = k.lower()
         ns = argparse.Namespace(id=data["id"], build=False)
         try:
-            if k == "b":
+            if not k:                              # Enter: back
                 return
-            if k in ("e", "c", "p"):
-                part = ask_part(data)
-                if k == "e":
-                    cmd_expand(argparse.Namespace(id=data["id"], build=False, part=part))
-                elif k == "c":
-                    cmd_contract(argparse.Namespace(id=data["id"], build=False, part=part))
+            if k in ("e", "c", "l"):
+                ok, part = menu_part(data, rest.strip())
+                if not ok:
+                    continue
+                if k == "l":
+                    layout_menu(data, part)
                 else:
-                    v = ask("pages (auto or 1-99)", "auto")
-                    pre = f"{part}:" if part else ""
-                    cmd_set(argparse.Namespace(id=data["id"], pairs=[f"{pre}pages={v}"],
-                                               build=False))
+                    step = cmd_expand if k == "e" else cmd_contract
+                    step(argparse.Namespace(id=data["id"], build=False, part=part))
             elif k == "k":
                 ambitus_menu(data)
             elif k == "h":
                 short_menu(data)
-            elif k == "a":
-                cur = (data.get("layout") or {}).get("paper", LAYOUT_DEFAULTS["paper"])
-                new = PAPER_NEXT.get(cur, "letter")
-                cmd_set(argparse.Namespace(id=data["id"], pairs=[f"paper={new}"], build=False))
             elif k == "s":
                 v = ask("key=value (e.g. gap=11 title=\"…\")", "")
                 if v:
                     cmd_set(argparse.Namespace(id=data["id"], pairs=shlex.split(v), build=False))
-            elif k == "n":
+            elif k == "b":
                 cmd_bars(ns)
-            elif k == "t":
+            elif k == "p":
                 cmd_parts(ns)
             elif k == "g":
                 cmd_groups(ns)
             elif k == "u":
                 cmd_cues(argparse.Namespace(id=data["id"], build=False, part=rest.strip() or None))
-            elif k == "m":
+            elif k == "t":
                 cmd_meta(ns)
-            elif k == "y":
+            elif k == "a":
                 cmd_analyse(ns)
             elif k == "r":
                 cli_items.cmd_rebuild(argparse.Namespace(id=data["id"], build=False, parts=rest.split(),
@@ -127,7 +157,7 @@ def item_menu(item: Path) -> None:
                 cmd_repage(argparse.Namespace(id=data["id"], parts=rest.split()))
             elif k == "f":
                 cmd_plan(plan_args([str(data["id"]), *rest.split()]))
-            elif k == "l":
+            elif k == "m":
                 part = rest.strip() or ask_part(data)
                 if part:
                     cmd_pages(argparse.Namespace(id=data["id"], part=part, move=[], clear=False, dry_run=False))
@@ -137,6 +167,8 @@ def item_menu(item: Path) -> None:
                                                      dry_run=False))
             elif k == "v":
                 cmd_show(ns)
+            else:
+                _warn(f"menu:  no key {k}")
         except SystemExit:            # _die inside a command: stay in the menu
             pass
         except Abort:
