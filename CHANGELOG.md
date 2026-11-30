@@ -6,6 +6,12 @@ Format: [SemVer](https://semver.org). Entries list user-visible changes. The
 engine file (`lib/partitor-engine`) keeps the detailed history of the private
 development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
+## 0.20.2 — 2026-11-29
+
+### Fixed
+- `analyse --join` followed by `--unjoin` lost the part names that you typed, and the groups and cues with them. Taking back the latest join now puts back the part names, groups, skipped parts, cues and ambitus from before it. This also works after the answer `j` in the part choices. A join made with an earlier version has nothing saved: check its names.
+- After an analysis with another number of staves, the part list could keep names that no system used.
+
 ## 0.20.1 — 2026-11-29
 
 Developer tools and documents only. The program works as in 0.20.0.

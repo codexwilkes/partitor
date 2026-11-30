@@ -1274,7 +1274,16 @@ Details:
      page 5 (two systems taken apart are one; `--unjoin` takes it back): saved
      as `system_joins`, kept by every later analysis, then the analysis runs
      again. In the choices, `j` does the same for the system asked about and
-     the one below it, and the questions start over;
+     the one below it, and the questions start over.
+     A join changes the staff count, so the analysis reads the part names from
+     the page again. So `cli_parts.set_join` first adds to `join_undo` one name
+     per staff and `parts`, `groups`, `skip`, `cues` and `ambitus`. Taking back
+     the latest join moves its entry to `join_restore`; the next analysis that
+     succeeds uses its names and puts the keys back, when the names fit its
+     staff count. Taking back an older join removes its entry and the later
+     ones. `merge_item_keys` puts the old part list back only when the largest
+     system has the same staves as before, or after such a restore (else the
+     list kept parts that no system used);
      `analyse ID --drop p1.s1` leaves a system out (a title, the end of another
      piece above the music): every staff of its map is `-`, `bars.system_dropped`
      is true, `bars.renumber` counts no bars for it (a movement start on it

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import re
 import time
 from pathlib import Path
@@ -11,7 +12,7 @@ from pathlib import Path
 from .clef import ambitus_report, part_clefs
 from .cli_common import _item_or_die, cmd_set, locks_item, saved
 from .config import PART_LAYOUT_KEY, SKIP_KEY
-from .console import Abort, DIM, RST, YLW, _die, _fail, _head, _ok, _reset_counts, _warn, ask, yes
+from .console import Abort, DIM, RST, YLW, _die, _fail, _head, _note, _ok, _reset_counts, _warn, ask, yes
 from .bars import system_dropped
 from .library import (
     drop_systems, item_file, load_item, mark_pending, merge_item_keys, part_names, save_item,
@@ -45,8 +46,9 @@ def reanalyse(item: Path) -> int:
     A failure is reported and the proof is drawn for it."""
     from .build import run_detect          # lazy: light commands load no image package
     data = load_item(item)
+    back = data.get("join_restore")          # a join was taken back: the names from before it
     rc = run_detect(item, data.get("pages"), data.get("title", ""),
-                    data.get("composer", ""), reference_names(data))
+                    data.get("composer", ""), back["names"] if back else reference_names(data))
     if rc:
         _reset_counts()
         if (item / "preview").is_dir():
@@ -57,7 +59,25 @@ def reanalyse(item: Path) -> int:
     keep = {**data}
     if data.get("built"):
         keep["pending"] = list(data.get("pending") or []) + ["analysed again"]
-    merge_item_keys(item, keep, again=True)
+    new = load_item(item)
+    # the saved names are one for each staff: they fit only that staff count
+    fits = bool(back) and _most_staves(new) == len(back["names"].split(","))
+    if fits:
+        for k in JOIN_SAVED:
+            if k in back:
+                keep[k] = back[k]
+            else:
+                keep.pop(k, None)
+        _ok("join:  names and settings from before the join are back")
+        if data.get("parts") != back.get("parts"):
+            _note("join:  replaced: " + ", ".join(data.get("parts") or []))
+    elif back:
+        _warn("join:  the names from before the join do not fit this analysis; "
+              "check them: partitor parts " + str(data.get("id", "")))
+    # the old part list fits the new analysis only with the same staves (else it keeps
+    # names that no system uses)
+    merge_item_keys(item, keep, again=True,
+                    old_parts=fits or _most_staves(data) == _most_staves(new))
     if data.get("cues"):
         if load_item(item).get("cues"):
             _warn("cues:  kept by bar number; check them against the new analysis: partitor cues " + data["id"])
@@ -86,7 +106,9 @@ def system_cut(data: dict, system_id: str) -> str:
 
 def set_join(item: Path, cut: str, on: bool = True) -> str:
     """set_join -> '' or an error: add (on) or remove a join ('p5:4') in the
-    item's `system_joins`. The analysis is not run here."""
+    item's `system_joins`. The analysis is not run here. A join saves the names and the
+    settings that hang on them (`join_undo`); taking back the latest join hands them to
+    the next analysis (`join_restore`)."""
     if not re.fullmatch(r"p[1-9]\d*:[1-9]\d*", cut or ""):
         return f"not a join: {cut!r} (p5:4 = no system ends after staff 4 of page 5)"
     data = load_item(item)
@@ -96,8 +118,10 @@ def set_join(item: Path, cut: str, on: bool = True) -> str:
     if not on and cut not in joins:
         return f"{cut} is not joined"
     if on:
+        _save_before_join(data, cut)
         joins.append(cut)
     else:
+        _take_before_join(data, cut)
         joins.remove(cut)
     if joins:
         data["system_joins"] = sorted(joins, key=lambda t: tuple(int(x) for x in t[1:].split(":")))
@@ -105,6 +129,45 @@ def set_join(item: Path, cut: str, on: bool = True) -> str:
         data.pop("system_joins", None)
     save_item(item, data)
     return ""
+
+
+JOIN_SAVED = ("parts", "groups", SKIP_KEY, "cues", "ambitus")   # what hangs on the part names
+
+
+def _save_before_join(data: dict, cut: str) -> None:
+    """Add to `join_undo` what taking this join back must restore: one name for each
+    staff (for the analysis) and the keys of JOIN_SAVED. A restore that still waits for
+    its analysis is the state to save: the item itself does not hold it yet."""
+    waiting = data.pop("join_restore", None)
+    if waiting:
+        entry = {**waiting, "cut": cut}
+    else:
+        entry = {"cut": cut, "names": reference_names(data),
+                 **{k: copy.deepcopy(data[k]) for k in JOIN_SAVED if k in data}}
+    data["join_undo"] = list(data.get("join_undo") or []) + [entry]
+
+
+def _take_before_join(data: dict, cut: str) -> None:
+    """The saved state of `cut` becomes `join_restore` when it is the latest join. Taking
+    back an older one makes its state and the later ones wrong: they are removed."""
+    undo = list(data.get("join_undo") or [])
+    at = next((i for i, e in enumerate(undo) if e.get("cut") == cut), None)
+    data.pop("join_restore", None)
+    if at is None:                          # joined by a version that saved nothing
+        return
+    if at == len(undo) - 1:
+        data["join_restore"] = undo[at]
+    else:
+        _warn(f"join:  {cut} is not the latest join: the names from before it are not "
+              "restored; check them: partitor parts " + str(data.get("id", "")))
+    if undo[:at]:
+        data["join_undo"] = undo[:at]
+    else:
+        data.pop("join_undo", None)
+
+
+def _most_staves(data: dict) -> int:
+    return max((len(e.get("map") or []) for e in data.get("systems") or []), default=0)
 
 
 def set_drop(item: Path, ids: list[str], on: bool = True) -> str:

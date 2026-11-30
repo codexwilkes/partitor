@@ -252,7 +252,7 @@ t "analyse --yes" 0 'analysed:' '' analyse "$ID" --yes
 t "analyse --join" 0 'join: +p1:3 joined' '' analyse "$ID" --join p1:3 --yes
 saved "analyse --join" 'len(d["systems"]) == 1'
 t "analyse --unjoin" 0 'join: +p1:3 taken back' '' analyse "$ID" --unjoin p1:3 --yes
-saved "analyse --unjoin" 'len(d["systems"]) == 2'
+saved "analyse --unjoin" 'len(d["systems"]) == 2 and d["parts"] == ["A", "T", "B"]'
 t "analyse --drop" 0 'drop: +p1.s2 left out' '' analyse "$ID" --drop p1.s2
 saved "analyse --drop" 'd["systems_drop"] == ["p1.s2"]'
 t "analyse --undrop" 0 'drop: +p1.s2 put back' '' analyse "$ID" --undrop p1.s2

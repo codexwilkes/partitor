@@ -1581,6 +1581,128 @@ class TestLibrary(unittest.TestCase):
 
 
 @needs_deps
+class TestJoinKeepsNames(unittest.TestCase):
+    """analyse --join, then --unjoin: the operator's names and settings come back."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.share = Path(self.tmp.name, "share")
+        (self.share / "inbox").mkdir(parents=True)
+        (self.share / "library").mkdir()
+
+    def cli(self, *args, stdin="", ok=True):
+        env = dict(os.environ, PARTITOR_ALLOW_ROOT="1", PARTITOR_LIBRARY=str(self.share))
+        r = subprocess.run([sys.executable, SRC, *args], input=stdin, capture_output=True,
+                           text=True, env=env, cwd=self.tmp.name, timeout=600)
+        if ok:
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return r
+
+    def make(self, systems=2):
+        make_score_pdf(str(self.share / "inbox" / "chorale.pdf"), systems=systems)
+        self.cli("new", stdin="1\n\nTest Chorale\nJ. H. Schein\n\nB1,A1,C1\n\n\n")
+        self.item = next((self.share / "library").iterdir())
+
+    def data(self):
+        return pt.load_item(self.item)
+
+    def unused(self):
+        d = self.data()
+        used = {x for e in d["systems"] for x in e["map"]}
+        return [x for x in d["parts"] if x not in used]
+
+    def edit(self):
+        """Work that a join must not lose."""
+        self.cli("groups", "1", stdin="Low=2,3\n\n")
+        self.cli("cue", "1", "1=2", "--parts", "C1")
+        self.cli("set", "1", "A1:ambitus=C4-F5", "B1:short=Bs")
+        d = self.data()
+        d["skip"] = ["C1"]
+        pt.save_item(self.item, d)
+
+    def saved_work(self):
+        d = self.data()
+        return {k: d.get(k) for k in ("parts", "groups", "cues", "ambitus", "skip")} | {
+            "maps": [e["map"] for e in d["systems"]], "short": d["layout"]["parts"]["B1"]}
+
+    def test_unjoin_brings_back_names_and_settings(self):
+        self.make()
+        self.edit()
+        before = self.saved_work()
+        self.assertEqual(before["parts"], ["B1", "A1", "C1"])
+        self.cli("analyse", "1", "--join", "p1:3", "--yes")
+        self.assertEqual(len(self.data()["parts"]), 6)
+        self.assertEqual([j["cut"] for j in self.data()["join_undo"]], ["p1:3"])
+        r = self.cli("analyse", "1", "--unjoin", "p1:3", "--yes")
+        self.assertEqual(self.saved_work(), before)
+        self.assertIn("names and settings from before the join", r.stdout)
+        self.assertIn("replaced: Alto, Tenor, Bass, Staff 4, Staff 5, Staff 6", r.stdout)
+        self.assertNotIn("join_undo", self.data())
+        self.assertNotIn("join_restore", self.data())
+
+    def test_the_snapshot_stays_through_another_analysis(self):
+        self.make()
+        self.cli("analyse", "1", "--join", "p1:3", "--yes")
+        self.cli("analyse", "1", "--yes")
+        self.cli("analyse", "1", "--unjoin", "p1:3", "--yes")
+        self.assertEqual(self.data()["parts"], ["B1", "A1", "C1"])
+
+    def test_j_in_the_choices_saves_a_snapshot(self):
+        self.make()
+        d = self.data()
+        d["systems"][0]["map"] = ["?"] * 3
+        pt.save_item(self.item, d)
+        self.cli("rebuild", "1", stdin="j\nq\n", ok=False)
+        self.assertEqual([j["cut"] for j in self.data()["join_undo"]], ["p1:3"])
+        self.cli("analyse", "1", "--unjoin", "p1:3", "--yes")
+        self.assertEqual(self.data()["parts"], ["B1", "A1", "C1"])
+
+    def test_two_joins_undone_in_reverse_order(self):
+        self.make(systems=3)
+        self.cli("analyse", "1", "--join", "p1:3", "--yes")
+        self.cli("parts", "1", stdin="1=First\n\n")
+        middle = self.data()["parts"]
+        self.cli("analyse", "1", "--join", "p1:6", "--yes")
+        self.cli("analyse", "1", "--unjoin", "p1:6", "--yes")
+        self.assertEqual(self.data()["parts"], middle)
+        self.cli("analyse", "1", "--unjoin", "p1:3", "--yes")
+        self.assertEqual(self.data()["parts"], ["B1", "A1", "C1"])
+
+    def test_an_older_join_undone_first_leaves_no_unused_part(self):
+        self.make(systems=3)
+        self.cli("analyse", "1", "--join", "p1:3", "--yes")
+        self.cli("analyse", "1", "--join", "p1:6", "--yes")
+        r = self.cli("analyse", "1", "--unjoin", "p1:3", "--yes")
+        self.assertIn("not the latest join", r.stdout)
+        self.assertNotIn("join_undo", self.data())
+        self.assertEqual(self.unused(), [])
+
+    def test_a_join_with_no_snapshot_leaves_no_unused_part(self):
+        self.make()
+        self.cli("analyse", "1", "--join", "p1:3", "--yes")
+        d = self.data()
+        del d["join_undo"]                       # joined by an earlier version
+        pt.save_item(self.item, d)
+        self.cli("analyse", "1", "--unjoin", "p1:3", "--yes")
+        self.assertEqual(len(self.data()["parts"]), 3)
+        self.assertEqual(self.unused(), [])
+
+    def test_a_failed_analysis_keeps_the_restore_for_the_next_one(self):
+        self.make()
+        self.cli("analyse", "1", "--join", "p1:3", "--yes")
+        src = next(self.item.glob("*-source.pdf"))
+        pdf = src.read_bytes()
+        src.write_bytes(b"not a pdf")
+        self.cli("analyse", "1", "--unjoin", "p1:3", "--yes", ok=False)
+        self.assertIn("join_restore", self.data())
+        src.write_bytes(pdf)
+        self.cli("analyse", "1", "--yes")
+        self.assertEqual(self.data()["parts"], ["B1", "A1", "C1"])
+        self.assertNotIn("join_restore", self.data())
+
+
+@needs_deps
 class TestItemLock(unittest.TestCase):
     """item_lock and locks_item (0.8.38): one command at a time on one item."""
 

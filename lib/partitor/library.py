@@ -650,11 +650,13 @@ def drop_systems(data: dict, ids: list[str], on: bool = True) -> list[str]:
     return bad
 
 
-def merge_item_keys(item: Path, keep: dict, again: bool = False) -> dict:
+def merge_item_keys(item: Path, keep: dict, again: bool = False,
+                    old_parts: bool = True) -> dict:
     """After detect rewrote score.yaml: put back the item keys and settings.
     again (an analysis again): also the operator's part list, groups, skip
     list and ambitus (when the staves carry the same names), and the
-    previous answer as the suggestion of a system still uncertain."""
+    previous answer as the suggestion of a system still uncertain.
+    old_parts False: the old part list does not fit the new staves."""
     data = load_item(item)
     head = {k: keep[k] for k in ("id", "slug", "created") if k in keep}
     data = {**head, **data}
@@ -671,11 +673,13 @@ def merge_item_keys(item: Path, keep: dict, again: bool = False) -> dict:
     for k in ("title", "subtitle", "composer", "composer_short", "pending"):
         if keep.get(k):
             data[k] = keep[k]
+    if keep.get("join_undo"):
+        data["join_undo"] = keep["join_undo"]
     # an analysis again keeps groups and parts not extracted when the
     # part names are the same
     if again and keep.get("parts"):
         named = [p for p in data.get("parts") or [] if p != "-"]
-        if set(named) <= set(keep["parts"]):
+        if old_parts and set(named) <= set(keep["parts"]):
             data["parts"] = list(keep["parts"])      # the operator's order and names
         old = {e["id"]: e for e in keep.get("systems") or []}
         for e in data.get("systems") or []:

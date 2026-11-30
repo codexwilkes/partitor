@@ -173,6 +173,9 @@ LAYOUT_HELP = """\
 #   on source page 5: two systems that the analysis took apart are one. Set in
 #   the choices of the analysis (answer j) or with partitor analyse <id> --join
 #   p5:4 (--unjoin p5:4 takes it back); kept by every analysis again.
+# join_undo: written by a join, one entry per join: the names and the settings
+#   from before it (--unjoin of the latest join puts them back). join_restore:
+#   an entry that waits for an analysis that succeeds. Do not edit them.
 # systems_drop: ['p1.s1', ...]: systems no part reads (a title or the end of
 #   another piece above the music). Every staff is '-' in the map, the system
 #   counts no bars (the next one starts the count), the proof marks it
