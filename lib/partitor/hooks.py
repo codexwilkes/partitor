@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-API = 2                          # 2: setup_hint
+API = 3                          # 2: setup_hint; 3: ocr_runner, ocr_id
 PACK = None                      # the installed pack (a module or object); None on Linux
 
 _GIB = 1 << 30
@@ -43,6 +43,22 @@ def tesseract_path() -> str | None:
     return None
 
 
+def ocr_runner():
+    """ocr_runner -> a function (gray, digits) -> str that reads one line of text, or None.
+    Linux: None, which keeps the tesseract program of vision._TESS. vision.ocr_line calls the
+    function with the padded crop as a 2-D uint8 array (ink 0, paper 255) and digits True for
+    bar numbers. The function reads the image as one line (tesseract --psm 7), with only the
+    characters 0-9 when digits is True, and returns the raw text; ocr_line folds the white
+    space."""
+    return None
+
+
+def ocr_id() -> str | None:
+    """ocr_id -> name and version of the OCR engine of ocr_runner, for the stage-cache key
+    (stagecache.tesseract_id). Linux: None."""
+    return None
+
+
 def default_library() -> str:
     """default_library -> the library folder when PARTITOR_LIBRARY is not set. Linux: None,
     which keeps library.LIBRARY_DEFAULT."""
@@ -59,8 +75,8 @@ def setup_hint() -> str:
     return "Run: partitor-init (see docs/INSTALL.md)."
 
 
-HOOKS = ("available_memory", "console_init", "tesseract_path", "default_library", "locked_hint",
-         "setup_hint")
+HOOKS = ("available_memory", "console_init", "tesseract_path", "ocr_runner", "ocr_id",
+         "default_library", "locked_hint", "setup_hint")
 _LINUX = {name: globals()[name] for name in HOOKS}
 
 

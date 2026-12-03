@@ -534,16 +534,24 @@ def join_groups(groups: list[list[Staff]], cuts: "tuple[int, ...] | list[int]"
 # =============================================================================
 # OCR and text layer
 # =============================================================================
-_TESS = {"path": shutil.which("tesseract")}
+# path: the tesseract program (None: not found). runner: a function (gray, digits) -> str of a
+# platform pack that reads the line instead of the program (hooks.ocr_runner; None on Linux);
+# id: name and version of that OCR engine, for the stage-cache key. cli_main.apply_pack sets them.
+_TESS = {"path": shutil.which("tesseract"), "runner": None, "id": None}
 
 
 def ocr_line(img: np.ndarray, digits: bool = False) -> str:
-    """ocr_line <bool ink crop> -> text (one line), '' when tesseract is
-    missing or reads nothing. digits: read 0-9 only (bar numbers)."""
-    if _TESS["path"] is None or img.size == 0 or not img.any():
+    """ocr_line <bool ink crop> -> text (one line), '' when no OCR is there or it reads
+    nothing. digits: read 0-9 only (bar numbers). With a runner of a pack (_TESS["runner"]),
+    the runner reads the gray image; else tesseract reads it as PNG on stdin (--psm 7)."""
+    runner = _TESS.get("runner")
+    if (runner is None and _TESS["path"] is None) or img.size == 0 or not img.any():
         return ""
     pad = np.pad(img, 20, constant_values=False)
-    ok, png = cv2.imencode(".png", np.where(pad, 0, 255).astype(np.uint8))
+    gray = np.where(pad, 0, 255).astype(np.uint8)
+    if runner is not None:
+        return re.sub(r"\s+", " ", str(runner(gray, bool(digits)))).strip()
+    ok, png = cv2.imencode(".png", gray)
     if not ok:
         return ""
     try:

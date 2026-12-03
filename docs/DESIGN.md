@@ -1641,7 +1641,8 @@ applies those edits to every result, read or new.
   hash of the source of every module that `ownership` reaches by relative imports
   (so a code change cannot give a stale hit, with or without a new release number), the
   versions of cv2,
-  numpy and pymupdf, the tesseract path, its version line and `TESSDATA_PREFIX`, and the music
+  numpy and pymupdf, the tesseract path, its version line and `TESSDATA_PREFIX` (with the OCR
+  runner of a platform pack instead: `runner` and its `ocr_id`, §12.6), and the music
   font (file name and size; without it the clefs are read by shape rules, 0.8.77). The
   analysis reads no other setting (`PARTITOR_*` variables do not reach it). The release number
   is not in the key: a release that leaves the analysis code alone keeps the entries (0.7.1).
@@ -1720,10 +1721,11 @@ Policy of the maintainer (keep it):
   the feature: `parallel.can_fork()` (`os.fork` exists), `library.fcntl is None` (no item lock),
   `hasattr(os, "geteuid")` (root check).
 - **The seam.** `hooks` holds the Linux behaviour of the few things a platform may change:
-  `available_memory`, `console_init`, `tesseract_path`, `default_library`, `locked_hint`,
-  `setup_hint` (the hint when the library folder lacks `inbox/` or `library/`; Linux:
-  `partitor-init`) (`hooks.HOOKS`). `hooks.API` is the version of this list (2 since `setup_hint`);
-  a new hook raises it. `hooks` imports
+  `available_memory`, `console_init`, `tesseract_path`, `ocr_runner` and `ocr_id` (an OCR engine
+  that is not the tesseract program, and its name for the stage-cache key; Linux: `None`),
+  `default_library`, `locked_hint`, `setup_hint` (the hint when the library folder lacks `inbox/`
+  or `library/`; Linux: `partitor-init`) (`hooks.HOOKS`). `hooks.API` is the version of this list
+  (2 since `setup_hint`, 3 since `ocr_runner` and `ocr_id`); a new hook raises it. `hooks` imports
   nothing from the package. Callers use `hooks.NAME` (rule R1: `install` rebinds the names).
 - **Platform packs.** A pack is a package in `platforms/<os>/` (Windows: `partitor_windows`). It
   depends on the core; the core never imports it. Its own entry point calls `hooks.install(pack)`,
@@ -1731,7 +1733,14 @@ Policy of the maintainer (keep it):
   Linux no pack is installed (`hooks.PACK is None`) and no hook code runs at start.
 - **Values into the core.** When a pack is installed, `cli_main.apply_pack` calls its
   `console_init` and puts its values into module data: `vision._TESS["path"]`,
-  `library.LIBRARY_DEFAULT`. A data hook that returns `None` keeps the core value.
+  `vision._TESS["runner"]` and `["id"]`, `library.LIBRARY_DEFAULT`. A data hook that returns
+  `None` keeps the core value.
+- **OCR runner.** `vision.ocr_line` pads the crop and makes the gray image (ink 0, paper 255) on
+  every system. Without a runner it sends the image as PNG to the tesseract program (`--psm 7`;
+  bar numbers with the digit whitelist), as before. With a runner it calls `runner(gray, digits)`
+  instead; the runner reads one line, with only 0-9 when `digits` is true. `stagecache.tesseract_id`
+  is then `runner <ocr_id>`, so the cache key changes with the OCR engine. `cmd_detect` warns
+  "tesseract not found" only when there is neither a program nor a runner.
 - **Stage cache.** No module of the stage-cache hash (`stagecache.analysis_modules`, §12.4)
   imports `hooks` or `outfile`. A pack therefore cannot change the cache key, and a change in a
   pack never makes Linux items analyse their pages again.

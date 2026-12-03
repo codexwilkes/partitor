@@ -63,6 +63,10 @@ class LinuxDefaultTests(unittest.TestCase):
         self.assertIsNone(hooks.console_init())
         self.assertEqual(library.LIBRARY_DEFAULT, "/var/lib/partitor/library")
 
+    def test_ocr_hooks_are_none_on_linux(self):
+        self.assertIsNone(hooks.ocr_runner())
+        self.assertIsNone(hooks.ocr_id())
+
     def test_locked_hint_is_not_about_a_viewer(self):
         self.assertIn("write to the folder", hooks.locked_hint())
 
@@ -110,6 +114,19 @@ class InstallTests(unittest.TestCase):
         self.assertIn(f"needs API {hooks.API}", str(cm.exception))
         self.assertIsNone(hooks.PACK)
 
+    def test_api_3_names_the_ocr_hooks(self):
+        self.assertEqual(hooks.API, 3)
+        self.assertIn("ocr_runner", hooks.HOOKS)
+        self.assertIn("ocr_id", hooks.HOOKS)
+
+    def test_a_pack_of_api_2_is_refused(self):
+        pack = fake_pack(ocr_runner=lambda: None)
+        pack.API = 2
+        with self.assertRaises(hooks.PackError) as cm:
+            hooks.install(pack)
+        self.assertIn("has API 2; this partitor needs API 3", str(cm.exception))
+        self.assertIsNone(hooks.PACK)
+
     def test_unknown_hook_name_is_refused(self):
         with self.assertRaises(hooks.PackError) as cm:
             hooks.install(fake_pack(tesseract_paht=lambda: "x"))
@@ -124,12 +141,13 @@ class ApplyPackTests(unittest.TestCase):
     def setUp(self):
         from partitor import cli_main
         self.cli_main = cli_main
-        self.tess = vision._TESS["path"]
+        self.tess = dict(vision._TESS)
         self.lib = library.LIBRARY_DEFAULT
 
     def tearDown(self):
         hooks.uninstall()
-        vision._TESS["path"] = self.tess
+        vision._TESS.clear()
+        vision._TESS.update(self.tess)
         library.LIBRARY_DEFAULT = self.lib
 
     def test_pack_values_reach_the_core(self):
@@ -147,8 +165,24 @@ class ApplyPackTests(unittest.TestCase):
     def test_pack_without_values_keeps_the_core_values(self):
         hooks.install(fake_pack())
         self.cli_main.apply_pack()
-        self.assertEqual(vision._TESS["path"], self.tess)
+        self.assertEqual(vision._TESS, self.tess)
+        self.assertIsNone(vision._TESS["runner"])
         self.assertEqual(library.LIBRARY_DEFAULT, self.lib)
+
+    def test_pack_ocr_runner_and_id_reach_the_core(self):
+        def run(gray, digits):
+            return ""
+        hooks.install(fake_pack(ocr_runner=lambda: run, ocr_id=lambda: "wasm 5.1.0"))
+        self.cli_main.apply_pack()
+        self.assertIs(vision._TESS["runner"], run)
+        self.assertEqual(vision._TESS["id"], "wasm 5.1.0")
+        self.assertEqual(vision._TESS["path"], self.tess["path"])     # the program stays as it was
+
+    def test_pack_runner_none_keeps_no_runner(self):
+        hooks.install(fake_pack(ocr_runner=lambda: None, ocr_id=lambda: "x"))
+        self.cli_main.apply_pack()
+        self.assertIsNone(vision._TESS["runner"])
+        self.assertIsNone(vision._TESS["id"])
 
     def test_main_applies_the_pack_only_when_one_is_installed(self):
         with mock.patch.object(self.cli_main, "apply_pack") as ap, \
@@ -161,6 +195,86 @@ class ApplyPackTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 self.cli_main._main()
             ap.assert_called_once()
+
+
+@needs_deps
+class OcrRunnerTests(unittest.TestCase):
+    """vision.ocr_line with and without the OCR runner of a pack (hooks.ocr_runner)."""
+
+    def setUp(self):
+        import numpy as np
+        self.np = np
+        self.ink = np.zeros((10, 30), dtype=bool)
+        self.ink[3:7, 5:25] = True
+
+    def tess(self, **kw):
+        state = {"path": None, "runner": None, "id": None}
+        state.update(kw)
+        return mock.patch.dict(vision._TESS, state)
+
+    def test_linux_default_runs_the_program_as_before(self):
+        import cv2
+        done = mock.Mock(stdout=b" 12 \n")
+        with self.tess(path="/usr/bin/tesseract"), \
+                mock.patch.object(vision.subprocess, "run", return_value=done) as run:
+            self.assertEqual(vision.ocr_line(self.ink, digits=True), "12")
+            self.assertEqual(vision.ocr_line(self.ink), "12")
+        cmd = run.call_args_list[0].args[0]
+        self.assertEqual(cmd, ["/usr/bin/tesseract", "stdin", "stdout", "--psm", "7",
+                               "-c", "tessedit_char_whitelist=0123456789"])
+        self.assertEqual(run.call_args_list[1].args[0], ["/usr/bin/tesseract", "stdin", "stdout", "--psm", "7"])
+        png = run.call_args_list[0].kwargs["input"]
+        img = cv2.imdecode(self.np.frombuffer(png, self.np.uint8), cv2.IMREAD_GRAYSCALE)
+        self.assertEqual(img.shape, (50, 70))                       # 20 px of paper on each side
+        self.assertEqual(int(img[23, 25]), 0)
+        self.assertEqual(int(img[0, 0]), 255)
+
+    def test_no_program_and_no_runner_reads_nothing(self):
+        with self.tess(), mock.patch.object(vision.subprocess, "run") as run:
+            self.assertEqual(vision.ocr_line(self.ink), "")
+        run.assert_not_called()
+
+    def test_runner_gets_the_gray_image_and_the_digits_flag(self):
+        seen = []
+
+        def runner(gray, digits):
+            seen.append((gray.copy(), digits))
+            return "  Tenore \n I "
+        with self.tess(path="/usr/bin/tesseract", runner=runner), \
+                mock.patch.object(vision.subprocess, "run") as run:
+            self.assertEqual(vision.ocr_line(self.ink), "Tenore I")
+            vision.ocr_line(self.ink, digits=1)
+        run.assert_not_called()                                    # the runner replaces the program
+        gray, digits = seen[0]
+        self.assertEqual((gray.dtype, gray.ndim, gray.shape), (self.np.uint8, 2, (50, 70)))
+        self.assertEqual(set(self.np.unique(gray).tolist()), {0, 255})
+        self.assertEqual(int((gray == 0).sum()), int(self.ink.sum()))
+        self.assertIs(digits, False)
+        self.assertIs(seen[1][1], True)
+
+    def test_runner_is_not_called_for_an_empty_crop(self):
+        runner = mock.Mock(return_value="x")
+        with self.tess(runner=runner):
+            self.assertEqual(vision.ocr_line(self.np.zeros((5, 5), dtype=bool)), "")
+            self.assertEqual(vision.ocr_line(self.np.zeros((0, 5), dtype=bool)), "")
+        runner.assert_not_called()
+
+    def test_cache_id_follows_the_runner(self):
+        with self.tess(runner=lambda g, d: "", id="wasm 5.1.0"):
+            a = stagecache.tesseract_id()
+            env_a = stagecache.environment_id()
+        with self.tess(runner=lambda g, d: "", id="wasm 5.3.4"):
+            b = stagecache.environment_id()
+        with self.tess(runner=lambda g, d: ""):
+            self.assertEqual(stagecache.tesseract_id(), "runner unknown")
+        with self.tess():
+            none = stagecache.environment_id()
+        self.assertEqual(a, "runner wasm 5.1.0")
+        self.assertEqual(len({env_a, b, none}), 3)
+
+    def test_cache_id_without_runner_is_the_program(self):
+        with self.tess():
+            self.assertEqual(stagecache.tesseract_id(), "none")
 
 
 class BoundaryTests(unittest.TestCase):

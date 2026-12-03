@@ -6,6 +6,11 @@ Format: [SemVer](https://semver.org). Entries list user-visible changes. The
 engine file (`lib/partitor-engine`) keeps the detailed history of the private
 development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
+## Unreleased
+
+### Added
+- Platform seam: two hooks, `ocr_runner` and `ocr_id`, let a platform pack read text with its own OCR engine instead of the tesseract program. The stage-cache key then names that engine. `hooks.API` is 3; a pack of API 2 is refused. On Linux nothing changes: no pack is installed, and partitor runs tesseract as before (docs/DESIGN.md §12.6).
+
 ## 0.21.0 — 2026-11-30
 
 ### Changed

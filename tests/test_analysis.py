@@ -676,9 +676,10 @@ class TestFooterWords(unittest.TestCase):
 class TestOcrState(unittest.TestCase):
     """_TESS lives in `vision` (step M2): the other modules reach it as `vision._TESS` (rule R1)."""
 
-    def test_state_holds_only_the_path(self):
-        # The key "warned" was never read or written; it is gone.
-        self.assertEqual(set(vision._TESS), {"path"})
+    def test_state_holds_the_path_and_the_runner(self):
+        # The key "warned" was never read or written; it is gone. runner and id: hooks.ocr_runner.
+        self.assertEqual(set(vision._TESS), {"path", "runner", "id"})
+        self.assertIsNone(vision._TESS["runner"])                 # Linux: no pack, no runner
 
     def test_other_modules_read_it_through_the_owner(self):
         # cmd_detect reads it (since step M6 in build); no other file has a bare name or a shim
@@ -707,6 +708,30 @@ class TestOcrState(unittest.TestCase):
         pt._reset_counts()
         self.assertEqual(rc, 0)
         self.assertIn("tesseract not found", buf.getvalue())
+
+    def test_detect_with_a_runner_calls_it_and_does_not_warn(self):
+        tmp = tempfile.mkdtemp(prefix="tess-")
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        vec, pdf = os.path.join(tmp, "vector.pdf"), os.path.join(tmp, "one.pdf")
+        make_score_pdf(vec, systems=1, staves=2, labels=("Alto", "Bass"), title="")
+        rasterize(vec, pdf)                     # a scan: no text layer, so the labels need OCR
+        ns = argparse.Namespace(pdf=pdf, pages=None, parts="", title="", subtitle="", composer="",
+                                dpi=200, out=os.path.join(tmp, "out"), page_header_sp=pt.PAGE_HEADER_SP,
+                                force=True, jobs="1")
+        calls = []
+
+        def runner(gray, digits):
+            calls.append(digits)
+            return ""
+        buf = io.StringIO()
+        pt._reset_counts()
+        with mock.patch.dict(vision._TESS, {"path": None, "runner": runner, "id": "test 1"}), \
+                contextlib.redirect_stdout(buf):
+            rc = pt.cmd_detect(ns)
+        pt._reset_counts()
+        self.assertEqual(rc, 0)
+        self.assertNotIn("tesseract not found", buf.getvalue())
+        self.assertTrue(calls, "the analysis did not call the runner")
 
     def test_detect_warns_when_the_music_font_is_missing(self):
         tmp = tempfile.mkdtemp(prefix="fonts-")

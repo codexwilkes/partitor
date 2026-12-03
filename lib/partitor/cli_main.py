@@ -394,14 +394,18 @@ def _guarded() -> int:
 def apply_pack() -> None:
     """apply_pack: a platform pack is installed (hooks.install, DESIGN.md §12.6): prepare its
     console and put its values into the core. On Linux no pack is installed and this does not run.
-    Values go into module data (vision._TESS, library.LIBRARY_DEFAULT), so the modules of the
-    stage-cache hash never import hooks. vision is imported here, not at the top: it loads the
+    Values go into module data (vision._TESS: path, runner, id; library.LIBRARY_DEFAULT), so the
+    modules of the stage-cache hash never import hooks. vision is imported here, not at the top: it loads the
     image packages, which a light command (--version, list) must not load."""
     from . import vision
     hooks.console_init()
     tess = hooks.tesseract_path()
     if tess:
         vision._TESS["path"] = tess
+    runner = hooks.ocr_runner()
+    if runner is not None:
+        vision._TESS["runner"] = runner
+        vision._TESS["id"] = hooks.ocr_id()
     lib = hooks.default_library()
     if lib:
         library.LIBRARY_DEFAULT = lib

@@ -78,7 +78,11 @@ def source_hash() -> str:
 
 
 def tesseract_id() -> str:
-    """tesseract_id -> path and version line of tesseract, 'none' when missing."""
+    """tesseract_id -> path and version line of tesseract, 'none' when missing; with the OCR
+    runner of a platform pack: 'runner' and the pack's id (hooks.ocr_id), so the key changes
+    with the OCR engine."""
+    if vision._TESS.get("runner") is not None:
+        return f"runner {vision._TESS.get('id') or 'unknown'}"
     path = vision._TESS["path"]
     if path is None:
         return "none"

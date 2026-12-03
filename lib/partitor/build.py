@@ -145,7 +145,7 @@ def cmd_detect(a: argparse.Namespace) -> int:
     pdir = out / "preview"
     pdir.mkdir(exist_ok=True)
     print(f"{BOLD}partitor {VERSION} — detect{RST}\n{time.strftime('%Y-%m-%d %H:%M:%S %Z')}")
-    if vision._TESS["path"] is None:
+    if vision._TESS["path"] is None and vision._TESS.get("runner") is None:
         _warn("ocr:  tesseract not found; staff labels are not read")
         _note("Fix: apt install tesseract-ocr")
     _font_warning("the clefs are read by shape rules: fewer clefs, less sure")
