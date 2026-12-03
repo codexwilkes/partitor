@@ -9,7 +9,8 @@ Steps: read manifest.json (URL, version, sha256 and licence of each download), f
 into the cache (once), check its sha256 and stop on a mismatch, copy or unpack it into dist/,
 build engine.zip from lib/ and share/ of the working tree and the pack package
 partitor_browser, copy web/ (worker.js, ocr-bridge.js, dev.html), and write _headers (the
-cross-origin isolation headers), build.json, SOURCE.txt and THIRD-PARTY.txt.
+cross-origin isolation headers), _redirects (the site root opens dev.html), build.json,
+SOURCE.txt and THIRD-PARTY.txt.
 Only the standard library is used. Exit codes: 0 ok; 1 a step failed."""
 from __future__ import annotations
 
@@ -180,6 +181,12 @@ def headers_text() -> str:
     return "/*\n" + "".join(f"  {k}: {v}\n" for k, v in HEADERS.items())
 
 
+def redirects_text() -> str:
+    """redirects_text -> the _redirects file (Cloudflare Pages format): the site root opens
+    the test page."""
+    return "/  /dev.html  302\n"
+
+
 def git_commit(root: Path) -> tuple[str, bool]:
     """git_commit -> (commit of the working tree, True when it has changes); ('unknown', False)
     without git."""
@@ -230,6 +237,7 @@ def build(root: Path, cache: Path, out: Path, manifest: Path) -> list[str]:
     n = write_engine_zip(root, out / "engine.zip")
     print(f"engine.zip: {n} files")
     (out / "_headers").write_text(headers_text(), encoding="utf-8", newline="\n")
+    (out / "_redirects").write_text(redirects_text(), encoding="utf-8", newline="\n")
     commit, dirty = git_commit(root)
     version = (root / "VERSION").read_text(encoding="utf-8").strip()
     pymupdf = next(it["file"] for it in items if it["id"] == "pymupdf")
@@ -242,7 +250,8 @@ def build(root: Path, cache: Path, out: Path, manifest: Path) -> list[str]:
     (out / "THIRD-PARTY.txt").write_text(third_party_text(items), encoding="utf-8", newline="\n")
     for name in ("LICENSE", "NOTICE"):
         shutil.copyfile(root / name, out / name)
-    names += ["engine.zip", "_headers", "build.json", "SOURCE.txt", "THIRD-PARTY.txt", "LICENSE", "NOTICE"]
+    names += ["engine.zip", "_headers", "_redirects", "build.json", "SOURCE.txt", "THIRD-PARTY.txt",
+              "LICENSE", "NOTICE"]
     check_sizes(out)
     return names
 

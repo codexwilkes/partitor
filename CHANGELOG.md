@@ -11,6 +11,7 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 ### Added
 - Platform seam: two hooks, `ocr_runner` and `ocr_id`, let a platform pack read text with its own OCR engine instead of the tesseract program. The stage-cache key then names that engine. `hooks.API` is 3; a pack of API 2 is refused. On Linux nothing changes: no pack is installed, and partitor runs tesseract as before (docs/DESIGN.md §12.6).
 - Experimental browser version (`platforms/browser/`): a static web page runs the engine inside the browser with Pyodide (WebAssembly). No server program and no upload: scores stay on the computer, and the library is kept in the browser's storage. OCR uses the WebAssembly Tesseract of tesseract.js-core through the new hooks. This phase has a developer test page only, not screens for musicians. `build-browser.py` assembles the site from pinned downloads and checks each sha256; `serve.py` serves it on 127.0.0.1 for tests. Limits: 5 to 8 times slower than native, OCR (Tesseract 5.1.0) and numpy and OpenCV versions differ from Linux, the browser can clear its storage (`platforms/browser/README.md`). Linux is not changed.
+- Browser version: `platforms/browser/deploy-browser.sh` uploads the site to a private test site on Cloudflare Pages, for a live test behind Cloudflare Access. It reads the API token from the environment or from `.local/browser-deploy.env` (mode 0600), never prints it, and refuses a working tree with local changes. The site root (`/`) now opens the developer test page (`_redirects`).
 
 ## 0.21.0 — 2026-11-30
 

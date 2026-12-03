@@ -93,6 +93,14 @@ class ManifestTests(unittest.TestCase):
                 self.assertIn(it["version"], text)
                 self.assertIn(it["licence"].split(" ")[0], text)
 
+    def test_every_pack_file_has_the_spdx_line(self):
+        """tools/check-repo.sh checks tracked files only; this checks new files before they are added."""
+        skip = {"dist", "__pycache__"}
+        for f in sorted(PACK.rglob("*")):
+            if f.is_file() and not skip & set(f.relative_to(PACK).parts):
+                head = f.read_text(encoding="utf-8").splitlines()[:6]
+                self.assertTrue(any("SPDX-License-Identifier: AGPL-3.0-or-later" in x for x in head), f)
+
     def test_valid_entry(self):
         self.assertEqual(len(bb.load_manifest(self.write({"downloads": [entry()]}))), 1)
 
@@ -205,6 +213,9 @@ class OutputTests(unittest.TestCase):
     def test_serve_reads_the_headers_that_build_writes(self):
         self.assertEqual(serve.parse_headers(bb.headers_text()), bb.HEADERS)
 
+    def test_redirects_send_the_site_root_to_the_test_page(self):
+        self.assertEqual(bb.redirects_text(), "/  /dev.html  302\n")
+
     def test_serve_ignores_other_rules(self):
         got = serve.parse_headers("/x\n  A: 1\n# note\n/*\n  B: 2\n")
         self.assertEqual(got, {"B": "2"})
@@ -273,8 +284,8 @@ class BuildTests(unittest.TestCase):
                 mock.patch("sys.stdout", new_callable=io.StringIO):
             names = bb.build(ROOT, self.d / "cache", out, self.manifest)
         self.assertEqual(sorted(names), sorted(p.name for p in out.iterdir()))
-        for f in ("dev.html", "worker.js", "ocr-bridge.js", "engine.zip", "_headers", "build.json",
-                  "SOURCE.txt", "THIRD-PARTY.txt", "LICENSE", "NOTICE", "eng.traineddata"):
+        for f in ("dev.html", "worker.js", "ocr-bridge.js", "engine.zip", "_headers", "_redirects",
+                  "build.json", "SOURCE.txt", "THIRD-PARTY.txt", "LICENSE", "NOTICE", "eng.traineddata"):
             self.assertTrue((out / f).is_file(), f)
         info = json.loads((out / "build.json").read_text(encoding="utf-8"))
         self.assertEqual(info["pymupdf"], "pymupdf-1-wasm32.whl")

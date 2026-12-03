@@ -25,7 +25,8 @@ Tested with partitor 0.21.0 in Node and in headless Chromium (Linux):
 - The page makes no request to another site.
 
 Test status: the tests in `platforms/browser/tests/` run on Linux (`tests/test_packs.py` loads
-them): the hooks with mocks, the build script, and `detect` in Node against a native run (it skips
+them): the hooks with mocks, the build script, the deploy script (with stub programs; nothing
+is uploaded), and `detect` in Node against a native run (it skips
 without `dist/` or `node`; CI skips it). `dev.html` had a check in headless Chromium. That is not a
 test of Safari, Firefox, Edge or a real Windows or Mac computer: those are not tested.
 
@@ -65,11 +66,12 @@ test of Safari, Firefox, Edge or a real Windows or Mac computer: those are not t
 | `manifest.json` | URL, version, sha256 and licence of each download. |
 | `build-browser.py` | Assembles `dist/` (see below). |
 | `serve.py` | A local test server on 127.0.0.1 with the same headers. |
+| `deploy-browser.sh` | Builds `dist/` and uploads it to a private test site on Cloudflare Pages (see below). |
 
 The page needs cross-origin isolation for `SharedArrayBuffer`: every answer has the headers
 `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. The
 build writes them to `dist/_headers` (the format of Cloudflare Pages); `serve.py` sends the same.
-All files come from the same origin.
+All files come from the same origin. `dist/_redirects` sends the site root (`/`) to `dev.html`.
 
 ## Build and test on this computer
 
@@ -83,11 +85,58 @@ python3 platforms/browser/serve.py                    # http://127.0.0.1:8765/de
 `build-browser.py` fetches each file of `manifest.json` once into the cache (`--cache DIR`),
 checks its sha256 and stops on a mismatch, then writes `platforms/browser/dist/` (not in git):
 the downloads, `engine.zip` (`lib/`, `share/` and `partitor_browser/` of the working tree, with
-`VERSION`, `LICENSE` and `NOTICE`), the files of `web/`, `_headers`, `build.json`, `SOURCE.txt`
+`VERSION`, `LICENSE` and `NOTICE`), the files of `web/`, `_headers`, `_redirects`, `build.json`, `SOURCE.txt`
 (the commit) and `THIRD-PARTY.txt` (the licences). Run it again after a change of the engine.
 
 Tests: `venv/bin/python -m unittest -v tests/test_packs.py`. The Node test needs `dist/` and
 `node` (tested with Node 20).
+
+## Private test site on Cloudflare Pages
+
+For a live test by the maintainer only. The site is the same static `dist/`: Cloudflare only sends
+the files, and the engine still runs in the browser. Put the site behind Cloudflare Access
+**before** the first upload, so that only you can open it.
+
+`deploy-browser.sh` needs Node 22.12 or later (Wrangler 4; for example `nvm use 22`) and these
+settings, in the environment or in `.local/browser-deploy.env` (git-ignored, mode 0600):
+
+```
+CLOUDFLARE_API_TOKEN=...      # an API token with the permission Account > Cloudflare Pages > Edit
+CLOUDFLARE_ACCOUNT_ID=...
+CF_BROWSER_PROJECT=partitor-test
+```
+
+The script reads the file and does not run it, and it never prints the values. It refuses a working
+tree with local changes (`--allow-dirty` overrides), so that `SOURCE.txt` names the commit that runs.
+`--dry-run` checks the settings and shows the commands only. Wrangler comes from `npx` at the
+version pinned in the script, or from `WRANGLER` (the path of a Wrangler program).
+
+One-time set-up:
+
+1. Make the Pages project (Direct Upload):
+   `npx --yes wrangler@4.166.0 pages project create partitor-test --production-branch main`.
+   If the name is taken on `pages.dev`, Cloudflare adds a suffix to the address; Wrangler shows it.
+2. Turn on Access for the whole `pages.dev` address, not only for preview deployments. In the
+   project: Settings > General > Access policy > Enable. Then edit the Access application that this
+   makes: in its public hostname, delete the wildcard of the subdomain field, so that the policy
+   covers `<project>.pages.dev` too. Afterwards there must be two policies: one for the production
+   address and one for the previews. Let the policy include only your own e-mail address.
+   Cloudflare describes these steps under "Enable Access on your *.pages.dev domain"
+   (developers.cloudflare.com/pages/configuration/preview-deployments/); the menu names can change.
+3. Push the commit to GitHub, so that the link in `SOURCE.txt` works.
+
+Each upload:
+
+```
+platforms/browser/deploy-browser.sh --dry-run
+platforms/browser/deploy-browser.sh
+```
+
+Check: open the address in a private window. Access must ask for a log-in. After the log-in,
+`dev.html` must say "Ready" and not "Stopped: this page needs the COOP and COEP headers". The
+first visit downloads about 52 MiB. If the Access session ends while the page is open, the next
+file the page loads fails: reload the page and log in again. The library is in the storage of this
+address in this browser: another browser, or a new address, starts empty.
 
 ## Downloads and licences
 
@@ -121,5 +170,6 @@ offer the corresponding source: `dist/SOURCE.txt` names the repository and the c
 ## Later
 
 Not in this phase: one set of library versions for Linux and the browser, an engine API (state,
-questions and edits as data), screens for musicians, speed work, a test site, and tests on Windows
-(Edge, Chrome, Firefox) and the Mac (Safari, Chrome).
+questions and edits as data), screens for musicians, speed work, and tests on Windows
+(Edge, Chrome, Firefox) and the Mac (Safari, Chrome). The private test site above is for the
+maintainer only.

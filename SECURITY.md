@@ -21,6 +21,8 @@ security bugs, and a score PDF often comes from the internet. So:
   engine as WebAssembly inside the web browser's sandbox, not under systemd.
   It is a static page with no server program: the PDF is read from the
   computer and stays there, and the page loads files only from its own site.
+  The private test site of this version is behind Cloudflare Access; the deploy
+  script reads its API token from an untracked file (mode 0600) and never prints it.
 
 SMB credentials are in `/etc/partitor/smb.cred` (0600, root). They are never in
 the repository and never printed.
