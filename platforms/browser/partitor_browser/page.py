@@ -1,0 +1,245 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+"""Helpers of the developer test page (web/dev.html): the proof column, items in and out of the
+browser's storage, and a command line. Browser code only; the engine does not import it.
+
+- ProofWatcher: finds the proof to show (or the score, before `new` has drawn a proof) and draws
+  its pages as PNG, but only when the file changed. install_input_hook calls it before each
+  question of the engine (console.ask uses input()), so the page shows the proof that the
+  question is about.
+- export_item: one item folder as a zip, with the folder name at the top.
+- import_files / import_zip: an item folder (chosen as a folder or as a zip) into the library.
+  The files of an item: <id>-score.yaml, <id>-source.pdf, <id>-proof.pdf, parts/ and others.
+- split_line: a command line as the arguments of entry.run."""
+from __future__ import annotations
+
+import builtins
+import io
+import re
+import shlex
+import shutil
+import zipfile
+from pathlib import Path, PurePosixPath
+from typing import Callable, Iterable
+
+ITEM_RE = re.compile(r"^(\d{4})-(?:(\d{2})-(\d{4})|(\d{3}))(?:-|$)")   # as partitor.library.ITEM_RE
+PROOF_DPI = 96
+MAX_IMPORT = 200 << 20            # bytes of one imported item
+
+
+class ItemImportError(ValueError):
+    """An item folder that cannot be imported. exists is True when only an item with the same id
+    stops it (the page can ask, then import again with replace)."""
+
+    def __init__(self, msg: str, exists: bool = False):
+        super().__init__(msg)
+        self.exists = exists
+
+
+def item_id(name: str) -> str | None:
+    """item_id -> the id at the start of an item folder name; None for another name."""
+    m = ITEM_RE.match(name)
+    return m.group(0).rstrip("-") if m else None
+
+
+def item_folders(lib: Path) -> list[str]:
+    """item_folders -> the item folder names of the library, sorted."""
+    if not lib.is_dir():
+        return []
+    return sorted(d.name for d in lib.iterdir() if d.is_dir() and item_id(d.name))
+
+
+def newest_proof(lib: Path) -> Path | None:
+    """newest_proof -> the <id>-proof.pdf (or old proof.pdf) changed last in the library."""
+    best: tuple[float, str] | None = None
+    path = None
+    for name in item_folders(lib):
+        for p in (lib / name).glob("*proof.pdf"):
+            key = (p.stat().st_mtime, str(p))
+            if best is None or key > best:
+                best, path = key, p
+    return path
+
+
+def render_pdf(path: Path, dpi: int = PROOF_DPI) -> list[bytes]:
+    """render_pdf -> one PNG a page."""
+    import pymupdf
+    with pymupdf.open(path) as doc:
+        return [page.get_pixmap(dpi=dpi).tobytes("png") for page in doc]
+
+
+class ProofWatcher:
+    """check() -> (title, PNG pages, PDF bytes) when the file to show is another file or changed
+    since the last check; None when nothing changed. title is 'Proof: <item folder>' or
+    'Score: <file name>'.
+
+    The file to show:
+    - the score (show_score(), when `new` starts), until a proof changes later: the first
+      questions of `new` come before the analysis, so there is no proof yet;
+    - else the proof of the focus item (focus(), when a command names an item), until another
+      proof changes later;
+    - else the newest proof of the library."""
+
+    def __init__(self, lib: Path, render: Callable[[Path], list[bytes]] = render_pdf):
+        self.lib = Path(lib)
+        self.render = render
+        self.seen: tuple[str, float, int] | None = None
+        self.score: Path | None = None
+        self.focus_folder: str | None = None
+        self.since = 0.0
+
+    def focus(self, folder: str | None) -> None:
+        """focus: show the proof of this item folder from now on (None: the newest proof)."""
+        import time
+        self.score = None
+        self.focus_folder = folder
+        self.since = time.time()
+
+    def show_score(self, path: Path) -> None:
+        """show_score: show this score PDF until a proof changes."""
+        self.focus(None)
+        self.score = Path(path)
+
+    def _later(self, newest: Path | None) -> bool:
+        return newest is not None and newest.stat().st_mtime > self.since
+
+    def current(self) -> tuple[str, Path] | None:
+        newest = newest_proof(self.lib)
+        if self.score is not None:
+            if not self._later(newest):
+                return f"Score: {self.score.name}", self.score
+            self.score = None
+        if self.focus_folder:
+            mine = sorted((self.lib / self.focus_folder).glob("*proof.pdf"))
+            if mine and (newest == mine[-1] or not self._later(newest)):
+                return f"Proof: {self.focus_folder}", mine[-1]
+            self.focus_folder = None
+        return (f"Proof: {newest.parent.name}", newest) if newest else None
+
+    def check(self):
+        got = self.current()
+        if got is None or not got[1].is_file():          # `new` moved the score out of the inbox
+            return None
+        title, p = got
+        st = p.stat()
+        key = (str(p), st.st_mtime, st.st_size)
+        if key == self.seen:
+            return None
+        self.seen = key
+        return title, self.render(p), p.read_bytes()
+
+
+def install_input_hook(watcher: ProofWatcher, post: Callable[[str, list[bytes], bytes], None]):
+    """install_input_hook: builtins.input first sends a changed proof to the page (post), then
+    asks. Returns the function that removes the hook. A failure to draw the proof does not stop
+    the question."""
+    original = builtins.input
+
+    def ask(prompt: str = "") -> str:
+        try:
+            got = watcher.check()
+            if got is not None:
+                post(*got)
+        except Exception as e:                     # noqa: BLE001 - the question matters more
+            print(f"(proof not shown: {e})")
+        return original(prompt)
+
+    builtins.input = ask
+
+    def remove() -> None:
+        builtins.input = original
+    return remove
+
+
+def export_item(lib: Path, folder: str) -> bytes:
+    """export_item -> a zip of the item folder, with the folder name at the top."""
+    src = Path(lib) / folder
+    if not item_id(folder) or not src.is_dir() or Path(folder).name != folder:
+        raise ValueError(f"no item folder {folder}")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for p in sorted(src.rglob("*")):
+            if p.is_file():
+                z.write(p, f"{folder}/{p.relative_to(src).as_posix()}")
+    return buf.getvalue()
+
+
+def _clean(rel: str) -> PurePosixPath:
+    p = PurePosixPath(rel.replace("\\", "/"))
+    if p.is_absolute() or not p.parts or any(x in ("", ".", "..") for x in p.parts):
+        raise ItemImportError(f"unsafe file name: {rel}")
+    return p
+
+
+def _junk(name: str) -> bool:
+    """_junk: files that the operating system adds (hidden files, Thumbs.db, desktop.ini, the
+    Zone.Identifier streams that Windows adds to downloads)."""
+    return name.startswith(".") or name in ("Thumbs.db", "desktop.ini") or name.endswith(":Zone.Identifier")
+
+
+def import_files(lib: Path, files: Iterable[tuple[str, bytes]], replace: bool = False) -> str:
+    """import_files(lib, [(relative path, bytes)]) -> the item folder name in the library.
+
+    The paths come from a folder choice (webkitRelativePath: '<folder>/<file>') or from a zip:
+    either all under one top folder, or all at the top. The item needs a <id>-score.yaml (or
+    score.yaml) at its top. The folder name is the top folder when it starts with an item id,
+    else '<id>-item' from the score file name. An item with the same id stops the import, unless
+    replace: then the old folder is removed first."""
+    entries = [(_clean(r), d) for r, d in files]
+    entries = [(p, d) for p, d in entries if not _junk(p.name)]
+    if not entries:
+        raise ItemImportError("no files")
+    if sum(len(d) for _, d in entries) > MAX_IMPORT:
+        raise ItemImportError(f"the item is larger than {MAX_IMPORT >> 20} MiB")
+    tops = {p.parts[0] for p, _ in entries}
+    nested = all(len(p.parts) > 1 for p, _ in entries) and len(tops) == 1
+    top = tops.pop() if nested else None
+    rel = [(PurePosixPath(*p.parts[1:]) if nested else p, d) for p, d in entries]
+    scores = [p.name for p, _ in rel if len(p.parts) == 1 and p.name.endswith("score.yaml")]
+    if not scores:
+        raise ItemImportError("no <id>-score.yaml at the top of the item: not an item folder")
+    sid = next((item_id(s) for s in scores if item_id(s)), None)
+    if top and item_id(top):
+        folder = top
+    elif sid:
+        folder = f"{sid}-item"
+    else:
+        raise ItemImportError("the item id is not in the folder name or the score file name")
+    iid = item_id(folder)
+    lib = Path(lib)
+    lib.mkdir(parents=True, exist_ok=True)
+    same = [n for n in item_folders(lib) if item_id(n) == iid]
+    if same and not replace:
+        raise ItemImportError(f"the library has item {iid} already: {same[0]}", exists=True)
+    for n in same:
+        shutil.rmtree(lib / n)
+    dst = lib / folder
+    for p, d in rel:
+        out = dst.joinpath(*p.parts)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(d)
+    return folder
+
+
+def import_zip(lib: Path, data: bytes, replace: bool = False) -> str:
+    """import_zip -> the item folder name; the zip holds one item folder (export_item makes one)."""
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+    except zipfile.BadZipFile:
+        raise ItemImportError("not a zip file") from None
+    with z:
+        infos = [i for i in z.infolist() if not i.is_dir()]
+        if sum(i.file_size for i in infos) > MAX_IMPORT:
+            raise ItemImportError(f"the item is larger than {MAX_IMPORT >> 20} MiB")
+        return import_files(lib, [(i.filename, z.read(i)) for i in infos], replace)
+
+
+def split_line(line: str) -> list[str]:
+    """split_line -> the arguments of a command line ('partitor' at the start is dropped)."""
+    try:
+        args = shlex.split(line)
+    except ValueError as e:
+        raise ValueError(f"cannot read the command: {e}") from None
+    if args and args[0] == "partitor":
+        args = args[1:]
+    return args

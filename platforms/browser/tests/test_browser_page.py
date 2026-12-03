@@ -1,0 +1,365 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+"""Tests for platforms/browser/partitor_browser/page.py and the page functions of entry.py: the
+proof column, import and export of an item folder, the command line. They run natively, with
+temporary folders and real PyMuPDF; no browser. tests/test_packs.py loads them.
+
+    venv/bin/python3 -m unittest -v tests/test_packs.py
+"""
+import builtins
+import io
+import json
+import os
+import shutil
+import sys
+import tempfile
+import time
+import unittest
+import zipfile
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[3]
+for p in (ROOT / "lib", ROOT / "platforms" / "browser"):
+    if str(p) not in sys.path:
+        sys.path.insert(0, str(p))
+
+from partitor import hooks, library  # noqa: E402
+from partitor_browser import entry, page  # noqa: E402
+
+try:
+    import pymupdf
+except ImportError:                                  # the tests that need it skip
+    pymupdf = None
+
+
+def make_pdf(path: Path, pages: int = 2) -> None:
+    doc = pymupdf.open()
+    for i in range(pages):
+        doc.new_page(width=200, height=280).insert_text((20, 40), f"proof page {i + 1}")
+    doc.save(path)
+    doc.close()
+
+
+class Tmp(unittest.TestCase):
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp(prefix="page-"))
+        self.addCleanup(shutil.rmtree, self.d)
+        self.lib = self.d / "library"
+        self.lib.mkdir()
+
+    def item(self, folder: str, proof: bool = True, extra=()) -> Path:
+        it = self.lib / folder
+        (it / "parts").mkdir(parents=True)
+        iid = page.item_id(folder)
+        (it / f"{iid}-score.yaml").write_text("title: T\n", encoding="utf-8")
+        (it / f"{iid}-source.pdf").write_bytes(b"%PDF-source")
+        (it / "parts" / "Alto.pdf").write_bytes(b"%PDF-alto")
+        if proof:
+            (it / f"{iid}-proof.pdf").write_bytes(b"%PDF-proof " + folder.encode())
+        for name in extra:
+            (it / name).write_bytes(b"x")
+        return it
+
+
+class ItemIdTests(unittest.TestCase):
+    def test_ids_as_the_engine_reads_them(self):
+        self.assertEqual(page.item_id("2026-12-0001-maria"), "2026-12-0001")
+        self.assertEqual(page.item_id("2026-12-0001"), "2026-12-0001")
+        self.assertEqual(page.item_id("2025-007-old"), "2025-007")
+        self.assertIsNone(page.item_id("inbox"))
+        self.assertIsNone(page.item_id("2026-12-00011"))
+
+    def test_same_pattern_as_the_library(self):
+        self.assertEqual(page.ITEM_RE.pattern, library.ITEM_RE.pattern)
+
+
+class ProofTests(Tmp):
+    def test_newest_proof_is_the_last_changed(self):
+        a = self.item("2026-12-0001-a")
+        b = self.item("2026-12-0002-b")
+        self.lib.joinpath("notes").mkdir()
+        os.utime(a / "2026-12-0001-proof.pdf", (1, 1))
+        self.assertEqual(page.newest_proof(self.lib), b / "2026-12-0002-proof.pdf")
+        os.utime(a / "2026-12-0001-proof.pdf", None)
+        os.utime(b / "2026-12-0002-proof.pdf", (1, 1))
+        self.assertEqual(page.newest_proof(self.lib), a / "2026-12-0001-proof.pdf")
+
+    def test_no_proof(self):
+        self.item("2026-12-0001-a", proof=False)
+        self.assertIsNone(page.newest_proof(self.lib))
+        self.assertIsNone(page.newest_proof(self.d / "none"))
+        self.assertIsNone(page.ProofWatcher(self.lib).check())
+
+    def test_watcher_draws_only_after_a_change(self):
+        it = self.item("2026-12-0001-a")
+        calls = []
+        w = page.ProofWatcher(self.lib, render=lambda p: calls.append(p) or [b"png1", b"png2"])
+        title, pages, pdf = w.check()
+        self.assertEqual((title, pages), ("Proof: 2026-12-0001-a", [b"png1", b"png2"]))
+        self.assertTrue(pdf.startswith(b"%PDF-proof"))
+        self.assertIsNone(w.check())
+        (it / "2026-12-0001-proof.pdf").write_bytes(b"%PDF-proof again, longer")
+        self.assertIsNotNone(w.check())
+        self.assertEqual(len(calls), 2)
+
+    def test_focus_shows_the_named_item_until_another_proof_changes(self):
+        a = self.item("2026-12-0001-a")
+        self.item("2026-12-0002-b")
+        os.utime(a / "2026-12-0001-proof.pdf", (1, 1))
+        w = page.ProofWatcher(self.lib, render=lambda p: [b"png"])
+        self.assertEqual(w.check()[0], "Proof: 2026-12-0002-b")
+        w.focus("2026-12-0001-a")
+        self.assertEqual(w.check()[0], "Proof: 2026-12-0001-a")
+        self.assertIsNone(w.check())
+        time.sleep(0.02)
+        (self.lib / "2026-12-0002-b" / "2026-12-0002-proof.pdf").write_bytes(b"%PDF new")
+        self.assertEqual(w.check()[0], "Proof: 2026-12-0002-b")          # a newer proof wins
+        self.assertIsNone(w.focus_folder)
+
+    def test_focus_on_an_item_without_proof_shows_the_newest(self):
+        self.item("2026-12-0001-a", proof=False)
+        self.item("2026-12-0002-b")
+        w = page.ProofWatcher(self.lib, render=lambda p: [b"png"])
+        w.focus("2026-12-0001-a")
+        self.assertEqual(w.check()[0], "Proof: 2026-12-0002-b")
+
+    def test_score_is_shown_until_a_proof_changes(self):
+        self.item("2026-12-0001-a")
+        score = self.d / "inbox" / "new score.pdf"
+        score.parent.mkdir()
+        score.write_bytes(b"%PDF-score")
+        w = page.ProofWatcher(self.lib, render=lambda p: [b"png"])
+        w.show_score(score)
+        title, _, pdf = w.check()
+        self.assertEqual((title, pdf), ("Score: new score.pdf", b"%PDF-score"))
+        score.unlink()                                       # `new` moves the score into the item
+        self.assertIsNone(w.check())
+        time.sleep(0.02)
+        self.item("2026-12-0002-b")                          # the analysis draws the proof
+        self.assertEqual(w.check()[0], "Proof: 2026-12-0002-b")
+        self.assertIsNone(w.score)
+
+    def test_focus_ends_the_score(self):
+        self.item("2026-12-0001-a")
+        w = page.ProofWatcher(self.lib, render=lambda p: [b"png"])
+        w.show_score(self.d / "missing.pdf")
+        w.focus("2026-12-0001-a")
+        self.assertEqual(w.check()[0], "Proof: 2026-12-0001-a")
+
+    @unittest.skipIf(pymupdf is None, "needs pymupdf")
+    def test_render_gives_one_png_a_page(self):
+        p = self.d / "proof.pdf"
+        make_pdf(p, pages=3)
+        pngs = page.render_pdf(p, dpi=36)
+        self.assertEqual(len(pngs), 3)
+        self.assertTrue(all(x.startswith(b"\x89PNG") for x in pngs))
+
+
+class InputHookTests(Tmp):
+    def test_hook_sends_a_changed_proof_before_the_question(self):
+        self.item("2026-12-0001-a")
+        sent, order = [], []
+        w = page.ProofWatcher(self.lib, render=lambda p: [b"png"])
+        with mock.patch.object(builtins, "input", side_effect=lambda prompt="": order.append("ask") or "yes"):
+            remove = page.install_input_hook(w, lambda *a: (order.append("proof"), sent.append(a)))
+            try:
+                self.assertEqual(input("q? "), "yes")
+                self.assertEqual(input("q? "), "yes")
+            finally:
+                remove()
+            self.assertIsInstance(builtins.input, mock.Mock)          # the hook is gone
+        self.assertEqual(order, ["proof", "ask", "ask"])
+        self.assertEqual(sent[0][0], "Proof: 2026-12-0001-a")
+
+    def test_a_drawing_failure_does_not_stop_the_question(self):
+        self.item("2026-12-0001-a")
+
+        def bad(p):
+            raise RuntimeError("no memory")
+        w = page.ProofWatcher(self.lib, render=bad)
+        with mock.patch.object(builtins, "input", return_value="ok"), \
+                mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            remove = page.install_input_hook(w, lambda *a: None)
+            try:
+                self.assertEqual(input(), "ok")
+            finally:
+                remove()
+        self.assertIn("proof not shown: no memory", out.getvalue())
+
+
+class ExportImportTests(Tmp):
+    def test_export_has_the_folder_at_the_top(self):
+        self.item("2026-12-0001-maria")
+        z = zipfile.ZipFile(io.BytesIO(page.export_item(self.lib, "2026-12-0001-maria")))
+        self.assertEqual(sorted(z.namelist()), [
+            "2026-12-0001-maria/2026-12-0001-proof.pdf", "2026-12-0001-maria/2026-12-0001-score.yaml",
+            "2026-12-0001-maria/2026-12-0001-source.pdf", "2026-12-0001-maria/parts/Alto.pdf"])
+
+    def test_export_refuses_other_names(self):
+        for bad in ("inbox", "../x", "2026-12-0009-none"):
+            with self.assertRaises(ValueError):
+                page.export_item(self.lib, bad)
+
+    def test_round_trip_through_a_zip(self):
+        src = self.item("2026-12-0001-maria")
+        data = page.export_item(self.lib, "2026-12-0001-maria")
+        other = self.d / "other"
+        self.assertEqual(page.import_zip(other, data), "2026-12-0001-maria")
+        for f in src.rglob("*"):
+            if f.is_file():
+                self.assertEqual((other / "2026-12-0001-maria" / f.relative_to(src)).read_bytes(), f.read_bytes())
+
+    def test_folder_choice_with_windows_side_files(self):
+        files = [("2026-11-0011/2026-11-0011-score.yaml", b"y"),
+                 ("2026-11-0011/2026-11-0011-score.yaml:Zone.Identifier", b"z"),
+                 ("2026-11-0011/2026-11-0011-proof.pdf", b"p"),
+                 ("2026-11-0011/.DS_Store", b"d"), ("2026-11-0011/parts/Thumbs.db", b"t")]
+        self.assertEqual(page.import_files(self.lib, files), "2026-11-0011")
+        got = sorted(p.name for p in (self.lib / "2026-11-0011").rglob("*") if p.is_file())
+        self.assertEqual(got, ["2026-11-0011-proof.pdf", "2026-11-0011-score.yaml"])
+
+    def test_flat_zip_takes_the_id_of_the_score_file(self):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("2026-12-0003-score.yaml", "y")
+            z.writestr("parts/Bass.pdf", "b")
+        self.assertEqual(page.import_zip(self.lib, buf.getvalue()), "2026-12-0003-item")
+        self.assertTrue((self.lib / "2026-12-0003-item" / "parts" / "Bass.pdf").is_file())
+
+    def test_top_folder_without_an_id_takes_the_id_of_the_score_file(self):
+        files = [("My copy/2026-12-0004-score.yaml", b"y")]
+        self.assertEqual(page.import_files(self.lib, files), "2026-12-0004-item")
+
+    def test_an_existing_id_stops_the_import_unless_replace(self):
+        old = self.item("2026-12-0001-old-name")
+        files = [("2026-12-0001-new-name/2026-12-0001-score.yaml", b"new")]
+        with self.assertRaises(page.ItemImportError) as cm:
+            page.import_files(self.lib, files)
+        self.assertTrue(cm.exception.exists)
+        self.assertIn("2026-12-0001-old-name", str(cm.exception))
+        self.assertTrue(old.is_dir())
+        self.assertEqual(page.import_files(self.lib, files, replace=True), "2026-12-0001-new-name")
+        self.assertFalse(old.exists())
+        self.assertEqual(page.item_folders(self.lib), ["2026-12-0001-new-name"])
+
+    def test_not_an_item(self):
+        cases = [[], [("x/notes.txt", b"n")], [("x/score.yaml", b"y")],
+                 [("a/2026-12-0001-score.yaml", b"y"), ("b/2026-12-0002-score.yaml", b"y")]]
+        for files in cases:
+            with self.subTest(files=files), self.assertRaises(page.ItemImportError) as cm:
+                page.import_files(self.lib, files)
+            self.assertFalse(cm.exception.exists)
+        self.assertEqual(page.item_folders(self.lib), [])
+
+    def test_unsafe_names_are_refused(self):
+        for rel in ("../2026-12-0001-score.yaml", "/etc/2026-12-0001-score.yaml", "a/../../b"):
+            with self.subTest(rel=rel), self.assertRaises(page.ItemImportError):
+                page.import_files(self.lib, [(rel, b"y"), ("2026-12-0001-score.yaml", b"y")])
+
+    def test_size_limit(self):
+        with mock.patch.object(page, "MAX_IMPORT", 10):
+            with self.assertRaises(page.ItemImportError):
+                page.import_files(self.lib, [("2026-12-0001-score.yaml", b"y" * 11)])
+
+    def test_not_a_zip(self):
+        with self.assertRaises(page.ItemImportError):
+            page.import_zip(self.lib, b"not a zip")
+
+
+class SplitLineTests(unittest.TestCase):
+    def test_split(self):
+        self.assertEqual(page.split_line("build 2026-12-0001"), ["build", "2026-12-0001"])
+        self.assertEqual(page.split_line("partitor set 1 'title=A B'"), ["set", "1", "title=A B"])
+        self.assertEqual(page.split_line("   "), [])
+
+    def test_bad_quote(self):
+        with self.assertRaises(ValueError):
+            page.split_line("set 1 'title=A")
+
+
+class EntryPageTests(Tmp):
+    """entry.py functions of the page, with the library in a temporary folder."""
+
+    def setUp(self):
+        super().setUp()
+        for name, value in (("_watcher", None), ("_post", None)):
+            p = mock.patch.object(entry, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+        p = mock.patch.object(entry.pack, "LIBRARY", str(self.d))
+        p.start()
+        self.addCleanup(p.stop)
+        self.addCleanup(hooks.uninstall)
+        real_input = builtins.input
+        self.addCleanup(setattr, builtins, "input", real_input)
+        self.sent = []
+        entry.setup_page(lambda *a: self.sent.append(a))
+        entry._watcher.render = lambda p: [b"png"]
+
+    def test_after_command_lists_items_and_sends_the_proof_once(self):
+        self.item("2026-12-0001-a")
+        self.assertEqual(json.loads(entry.after_command()), {"items": ["2026-12-0001-a"]})
+        self.assertEqual(json.loads(entry.after_command()), {"items": ["2026-12-0001-a"]})
+        self.assertEqual([s[0] for s in self.sent], ["Proof: 2026-12-0001-a"])
+
+    def test_run_line(self):
+        with mock.patch.object(entry, "run", return_value=0) as run:
+            self.assertEqual(entry.run_line("partitor build 0001"), 0)
+        run.assert_called_once_with("build", "0001")
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            self.assertEqual(entry.run_line(""), 2)
+            self.assertEqual(entry.run_line("set 1 'x"), 2)
+        self.assertIn("no command", out.getvalue())
+
+    def test_a_command_that_names_an_item_shows_its_proof(self):
+        a = self.item(f"{time.localtime().tm_year}-12-0001-a")
+        self.item(f"{time.localtime().tm_year}-12-0002-b")
+        os.utime(next(a.glob("*proof.pdf")), (1, 1))
+        with mock.patch.object(entry, "run", return_value=0):
+            entry.run_line(f"build {a.name[:12]}")
+        self.assertEqual(self.sent[-1][0], f"Proof: {a.name}")
+
+    def test_new_from_inbox_finds_the_number_of_the_file(self):
+        inbox = self.d / "inbox"
+        inbox.mkdir()
+        for n in ("b.pdf", "a10.pdf", "a9.pdf"):
+            (inbox / n).write_bytes(b"%PDF")
+        with mock.patch.object(entry, "run", return_value=0) as run:
+            self.assertEqual(entry.new_from_inbox("a10.pdf"), 0)
+        run.assert_called_once_with("new", "2")                   # natural order: a9, a10, b
+        self.assertEqual(entry._watcher.score, inbox / "a10.pdf")  # the page shows the score
+        with mock.patch("sys.stdout", new_callable=io.StringIO):
+            self.assertEqual(entry.new_from_inbox("none.pdf"), 2)
+
+    def test_import_and_export(self):
+        self.item("2026-12-0001-a")
+        data = entry.export_item("2026-12-0001-a")
+        shutil.rmtree(self.lib / "2026-12-0001-a")
+        r = json.loads(entry.import_item(["2026-12-0001-a.zip"], [data]))
+        self.assertEqual(r, {"folder": "2026-12-0001-a"})
+        r = json.loads(entry.import_item(["2026-12-0001-a.zip"], [data]))
+        self.assertTrue(r["exists"])
+        r = json.loads(entry.import_item(["2026-12-0001-a.zip"], [data], True))
+        self.assertEqual(r, {"folder": "2026-12-0001-a"})
+        r = json.loads(entry.import_item(["x/2026-12-0002-score.yaml"], [b"y"]))
+        self.assertEqual(r, {"folder": "2026-12-0002-item"})
+
+    def test_focus_item(self):
+        a = self.item("2026-12-0001-a")
+        self.item("2026-12-0002-b")
+        os.utime(next(a.glob("*proof.pdf")), (1, 1))
+        entry.focus_item("2026-12-0001-a")
+        entry.after_command()
+        self.assertEqual(self.sent[-1][0], "Proof: 2026-12-0001-a")
+
+    def test_bytes_of_a_js_array(self):
+        class Js:
+            def to_bytes(self):
+                return memoryview(b"abc")
+        self.assertEqual(entry._bytes(Js()), b"abc")
+        self.assertEqual(entry._bytes(bytearray(b"x")), b"x")
+
+
+if __name__ == "__main__":
+    unittest.main()

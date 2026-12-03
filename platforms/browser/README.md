@@ -23,11 +23,15 @@ Tested with partitor 0.21.0 in Node and in headless Chromium (Linux):
 - The engine's questions appear on the page and take the answers.
 - The library stays in the browser's storage after a page reload (IndexedDB).
 - The page makes no request to another site.
+- The test page shows the proof in a column beside the questions (see "Use the test page").
+- An item goes out as a zip and comes back from a zip or a folder, also an item folder of a Linux
+  library.
 
 Test status: the tests in `platforms/browser/tests/` run on Linux (`tests/test_packs.py` loads
 them): the hooks with mocks, the build script, the deploy script (with stub programs; nothing
-is uploaded), and `detect` in Node against a native run (it skips
-without `dist/` or `node`; CI skips it). `dev.html` had a check in headless Chromium. That is not a
+is uploaded), the page functions (proof, import, export), and in Node `detect` against a native
+run and the calls of the page (they skip without `dist/` or `node`; CI skips them). `dev.html`
+had a check in headless Chromium, and a live test on the test site in a desktop browser. That is not a
 test of Safari, Firefox, Edge or a real Windows or Mac computer: those are not tested.
 
 ## Limits
@@ -47,7 +51,7 @@ test of Safari, Firefox, Edge or a real Windows or Mac computer: those are not t
   against 3. Vector scores gave the same output.
 - **Browser storage can be cleared.** The library lives in the browser's site storage (IndexedDB).
   Clearing site data, a private window, or the browser itself under low disk space removes it.
-  Keep the part PDFs elsewhere (the test page offers a zip of the newest item).
+  Save each item as a zip (the test page: Items > Save item) and keep the zip elsewhere.
 - **No stage cache.** The entry point sets `PARTITOR_CACHE=0` (unless set), so the cache does not
   fill the browser's storage. Analysing again starts from the beginning.
 - **Download.** About 52 MiB (about 40 MB with gzip) at the first visit; the browser caches it. The largest
@@ -62,7 +66,8 @@ test of Safari, Firefox, Edge or a real Windows or Mac computer: those are not t
 | `partitor_browser/entry.py` | `run(*args)`: sets `PARTITOR_JOBS=1`, calls `hooks.install(pack)`, runs one command, returns the exit code. |
 | `web/worker.js` | The Web Worker: loads Pyodide, the packages, `engine.zip` and the OCR; mounts the library at `/partitor` (IDBFS; not `/lib`, which hides the packages of Pyodide); answers `input()` from the page (`SharedArrayBuffer` and `Atomics.wait`). |
 | `web/ocr-bridge.js` | Loads the WebAssembly Tesseract and gives `partitorOcr(bytes, width, height, digits)`: one line (page segmentation mode 7), digits 0-9 for bar numbers, as `tesseract --psm 7` on Linux. |
-| `web/dev.html` | The developer test page: choose a PDF (it runs `new`), answer the questions, list the library, download the newest item as a zip. |
+| `partitor_browser/page.py` | For the test page: the proof to show (drawn as PNG pages with PyMuPDF, before each question, only when the file changed), an item folder into the library (folder or zip) and out (zip), the command line. |
+| `web/dev.html` | The developer test page: two columns, the engine on the left and the proof on the right (see below). |
 | `manifest.json` | URL, version, sha256 and licence of each download. |
 | `build-browser.py` | Assembles `dist/` (see below). |
 | `serve.py` | A local test server on 127.0.0.1 with the same headers. |
@@ -72,6 +77,31 @@ The page needs cross-origin isolation for `SharedArrayBuffer`: every answer has 
 `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. The
 build writes them to `dist/_headers` (the format of Cloudflare Pages); `serve.py` sends the same.
 All files come from the same origin. `dist/_redirects` sends the site root (`/`) to `dev.html`.
+
+## Use the test page
+
+The left column runs the engine; the right column shows the proof. The left column is one window
+high: the controls, then the question in a blue box, then the engine output in a box that keeps
+the newest lines in view (scroll up in it to read older lines). So the question and the text
+it is about stay on the screen.
+
+- **New item:** choose a score PDF. It goes to the inbox, and the wizard `new` starts. Answer each
+  question in the blue box: Enter with an empty field takes the default in brackets, `q` stops.
+  The right column shows the score until the analysis has drawn the proof, then the proof.
+- **Command:** any partitor command, as in a terminal: `menu` (the item menu: edit names, bar
+  numbers, page turns, then build), `build 2026-12-0001`, `show 0001`, `--help`. A command that
+  names an item shows its proof. The proof changes in the column when the engine draws it again
+  (for example `v` in the bar numbers menu), before the next question.
+- **Items:** choose an item. "Show its proof" puts its proof in the column. "Save item (zip)"
+  downloads the whole item folder (score, `<id>-score.yaml`, proof, `parts/`): this is the copy to
+  keep, because the browser can clear its storage. Click a proof page to open the proof PDF.
+- **Open an item:** choose an item folder, or the zip that "Save item" made. The item comes into
+  the library of this browser. If the library has an item with the same id, the page asks before
+  it replaces it. This also takes an item folder of a Linux library (copy it to this computer
+  first): the browser cannot open a network share.
+
+The work cycle, then: new item, answers, build, save the zip. Later: open the zip, change
+(`menu`), build, save the zip again. The part PDFs are in `parts/` of the zip.
 
 ## Build and test on this computer
 

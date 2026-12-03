@@ -1,17 +1,21 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Nathan Wilkes and partitor contributors
-"""Entry point of partitor in the browser: web/worker.js calls run("new", "1") and so on.
+"""Entry point of partitor in the browser: web/worker.js calls run("new", "1") and so on, and the
+functions of the developer test page below (proof column, import and export of an item, a command
+line).
 
 run sets the environment of the browser, installs the hooks of the pack and runs one command of
 the normal CLI (cli_main.main). It returns the exit code; it does not raise SystemExit, so the
 worker can run the next command in the same Python."""
 from __future__ import annotations
 
+import json
 import os
 import sys
+from pathlib import Path
 
-from partitor import cli_main, hooks
-from partitor_browser import pack
+from partitor import cli_main, hooks, library
+from partitor_browser import pack, page
 
 
 def run(*args: str) -> int:
@@ -29,3 +33,109 @@ def run(*args: str) -> int:
     if rc is None:
         return 0
     return rc if isinstance(rc, int) else 1
+
+
+# The developer test page (web/dev.html, partitor_browser/page.py). Each function returns JSON
+# text, so that web/worker.js needs no conversion of Python values.
+_watcher = None
+_post = None
+
+
+def _library() -> Path:
+    return Path(pack.LIBRARY) / "library"
+
+
+def _bytes(x) -> bytes:
+    """_bytes -> the bytes of a JavaScript Uint8Array (a JsProxy) or of a Python buffer."""
+    return bytes(x.to_bytes()) if hasattr(x, "to_bytes") else bytes(x)
+
+
+def setup_page(post) -> None:
+    """setup_page(post): before each question, a changed proof goes to post(title, pages, pdf)
+    (title 'Proof: <item folder>' or 'Score: <file>'; PNG pages and the PDF as bytes). Called
+    once; a second call changes only post."""
+    global _watcher, _post
+    _post = post
+    if _watcher is None:
+        _watcher = page.ProofWatcher(_library())
+        page.install_input_hook(_watcher, lambda *a: _post(*a))
+
+
+def _focus(args) -> None:
+    """_focus: a command that names an item (build 0001, show 2026-12-0001) shows its proof."""
+    if _watcher is None:
+        return
+    for a in args:
+        if a.startswith("-") or not any(c.isdigit() for c in a):
+            continue
+        try:
+            item = library.find_item(_library(), a)
+        except (ValueError, OSError):
+            continue
+        _watcher.focus(item.name)
+        return
+
+
+def after_command() -> str:
+    """after_command -> JSON {items}: the item folders; a changed proof goes to post first."""
+    if _watcher is not None:
+        try:
+            got = _watcher.check()
+            if got is not None:
+                _post(*got)
+        except Exception as e:                     # noqa: BLE001 - the page goes on without it
+            print(f"(proof not shown: {e})")
+    return json.dumps({"items": page.item_folders(_library())})
+
+
+def run_line(line: str) -> int:
+    """run_line <command line> -> exit code (2 when the line cannot be read or is empty)."""
+    try:
+        args = page.split_line(str(line))
+    except ValueError as e:
+        print(f"ERROR: {e}")
+        return 2
+    if not args:
+        print("ERROR: no command. Examples: menu, list, build 2026-12-0001, partitor --help")
+        return 2
+    _focus(args)
+    after_command()
+    return run(*args)
+
+
+def new_from_inbox(name: str) -> int:
+    """new_from_inbox <file name in the inbox> -> exit code of `new <its number>` (the number in
+    the order of the inbox list of the engine)."""
+    pdfs = [p.name for p in library.inbox_pdfs(Path(pack.LIBRARY))]
+    if str(name) not in pdfs:
+        print(f"ERROR: {name} is not in the inbox")
+        return 2
+    if _watcher is not None:
+        _watcher.show_score(Path(pack.LIBRARY) / "inbox" / str(name))
+    return run("new", str(pdfs.index(str(name)) + 1))
+
+
+def focus_item(folder: str) -> None:
+    """focus_item: the proof column shows this item (after_command sends it)."""
+    if _watcher is not None:
+        _watcher.focus(str(folder))
+
+
+def export_item(folder: str) -> bytes:
+    """export_item -> the zip of one item folder (page.export_item)."""
+    return page.export_item(_library(), str(folder))
+
+
+def import_item(paths, datas, replace: bool = False) -> str:
+    """import_item(paths, datas) -> JSON {folder} or {error, exists}. paths and datas: one entry a
+    file (a folder choice), or one zip in datas[0] when paths is ['<name>.zip']."""
+    paths = [str(p) for p in paths]
+    try:
+        if len(paths) == 1 and paths[0].lower().endswith(".zip"):
+            folder = page.import_zip(_library(), _bytes(datas[0]), bool(replace))
+        else:
+            folder = page.import_files(_library(), [(p, _bytes(d)) for p, d in zip(paths, datas)],
+                                       bool(replace))
+    except page.ItemImportError as e:
+        return json.dumps({"error": str(e), "exists": e.exists})
+    return json.dumps({"folder": folder})

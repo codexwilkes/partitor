@@ -220,7 +220,9 @@ class WebFileTests(unittest.TestCase):
     def test_worker_mounts_the_library_at_partitor_and_runs_the_entry(self):
         js = (self.WEB / "worker.js").read_text(encoding="utf-8")
         self.assertIn('py.FS.mount(py.FS.filesystems.IDBFS, {}, "/partitor")', js)
-        self.assertIn('pyimport("partitor_browser.entry").run(', js)
+        self.assertIn('py.pyimport("partitor_browser.entry")', js)
+        self.assertIn("entry.run(", js)
+        self.assertIn("entry.setup_page(", js)
         self.assertIn("Atomics.wait", js)
         self.assertNotRegex(js, r"https?://")                     # every file from the same origin
 

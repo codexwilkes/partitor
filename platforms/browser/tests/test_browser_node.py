@@ -2,7 +2,8 @@
 # Copyright (C) 2026 Nathan Wilkes and partitor contributors
 """Integration test of the browser pack: `detect` on a small synthetic score, run with Pyodide in
 Node (node-run.mjs), gives the same layout.yaml as the native engine: once on the vector score
-(text layer), once on a raster copy (OCR through web/ocr-bridge.js). tests/test_packs.py loads it.
+(text layer), once on a raster copy (OCR through web/ocr-bridge.js). A second test makes the calls
+of the test page (node-page.mjs): import, proof, export. tests/test_packs.py loads it.
 
 It needs a built platforms/browser/dist/ (build-browser.py) and `node` on PATH; without them it
 skips. CI does not download the browser files, so it skips there. The engine comes from the
@@ -89,6 +90,58 @@ class NodeDetectTests(unittest.TestCase):
         self.assertRegex(out, r'OCR \{"calls":[1-9]')     # the WebAssembly Tesseract was used
         self.assertIn("systems", a)
         self.assertEqual(a, b)
+
+@unittest.skipIf(_skip_reason(), _skip_reason())
+class NodePageTests(unittest.TestCase):
+    """The calls of web/worker.js for the test page cross from JavaScript to Python and back:
+    import of an item zip, the proof as PNG pages and PDF (toJs gives Uint8Array), export."""
+
+    def test_import_proof_and_export_in_pyodide(self):
+        import json
+        import zipfile
+        import pymupdf
+        sys.path.insert(0, str(PACK))
+        try:
+            from partitor_browser import page
+        finally:
+            sys.path.remove(str(PACK))
+        bb = sys.modules.get("partitor_build_browser")
+        if bb is None:
+            spec = importlib.util.spec_from_file_location("partitor_build_browser", PACK / "build-browser.py")
+            bb = importlib.util.module_from_spec(spec)
+            sys.modules["partitor_build_browser"] = bb
+            spec.loader.exec_module(bb)
+        work = Path(tempfile.mkdtemp(prefix="browser-page-"))
+        self.addCleanup(shutil.rmtree, work, True)
+        src = work / "src"
+        item = src / "2026-12-0001-test"
+        (item / "parts").mkdir(parents=True)
+        (item / "2026-12-0001-score.yaml").write_text("title: T\n", encoding="utf-8")
+        (item / "parts" / "Alto.pdf").write_bytes(b"%PDF-alto")
+        doc = pymupdf.open()
+        for _ in range(2):
+            doc.new_page(width=200, height=280)
+        doc.save(item / "2026-12-0001-proof.pdf")
+        doc.close()
+        (work / "item.zip").write_bytes(page.export_item(src, item.name))
+        libdir = work / "lib"
+        (libdir / "library").mkdir(parents=True)
+        bb.write_engine_zip(ROOT, work / "engine.zip")
+        r = subprocess.run([NODE, str(PACK / "tests" / "node-page.mjs"), str(DIST), str(work / "engine.zip"),
+                            str(libdir), str(work / "item.zip")], capture_output=True, text=True, timeout=600)
+        self.assertEqual(r.returncode, 0, r.stdout[-2000:] + r.stderr[-2000:])
+        got = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertEqual(got["imported"], {"folder": "2026-12-0001-test"})
+        self.assertEqual(got["items"], ["2026-12-0001-test"])
+        self.assertTrue(got["again"]["exists"])
+        self.assertEqual(got["proofs"], [{"title": "Proof: 2026-12-0001-test", "pages": 2, "typed": True,
+                                          "png": True, "pdf": "%PDF"}])
+        self.assertTrue(got["zipTyped"])
+        with zipfile.ZipFile(libdir / "export.zip") as z, zipfile.ZipFile(work / "item.zip") as y:
+            self.assertEqual(sorted(z.namelist()), sorted(y.namelist()))
+            for n in y.namelist():
+                self.assertEqual(z.read(n), y.read(n), n)
+
 
 if __name__ == "__main__":
     unittest.main()

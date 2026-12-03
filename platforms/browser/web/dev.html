@@ -3,19 +3,67 @@
 <!-- Copyright (C) 2026 Nathan Wilkes and partitor contributors -->
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>partitor in the browser: developer test page</title>
-<body style="font-family:sans-serif;max-width:60rem;margin:2rem auto;padding:0 16px">
-<p style="background:#fff3cd;border:1px solid #d6b656;padding:8px"><b>Developer test page.</b>
-Not for musicians: it shows the raw engine output. Experimental (platforms/browser/README.md).</p>
+<style>
+  body { font-family: sans-serif; margin: 0; padding: 0 16px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .cols > div { min-width: 0; }
+  #left { display: flex; flex-direction: column; height: 100vh; position: sticky; top: 0; }
+  @media (max-width: 900px) { .cols { grid-template-columns: 1fr; }
+    #left { height: auto; position: static; } #log { height: 50vh; flex: none; }
+    #proofcol { position: static; height: auto; border-left: 0; padding-left: 0; } }
+  h1 { font-size: 1.3rem; margin: 4px 0; }
+  .note, fieldset, #s, #q { flex: none; }
+  .note { background: #fff3cd; border: 1px solid #d6b656; padding: 8px; margin: 12px 0; }
+  fieldset { margin: 8px 0; border: 1px solid #ccc; }
+  legend { font-weight: bold; }
+  #log { white-space: pre-wrap; font-size: 12px; background: #f4f4f4; padding: 8px; margin: 8px 0;
+         flex: 1 1 auto; min-height: 8rem; overflow: auto; }
+  #s { font-weight: bold; }
+  #q { background: #e7f0ff; border: 1px solid #7aa2e8; padding: 8px; }
+  #q b { display: block; margin-bottom: 4px; white-space: pre-wrap; }
+  #proofcol { position: sticky; top: 0; height: 100vh; overflow: auto; border-left: 1px solid #ccc;
+              padding-left: 12px; }
+  #proof img { width: 100%; display: block; margin: 0 0 8px; border: 1px solid #ddd; cursor: zoom-in; }
+  input[type=text] { width: min(22rem, 100%); box-sizing: border-box; }
+  .row { display: block; margin: 4px 0; }
+</style>
+<body>
+<div class="cols">
+<div id="left">
 <h1>partitor in the browser</h1>
-<p>Choose a score PDF: it goes to the inbox and the wizard <code>new</code> starts. The engine's questions
-appear below; type an answer and press Enter (empty = the default in brackets).
-The library is saved in this browser. Nothing leaves this computer.</p>
-<p><input type="file" id="f" accept="application/pdf" disabled> <button id="list" disabled>List library</button>
-<button id="zip" disabled>Download newest item (zip)</button></p>
+<p class="note"><b>Developer test page.</b> Not for musicians: it shows the raw engine output.
+Experimental (platforms/browser/README.md). The engine runs in this browser; nothing leaves this
+computer. The library is kept in this browser's storage: save an item as a zip to keep it.</p>
+<fieldset><legend>New item</legend>
+  <label class="row">Score PDF: <input type="file" id="f" accept="application/pdf" disabled></label>
+  It goes to the inbox, then the wizard <code>new</code> starts. The score shows on the right
+  until the engine has drawn the proof.
+</fieldset>
+
+<fieldset><legend>Command</legend>
+  <form id="cmd"><input type="text" id="line" placeholder="menu   or   build 2026-12-0001" disabled
+    autocomplete="off"> <button id="run" disabled>Run</button>
+  <button type="button" id="list" disabled>List library</button></form>
+</fieldset>
+
+<fieldset><legend>Items</legend>
+  <select id="items" disabled></select>
+  <button id="show" disabled>Show its proof</button>
+  <button id="save" disabled>Save item (zip)</button>
+  <a id="dl" hidden>Download</a>
+  <label class="row">Open an item folder: <input type="file" id="dir" webkitdirectory disabled></label>
+  <label class="row">Open an item zip: <input type="file" id="zipin" accept=".zip,application/zip" disabled></label>
+</fieldset>
+
 <p id="s">Loading engine…</p>
-<form id="q" hidden><label><b id="qt"></b> <input id="a" size="40" autocomplete="off"></label> <button>Answer</button></form>
-<p><a id="dl" hidden download="item.zip">Save zip</a></p>
-<pre id="log" style="white-space:pre-wrap;font-size:12px;background:#f4f4f4;padding:8px"></pre>
+<form id="q" hidden><b id="qt"></b><input type="text" id="a" autocomplete="off">
+  <button>Answer</button> <small>Enter with an empty field takes the default in brackets; q stops.</small></form>
+<pre id="log" title="Engine output: the newest lines are at the bottom. Scroll up to read older lines."></pre>
+</div>
+
+<div id="proofcol"><h2 id="ph">Proof</h2><p id="pinfo">No proof yet. It appears here when the
+engine draws one, and changes when the engine draws it again.</p><div id="proof"></div></div>
+</div>
 <script>
 "use strict";
 const $ = i => document.getElementById(i);
@@ -26,22 +74,76 @@ if (!self.crossOriginIsolated) {
 const w = new Worker("worker.js");
 const sab = new SharedArrayBuffer(8 + 4096); w.postMessage({sab});
 const flag = new Int32Array(sab, 0, 2), enc = new TextEncoder();
-const busy = b => ["f", "list", "zip"].forEach(i => $(i).disabled = b);
+const CONTROLS = ["f", "line", "run", "list", "items", "show", "save", "dir", "zipin"];
+const busy = b => CONTROLS.forEach(i => $(i).disabled = b || (["show", "save"].includes(i) && !$("items").value));
 window.partitorLog = [];
+let urls = [], lastImport = null;
+
+function setItems(items) {
+  if (!items) return;
+  const sel = $("items"), keep = sel.value;
+  sel.replaceChildren(...items.map(n => new Option(n, n)));
+  if (items.includes(keep)) sel.value = keep; else if (items.length) sel.value = items[items.length - 1];
+}
+function showProof({title, pages, pdf}) {
+  urls.forEach(URL.revokeObjectURL);
+  const pdfUrl = URL.createObjectURL(new Blob([pdf], {type: "application/pdf"}));
+  urls = [pdfUrl];
+  $("ph").textContent = title;
+  $("pinfo").textContent = `${pages.length} page(s), drawn ${new Date().toLocaleTimeString()}. `
+    + "Click a page to open the PDF.";
+  $("proof").replaceChildren(...pages.map((png, i) => {
+    const u = URL.createObjectURL(new Blob([png], {type: "image/png"})); urls.push(u);
+    const img = new Image(); img.src = u; img.alt = `proof page ${i + 1}`;
+    img.onclick = () => window.open(`${pdfUrl}#page=${i + 1}`, "_blank");
+    return img;
+  }));
+}
+function start(msg, label) {
+  busy(true); $("log").textContent = ""; $("dl").hidden = true;
+  $("s").textContent = label || "Working…"; w.postMessage(msg);
+}
 w.onmessage = ({data: d}) => {
-  if (d.out !== undefined) { $("log").textContent += d.out; partitorLog.push(d.out); }
-  if (d.ready) { $("s").textContent = `Ready in ${d.ready} s (partitor ${d.version}, Tesseract ${d.ocr}).`; busy(false); }
-  if (d.ask !== undefined) { $("qt").textContent = d.ask.trim() || "answer"; $("q").hidden = false; $("a").value = ""; $("a").focus(); }
-  if (d.error) { $("s").textContent = "Failed: " + d.error; busy(false); }
-  if (d.done) { $("s").textContent = "Done: " + JSON.stringify(d.done); $("q").hidden = true; busy(false);
-    if (d.zip) { $("dl").href = URL.createObjectURL(new Blob([d.zip], {type: "application/zip"})); $("dl").hidden = false; } }
+  if (d.out !== undefined) {                     // keep the newest line in view, unless the user scrolled up
+    const l = $("log"), atEnd = l.scrollTop + l.clientHeight >= l.scrollHeight - 24;
+    l.textContent += d.out; partitorLog.push(d.out); if (atEnd) l.scrollTop = l.scrollHeight;
+  }
+  if (d.proof) showProof(d.proof);
+  if (d.ready) { $("s").textContent = `Ready in ${d.ready} s (partitor ${d.version}, Tesseract ${d.ocr}).`;
+    setItems(d.items); busy(false); }
+  if (d.ask !== undefined) { $("qt").textContent = d.ask.trim() || "answer"; $("q").hidden = false;
+    $("a").value = ""; $("a").focus(); $("log").scrollTop = $("log").scrollHeight; }
+  if (d.error) { $("s").textContent = "Failed: " + d.error; $("q").hidden = true; busy(false); }
+  if (d.done) {
+    setItems(d.items); $("q").hidden = true; busy(false);
+    $("s").textContent = "Done: " + JSON.stringify(d.done);
+    if (d.importError) {
+      if (d.exists && lastImport && confirm(d.importError + "\n\nReplace the item in this browser?")) {
+        start({importItem: lastImport, replace: true}, "Importing…"); return;
+      }
+      $("s").textContent = "Not opened: " + d.importError;
+    } else if (d.folder && !d.zip) { $("s").textContent = "Opened: " + d.folder; $("items").value = d.folder; }
+    if (d.zip) { const a = $("dl"); a.href = URL.createObjectURL(new Blob([d.zip], {type: "application/zip"}));
+      a.download = d.folder + ".zip"; a.textContent = "Download " + d.folder + ".zip"; a.hidden = false; a.click(); }
+  }
 };
 $("q").onsubmit = e => { e.preventDefault(); const b = enc.encode($("a").value).slice(0, 4096);
   new Uint8Array(sab, 8, b.length).set(b); Atomics.store(flag, 1, b.length); Atomics.store(flag, 0, 1);
   Atomics.notify(flag, 0); $("q").hidden = true; };
-$("f").onchange = async e => { const file = e.target.files[0]; if (!file) return; busy(true); $("log").textContent = "";
-  $("s").textContent = "Working…"; w.postMessage({pdf: await file.arrayBuffer(), name: file.name, args: ["new", "1"]}); };
-$("list").onclick = () => { busy(true); $("log").textContent = ""; w.postMessage({args: ["list"]}); };
-$("zip").onclick = () => { busy(true); w.postMessage({args: ["list"], zip: true}); };
+$("f").onchange = async e => { const file = e.target.files[0]; if (!file) return; e.target.value = "";
+  start({pdf: await file.arrayBuffer(), name: file.name}); };
+$("cmd").onsubmit = e => { e.preventDefault(); start({line: $("line").value}); };
+$("list").onclick = () => start({line: "list"});
+$("show").onclick = () => start({focus: $("items").value}, "Drawing the proof…");
+$("save").onclick = () => start({exportItem: $("items").value}, "Making the zip…");
+async function openFiles(files, zip) {
+  if (!files.length) return;
+  const list = [...files];
+  lastImport = {paths: list.map(f => zip ? f.name : (f.webkitRelativePath || f.name)),
+                datas: await Promise.all(list.map(async f => new Uint8Array(await f.arrayBuffer())))};
+  start({importItem: lastImport}, "Importing…");
+}
+$("dir").onchange = e => { openFiles(e.target.files, false); e.target.value = ""; };
+$("zipin").onchange = e => { openFiles(e.target.files, true); e.target.value = ""; };
 </script>
 </html>

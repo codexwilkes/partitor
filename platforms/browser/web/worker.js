@@ -6,8 +6,11 @@
 // storage: IDBFS at /partitor (not /lib: that hides the packages of Pyodide).
 // Engine questions (input()) wait in this worker with Atomics.wait on a SharedArrayBuffer of the
 // page, which needs cross-origin isolation (the headers in _headers).
-// Messages from the page: {sab} once; {args, pdf?, name?, zip?} to run one command.
-// Messages to the page: {out}, {ask}, {ready, ocr, version}, {done, zip?}, {error}.
+// Messages from the page: {sab} once; then one of {pdf, name} (the file goes to the inbox, then
+// `new` for it), {line} (a command line), {args} (one command), {importItem: {paths, datas},
+// replace}, {exportItem: folder}, {focus: folder} (show the proof of an item).
+// Messages to the page: {out}, {ask}, {ready, ocr, version}, {proof: {title, pages, pdf}},
+// {done, items, zip?, folder?, importError?, exists?}, {error}.
 "use strict";
 importScripts("pyodide.js", "tesseract-core-simd.js", "ocr-bridge.js");
 const out = s => postMessage({out: s});
@@ -56,30 +59,47 @@ os.makedirs("/partitor/library", exist_ok=True)
 sys.path[:0] = ["/engine/lib", "/engine/platforms/browser"]
 `);
   await sync(py, false);
-  postMessage({ready: ((performance.now() - t0) / 1000).toFixed(1), ocr, version: build.version});
-  return py;
+  const entry = py.pyimport("partitor_browser.entry");
+  entry.setup_page((title, pages, pdf) => {    // called from Python before a question
+    const p = pages.toJs(), d = pdf.toJs();     // copies; Pyodide frees the argument proxies
+    postMessage({proof: {title, pages: p, pdf: d}}, [...p.map(x => x.buffer), d.buffer]);
+  });
+  postMessage({ready: ((performance.now() - t0) / 1000).toFixed(1), ocr, version: build.version,
+               items: JSON.parse(entry.after_command()).items});
+  return {py, entry};
 })();
 ready.catch(e => postMessage({error: String(e)}));
 
 onmessage = async ({data}) => {
   if (data.sab) { sab = data.sab; return; }
   try {
-    const py = await ready;
-    if (data.pdf) py.FS.writeFile("/partitor/inbox/" + data.name.replace(/[\/\\]/g, "_"), new Uint8Array(data.pdf));
+    const {py, entry} = await ready;
     const t = performance.now();
-    const rc = py.pyimport("partitor_browser.entry").run(...data.args.map(String));
-    await sync(py, false);
-    let zip = null;
-    if (data.zip) {
-      const made = py.runPython(`
-import glob, shutil
-items = sorted(glob.glob("/partitor/library/*/"))
-shutil.make_archive("/tmp/item", "zip", items[-1]) if items else None
-`);
-      if (made) zip = py.FS.readFile("/tmp/item.zip");
+    const res = {};
+    let rc = 0, transfer = [];
+    if (data.pdf) {
+      const name = data.name.replace(/[\/\\]/g, "_");
+      py.FS.writeFile("/partitor/inbox/" + name, new Uint8Array(data.pdf));
+      rc = entry.new_from_inbox(name);
+    } else if (data.line !== undefined) {
+      rc = entry.run_line(data.line);
+    } else if (data.args) {
+      rc = entry.run(...data.args.map(String));
+    } else if (data.importItem) {
+      const r = JSON.parse(entry.import_item(data.importItem.paths, data.importItem.datas, !!data.replace));
+      if (r.error) { res.importError = r.error; res.exists = r.exists; rc = 1; }
+      else { res.folder = r.folder; entry.focus_item(r.folder); }
+    } else if (data.exportItem) {
+      const z = entry.export_item(data.exportItem);
+      res.zip = z.toJs(); z.destroy(); res.folder = data.exportItem; transfer = [res.zip.buffer];
+    } else if (data.focus) {
+      entry.focus_item(data.focus);
     }
-    postMessage({done: {rc, secs: ((performance.now() - t) / 1000).toFixed(1),
+    await sync(py, false);
+    res.items = JSON.parse(entry.after_command()).items;
+    res.done = {rc, secs: ((performance.now() - t) / 1000).toFixed(1),
       ocr: typeof partitorOcrStats === "function" ? partitorOcrStats() : null,
-      heapMB: (py._module.HEAPU8.length / 1048576) | 0}, zip});
+      heapMB: (py._module.HEAPU8.length / 1048576) | 0};
+    postMessage(res, transfer);
   } catch (e) { postMessage({error: String(e).slice(-800)}); }
 };
