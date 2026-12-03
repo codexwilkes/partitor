@@ -194,8 +194,12 @@ Linux is the primary system; production runs on it. Windows and macOS are best e
 (`DESIGN.md` §12.6). The browser version (`platforms/browser/`) is an experimental pack and
 follows the same rules.
 
+- One core, no fork: Linux and the browser run the same `lib/partitor/`. Do not copy a core
+  module into a pack. A difference goes through a hook (`lib/partitor/hooks.py`).
 - Work for a platform goes into its pack, `platforms/<os>/`: code, build script, tests and docs.
-  Do not change `lib/partitor/` for one platform.
+  Do not change `lib/partitor/` for one platform. A core fault that shows on one platform only
+  (for example code that assumes a 64-bit integer, which WebAssembly does not have) is fixed in
+  the core, when the Linux output stays the same.
 - A change goes into the core only when it is better for every system, Linux included. Send it as
   its own pull request; it must pass the Linux checks.
 - If a pack needs a new hook in `lib/partitor/hooks.py`, send the hook and its Linux default as a

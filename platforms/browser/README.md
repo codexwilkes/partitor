@@ -61,6 +61,11 @@ test of Safari, Firefox, Edge or a real Windows or Mac computer: those are not t
 
 ## How it works
 
+One core, no fork (`docs/DESIGN.md` §12.6). The browser runs the same `lib/partitor/` as Linux,
+from `engine.zip`. This pack only sets the hooks and makes the page. Linux is primary: a core
+change for the browser keeps the Linux output equal, and core code does not assume a 64-bit
+native integer (WebAssembly has 32 bits).
+
 | File | Job |
 |---|---|
 | `partitor_browser/pack.py` | The hooks: OCR through `js.partitorOcr`, `ocr_id` from `js.partitorOcrVersion`, library `/partitor`, a fixed memory value (2 GiB; the page cannot read free memory, and the value only caps the job count), no console set-up, the setup hint. |

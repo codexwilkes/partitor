@@ -1707,6 +1707,18 @@ Policy of the maintainer (keep it):
 
 - **Linux is primary.** Production runs on Linux. A platform never sets the direction of the
   core.
+- **One core, no fork.** Linux and the web browser run the same `lib/partitor/` (the browser
+  loads it from `engine.zip`, made from the working tree). No platform gets a copy of a core
+  module. A difference goes through a hook with a Linux default.
+  - A core fault that shows on one platform only is fixed in the core when the fix keeps the
+    Linux output equal (G0). Example: `np.repeat` counts are `np.intp`; in WebAssembly the native
+    integer is 32 bits, on 64-bit Linux 64 bits. Core code does not assume a 64-bit native
+    integer.
+  - A faster method for one platform goes into the core only if Linux is faster or equal with
+    it. Otherwise it is a hook with a Linux default.
+  - The browser stays experimental until its output equals Linux on the real-page set. Its
+    library versions (Pyodide) differ from the Linux pins, so one codebase does not yet give the
+    same output. `platforms/browser/tests/node-unittest.mjs` runs core unit tests inside Pyodide.
 - **A platform fix stays in its pack** (`platforms/<os>/`). It goes into the core only when it
   is better for every system, Linux included, on its own merits: for example LF line endings
   or a clear error for a file that cannot be written. Such a change is a core change: it has its
