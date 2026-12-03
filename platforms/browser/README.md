@@ -113,17 +113,30 @@ version pinned in the script, or from `WRANGLER` (the path of a Wrangler program
 
 One-time set-up:
 
-1. Make the Pages project (Direct Upload):
-   `npx --yes wrangler@4.166.0 pages project create partitor-test --production-branch main`.
-   If the name is taken on `pages.dev`, Cloudflare adds a suffix to the address; Wrangler shows it.
-2. Turn on Access for the whole `pages.dev` address, not only for preview deployments. In the
-   project: Settings > General > Access policy > Enable. Then edit the Access application that this
-   makes: in its public hostname, delete the wildcard of the subdomain field, so that the policy
-   covers `<project>.pages.dev` too. Afterwards there must be two policies: one for the production
-   address and one for the previews. Let the policy include only your own e-mail address.
-   Cloudflare describes these steps under "Enable Access on your *.pages.dev domain"
-   (developers.cloudflare.com/pages/configuration/preview-deployments/); the menu names can change.
-3. Push the commit to GitHub, so that the link in `SOURCE.txt` works.
+1. Make the Pages project (Direct Upload), from a folder outside the repository:
+   `npx --yes wrangler@4.166.0 pages project create partitor-test --production-branch main --force`.
+   Wrangler 4.166 tries to make a new project as a Workers project, and that fails for a folder
+   without `package.json`; `--force` makes a Pages project, as for the website. Give `--force` only
+   here: later commands find the Pages project. If the name is taken on `pages.dev`, Cloudflare
+   adds a suffix to the address; Wrangler shows it.
+2. Optional: a custom domain (the test site uses `app.partitor.ca`). Add it before Access covers
+   it: Cloudflare cannot add a domain that an Access policy already covers. In the project:
+   Custom domains > Set up a custom domain. If the dashboard does not add the DNS record, add it
+   in the zone: CNAME, name `app`, target `<project>.pages.dev`, proxied. Choose the final address
+   early: the browser keeps the library per address, so a new address starts with an empty library.
+3. Turn on Access for the previews: in the project, Settings > General > Preview access >
+   Restrict previews. This makes a self-hosted Access application "<project> - Cloudflare Pages"
+   with the hostname `*.<project>.pages.dev` and a policy "Cloudflare Pages Preview URLs". Access
+   needs a Zero Trust plan on the account; the Free plan is enough. Each upload gets its own
+   address `<hash>.<project>.pages.dev`, and this hostname covers it.
+4. Cover the other addresses in the same application: Zero Trust > Access controls >
+   Applications > the application > Edit > Add public hostname. Add `<project>.pages.dev` (empty
+   subdomain) and the custom domain (subdomain `app`, domain `partitor.ca`). Without these, the
+   production address and the custom domain are public. Check the policy: Cloudflare fills its
+   Include rule with the e-mail addresses of the account members; keep only the people who may
+   test. Check from any computer: `curl -sI https://<address>/` must give 302 to
+   `<team>.cloudflareaccess.com`, for each address.
+5. Push the commit to GitHub, so that the link in `SOURCE.txt` works.
 
 Each upload:
 
@@ -132,7 +145,8 @@ platforms/browser/deploy-browser.sh --dry-run
 platforms/browser/deploy-browser.sh
 ```
 
-Check: open the address in a private window. Access must ask for a log-in. After the log-in,
+Check: open each address (`<project>.pages.dev`, and the custom domain) in a private window.
+Access must ask for a log-in. After the log-in,
 `dev.html` must say "Ready" and not "Stopped: this page needs the COOP and COEP headers". The
 first visit downloads about 52 MiB. If the Access session ends while the page is open, the next
 file the page loads fails: reload the page and log in again. The library is in the storage of this
