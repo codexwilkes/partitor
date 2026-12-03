@@ -19,6 +19,9 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 - Browser version, developer test page: larger, high-contrast text for reading (engine output in a 16 px monospaced font, buttons at least 32 px high, a clear focus ring). The A− and A+ buttons change the size of the engine output from 12 to 28 px; the browser keeps the size.
 - Browser version, developer test page: a spinner and the seconds since the start show while the engine works. They stop when a question waits for an answer.
 
+### Fixed
+- Browser version: `build` failed with "Cannot cast array data from dtype('int64') to dtype('int32')" when it justified a line. In WebAssembly the native integer is 32 bits; the counts of `np.repeat` are now of the native type (`lines.py`). Native Linux output does not change. A test runs the justify unit tests inside Pyodide (`platforms/browser/tests/node-unittest.mjs`).
+
 ## 0.21.0 — 2026-11-30
 
 ### Changed

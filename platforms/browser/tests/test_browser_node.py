@@ -3,7 +3,8 @@
 """Integration test of the browser pack: `detect` on a small synthetic score, run with Pyodide in
 Node (node-run.mjs), gives the same layout.yaml as the native engine: once on the vector score
 (text layer), once on a raster copy (OCR through web/ocr-bridge.js). A second test makes the calls
-of the test page (node-page.mjs): import, proof, export. tests/test_packs.py loads it.
+of the test page (node-page.mjs): import, proof, export. A third runs some engine unit tests in
+Pyodide (node-unittest.mjs). tests/test_packs.py loads it.
 
 It needs a built platforms/browser/dist/ (build-browser.py) and `node` on PATH; without them it
 skips. CI does not download the browser files, so it skips there. The engine comes from the
@@ -141,6 +142,35 @@ class NodePageTests(unittest.TestCase):
             self.assertEqual(sorted(z.namelist()), sorted(y.namelist()))
             for n in y.namelist():
                 self.assertEqual(z.read(n), y.read(n), n)
+
+
+@unittest.skipIf(_skip_reason(), _skip_reason())
+class NodeEngineTests(unittest.TestCase):
+    """Engine unit tests run inside Pyodide (node-unittest.mjs). In WebAssembly the native integer
+    (numpy intp) is int32, on 64-bit Linux int64: a fault of that kind shows only here. For
+    example np.repeat refused int64 counts, and `build` failed in the browser (lines.justify)."""
+
+    TESTS = (
+        "test_layout.TestEngravedLook.test_justify_adds_space_in_gaps_only",
+        "test_layout.TestEngravedLook.test_justify_keeps_a_final_barline_together",
+        "test_layout.TestMergeRestBars.test_justify_stretches_the_h_bar_and_keeps_the_count_in_its_middle",
+        "test_cues.TestJustifyKeepsTheCueBars.test_the_bars_under_a_cue_get_no_extra_space_from_justify",
+    )
+
+    def test_justify_tests_pass_in_32_bit_webassembly(self):
+        bb = sys.modules.get("partitor_build_browser")
+        if bb is None:
+            spec = importlib.util.spec_from_file_location("partitor_build_browser", PACK / "build-browser.py")
+            bb = importlib.util.module_from_spec(spec)
+            sys.modules["partitor_build_browser"] = bb
+            spec.loader.exec_module(bb)
+        work = Path(tempfile.mkdtemp(prefix="browser-unit-"))
+        self.addCleanup(shutil.rmtree, work, True)
+        bb.write_engine_zip(ROOT, work / "engine.zip")
+        r = subprocess.run([NODE, str(PACK / "tests" / "node-unittest.mjs"), str(DIST), str(work / "engine.zip"),
+                            str(ROOT / "tests"), *self.TESTS], capture_output=True, text=True, timeout=900)
+        self.assertEqual(r.returncode, 0, r.stdout[-3000:] + r.stderr[-3000:])
+        self.assertEqual(r.stdout.strip().splitlines()[-1], f"RESULT {len(self.TESTS)} 0 0", r.stdout[-3000:])
 
 
 if __name__ == "__main__":

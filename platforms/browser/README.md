@@ -30,7 +30,8 @@ Tested with partitor 0.21.0 in Node and in headless Chromium (Linux):
 Test status: the tests in `platforms/browser/tests/` run on Linux (`tests/test_packs.py` loads
 them): the hooks with mocks, the build script, the deploy script (with stub programs; nothing
 is uploaded), the page functions (proof, import, export), and in Node `detect` against a native
-run and the calls of the page (they skip without `dist/` or `node`; CI skips them). `dev.html`
+run, the calls of the page, and the justify unit tests of the engine inside Pyodide, where the
+native integer is 32 bits (they skip without `dist/` or `node`; CI skips them). `dev.html`
 had a check in headless Chromium, and a live test on the test site in a desktop browser. That is not a
 test of Safari, Firefox, Edge or a real Windows or Mac computer: those are not tested.
 

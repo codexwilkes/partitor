@@ -131,7 +131,7 @@ def justify(s: Strip, target: int) -> Strip:
         runs, hspans = kept_runs, kept_hspans     # (draw_cues pads the cue to it, the barlines still meet)
     if not runs and not hspans:
         return s
-    counts = np.ones(s.img.shape[1], np.int64)
+    counts = np.ones(s.img.shape[1], np.intp)     # np.repeat takes intp only (int32 in WebAssembly)
     if not hspans:
         base, rem = divmod(int(extra), len(runs))
         for j, (a, b) in enumerate(runs):
