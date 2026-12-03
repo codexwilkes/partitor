@@ -8,7 +8,7 @@
 Steps: read manifest.json (URL, version, sha256 and licence of each download), fetch each file
 into the cache (once), check its sha256 and stop on a mismatch, copy or unpack it into dist/,
 build engine.zip from lib/ and share/ of the working tree and the pack package
-partitor_browser, copy web/ (worker.js, ocr-bridge.js, dev.html), and write _headers (the
+partitor_browser, copy web/ (worker.js, ocr-bridge.js, ask.js, dev.html), and write _headers (the
 cross-origin isolation headers), _redirects (the site root opens dev.html), build.json,
 SOURCE.txt and THIRD-PARTY.txt.
 Only the standard library is used. Exit codes: 0 ok; 1 a step failed."""
@@ -34,7 +34,7 @@ MAX_FILE = 25 * 1024 * 1024                        # Cloudflare Pages: 25 MiB a 
 # SharedArrayBuffer (the engine's questions, worker.js) needs cross-origin isolation.
 HEADERS = {"Cross-Origin-Opener-Policy": "same-origin",
            "Cross-Origin-Embedder-Policy": "require-corp"}
-WEB_FILES = ("worker.js", "ocr-bridge.js", "dev.html")
+WEB_FILES = ("worker.js", "ocr-bridge.js", "ask.js", "dev.html")
 NO_CACHE = ("/dev.html", "/dev")      # the page itself: the browser asks for it again each time
 BUILD_MARK = "__BUILD__"              # in dev.html: replaced by build_token (the worker's address)
 ENGINE_TREES = ("lib", "share", "platforms/browser/partitor_browser")
@@ -218,7 +218,7 @@ def git_commit(root: Path) -> tuple[str, bool]:
 
 def third_party_text(items: list[dict]) -> str:
     lines = ["Files in this folder that partitor did not write (platforms/browser/manifest.json).",
-             "partitor itself (engine.zip, worker.js, ocr-bridge.js, dev.html): AGPL-3.0-or-later,",
+             "partitor itself (engine.zip, worker.js, ocr-bridge.js, ask.js, dev.html): AGPL-3.0-or-later,",
              "see LICENSE and NOTICE. The fonts in engine.zip (share/fonts): SIL Open Font License 1.1.", ""]
     for it in items:
         names = [it["file"]] if "file" in it else list(it["extract"].values())

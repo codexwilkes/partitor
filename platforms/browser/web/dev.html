@@ -4,61 +4,90 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>partitor in the browser: developer test page</title>
 <style>
-  body { font-family: sans-serif; margin: 0; padding: 0 16px; }
-  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  /* Legible for older eyes: large type, high contrast (near-black on white, above 7:1), clear
+     focus. --fs is the size of the engine output; A- and A+ change it (kept in localStorage). */
+  :root { --fs: 16px; --mono: "Cascadia Mono", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+  body { font-family: system-ui, "Segoe UI", Roboto, Arial, sans-serif; font-size: 16px; color: #111;
+         background: #fff; margin: 0; padding: 0 12px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .cols > div { min-width: 0; }
   #left { display: flex; flex-direction: column; height: 100vh; position: sticky; top: 0; }
   @media (max-width: 900px) { .cols { grid-template-columns: 1fr; }
     #left { height: auto; position: static; } #log { height: 50vh; flex: none; }
     #proofcol { position: static; height: auto; border-left: 0; padding-left: 0; } }
-  h1 { font-size: 1.3rem; margin: 4px 0; }
-  .note, fieldset, #s, #q { flex: none; }
-  .note { background: #fff3cd; border: 1px solid #d6b656; padding: 8px; margin: 12px 0; }
-  fieldset { margin: 8px 0; border: 1px solid #ccc; }
-  legend { font-weight: bold; }
-  #log { white-space: pre-wrap; font-size: 12px; background: #f4f4f4; padding: 8px; margin: 8px 0;
-         flex: 1 1 auto; min-height: 8rem; overflow: auto; }
-  #s { font-weight: bold; }
-  #q { background: #e7f0ff; border: 1px solid #7aa2e8; padding: 8px; }
-  #q b { display: block; margin-bottom: 4px; white-space: pre-wrap; }
+  .bar, #status, #q, details { flex: none; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+  .tag { background: #fff3cd; border: 1px solid #b08800; padding: 1px 6px; font-size: 13px; }
+  .btn, button, select { font: inherit; font-size: 16px; min-height: 32px; padding: 2px 10px;
+         border: 1px solid #555; border-radius: 4px; background: #f2f2f2; color: #111; cursor: pointer; }
+  .btn { display: inline-flex; align-items: center; }
+  .btn:has(input:disabled), button:disabled, select:disabled { opacity: .45; cursor: default; }
+  :focus-visible { outline: 3px solid #1a56db; outline-offset: 2px; }
+  #line { flex: 1 1 12rem; min-width: 8rem; font-family: var(--mono); font-size: var(--fs);
+          padding: 4px 8px; border: 1px solid #555; border-radius: 4px; min-height: 32px; }
+  #items { max-width: 18rem; }
+  details { font-size: 15px; margin: 0 0 4px; line-height: 1.4; }
+  #log { white-space: pre-wrap; font-family: var(--mono); font-size: var(--fs); line-height: 1.45;
+         color: #111; background: #fff; border: 1px solid #999; border-radius: 4px; padding: 8px 10px;
+         margin: 6px 0 4px; flex: 1 1 auto; min-height: 8rem; overflow: auto; }
+  #status { display: flex; align-items: center; gap: 10px; margin: 4px 0; }
+  #s { font-weight: bold; margin: 0; }
+  /* The spinner turns while the engine works and no question waits (busy in the script). */
+  #spin { flex: none; width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%;
+          border: 4px solid #c9d8f5; border-top-color: #1a56db; animation: spin .9s linear infinite; }
+  #spin[hidden], #el:empty { display: none; }
+  #el { font-variant-numeric: tabular-nums; color: #333; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { #spin { animation-duration: 3s; } }
+  #q { background: #eef4ff; border: 2px solid #1a56db; border-radius: 4px; padding: 10px; margin: 0 0 4px; }
+  #qc { margin: 0 0 8px; font-family: var(--mono); font-size: var(--fs); line-height: 1.45;
+        white-space: pre-wrap; max-height: 40vh; overflow: auto; color: #111; }
+  #qc:empty { display: none; }
+  #q b { display: block; margin-bottom: 6px; white-space: pre-wrap; font-size: calc(var(--fs) + 2px); }
+  #a { width: min(26rem, 100%); box-sizing: border-box; font-family: var(--mono);
+       font-size: calc(var(--fs) + 2px); padding: 6px 8px; border: 2px solid #1a56db; border-radius: 4px; }
+  #cmd { margin: 0 0 8px; }
   #proofcol { position: sticky; top: 0; height: 100vh; overflow: auto; border-left: 1px solid #ccc;
               padding-left: 12px; }
+  #proofcol h2 { font-size: 1.15rem; margin: 8px 0 2px; }
+  #pinfo { font-size: 14px; margin: 0 0 6px; }
   #proof img { width: 100%; display: block; margin: 0 0 8px; border: 1px solid #ddd; cursor: zoom-in; }
-  input[type=text] { width: min(22rem, 100%); box-sizing: border-box; }
-  .row { display: block; margin: 4px 0; }
 </style>
 <body>
 <div class="cols">
 <div id="left">
-<h1>partitor in the browser</h1>
-<p class="note"><b>Developer test page.</b> Not for musicians: it shows the raw engine output.
-Experimental (platforms/browser/README.md). The engine runs in this browser; nothing leaves this
-computer. The library is kept in this browser's storage: save an item as a zip to keep it.</p>
-<fieldset><legend>New item</legend>
-  <label class="row">Score PDF: <input type="file" id="f" accept="application/pdf" disabled></label>
-  It goes to the inbox, then the wizard <code>new</code> starts. The score shows on the right
-  until the engine has drawn the proof.
-</fieldset>
-
-<fieldset><legend>Command</legend>
-  <form id="cmd"><input type="text" id="line" placeholder="menu   or   build 2026-12-0001" disabled
-    autocomplete="off"> <button id="run" disabled>Run</button>
-  <button type="button" id="list" disabled>List library</button></form>
-</fieldset>
-
-<fieldset><legend>Items</legend>
-  <select id="items" disabled></select>
-  <button id="show" disabled>Show its proof</button>
-  <button id="save" disabled>Save item (zip)</button>
-  <a id="dl" hidden>Download</a>
-  <label class="row">Open an item folder: <input type="file" id="dir" webkitdirectory disabled></label>
-  <label class="row">Open an item zip: <input type="file" id="zipin" accept=".zip,application/zip" disabled></label>
-</fieldset>
-
-<p id="s">Loading engine…</p>
-<form id="q" hidden><b id="qt"></b><input type="text" id="a" autocomplete="off">
-  <button>Answer</button> <small>Enter with an empty field takes the default in brackets; q stops.</small></form>
-<pre id="log" title="Engine output: the newest lines are at the bottom. Scroll up to read older lines."></pre>
+<div class="bar">
+  <b>partitor</b> <span class="tag"><b>Developer test page.</b> Not for musicians.</span>
+  <label class="btn">New from PDF…<input type="file" id="f" accept="application/pdf" hidden disabled></label>
+  <label class="btn">Open folder…<input type="file" id="dir" webkitdirectory hidden disabled></label>
+  <label class="btn">Open zip…<input type="file" id="zipin" accept=".zip,application/zip" hidden disabled></label>
+  <select id="items" disabled aria-label="Items in this browser"></select>
+  <button id="show" disabled>Show proof</button>
+  <button id="save" disabled>Save zip</button>
+  <a id="dl" hidden></a>
+  <button type="button" id="smaller" title="Smaller text" aria-label="Smaller text">A−</button>
+  <button type="button" id="bigger" title="Larger text" aria-label="Larger text">A+</button>
+</div>
+<details><summary>Help</summary>
+<p>It shows the raw engine output. Experimental (platforms/browser/README.md). The engine runs in
+this browser; nothing leaves this computer. The library is kept in this browser's storage, which
+the browser can clear: save each item as a zip to keep it.</p>
+<ul><li><b>New from PDF</b>: the score goes to the inbox, then the wizard <code>new</code> starts.
+The score shows on the right until the engine has drawn the proof.</li>
+<li><b>Open folder / Open zip</b>: an item folder (also one of a Linux library) or the zip that
+<b>Save zip</b> made. An item with the same id is replaced only after a question.</li>
+<li><b>Command</b>: any partitor command. A command that names an item shows its proof.</li>
+<li>Answer in the blue box. Enter with an empty field takes the default in brackets; <code>q</code>
+stops.</li>
+<li>The spinner turns while the engine works. <b>A−</b> and <b>A+</b> change the text size.</li></ul></details>
+<div id="status" role="status"><span id="spin" aria-hidden="true" hidden></span><p id="s">Loading engine…</p>
+  <span id="el"></span></div>
+<pre id="log"></pre>
+<form id="q" hidden><pre id="qc"></pre><b id="qt"></b><input type="text" id="a" autocomplete="off">
+  <button>Answer</button></form>
+<form id="cmd" class="bar"><input type="text" id="line" placeholder="command: menu   rebuild 2026-12-0001   show 0001   --help"
+  disabled autocomplete="off" aria-label="Command"> <button id="run" disabled>Run</button>
+  <button type="button" id="list" disabled>List</button></form>
 </div>
 
 <div id="proofcol"><h2 id="ph">Proof</h2><p id="pinfo">No proof yet. It appears here when the
@@ -77,6 +106,20 @@ const flag = new Int32Array(sab, 0, 2), enc = new TextEncoder();
 const CONTROLS = ["f", "line", "run", "list", "items", "show", "save", "dir", "zipin"];
 const busy = b => CONTROLS.forEach(i => $(i).disabled = b || (["show", "save"].includes(i) && !$("items").value));
 window.partitorLog = [];
+let t0 = Date.now(), tick = null;           // the spinner and the seconds since the work started
+function working(on) {
+  $("spin").hidden = !on; clearInterval(tick); tick = null;
+  if (!on) { $("el").textContent = ""; return; }
+  const show = () => { $("el").textContent = Math.round((Date.now() - t0) / 1000) + " s"; };
+  show(); tick = setInterval(show, 1000);
+}
+working(true);
+const setSize = px => { px = Math.min(28, Math.max(12, px));       // the size of the engine output
+  document.documentElement.style.setProperty("--fs", px + "px");
+  try { localStorage.setItem("partitor-font-px", String(px)); } catch (e) { /* storage off */ } return px; };
+let fontPx = setSize(Number((() => { try { return localStorage.getItem("partitor-font-px"); } catch (e) { return null; } })()) || 16);
+$("smaller").onclick = () => { fontPx = setSize(fontPx - 2); };
+$("bigger").onclick = () => { fontPx = setSize(fontPx + 2); };
 let urls = [], lastImport = null;
 
 function setItems(items) {
@@ -101,7 +144,7 @@ function showProof({title, pages, pdf}) {
 }
 function start(msg, label) {
   busy(true); $("log").textContent = ""; $("dl").hidden = true;
-  $("s").textContent = label || "Working…"; w.postMessage(msg);
+  $("s").textContent = label || "Working…"; t0 = Date.now(); working(true); w.postMessage(msg);
 }
 w.onmessage = ({data: d}) => {
   if (d.out !== undefined) {                     // keep the newest line in view, unless the user scrolled up
@@ -110,12 +153,13 @@ w.onmessage = ({data: d}) => {
   }
   if (d.proof) showProof(d.proof);
   if (d.ready) { $("s").textContent = `Ready in ${d.ready} s (partitor ${d.version}, Tesseract ${d.ocr}).`;
-    setItems(d.items); busy(false); }
-  if (d.ask !== undefined) { $("qt").textContent = d.ask.trim() || "answer"; $("q").hidden = false;
+    setItems(d.items); busy(false); working(false); }
+  if (d.ask !== undefined) { $("qt").textContent = d.ask.trim() || "answer"; $("qc").textContent = d.context || ""; $("q").hidden = false; working(false);
+    $("s").textContent = "Question: answer in the blue box.";
     $("a").value = ""; $("a").focus(); $("log").scrollTop = $("log").scrollHeight; }
-  if (d.error) { $("s").textContent = "Failed: " + d.error; $("q").hidden = true; busy(false); }
+  if (d.error) { $("s").textContent = "Failed: " + d.error; $("q").hidden = true; busy(false); working(false); }
   if (d.done) {
-    setItems(d.items); $("q").hidden = true; busy(false);
+    setItems(d.items); $("q").hidden = true; busy(false); working(false); $("line").focus();
     $("s").textContent = "Done: " + JSON.stringify(d.done);
     if (d.importError) {
       if (d.exists && lastImport && confirm(d.importError + "\n\nReplace the item in this browser?")) {
@@ -129,7 +173,7 @@ w.onmessage = ({data: d}) => {
 };
 $("q").onsubmit = e => { e.preventDefault(); const b = enc.encode($("a").value).slice(0, 4096);
   new Uint8Array(sab, 8, b.length).set(b); Atomics.store(flag, 1, b.length); Atomics.store(flag, 0, 1);
-  Atomics.notify(flag, 0); $("q").hidden = true; };
+  Atomics.notify(flag, 0); $("q").hidden = true; $("s").textContent = "Working…"; t0 = Date.now(); working(true); };
 $("f").onchange = async e => { const file = e.target.files[0]; if (!file) return; e.target.value = "";
   start({pdf: await file.arrayBuffer(), name: file.name}); };
 $("cmd").onsubmit = e => { e.preventDefault(); start({line: $("line").value}); };

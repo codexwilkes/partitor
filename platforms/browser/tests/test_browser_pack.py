@@ -6,7 +6,10 @@ tests/test_packs.py loads them.
 
     venv/bin/python3 -m unittest -v tests/test_packs.py
 """
+import json
 import os
+import shutil
+import subprocess
 import sys
 import types
 import unittest
@@ -230,11 +233,52 @@ class WebFileTests(unittest.TestCase):
         self.assertIn('new Worker("worker.js?v=__BUILD__")', html)
         self.assertNotRegex(js, r"https?://")                     # every file from the same origin
 
+    @unittest.skipIf(shutil.which("node") is None, "needs node")
+    def test_question_context_is_the_paragraph_before_the_prompt(self):
+        prompt = "  part number for each of the 3 staves (Enter = suggestion): "
+        cases = [
+            ("result of [3/9]\n\n  [4/9] p9.s1: source page 9\n   3 staves\n   suggestion: Tenore (= 3 0 8)\n"
+             + prompt, prompt, "  [4/9] p9.s1: source page 9\n   3 staves\n   suggestion: Tenore (= 3 0 8)"),
+            ("".join(f"line {i}\n" for i in range(30)) + "menu key: ", "menu key: ",
+             "\n".join(f"line {i}" for i in range(18, 30))),          # at most 12 lines
+            ("title [T]: ", "title [T]: ", ""),
+            ("text\n\n\n", "", "text"),                                  # empty lines at the end
+        ]
+        script = ("const {askContext} = require(process.argv[1]); const cases = JSON.parse(process.argv[2]);"
+                  "console.log(JSON.stringify(cases.map(c => askContext(c[0], c[1]))));")
+        r = subprocess.run(["node", "-e", script, str(self.WEB / "ask.js"), json.dumps(cases)],
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), [c[2] for c in cases])
+
     def test_dev_page_says_it_is_for_developers(self):
         html = (self.WEB / "dev.html").read_text(encoding="utf-8")
         self.assertIn("Developer test page", html)
         self.assertIn("Not for musicians", html)
         self.assertNotRegex(html, r"https?://")
+
+    def test_spinner_turns_only_while_the_engine_works(self):
+        html = (self.WEB / "dev.html").read_text(encoding="utf-8")
+        self.assertIn('<span id="spin" aria-hidden="true" hidden></span>', html)   # no script: no spinner
+        self.assertIn("@keyframes spin", html)
+        start = html[html.index("function start("):html.index("w.onmessage")]
+        self.assertIn("working(true)", start)                                       # a command starts it
+        handler = html[html.index("w.onmessage"):html.index('$("q").onsubmit')]
+        blocks = handler.split("\n  if ")                                          # one block a message kind
+        for key in ("(d.ready)", "(d.ask !== undefined)", "(d.error)", "(d.done)"):
+            block = next(b for b in blocks if b.startswith(key))
+            self.assertIn("working(false)", block, key)                              # a question or the end stops it
+        answer = html[html.index('$("q").onsubmit'):]
+        self.assertIn("working(true)", answer[:answer.index("};")])                 # the answer starts it again
+
+    def test_text_size_buttons_keep_the_size_between_12_and_28_px(self):
+        html = (self.WEB / "dev.html").read_text(encoding="utf-8")
+        self.assertIn('id="smaller"', html)
+        self.assertIn('id="bigger"', html)
+        self.assertIn("Math.min(28, Math.max(12, px))", html)
+        self.assertIn('localStorage.setItem("partitor-font-px"', html)
+        self.assertRegex(html, r"#log \{[^}]*font-size: var\(--fs\)")
+        self.assertRegex(html, r":root \{ --fs: 16px;")
 
 
 if __name__ == "__main__":

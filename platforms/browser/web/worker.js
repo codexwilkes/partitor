@@ -9,14 +9,15 @@
 // Messages from the page: {sab} once; then one of {pdf, name} (the file goes to the inbox, then
 // `new` for it), {line} (a command line), {args} (one command), {importItem: {paths, datas},
 // replace}, {exportItem: folder}, {focus: folder} (show the proof of an item).
-// Messages to the page: {out}, {ask}, {ready, ocr, version}, {proof: {title, pages, pdf}},
+// Messages to the page: {out}, {ask, context}, {ready, ocr, version}, {proof: {title, pages, pdf}},
 // {done, items, zip?, folder?, importError?, exists?}, {error}.
 "use strict";
 const V = self.location.search;   // ?v=<build token> (dev.html): no old copy of the files of partitor
-importScripts("pyodide.js", "tesseract-core-simd.js", "ocr-bridge.js" + V);
+importScripts("pyodide.js", "tesseract-core-simd.js", "ocr-bridge.js" + V, "ask.js" + V);
 const out = s => postMessage({out: s});
 let sab = null;            // Int32 [0] = flag, [1] = length; bytes from 8: the answer (UTF-8)
 let pending = "";          // text after the last newline: the prompt of input()
+let since = "";            // output since the last answer: the context of the next question
 const dec = new TextDecoder();
 const fetchBytes = async f => {
   const r = await fetch(f);
@@ -30,17 +31,17 @@ const ready = (async () => {
   const build = await (await fetch("build.json" + V)).json();
   const py = await loadPyodide({indexURL: "./"});
   py.setStdout({write: buf => { const s = dec.decode(buf); out(s); const i = s.lastIndexOf("\n");
-    pending = i < 0 ? pending + s : s.slice(i + 1); return buf.length; }});
+    pending = i < 0 ? pending + s : s.slice(i + 1); since = (since + s).slice(-20000); return buf.length; }});
   py.setStderr({write: buf => { out(dec.decode(buf)); return buf.length; }});
   py.setStdin({stdin: () => {
     if (sab === null) return null;                 // no page to ask: end of input
     const flag = new Int32Array(sab, 0, 2);
     Atomics.store(flag, 0, 0);
-    postMessage({ask: pending});
+    postMessage({ask: pending, context: askContext(since, pending)});
     Atomics.wait(flag, 0, 0);                      // the worker sleeps until the page answers
     const n = Atomics.load(flag, 1);
     const ans = dec.decode(new Uint8Array(sab, 8, n).slice());
-    out(ans + "\n"); pending = "";
+    out(ans + "\n"); pending = ""; since = "";
     return ans + "\n";
   }});
   await py.loadPackage(["numpy", "opencv-python", "pyyaml", "./" + build.pymupdf]);

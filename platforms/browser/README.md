@@ -51,7 +51,7 @@ test of Safari, Firefox, Edge or a real Windows or Mac computer: those are not t
   against 3. Vector scores gave the same output.
 - **Browser storage can be cleared.** The library lives in the browser's site storage (IndexedDB).
   Clearing site data, a private window, or the browser itself under low disk space removes it.
-  Save each item as a zip (the test page: Items > Save item) and keep the zip elsewhere.
+  Save each item as a zip (the test page: Save zip) and keep the zip elsewhere.
 - **No stage cache.** The entry point sets `PARTITOR_CACHE=0` (unless set), so the cache does not
   fill the browser's storage. Analysing again starts from the beginning.
 - **Download.** About 52 MiB (about 40 MB with gzip) at the first visit; the browser caches it. The largest
@@ -67,7 +67,8 @@ test of Safari, Firefox, Edge or a real Windows or Mac computer: those are not t
 | `web/worker.js` | The Web Worker: loads Pyodide, the packages, `engine.zip` and the OCR; mounts the library at `/partitor` (IDBFS; not `/lib`, which hides the packages of Pyodide); answers `input()` from the page (`SharedArrayBuffer` and `Atomics.wait`). |
 | `web/ocr-bridge.js` | Loads the WebAssembly Tesseract and gives `partitorOcr(bytes, width, height, digits)`: one line (page segmentation mode 7), digits 0-9 for bar numbers, as `tesseract --psm 7` on Linux. |
 | `partitor_browser/page.py` | For the test page: the proof to show (drawn as PNG pages with PyMuPDF, before each question, only when the file changed), an item folder into the library (folder or zip) and out (zip), the command line. |
-| `web/dev.html` | The developer test page: two columns, the engine on the left and the proof on the right (see below). |
+| `web/ask.js` | `askContext`: the paragraph before a question of the engine (the suggestion, the staves), which the page shows with the question. |
+| `web/dev.html` | The developer test page: two columns, the engine on the left (buttons, output, question, command line) and the proof on the right (see below). |
 | `manifest.json` | URL, version, sha256 and licence of each download. |
 | `build-browser.py` | Assembles `dist/` (see below). |
 | `serve.py` | A local test server on 127.0.0.1 with the same headers. |
@@ -83,25 +84,35 @@ upload, the browser cannot keep using an old worker with a new page.
 
 ## Use the test page
 
-The left column runs the engine; the right column shows the proof. The left column is one window
-high: the controls, then the question in a blue box, then the engine output in a box that keeps
-the newest lines in view (scroll up in it to read older lines). So the question and the text
-it is about stay on the screen.
+The left column works like a terminal: one row of buttons at the top, then the engine output,
+the question (a blue box) directly under it, and the command line at the bottom. The output
+keeps its newest lines in view (scroll up in it to read older lines). The right column shows
+the proof. "Help" on the page repeats this in short.
 
-- **New item:** choose a score PDF. It goes to the inbox, and the wizard `new` starts. Answer each
-  question in the blue box: Enter with an empty field takes the default in brackets, `q` stops.
-  The right column shows the score until the analysis has drawn the proof, then the proof.
-- **Command:** any partitor command, as in a terminal: `menu` (the item menu: edit names, bar
-  numbers, page turns, then build), `build 2026-12-0001`, `show 0001`, `--help`. A command that
-  names an item shows its proof. The proof changes in the column when the engine draws it again
-  (for example `v` in the bar numbers menu), before the next question.
-- **Items:** choose an item. "Show its proof" puts its proof in the column. "Save item (zip)"
-  downloads the whole item folder (score, `<id>-score.yaml`, proof, `parts/`): this is the copy to
-  keep, because the browser can clear its storage. Click a proof page to open the proof PDF.
-- **Open an item:** choose an item folder, or the zip that "Save item" made. The item comes into
-  the library of this browser. If the library has an item with the same id, the page asks before
-  it replaces it. This also takes an item folder of a Linux library (copy it to this computer
-  first): the browser cannot open a network share.
+While the engine works, a spinner turns beside the status line, with the seconds since the
+start. It stops when a question waits for an answer. The text is large and dark on white, for
+reading at a distance; **A−** and **A+** (top row) change the size of the engine output and the
+question (12 to 28 px). The browser keeps the size for the next visit.
+
+- **New from PDF…**: choose a score PDF. It goes to the inbox, and the wizard `new` starts.
+  Answer each question in the blue box. The box shows the question with the lines just before
+  it (for example the staves and the suggestion). Enter with an empty field takes the default in
+  brackets, `q` stops. The right column shows the score until the analysis has drawn the proof,
+  then the proof.
+- **Command line** (bottom): any partitor command, as in a terminal: `menu` (the item menu: edit
+  names, bar numbers, page turns, then build), `rebuild 2026-12-0001` (build the parts of an
+  item; `build` is the command without the library and takes a PDF), `show 0001`, `--help`.
+  **List** runs `list`. A command that names an item shows its proof. The proof changes in the
+  column when the engine draws it again (for example `v` in the bar numbers menu), before the
+  next question.
+- **Item list, Show proof, Save zip**: choose an item. "Show proof" puts its proof in the column.
+  "Save zip" downloads the whole item folder (score, `<id>-score.yaml`, proof, `parts/`): this is
+  the copy to keep, because the browser can clear its storage. Click a proof page to open the
+  proof PDF.
+- **Open folder… / Open zip…**: an item folder, or the zip that "Save zip" made. The item comes
+  into the library of this browser. If the library has an item with the same id, the page asks
+  before it replaces it. This also takes an item folder of a Linux library (copy it to this
+  computer first): the browser cannot open a network share.
 
 The work cycle, then: new item, answers, build, save the zip. Later: open the zip, change
 (`menu`), build, save the zip again. The part PDFs are in `parts/` of the zip.

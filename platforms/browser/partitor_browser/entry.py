@@ -62,7 +62,7 @@ def setup_page(post) -> None:
 
 
 def _focus(args) -> None:
-    """_focus: a command that names an item (build 0001, show 2026-12-0001) shows its proof."""
+    """_focus: a command that names an item (rebuild 0001, show 2026-12-0001) shows its proof."""
     if _watcher is None:
         return
     for a in args:
@@ -96,7 +96,7 @@ def run_line(line: str) -> int:
         print(f"ERROR: {e}")
         return 2
     if not args:
-        print("ERROR: no command. Examples: menu, list, build 2026-12-0001, partitor --help")
+        print("ERROR: no command. Examples: menu, list, rebuild 2026-12-0001, partitor --help")
         return 2
     _focus(args)
     after_command()

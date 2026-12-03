@@ -269,7 +269,7 @@ class ExportImportTests(Tmp):
 
 class SplitLineTests(unittest.TestCase):
     def test_split(self):
-        self.assertEqual(page.split_line("build 2026-12-0001"), ["build", "2026-12-0001"])
+        self.assertEqual(page.split_line("rebuild 2026-12-0001"), ["rebuild", "2026-12-0001"])
         self.assertEqual(page.split_line("partitor set 1 'title=A B'"), ["set", "1", "title=A B"])
         self.assertEqual(page.split_line("   "), [])
 
@@ -305,8 +305,8 @@ class EntryPageTests(Tmp):
 
     def test_run_line(self):
         with mock.patch.object(entry, "run", return_value=0) as run:
-            self.assertEqual(entry.run_line("partitor build 0001"), 0)
-        run.assert_called_once_with("build", "0001")
+            self.assertEqual(entry.run_line("partitor rebuild 0001"), 0)
+        run.assert_called_once_with("rebuild", "0001")
         with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
             self.assertEqual(entry.run_line(""), 2)
             self.assertEqual(entry.run_line("set 1 'x"), 2)
