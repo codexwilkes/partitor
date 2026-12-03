@@ -32,6 +32,13 @@ class TestHelpers(unittest.TestCase):
         self.assertEqual(pt.parse_pages("3-5", 10), [2, 3, 4])
         self.assertEqual(pt.parse_pages("7", 10), [6])
         self.assertEqual(pt.parse_pages(None, 3), [0, 1, 2])
+
+    def test_parse_pages_takes_the_word_all(self):
+        """The `new` prompt says "Enter = all": the typed word is the same as Enter."""
+        for spec in ("all", "All", " ALL "):
+            self.assertEqual(pt.parse_pages(spec, 3), [0, 1, 2], spec)
+        with self.assertRaises(ValueError):
+            pt.parse_pages("allx", 3)
         with self.assertRaises(ValueError):
             pt.parse_pages("5-3", 10)
         with self.assertRaises(ValueError):

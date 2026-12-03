@@ -23,8 +23,8 @@ from . import ownership
 # Score analysis (page by page)
 # =============================================================================
 def parse_pages(spec: str | None, count: int) -> list[int]:
-    """parse_pages 'A-B' | 'A' | None -> zero-based page list."""
-    if not spec:
+    """parse_pages 'A-B' | 'A' | 'all' | None -> zero-based page list."""
+    if not spec or spec.strip().lower() == "all":       # the `new` prompt says "Enter = all"
         return list(range(count))
     m = re.fullmatch(r"\s*(\d+)\s*(?:-\s*(\d+))?\s*", spec)
     if not m:

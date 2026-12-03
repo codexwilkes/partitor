@@ -23,6 +23,7 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 - Docs: one core, no fork. Linux and the browser run the same `lib/partitor/`; a platform difference goes through a hook, and a core change keeps the Linux output equal (`docs/DESIGN.md` §12.6, `CONTRIBUTING.md`, `platforms/browser/README.md`).
 
 ### Fixed
+- `new`: the page question says "Enter = all", but the typed word `all` stopped the wizard with "bad page range: all". `all` (any case) now means all pages, as Enter does.
 - Browser version: `build` failed with "Cannot cast array data from dtype('int64') to dtype('int32')" when it justified a line. In WebAssembly the native integer is 32 bits; the counts of `np.repeat` are now of the native type (`lines.py`). Native Linux output does not change. A test runs the justify unit tests inside Pyodide (`platforms/browser/tests/node-unittest.mjs`).
 
 ## 0.21.0 — 2026-11-30
