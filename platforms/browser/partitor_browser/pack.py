@@ -4,16 +4,21 @@
 
 The pack runs in Pyodide, in the Web Worker of web/worker.js. JavaScript values come through the
 module `js` of Pyodide (the worker's global scope): `partitorOcr` and `partitorOcrVersion`, which
-web/ocr-bridge.js sets when the WebAssembly Tesseract is loaded. Outside Pyodide (the Linux tests)
-there is no `js` module and the OCR hooks give None.
+web/ocr-bridge.js sets when the WebAssembly Tesseract is loaded, and `partitorAsk` and
+`partitorEvent`, which web/worker.js sets for the question protocol (DESIGN.md §12.6). Outside
+Pyodide (the Linux tests) there is no `js` module: the OCR hooks give None, and the questions go
+to input() as on Linux.
 
 API must equal partitor.hooks.API; HOOKS names the hooks this pack replaces."""
 from __future__ import annotations
 
 API = 4
-HOOKS = ("available_memory", "console_init", "ocr_runner", "ocr_id", "default_library", "setup_hint")
+HOOKS = ("available_memory", "console_init", "ocr_runner", "ocr_id", "default_library", "setup_hint",
+         "ask_handler", "event_handler")
 LIBRARY = "/partitor"            # the IndexedDB folder (IDBFS) that web/worker.js mounts
 _GIB = 1 << 30
+BEFORE_ASK: list = []            # functions (question) that run before each question (entry: the proof)
+ON_EVENT: list = []              # functions (kind, data) that get each event (entry: the item to show)
 
 
 def _js():
@@ -71,3 +76,43 @@ def default_library() -> str:
 def setup_hint() -> str:
     """setup_hint -> the worker makes inbox and library at start; partitor-init is a Linux tool."""
     return "Reload the page: it makes the folders inbox and library in the browser's storage."
+
+
+def ask_handler():
+    """ask_handler -> a function (console.Question) -> str: the functions of BEFORE_ASK run, then
+    js.partitorAsk(question as JSON) of web/worker.js waits for the answer of the page. None
+    without partitorAsk (outside the worker: input() as on Linux). partitorAsk gives null when no
+    page can answer: that is the end of input (EOFError, the wizard stops)."""
+    js = _js()
+    if js is None or getattr(js, "partitorAsk", None) is None:
+        return None
+
+    def ask(question) -> str:
+        for fn in BEFORE_ASK:
+            try:
+                fn(question)
+            except Exception as e:             # noqa: BLE001 - the question matters more
+                print(f"(before the question: {e})")
+        ans = js.partitorAsk(question.to_json())
+        if ans is None:
+            raise EOFError
+        return str(ans)
+    return ask
+
+
+def event_handler():
+    """event_handler -> a function (kind, data) that gives each event to the functions of ON_EVENT,
+    then to js.partitorEvent(kind, data as JSON) of web/worker.js. None outside the worker."""
+    js = _js()
+    if js is None or getattr(js, "partitorEvent", None) is None:
+        return None
+    import json
+
+    def event(kind: str, data: dict) -> None:
+        for fn in ON_EVENT:
+            try:
+                fn(kind, data)
+            except Exception as e:             # noqa: BLE001 - an event must not stop the engine
+                print(f"(event {kind}: {e})")
+        js.partitorEvent(kind, json.dumps(data, ensure_ascii=False))
+    return event

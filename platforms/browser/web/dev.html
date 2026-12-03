@@ -36,8 +36,13 @@
   #spin { flex: none; width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%;
           border: 4px solid #c9d8f5; border-top-color: #1a56db; animation: spin .9s linear infinite; }
   #spin[hidden], #el:empty { display: none; }
-  #el { font-variant-numeric: tabular-nums; color: #333; }
+  #el { font-variant-numeric: tabular-nums; color: #333; white-space: nowrap; }
   @keyframes spin { to { transform: rotate(360deg); } }
+  #pg { flex: 1 1 8rem; max-width: 16rem; height: 14px; accent-color: #1a56db; }
+  #qk { font-size: 13px; color: #555; margin: 4px 0 0; }
+  #qk:empty, #qch:empty { display: none; }
+  #qch { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; }
+  #qch button.def { border: 2px solid #1a56db; font-weight: bold; }
   @media (prefers-reduced-motion: reduce) { #spin { animation-duration: 3s; } }
   #q { background: #eef4ff; border: 2px solid #1a56db; border-radius: 4px; padding: 10px; margin: 0 0 4px; }
   #qc { margin: 0 0 8px; font-family: var(--mono); font-size: var(--fs); line-height: 1.45;
@@ -81,10 +86,10 @@ The score shows on the right until the engine has drawn the proof.</li>
 stops.</li>
 <li>The spinner turns while the engine works. <b>A−</b> and <b>A+</b> change the text size.</li></ul></details>
 <div id="status" role="status"><span id="spin" aria-hidden="true" hidden></span><p id="s">Loading engine…</p>
-  <span id="el"></span></div>
+  <span id="el"></span><progress id="pg" hidden aria-label="Pages analysed"></progress></div>
 <pre id="log"></pre>
 <form id="q" hidden><pre id="qc"></pre><b id="qt"></b><input type="text" id="a" autocomplete="off">
-  <button>Answer</button></form>
+  <button>Answer</button><div id="qch"></div><p id="qk"></p></form>
 <form id="cmd" class="bar"><input type="text" id="line" placeholder="command: menu   rebuild 2026-12-0001   show 0001   --help"
   disabled autocomplete="off" aria-label="Command"> <button id="run" disabled>Run</button>
   <button type="button" id="list" disabled>List</button></form>
@@ -145,7 +150,7 @@ function showProof({title, pages, pdf}) {
   }));
 }
 function start(msg, label) {
-  busy(true); logText = ""; $("log").textContent = ""; $("dl").hidden = true;
+  busy(true); logText = ""; $("log").textContent = ""; $("dl").hidden = true; $("pg").hidden = true;
   $("s").textContent = label || "Working…"; t0 = Date.now(); working(true); w.postMessage(msg);
 }
 w.onmessage = ({data: d}) => {
@@ -154,15 +159,18 @@ w.onmessage = ({data: d}) => {
     logText += d.out; l.textContent = logText; partitorLog.push(d.out); if (atEnd) l.scrollTop = l.scrollHeight;
   }
   if (d.proof) showProof(d.proof);
+  if (d.event) onEvent(d.event);
   if (d.ready) { $("s").textContent = `Ready in ${d.ready} s (partitor ${d.version}, Tesseract ${d.ocr}).`;
     setItems(d.items); busy(false); working(false); }
   if (d.ask !== undefined) { $("qt").textContent = d.ask.trim() || "answer"; $("qc").textContent = d.context || ""; $("q").hidden = false; working(false);
     $("log").textContent = withoutContext(logText, d.context || "", d.ask);   // the box shows those lines
     $("log").hidden = !$("log").textContent;                     // nothing left: the question moves up
-    $("s").textContent = "Question: answer in the blue box.";
+    $("s").textContent = "Question: answer in the blue box."; $("pg").hidden = true;   // the next analysis shows it again
+    showChoices(d.question);
     $("a").value = ""; $("a").focus(); $("log").scrollTop = $("log").scrollHeight; }
   if (d.error) { $("s").textContent = "Failed: " + d.error; $("q").hidden = true; $("log").textContent = logText; $("log").hidden = false; busy(false); working(false); }
   if (d.done) {
+    $("pg").hidden = true;
     setItems(d.items); $("q").hidden = true; $("log").textContent = logText; $("log").hidden = false; busy(false); working(false);
     $("line").focus();
     $("s").textContent = "Done: " + JSON.stringify(d.done);
@@ -176,6 +184,30 @@ w.onmessage = ({data: d}) => {
       a.download = d.folder + ".zip"; a.textContent = "Download " + d.folder + ".zip"; a.hidden = false; a.click(); }
   }
 };
+// The question protocol (DESIGN.md §12.6): the engine's events and the question as data.
+function onEvent({kind, data}) {
+  const pg = $("pg");
+  if (kind === "analysis") {                     // one source page of the analysis
+    pg.max = data.steps; pg.value = data.step - 1; pg.hidden = false;
+    $("s").textContent = `Analysing page ${data.page} (${data.step} of ${data.steps})…`;
+  } else if (kind === "progress" && pg.hidden) {
+    $("s").textContent = "Working: " + data.text.trim();
+  }
+}
+function showChoices(q) {                        // buttons for the choices; the key line for developers
+  const box = $("qch");
+  box.replaceChildren();
+  $("qk").textContent = q ? [q.key && "key " + q.key, q.kind, q.item && "item " + q.item]
+    .filter(Boolean).join(" · ") : "";
+  if (!q || !q.choices.length) return;
+  for (const [v, label] of q.choices) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = label === v ? v : `${v}  ${label}`;
+    if (v === q.default) b.className = "def";
+    b.onclick = () => { $("a").value = v; $("q").requestSubmit(); };
+    box.append(b);
+  }
+}
 $("q").onsubmit = e => { e.preventDefault(); const b = enc.encode($("a").value).slice(0, 4096);
   new Uint8Array(sab, 8, b.length).set(b); Atomics.store(flag, 1, b.length); Atomics.store(flag, 0, 1);
   Atomics.notify(flag, 0); $("q").hidden = true;

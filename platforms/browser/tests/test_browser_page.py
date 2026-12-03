@@ -287,9 +287,10 @@ class EntryPageTests(Tmp):
             p = mock.patch.object(entry, name, value)
             p.start()
             self.addCleanup(p.stop)
-        p = mock.patch.object(entry.pack, "LIBRARY", str(self.d))
-        p.start()
-        self.addCleanup(p.stop)
+        for name, value in (("LIBRARY", str(self.d)), ("BEFORE_ASK", []), ("ON_EVENT", [])):
+            p = mock.patch.object(entry.pack, name, value)
+            p.start()
+            self.addCleanup(p.stop)
         self.addCleanup(hooks.uninstall)
         real_input = builtins.input
         self.addCleanup(setattr, builtins, "input", real_input)
@@ -311,6 +312,24 @@ class EntryPageTests(Tmp):
             self.assertEqual(entry.run_line(""), 2)
             self.assertEqual(entry.run_line("set 1 'x"), 2)
         self.assertIn("no command", out.getvalue())
+
+    def test_the_item_menu_event_shows_that_items_proof_before_the_question(self):
+        a = self.item("2026-12-0001-a")
+        self.item("2026-12-0002-b")
+        os.utime(next(a.glob("*proof.pdf")), (1, 1))                 # a: the older proof
+        self.assertEqual(len(entry.pack.BEFORE_ASK), 1)
+        self.assertEqual(len(entry.pack.ON_EVENT), 1)
+        for fn in entry.pack.ON_EVENT:
+            fn("item", {"folder": a.name, "id": "2026-12-0001"})       # menu opened item a
+        for fn in entry.pack.BEFORE_ASK:
+            fn(None)                                                   # the menu asks its key
+        self.assertEqual([x[0] for x in self.sent], [f"Proof: {a.name}"])
+        for fn in entry.pack.ON_EVENT:
+            fn("item", {"folder": a.name, "id": "2026-12-0001"})       # drawn again: no second send
+            fn("analysis", {"page": 1, "step": 1, "steps": 1})
+        for fn in entry.pack.BEFORE_ASK:
+            fn(None)
+        self.assertEqual(len(self.sent), 1)
 
     def test_a_command_that_names_an_item_shows_its_proof(self):
         a = self.item(f"{time.localtime().tm_year}-12-0001-a")

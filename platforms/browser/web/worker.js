@@ -4,12 +4,15 @@
 // It loads Pyodide and its packages, the PyMuPDF wheel, engine.zip and the WebAssembly Tesseract,
 // all from the same folder (the page needs no other site). The library lives in the browser's
 // storage: IDBFS at /partitor (not /lib: that hides the packages of Pyodide).
-// Engine questions (input()) wait in this worker with Atomics.wait on a SharedArrayBuffer of the
-// page, which needs cross-origin isolation (the headers in _headers).
+// Engine questions wait in this worker with Atomics.wait on a SharedArrayBuffer of the page, which
+// needs cross-origin isolation (the headers in _headers). They come as data (the question protocol,
+// DESIGN.md §12.6): the pack's ask_handler calls partitorAsk(question JSON); input() (stdin) stays
+// for a run without it. partitorEvent(kind, data JSON) passes the engine's events to the page.
 // Messages from the page: {sab} once; then one of {pdf, name} (the file goes to the inbox, then
 // `new` for it), {line} (a command line), {args} (one command), {importItem: {paths, datas},
 // replace}, {exportItem: folder}, {focus: folder} (show the proof of an item).
-// Messages to the page: {out}, {ask, context}, {ready, ocr, version}, {proof: {title, pages, pdf}},
+// Messages to the page: {out}, {ask, context, question?}, {event: {kind, data}}, {ready, ocr, version},
+// {proof: {title, pages, pdf}},
 // {done, items, zip?, folder?, importError?, exists?}, {error}.
 "use strict";
 const V = self.location.search;   // ?v=<build token> (dev.html): no old copy of the files of partitor
@@ -26,6 +29,28 @@ const fetchBytes = async f => {
 };
 const sync = (py, populate) => new Promise((ok, no) => py.FS.syncfs(populate, e => e ? no(e) : ok()));
 
+// waitAnswer(msg) -> the answer of the page to the question in msg, or null without a page.
+function waitAnswer(msg) {
+  if (sab === null) return null;                   // no page to ask: end of input
+  const flag = new Int32Array(sab, 0, 2);
+  Atomics.store(flag, 0, 0);
+  postMessage(msg);
+  Atomics.wait(flag, 0, 0);                        // the worker sleeps until the page answers
+  const n = Atomics.load(flag, 1);
+  since = "";
+  return dec.decode(new Uint8Array(sab, 8, n).slice());
+}
+// The question protocol: the pack's ask_handler (partitor_browser/pack.py) calls this. The engine
+// prints no prompt in this case, so the question line and the answer go to the output here, as in
+// a terminal. The context: the engine's own, else the paragraph before the question (ask.js).
+self.partitorAsk = json => {
+  const q = JSON.parse(json);
+  const ans = waitAnswer({ask: q.text, question: q, context: q.context || askContext(since, "")});
+  if (ans !== null) out(q.text + ans + "\n");
+  return ans;
+};
+self.partitorEvent = (kind, json) => postMessage({event: {kind, data: JSON.parse(json)}});
+
 const ready = (async () => {
   const t0 = performance.now();
   const build = await (await fetch("build.json" + V)).json();
@@ -33,15 +58,10 @@ const ready = (async () => {
   py.setStdout({write: buf => { const s = dec.decode(buf); out(s); const i = s.lastIndexOf("\n");
     pending = i < 0 ? pending + s : s.slice(i + 1); since = (since + s).slice(-20000); return buf.length; }});
   py.setStderr({write: buf => { out(dec.decode(buf)); return buf.length; }});
-  py.setStdin({stdin: () => {
-    if (sab === null) return null;                 // no page to ask: end of input
-    const flag = new Int32Array(sab, 0, 2);
-    Atomics.store(flag, 0, 0);
-    postMessage({ask: pending, context: askContext(since, pending)});
-    Atomics.wait(flag, 0, 0);                      // the worker sleeps until the page answers
-    const n = Atomics.load(flag, 1);
-    const ans = dec.decode(new Uint8Array(sab, 8, n).slice());
-    out(ans + "\n"); pending = ""; since = "";
+  py.setStdin({stdin: () => {                       // input() without the protocol
+    const ans = waitAnswer({ask: pending, context: askContext(since, pending)});
+    if (ans === null) return null;
+    out(ans + "\n"); pending = "";
     return ans + "\n";
   }});
   await py.loadPackage(["numpy", "opencv-python", "pyyaml", "./" + build.pymupdf]);

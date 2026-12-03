@@ -30,7 +30,8 @@ Tested with partitor 0.21.0 in Node and in headless Chromium (Linux):
 Test status: the tests in `platforms/browser/tests/` run on Linux (`tests/test_packs.py` loads
 them): the hooks with mocks, the build script, the deploy script (with stub programs; nothing
 is uploaded), the page functions (proof, import, export), and in Node `detect` against a native
-run, the calls of the page, and the justify unit tests of the engine inside Pyodide, where the
+run, the calls of the page, `new` on the question protocol, and the justify unit tests of the
+engine inside Pyodide, where the
 native integer is 32 bits (they skip without `dist/` or `node`; CI skips them). `dev.html`
 had a check in headless Chromium, and a live test on the test site in a desktop browser. That is not a
 test of Safari, Firefox, Edge or a real Windows or Mac computer: those are not tested.
@@ -68,9 +69,9 @@ native integer (WebAssembly has 32 bits).
 
 | File | Job |
 |---|---|
-| `partitor_browser/pack.py` | The hooks: OCR through `js.partitorOcr`, `ocr_id` from `js.partitorOcrVersion`, library `/partitor`, a fixed memory value (2 GiB; the page cannot read free memory, and the value only caps the job count), no console set-up, the setup hint. |
+| `partitor_browser/pack.py` | The hooks: OCR through `js.partitorOcr`, `ocr_id` from `js.partitorOcrVersion`, library `/partitor`, a fixed memory value (2 GiB; the page cannot read free memory, and the value only caps the job count), no console set-up, the setup hint; the question protocol: `ask_handler` sends each question as JSON to `js.partitorAsk`, `event_handler` sends each event to `js.partitorEvent` (`BEFORE_ASK` and `ON_EVENT`: the entry's proof column). |
 | `partitor_browser/entry.py` | `run(*args)`: sets `PARTITOR_JOBS=1`, calls `hooks.install(pack)`, runs one command, returns the exit code. |
-| `web/worker.js` | The Web Worker: loads Pyodide, the packages, `engine.zip` and the OCR; mounts the library at `/partitor` (IDBFS; not `/lib`, which hides the packages of Pyodide); answers `input()` from the page (`SharedArrayBuffer` and `Atomics.wait`). |
+| `web/worker.js` | The Web Worker: loads Pyodide, the packages, `engine.zip` and the OCR; mounts the library at `/partitor` (IDBFS; not `/lib`, which hides the packages of Pyodide); waits for the page's answer (`SharedArrayBuffer` and `Atomics.wait`) to a question as data (`partitorAsk`), or to `input()` without it; passes the engine's events to the page (`partitorEvent`). |
 | `web/ocr-bridge.js` | Loads the WebAssembly Tesseract and gives `partitorOcr(bytes, width, height, digits)`: one line (page segmentation mode 7), digits 0-9 for bar numbers, as `tesseract --psm 7` on Linux. |
 | `partitor_browser/page.py` | For the test page: the proof to show (drawn as PNG pages with PyMuPDF, before each question, only when the file changed), an item folder into the library (folder or zip) and out (zip), the command line. |
 | `web/ask.js` | `askContext`: the paragraph before a question of the engine (the suggestion, the staves), which the page shows with the question. |
@@ -99,6 +100,12 @@ While the engine works, a spinner turns beside the status line, with the seconds
 start. It stops when a question waits for an answer. The text is large and dark on white, for
 reading at a distance; **A−** and **A+** (top row) change the size of the engine output and the
 question (12 to 28 px). The browser keeps the size for the next visit.
+
+The engine sends each question as data (the question protocol, `docs/DESIGN.md` §12.6). During
+the analysis, a bar shows the page (for example "page 4 of 12"). A question with known answers
+(yes or no, the parts, the PDFs of the inbox, the paper) has a button for each; the default has a
+blue frame. A small line under the question names its key, its kind and its item, for
+developers. When the item menu opens an item, the proof column shows that item.
 
 - **New from PDF…**: choose a score PDF. It goes to the inbox, and the wizard `new` starts.
   Answer each question in the blue box. The box shows the question with the lines just before

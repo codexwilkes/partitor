@@ -30,9 +30,13 @@ except ImportError:                                  # the tests that need it sk
     np = None
 
 
-def fake_pyodide(ocr=None, version=None):
+def fake_pyodide(ocr=None, version=None, ask=None, event=None):
     """fake_pyodide -> sys.modules entries for `js` (the worker's globals) and `pyodide.ffi`."""
     js = types.ModuleType("js")
+    if ask is not None:
+        js.partitorAsk = ask
+    if event is not None:
+        js.partitorEvent = event
     if ocr is not None:
         js.partitorOcr = ocr
     if version is not None:
@@ -117,6 +121,67 @@ class OcrHookTests(unittest.TestCase):
     def test_runner_result_is_text(self):
         with fake_pyodide(ocr=lambda *a: 12, version="5.1.0"):
             self.assertEqual(pack.ocr_runner()(np.zeros((2, 2), np.uint8), True), "12")
+
+
+class QuestionHookTests(unittest.TestCase):
+    """The question protocol in the browser: the pack's ask_handler and event_handler call the
+    worker's partitorAsk and partitorEvent (DESIGN.md §12.6)."""
+
+    def setUp(self):
+        from partitor import console
+        self.console = console
+        self.addCleanup(pack.BEFORE_ASK.clear)
+        self.addCleanup(pack.ON_EVENT.clear)
+
+    def question(self):
+        return self.console.Question("pages", "  pages [1-9]: ", "1-9", "new.pages", "range")
+
+    def test_without_the_worker_the_questions_go_to_input(self):
+        with mock.patch.dict(sys.modules, {"js": None}):
+            self.assertIsNone(pack.ask_handler())
+            self.assertIsNone(pack.event_handler())
+        with fake_pyodide():                                # Pyodide, but not the worker
+            self.assertIsNone(pack.ask_handler())
+            self.assertIsNone(pack.event_handler())
+
+    def test_ask_sends_the_question_as_json_after_the_before_functions(self):
+        sent, order = [], []
+        pack.BEFORE_ASK.append(lambda q: order.append(("before", q.key)))
+        with fake_pyodide(ask=lambda j: (order.append(("ask", None)), sent.append(j), "8-9")[-1]):
+            self.assertEqual(pack.ask_handler()(self.question()), "8-9")
+        self.assertEqual(order, [("before", "new.pages"), ("ask", None)])
+        self.assertEqual(json.loads(sent[0])["key"], "new.pages")
+        self.assertEqual(json.loads(sent[0])["text"], "  pages [1-9]: ")
+
+    def test_a_failing_before_function_does_not_stop_the_question(self):
+        pack.BEFORE_ASK.append(lambda q: 1 / 0)
+        with fake_pyodide(ask=lambda j: "y"), mock.patch("sys.stdout", new_callable=__import__("io").StringIO) as o:
+            self.assertEqual(pack.ask_handler()(self.question()), "y")
+        self.assertIn("before the question", o.getvalue())
+
+    def test_no_page_is_the_end_of_input(self):
+        with fake_pyodide(ask=lambda j: None):
+            with self.assertRaises(EOFError):
+                pack.ask_handler()(self.question())
+
+    def test_events_go_to_on_event_then_to_the_worker(self):
+        got, sent = [], []
+        pack.ON_EVENT.append(lambda k, d: got.append((k, d)))
+        with fake_pyodide(event=lambda k, j: sent.append((k, json.loads(j)))):
+            pack.event_handler()("analysis", {"page": 3, "step": 1, "steps": 2})
+        self.assertEqual(got, [("analysis", {"page": 3, "step": 1, "steps": 2})])
+        self.assertEqual(sent, got)
+
+    def test_the_pack_answers_through_console_ask(self):
+        from partitor import cli_main
+        ui = dict(self.console._UI)
+        self.addCleanup(self.console._UI.update, ui)
+        self.addCleanup(hooks.uninstall)
+        with fake_pyodide(ask=lambda j: "", event=lambda k, j: None):
+            hooks.install(pack)
+            cli_main.apply_pack()
+            with mock.patch("builtins.input", side_effect=AssertionError("input() used")):
+                self.assertEqual(self.console.ask("pages", "1-9", key="new.pages"), "1-9")
 
 
 @unittest.skipIf(np is None, "numpy is missing")
@@ -274,6 +339,24 @@ class WebFileTests(unittest.TestCase):
         self.assertIn('$("log").textContent = logText; $("log").hidden = false;',
                       answer[:answer.index("};")])                                  # the answer brings them back
         self.assertIn('$("log").hidden = !$("log").textContent;', html)              # empty: the question moves up
+
+    def test_worker_and_page_speak_the_question_protocol(self):
+        js = (self.WEB / "worker.js").read_text(encoding="utf-8")
+        self.assertIn("self.partitorAsk = json =>", js)
+        self.assertIn("self.partitorEvent = (kind, json) => postMessage({event: {kind, data: JSON.parse(json)}});", js)
+        self.assertIn('out(q.text + ans + "\\n")', js)                       # the log reads as a terminal
+        html = (self.WEB / "dev.html").read_text(encoding="utf-8")
+        self.assertIn("if (d.event) onEvent(d.event);", html)
+        self.assertIn('if (kind === "analysis")', html)
+        self.assertIn('<progress id="pg"', html)
+        ask = html[html.index("if (d.ask !== undefined)"):html.index("if (d.error)")]
+        self.assertIn('$("pg").hidden = true;', ask)                         # no stale bar at a question
+        self.assertIn("showChoices(d.question);", html)
+        self.assertIn('$("q").requestSubmit()', html)                         # a choice answers at once
+        r = subprocess.run(["node", "--check", str(self.WEB / "worker.js")], capture_output=True, text=True) \
+            if shutil.which("node") else None
+        if r is not None:
+            self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_dev_page_says_it_is_for_developers(self):
         html = (self.WEB / "dev.html").read_text(encoding="utf-8")

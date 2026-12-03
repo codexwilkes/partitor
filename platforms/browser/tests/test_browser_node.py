@@ -14,6 +14,7 @@ drawn by tests/support.make_score_pdf.
     venv/bin/python3 -m unittest -v tests/test_packs.py
 """
 import importlib.util
+import json
 import os
 import shutil
 import subprocess
@@ -91,6 +92,48 @@ class NodeDetectTests(unittest.TestCase):
         self.assertRegex(out, r'OCR \{"calls":[1-9]')     # the WebAssembly Tesseract was used
         self.assertIn("systems", a)
         self.assertEqual(a, b)
+
+@unittest.skipIf(_skip_reason(), _skip_reason())
+class NodeQuestionTests(unittest.TestCase):
+    """The question protocol in Pyodide: `new` asks through partitorAsk (as in web/worker.js), not
+    input(), and sends the analysis and proof events."""
+
+    def test_new_runs_on_questions_as_data(self):
+        sys.path.insert(0, str(ROOT / "tests"))
+        try:
+            import support
+        finally:
+            sys.path.remove(str(ROOT / "tests"))
+        bb = sys.modules.get("partitor_build_browser")
+        if bb is None:
+            spec = importlib.util.spec_from_file_location("partitor_build_browser", PACK / "build-browser.py")
+            bb = importlib.util.module_from_spec(spec)
+            sys.modules["partitor_build_browser"] = bb
+            spec.loader.exec_module(bb)
+        work = Path(tempfile.mkdtemp(prefix="browser-ask-"))
+        self.addCleanup(shutil.rmtree, work, True)
+        (work / "lib" / "inbox").mkdir(parents=True)
+        (work / "lib" / "library").mkdir()
+        support.make_score_pdf(str(work / "lib" / "inbox" / "chorale.pdf"))
+        bb.write_engine_zip(ROOT, work / "engine.zip")
+        answers = {"new.title": "Test Chorale", "new.composer": "J. H. Schein", "parts.names": "A,T,B",
+                   "new.build": "n"}
+        env = dict(os.environ, PARTITOR_ANSWERS=json.dumps(answers), PARTITOR_LIBRARY="/work/lib")
+        r = subprocess.run([NODE, str(PACK / "tests" / "node-run.mjs"), str(DIST), str(work / "engine.zip"),
+                            str(work), "new", "1"], capture_output=True, text=True, timeout=900, env=env)
+        self.assertEqual(r.returncode, 0, r.stdout[-3000:] + r.stderr[-3000:])
+        self.assertEqual(r.stdout.splitlines()[-1], "RC 0", r.stdout[-3000:])
+        asks = [ln.split() for ln in r.stdout.splitlines() if ln.startswith("ASK ")]
+        keys = [a[1] for a in asks]
+        self.assertEqual(keys[:5], ["new.pages", "new.title", "new.composer", "new.composer_short", "parts.names"])
+        self.assertEqual(asks[0][2:], ["range", "null"])                 # before the item exists
+        self.assertEqual(keys[-1], "new.build")
+        self.assertRegex(asks[-1][3], r"^\d{4}-\d{2}-0001$")                      # the new item's id
+        self.assertRegex(r.stdout, r'EVENT analysis \{"page": 1, "step": 1, "steps": 1\}')
+        self.assertRegex(r.stdout, r'EVENT proof \{"folder": "\d{4}-\d{2}-0001-')
+        item = next((work / "lib" / "library").iterdir())
+        self.assertIn("title: Test Chorale", (item / f"{item.name[:12]}-score.yaml").read_text(encoding="utf-8"))
+
 
 @unittest.skipIf(_skip_reason(), _skip_reason())
 class NodePageTests(unittest.TestCase):

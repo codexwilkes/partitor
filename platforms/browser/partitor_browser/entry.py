@@ -50,15 +50,31 @@ def _bytes(x) -> bytes:
     return bytes(x.to_bytes()) if hasattr(x, "to_bytes") else bytes(x)
 
 
+def _send_proof() -> None:
+    got = _watcher.check()
+    if got is not None:
+        _post(*got)
+
+
+def _on_event(kind: str, data: dict) -> None:
+    """_on_event: the item menu shows an item (event item): its proof goes to the column."""
+    if kind == "item" and data.get("folder") and _watcher.focus_folder != data["folder"]:
+        _watcher.focus(str(data["folder"]))
+
+
 def setup_page(post) -> None:
     """setup_page(post): before each question, a changed proof goes to post(title, pages, pdf)
-    (title 'Proof: <item folder>' or 'Score: <file>'; PNG pages and the PDF as bytes). Called
-    once; a second call changes only post."""
+    (title 'Proof: <item folder>' or 'Score: <file>'; PNG pages and the PDF as bytes). In the
+    worker the questions come through the pack's ask_handler (BEFORE_ASK); input() keeps a hook
+    too, for a run without the worker's partitorAsk. The event item of the item menu moves the
+    column to that item. Called once; a second call changes only post."""
     global _watcher, _post
     _post = post
     if _watcher is None:
         _watcher = page.ProofWatcher(_library())
         page.install_input_hook(_watcher, lambda *a: _post(*a))
+        pack.BEFORE_ASK.append(lambda q: _send_proof())
+        pack.ON_EVENT.append(_on_event)
 
 
 def _focus(args) -> None:

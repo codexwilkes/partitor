@@ -10,6 +10,7 @@ test_library.TestJoinKeepsNames 134.6
 pack_browser_test_browser_node.NodeDetectTests 110.0
 pack_browser_test_browser_node.NodePageTests 10.0
 pack_browser_test_browser_node.NodeEngineTests 15.0
+pack_browser_test_browser_node.NodeQuestionTests 40.0
 test_library.TestLibrary 77.1
 test_render.TestRepage 75.9
 test_analysis.TestDetectParallel 74.9
