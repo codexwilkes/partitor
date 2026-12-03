@@ -12,6 +12,7 @@ from . import outfile
 from .bars import effective_systems, renumber, system_dropped
 from .clef import extreme_bar, part_extremes, pitch_name
 from .config import SCORE_FILE
+from .console import event
 from .library import item_file, load_item, natural_key
 
 
@@ -272,3 +273,4 @@ def annotate_proof(item: Path, data: dict | None = None) -> None:
     out.save(tmp, garbage=3, deflate=True)
     src.close()
     outfile.replace_file(tmp, proof)
+    event("proof", folder=item.name)

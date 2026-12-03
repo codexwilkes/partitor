@@ -72,13 +72,14 @@ def cmd_new(a: argparse.Namespace) -> int:
             _head(f"Inbox ({len(pdfs)})")
             for i, p in enumerate(pdfs, 1):
                 print(f"     {i}  {p.name}")
-            k = int(ask("which PDF", "1") or 1)
+            k = int(ask("which PDF", "1", key="new.pdf", kind="choice",
+                        choices=[(str(i), p.name) for i, p in enumerate(pdfs, 1)]) or 1)
         if not 1 <= k <= len(pdfs):
             _die(f"no inbox PDF {k} (1-{len(pdfs)})")
         src = pdfs[k - 1]
         npages = pymupdf.open(src).page_count
         _head(f"Source: {src.name}  ({npages} page{'s' * (npages != 1)})")
-        rng = ask("pages (Enter = all; a range such as 8-9)", f"1-{npages}")
+        rng = ask("pages (Enter = all; a range such as 8-9)", f"1-{npages}", key="new.pages", kind="range")
         parse_pages(rng, npages)
     except Abort:
         _warn("new:  stopped; the PDF stays in the inbox")
@@ -114,9 +115,10 @@ def cmd_new(a: argparse.Namespace) -> int:
         short = ""
         try:
             _head("Title and composer (Enter accepts)")
-            title = ask("title", t_sug)
-            composer = ask("composer, full name (page 1)", c_sug)
-            short = ask("composer, short (interior pages)", composer_surname(composer))
+            title = ask("title", t_sug, key="new.title", item=iid)
+            composer = ask("composer, full name (page 1)", c_sug, key="new.composer", item=iid)
+            short = ask("composer, short (interior pages)", composer_surname(composer),
+                        key="new.composer_short", item=iid)
         except Abort:
             title, composer = t_sug, c_sug
             _warn("new:  stopped; title and composer kept as suggested")
@@ -145,7 +147,8 @@ def cmd_new(a: argparse.Namespace) -> int:
             _head(f"Review: {item.name}")
             for line in review_lines(item, load_item(item))[1:]:
                 print(line)
-            go = yes("Build now? (n: edit first — groups, settings — then menu r)", True)
+            go = yes("Build now? (n: edit first — groups, settings — then menu r)", True, key="new.build",
+                     item=iid)
         except Abort:
             _reset_counts()
             _warn(f"new:  stopped; item {iid} kept (status: {item_status(load_item(item))})")
@@ -292,13 +295,13 @@ def edit_metadata(item: Path) -> list[str]:
     changed = []
     for key, prompt in (("title", "title"), ("subtitle", "subtitle (- = none)"),
                         ("composer", "composer, full name (page 1)")):
-        v = ask(prompt, data.get(key, ""))
+        v = ask(prompt, data.get(key, ""), key=f"meta.{key}", item=data.get("id"))
         v = "" if v == "-" else v
         if v != data.get(key, ""):
             data[key] = v
             changed.append(key)
     short0 = data.get("composer_short") or composer_surname(data.get("composer", ""))
-    v = ask("composer, short (interior pages)", short0)
+    v = ask("composer, short (interior pages)", short0, key="meta.composer_short", item=data.get("id"))
     if v != short0 or (data.get("composer_short") and v != data["composer_short"]):
         data["composer_short"] = v
         changed.append("composer_short")
@@ -349,7 +352,7 @@ def offer_rename(item: Path) -> Path:
     want = folder_name(item, data)
     if want == item.name:
         return item
-    if not yes(f"Folder name: {item.name} -> {want}?", True):
+    if not yes(f"Folder name: {item.name} -> {want}?", True, key="item.rename", item=data.get("id")):
         _note(f"folder kept; later: partitor rename {data.get('id', item_id(item))}")
         return item
     try:
@@ -453,7 +456,7 @@ def cmd_analyse(a: argparse.Namespace) -> int:
     try:
         if data.get("systems") and not quiet and not edits and not yes(
                 "Analyse again? Names, groups and settings are kept; choices and "
-                "bar corrections are asked again", False):
+                "bar corrections are asked again", False, key="analyse.again", item=data.get("id")):
             return 0
         if analyse_item(item, interactive=not quiet):
             return _summary(start)
@@ -502,7 +505,7 @@ def offer_reflow(item: Path, only: list[str] | None = None) -> None:
     before = data                       # layout, pending and built as they were
     swapped = False
     try:
-        if not yes("Try re-flow?", True):
+        if not yes("Try re-flow?", True, key="reflow.try", item=data.get("id")):
             return
         trial = load_item(item)
         apply_set(trial, [f"{n}:reflow=on" for n in names] if names else ["reflow=on"])
@@ -514,7 +517,7 @@ def offer_reflow(item: Path, only: list[str] | None = None) -> None:
             s1, c1 = _size_summary(load_item(item)["built"], names)
             print(f"     staff {s0:.1f} -> {s1:.1f} mm   pages of music {c0} -> {c1}   "
                   f"page turns {turns(c0)} -> {turns(c1)}")
-            if yes("Keep re-flow?", True):
+            if yes("Keep re-flow?", True, key="reflow.keep", item=data.get("id")):
                 _ok("re-flow:  on")
                 build_report(item)
                 return

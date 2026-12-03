@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-API = 3                          # 2: setup_hint; 3: ocr_runner, ocr_id
+API = 4                          # 2: setup_hint; 3: ocr_runner, ocr_id; 4: ask_handler, event_handler
 PACK = None                      # the installed pack (a module or object); None on Linux
 
 _GIB = 1 << 30
@@ -75,8 +75,22 @@ def setup_hint() -> str:
     return "Run: partitor-init (see docs/INSTALL.md)."
 
 
+def ask_handler():
+    """ask_handler -> a function (console.Question) -> str that answers the questions of the
+    engine, or None. Linux: None, which keeps input() in console.ask. The function returns the
+    answer as the operator would type it ("" for Enter, "q" to stop); console.ask then handles
+    it as a typed answer. EOFError or KeyboardInterrupt from it stops the wizard (Abort)."""
+    return None
+
+
+def event_handler():
+    """event_handler -> a function (kind, data) that receives the progress and state events of
+    console.event (data: a dict of JSON values), or None. Linux: None (no events)."""
+    return None
+
+
 HOOKS = ("available_memory", "console_init", "tesseract_path", "ocr_runner", "ocr_id",
-         "default_library", "locked_hint", "setup_hint")
+         "default_library", "locked_hint", "setup_hint", "ask_handler", "event_handler")
 _LINUX = {name: globals()[name] for name in HOOKS}
 
 

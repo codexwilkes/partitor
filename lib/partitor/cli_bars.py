@@ -53,7 +53,7 @@ def confirm_bar_mismatches(item: Path) -> None:
                   f"{len(places)} uncertain barline(s) found there")
             picked = [pl for pl in places
                       if yes(f"{pl[0]}: add the uncertain barline in bar {pl[1]} at {pl[2]} % "
-                             "of its width?", False)]
+                             "of its width?", False, key="bars.add_barline", item=data.get("id"))]
             if picked:
                 rules["bar_edits"] = list(rules.get("bar_edits") or []) + \
                     barline_edits(systems, picked)
@@ -62,7 +62,8 @@ def confirm_bar_mismatches(item: Path) -> None:
                     continue
             _note("Keeping the printed numbers adds no barline: where one is missed, "
                   "two bars stay one. See the proof; add it with partitor bars (a)")
-        if yes(f"{m['id']}: keep the printed numbers (the source's own numbering)?", short <= 0):
+        if yes(f"{m['id']}: keep the printed numbers (the source's own numbering)?", short <= 0,
+               key="bars.keep_printed", item=data.get("id")):
             ack.append(m["key"])
             rules["bars_ack"] = ack
             changed = True
@@ -90,7 +91,9 @@ def confirm_bar_rules(item: Path) -> None:
         for sid in rules.get("pickup") or []:
             ans = ask(f"{sid}: the first bar is short. p = a pickup (bar 0, the next bar is 1); "
                       "i = an incipit (the original notation: kept in the part, no number, "
-                      "the next bar is 1); n = neither  [P/i/n]", "p").lower()
+                      "the next bar is 1); n = neither  [P/i/n]", "p", key="bars.pickup", kind="choice",
+                      item=data.get("id"),
+                      choices=[("p", "pickup"), ("i", "incipit"), ("n", "neither")]).lower()
             if ans.startswith("i"):
                 keep_i.append(sid)
             elif not ans.startswith("n"):
@@ -98,7 +101,7 @@ def confirm_bar_rules(item: Path) -> None:
         for key in rules.get("split") or []:
             sid, i = key.split(":")
             if yes(f"{sid}, bar {int(i) + 1}: after a repeat, completes the short bar "
-                   "before it. Count the two as one bar?"):
+                   "before it. Count the two as one bar?", key="bars.split", item=data.get("id")):
                 keep_s.append(key)
     data["bar_rules"] = {**rules, "pickup": keep_p, "split": keep_s,
                          "fix": rules.get("fix") or {}}
@@ -339,7 +342,7 @@ def cmd_bars(a: argparse.Namespace) -> int:
                 print("  Repeat signs (s N:I): " + "  ".join(places) + "   (* = on)")
             for t_ in last:
                 print(t_)
-            cmd = ask(">", "").strip()
+            cmd = ask(">", "", key="bars.menu", kind="menu", item=data.get("id")).strip()
             if not cmd:
                 break
             op, _, arg = cmd.partition(" ")

@@ -125,7 +125,8 @@ def cmd_cues(a: argparse.Namespace) -> int:
             for i, n in enumerate(names, 1):
                 c = len((data.get("cues") or {}).get(n) or [])
                 print(f"  {i}  {n}" + (f"   {c} cue(s)" if c else ""))
-            v = ask("part for the cues (Enter = done)", "")
+            v = ask("part for the cues (Enter = done)", "", key="cues.part", kind="part", item=data.get("id"),
+                    choices=[(str(i), n) for i, n in enumerate(names, 1)])
             if not v:
                 break
             target = _find_target(data, v)
@@ -161,7 +162,7 @@ def _edit_target(data: dict, item, target: str) -> None:
             print(f"   {i}  {cues.entry_text(e)}")
         print("  VOICE=BARS  e.g. 3=97-98 or Canto=97   \"word\"=97   d N remove   Enter = done")
         print(CUE_OPTIONS)
-        ans = ask("cue", "")
+        ans = ask("cue", "", key="cues.cue", item=data.get("id"))
         if not ans:
             return
         if ans.startswith("d "):

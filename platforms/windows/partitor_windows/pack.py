@@ -10,7 +10,7 @@ import shutil
 import sys
 from pathlib import Path
 
-API = 3
+API = 4
 HOOKS = ("available_memory", "console_init", "tesseract_path", "default_library", "locked_hint",
          "setup_hint")
 _GIB = 1 << 30

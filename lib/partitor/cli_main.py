@@ -12,7 +12,7 @@ from pathlib import Path
 
 import yaml
 
-from . import VERSION, cli_items, hooks, library, outfile, runlog
+from . import VERSION, cli_items, console, hooks, library, outfile, runlog
 from .cli_bars import cmd_bars
 from .cli_common import _lib_or_die, cmd_set
 from .cli_items import (
@@ -89,8 +89,9 @@ def layout_menu(data: dict, part: str | None) -> None:
         if own:
             _note(f"layout:  {', '.join(own)}: own paper or pages; a value for all parts "
                   "does not replace it")
-    new = {"paper": ask(f"paper ({', '.join(SET_KEYS['paper'][1])})", now["paper"]),
-           "pages": ask("pages (auto or 1-99)", now["pages"])}
+    new = {"paper": ask(f"paper ({', '.join(SET_KEYS['paper'][1])})", now["paper"], key="layout.paper",
+                        kind="choice", item=data.get("id"), choices=[(p, p) for p in SET_KEYS["paper"][1]]),
+           "pages": ask("pages (auto or 1-99)", now["pages"], key="layout.pages", item=data.get("id"))}
     pre = f"{part}:" if part else ""
     pairs = [f"{pre}{k}={v.lower()}" for k, v in new.items() if v.lower() != now[k]]
     if pairs:
@@ -107,12 +108,13 @@ def item_menu(item: Path) -> None:
             except ValueError:
                 return
         data = load_item(item)
+        console.event("item", folder=item.name, id=iid)     # the page shows this item's proof
         print(f"\n {BOLD}{item_line(item, data)}{RST}")
         st_ = item_status(data)
         print(f"  status: {st_}" + (f" — {', '.join(data['pending'])}" if data.get("pending") else ""))
         print(ITEM_MENU_HELP)
         try:
-            raw = ask(">").strip()
+            raw = ask(">", key="item.menu", kind="menu", item=iid).strip()
         except Abort:
             return
         k, _, rest = raw.partition(" ")             # r Trombones: a key and its words
@@ -135,7 +137,7 @@ def item_menu(item: Path) -> None:
             elif k == "h":
                 short_menu(data)
             elif k == "s":
-                v = ask("key=value (e.g. gap=11 title=\"…\")", "")
+                v = ask("key=value (e.g. gap=11 title=\"…\")", "", key="item.set", item=iid)
                 if v:
                     cmd_set(argparse.Namespace(id=data["id"], pairs=shlex.split(v), build=False))
             elif k == "b":
@@ -161,7 +163,7 @@ def item_menu(item: Path) -> None:
                 part = rest.strip() or ask_part(data)
                 if part:
                     cmd_pages(argparse.Namespace(id=data["id"], part=part, move=[], clear=False, dry_run=False))
-                    mv = ask("move (PAGE=N, e.g. 26=1; Enter = no)", "").strip()
+                    mv = ask("move (PAGE=N, e.g. 26=1; Enter = no)", "", key="pages.move", item=iid).strip()
                     if mv:
                         cmd_pages(argparse.Namespace(id=data["id"], part=part, move=[mv], clear=False,
                                                      dry_run=False))
@@ -255,7 +257,7 @@ def cmd_menu(a: argparse.Namespace) -> int:
         print(f"  n  new from inbox ({waiting} waiting)   {'   '.join(nav)}   q quit"
               + ("   * = work pending" if any(mark(d) == "*" for d in items[:size]) else ""))
         try:
-            k = ask(">", "q").strip()
+            k = ask(">", "q", key="library.menu", kind="menu").strip()
         except Abort:
             return 0
         if k.startswith("/"):
@@ -394,7 +396,8 @@ def _guarded() -> int:
 def apply_pack() -> None:
     """apply_pack: a platform pack is installed (hooks.install, DESIGN.md §12.6): prepare its
     console and put its values into the core. On Linux no pack is installed and this does not run.
-    Values go into module data (vision._TESS: path, runner, id; library.LIBRARY_DEFAULT), so the
+    Values go into module data (vision._TESS: path, runner, id; library.LIBRARY_DEFAULT; console._UI:
+    the question and event handlers), so the
     modules of the stage-cache hash never import hooks. vision is imported here, not at the top: it loads the
     image packages, which a light command (--version, list) must not load."""
     from . import vision
@@ -409,6 +412,8 @@ def apply_pack() -> None:
     lib = hooks.default_library()
     if lib:
         library.LIBRARY_DEFAULT = lib
+    console._UI["ask"] = hooks.ask_handler()
+    console._UI["event"] = hooks.event_handler()
 
 
 def build_parser() -> argparse.ArgumentParser:

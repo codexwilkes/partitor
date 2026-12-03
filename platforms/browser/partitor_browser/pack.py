@@ -10,7 +10,7 @@ there is no `js` module and the OCR hooks give None.
 API must equal partitor.hooks.API; HOOKS names the hooks this pack replaces."""
 from __future__ import annotations
 
-API = 3
+API = 4
 HOOKS = ("available_memory", "console_init", "ocr_runner", "ocr_id", "default_library", "setup_hint")
 LIBRARY = "/partitor"            # the IndexedDB folder (IDBFS) that web/worker.js mounts
 _GIB = 1 << 30

@@ -31,7 +31,7 @@ from .config import (
 )
 from .console import (
     BOLD, RST, _counts, _die, _fail, _head, _note, _ok, _progress, _progress_end, _reset_counts,
-    _skip, _summary, _warn,
+    _skip, _summary, _warn, event,
 )
 from .library import (
     PARTS_NEW, PARTS_PREV, PINS_KEY, build_names, item_file, item_id, item_line, keep_lines,
@@ -717,6 +717,7 @@ def cmd_build(a: argparse.Namespace) -> int:
         if d_ is None:                    # one open document per process
             d_ = wdocs[os.getpid()] = pymupdf.open(pdf)
         _progress(f"page {pno + 1} ({pages.index(pno) + 1}/{len(pages)}): analysing")
+        event("analysis", page=pno + 1, step=pages.index(pno) + 1, steps=len(pages))
         res, recs = analysis.analyse_one(d_, pno, dpi, 0, ocr=True, bar_edits=bar_edits,
                                          cache=cache, joins=joins)
         _progress_end()
@@ -1035,6 +1036,7 @@ def run_build(item: Path, only: list[str] | None = None, jobs: str | None = None
             except OSError as e:
                 shutil.rmtree(stage, ignore_errors=True)
                 _fail(f"build:  the other parts could not be kept ({e}); parts/ is unchanged")
+                event("built", folder=item.name, rc=1)
                 return 1
             order = {nm: i for i, (_, nm) in enumerate(build_names(data))}
             new.sort(key=lambda r: order.get(r["part"], len(order)))
@@ -1064,6 +1066,7 @@ def run_build(item: Path, only: list[str] | None = None, jobs: str | None = None
     elif stage.is_dir():
         _warn(f"parts:  the build did not finish: parts/ is unchanged; "
               f"the partial set is in {PARTS_NEW}/ (removed at the next build)")
+    event("built", folder=item.name, rc=rc)
     return rc
 
 

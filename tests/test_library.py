@@ -32,6 +32,7 @@ from support import (  # noqa: E402,F401
     build,
     cli_items,
     cli_parts,
+    console,
     cv2,
     make_score_pdf,
     mock_attr,
@@ -1628,6 +1629,57 @@ class TestLibrary(unittest.TestCase):
         self.assertEqual(seen, ["busy"])
         item = next((self.share / "library").iterdir())
         self.assertEqual(self.flock_state(item), "free")      # released when new ends
+
+    def test_new_asks_its_questions_as_data_through_a_handler(self):
+        """The question protocol (DESIGN.md §12.6): with a handler, `new` runs on the answers it
+        returns, and each question carries its key, kind and item."""
+        make_score_pdf(str(self.share / "inbox" / "chorale.pdf"))
+        answers = {"new.title": "Test Chorale", "new.composer": "J. H. Schein", "parts.names": "A,T,B",
+                   "new.build": "n"}
+        asked = []
+
+        def handler(q):
+            asked.append((q.key, q.kind, q.item))
+            if len(asked) > 40:
+                raise AssertionError(f"too many questions: {asked[-5:]}")
+            return answers.pop(q.key, "")                      # once each; then Enter
+        events = []
+        ui = dict(console._UI)
+        console._UI["ask"] = handler
+        console._UI["event"] = lambda kind, data: events.append((kind, data))
+        old = os.environ.get("PARTITOR_LIBRARY")
+        os.environ["PARTITOR_LIBRARY"] = str(self.share)
+        try:
+            with mock_attr(builtins, "input", lambda *_: self.fail("input() on a handler run")), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                pt._engine_step(pt.cmd_new, argparse.Namespace(n=None, jobs=None))
+                pt.item_menu(next((self.share / "library").iterdir()))   # Enter: back at once
+        finally:
+            console._UI.update(ui)
+            if old is None:
+                os.environ.pop("PARTITOR_LIBRARY", None)
+            else:
+                os.environ["PARTITOR_LIBRARY"] = old
+        item = next((self.share / "library").iterdir())
+        data = pt.load_item(item)
+        self.assertEqual((data["title"], data["parts"]), ("Test Chorale", ["A", "T", "B"]))
+        self.assertEqual(pt.item_status(data), "ready to build")
+        iid = data["id"]
+        keys = [k for k, _, _ in asked]
+        self.assertEqual(keys[:6], ["new.pdf", "new.pages", "new.title", "new.composer", "new.composer_short",
+                                    "parts.names"])
+        self.assertEqual(keys[-2], "new.build")
+        kinds = {k: (kind, it) for k, kind, it in asked}
+        self.assertEqual(kinds["new.pdf"], ("choice", None))           # before the item exists
+        self.assertEqual(kinds["new.pages"], ("range", None))
+        self.assertEqual(kinds["new.title"], ("text", iid))
+        self.assertEqual(kinds["new.build"], ("yesno", iid))
+        self.assertEqual(keys[-1], "item.menu")
+        steps = [d for k, d in events if k == "analysis"]                # the page's progress bar
+        self.assertTrue(steps)
+        self.assertEqual(steps[-1]["step"], steps[-1]["steps"])
+        self.assertIn(("proof", {"folder": item.name}), events)
+        self.assertEqual(events[-1], ("item", {"folder": item.name, "id": iid}))
 
     def test_the_item_lock_survives_the_rename_of_the_folder(self):
         """`new` renames the folder (slug) while it holds the lock: the lock is on the folder itself."""

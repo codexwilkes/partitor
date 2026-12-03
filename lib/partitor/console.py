@@ -1,11 +1,20 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Nathan Wilkes and partitor contributors
-"""Output primitives, colours, counters, prompts and Abort."""
+"""Output primitives, colours, counters, prompts and Abort.
+
+Questions as data (DESIGN.md §12.6, the question protocol): every question of the engine goes
+through ask (and yes). On Linux, ask reads the answer with input(). A platform pack can give a
+handler (hooks.ask_handler, put into _UI by cli_main.apply_pack): ask then sends the handler a
+Question (key, kind, choices, item, context) and takes its return value as the typed answer. The
+answer path after that is the same on every system: q stops (Abort), Enter takes the default.
+event() sends progress and state to the pack's event handler; on Linux it does nothing."""
 from __future__ import annotations
 
+import json
 import os
 import sys
 import time
+from dataclasses import asdict, dataclass
 
 
 # ── Output primitives (CLI-STYLE-GUIDE §4, Python port) ─────────────────────
@@ -21,6 +30,7 @@ _counts = {"pass": 0, "fail": 0, "warn": 0}
 _FAILURES: list[str] = []
 _WARNINGS: list[str] = []
 _ANSWER_LOG: list = []      # callbacks (prompt, answer) of the run log (runlog.py), changed in place
+_UI = {"ask": None, "event": None}   # handlers of a platform pack (cli_main.apply_pack); Linux: None
 
 
 def _ok(msg: str) -> None:
@@ -53,7 +63,9 @@ def _head(msg: str) -> None:
 
 
 def _progress(msg: str) -> None:
-    """Self-overwriting single-line progress indicator (TTY only)."""
+    """Self-overwriting single-line progress indicator (TTY only). It also sends the event
+    progress (text) to a platform pack's page."""
+    event("progress", text=msg)
     if _TTY:
         print(f"\r  {DIM}·{RST}  {msg}\033[K", end="", flush=True)
 
@@ -128,11 +140,50 @@ class Abort(Exception):
     """Operator stopped a wizard (q, Ctrl-C or end of input)."""
 
 
-def ask(prompt: str, default: str = "") -> str:
-    """ask -> the answer, or default on Enter. q stops (Abort)."""
+KINDS = ("text", "yesno", "choice", "menu", "range", "part")
+
+
+@dataclass(frozen=True)
+class Question:
+    """Question: one question of the engine, as data for a platform pack's page.
+
+    prompt: the question as the console shows it, without the default; text: the whole line of the
+    console. default: the answer that Enter gives ("y" or "n" for a yes/no question). key: a stable
+    id of the question (for example new.pages), or None. kind: one of KINDS. choices: (value,
+    label) pairs, when the engine knows them. item: the id of the item the question is about.
+    context: the lines the question is about (the engine's own text), or None."""
+    prompt: str
+    text: str
+    default: str = ""
+    key: str | None = None
+    kind: str = "text"
+    choices: tuple[tuple[str, str], ...] = ()
+    item: str | None = None
+    context: str | None = None
+
+    def to_json(self) -> str:
+        return json.dumps(asdict(self), ensure_ascii=False)
+
+
+def ask(prompt: str, default: str = "", *, key: str | None = None, kind: str = "text",
+        choices=(), item: str | None = None, context: str | None = None, _shown: str | None = None) -> str:
+    """ask -> the answer, or default on Enter. q stops (Abort).
+
+    The keywords describe the question for a platform pack's handler (Question); the console
+    line does not change with them. _shown: the default that the handler sees when it differs
+    from the default that ask returns (yes: "y" or "n", while Enter gives "")."""
+    if kind not in KINDS:
+        raise ValueError(f"ask: unknown kind {kind!r}")
     shown = f" [{default}]" if default else ""
+    line = f"  {prompt}{shown}: "
     try:
-        ans = input(f"  {prompt}{shown}: ").strip()
+        handler = _UI["ask"]
+        if handler is None:
+            ans = input(line).strip()
+        else:
+            q = Question(prompt, line, default if _shown is None else _shown, key, kind,
+                         tuple((str(v), str(lbl)) for v, lbl in choices), item, context)
+            ans = str(handler(q)).strip()
     except (EOFError, KeyboardInterrupt):
         print()
         raise Abort()
@@ -143,7 +194,18 @@ def ask(prompt: str, default: str = "") -> str:
     return ans or default
 
 
-def yes(prompt: str, default: bool = True) -> bool:
+def yes(prompt: str, default: bool = True, *, key: str | None = None, item: str | None = None,
+        context: str | None = None) -> bool:
+    """yes -> True for an answer that starts with y, the default on Enter. q stops (Abort)."""
     d = "Y/n" if default else "y/N"
-    ans = ask(f"{prompt} [{d}]").lower()
+    ans = ask(f"{prompt} [{d}]", key=key, kind="yesno", choices=(("y", "yes"), ("n", "no")),
+              item=item, context=context, _shown="y" if default else "n").lower()
     return default if not ans else ans.startswith("y")
+
+
+def event(kind: str, **data) -> None:
+    """event: progress or state for a platform pack's page (for example the page of the analysis,
+    or the item that a menu opened). Linux: nothing. data must be JSON values."""
+    handler = _UI["event"]
+    if handler is not None:
+        handler(kind, data)

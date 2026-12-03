@@ -211,13 +211,15 @@ def confirm_ambitus(item: Path) -> None:
         sug = rep_.get("suggest")
         if sug:
             print(f"     suggested: {sug}  ({rep_['why']})")
-            v = ask(f"Enter = {sug}, k = keep {rng}, or the range (e.g. G3-E5), off", "")
+            v = ask(f"Enter = {sug}, k = keep {rng}, or the range (e.g. G3-E5), off", "",
+                    key="ambitus.check", item=data.get("id"))
             if not v:
                 v = sug
             elif v.lower() == "k":
                 continue
         else:
-            v = ask("Enter = accept, or the range (e.g. G3-E5), off", "")
+            v = ask("Enter = accept, or the range (e.g. G3-E5), off", "", key="ambitus.check",
+                    item=data.get("id"))
         if v:
             try:
                 cmd_set(argparse.Namespace(id=data["id"], pairs=[f"{part}:ambitus={v}"],
@@ -283,7 +285,8 @@ def offer_title_drop(item: Path) -> None:
     print("     They may be the end of another piece. Look at proof.pdf (item folder) or at the")
     print("     score before you answer; the proof marks every system with its id.")
     data["title_asked"] = [tid]
-    if yes(f"Drop {', '.join(above)} (no part reads them; undo with --undrop)", False):
+    if yes(f"Drop {', '.join(above)} (no part reads them; undo with --undrop)", False,
+           key="parts.drop_above", item=data.get("id")):
         drop_systems(data, above)
         _ok(f"drop:  {', '.join(above)} left out")
     save_item(item, data)
@@ -347,7 +350,8 @@ def _choose_maps(item: Path) -> bool | None:
                       "(Enter = suggestion; 0 = leave out; same number twice = "
                       "one part on two staves; j = join with the system below; "
                       "d = leave the whole system out; "
-                      "q = stop, continue later with rebuild)")
+                      "q = stop, continue later with rebuild)", key="parts.staff_numbers",
+                      item=data.get("id"))
             words_ = ans.replace(",", " ").split()
             if ans.strip().lower() == "d" or (len(words_) == n and set(words_) == {"0"}):
                 drop_systems(data, [s_["id"]])      # no part reads it: dropped, kept by every analysis
@@ -508,7 +512,7 @@ def rename_parts(item: Path) -> list[str] | None:
         print("     N=name rename   N=- do not extract   N=+ extract again   "
               "N+M join N into M (two staves, e.g. piano)   "
               "N/k keep only staff k of a two-staff part (N/last)   ; between several")
-        ans = ask("change (Enter = done)", "")
+        ans = ask("change (Enter = done)", "", key="parts.names", item=data.get("id"))
         if not ans:
             break
         if any(c in ans for c in "=+/"):
@@ -602,7 +606,7 @@ def cmd_groups(a: argparse.Namespace) -> int:
             for gname, ps in (data.get("groups") or {}).items():
                 print(f"     group {gname}: {', '.join(ps)}")
             print("     Name=4,5,6 set a group   Name= delete   Enter = done")
-            ans = ask("change", "")
+            ans = ask("change", "", key="groups.change", item=data.get("id"))
             if not ans:
                 break
             err = apply_group_op(data, ans)
@@ -626,7 +630,8 @@ def ask_part(data: dict) -> str | None:
     by_num = {n: nm for n, nm in build_names(data) if nm in names}
     print("  " + "  ".join(f"{n} {nm}" for n, nm in by_num.items()))
     while True:
-        v = ask("part (Enter = all parts)", "")
+        v = ask("part (Enter = all parts)", "", key="part.pick", kind="part", item=data.get("id"),
+                choices=[(str(n), nm) for n, nm in by_num.items()])
         if not v:
             return None
         if v.isdigit() and int(v) in by_num:
@@ -659,7 +664,8 @@ def ambitus_menu(data: dict) -> None:
         if rp.get("suggest"):
             print(f"       suggested: {rp['suggest']}  ({rp['why']})")
     while True:
-        v = ask("part (Enter = done)", "")
+        v = ask("part (Enter = done)", "", key="ambitus.part", kind="part", item=data.get("id"),
+                choices=[(str(i), p_) for i, p_ in enumerate(names, 1)])
         if not v:
             return
         part = names[int(v) - 1] if v.isdigit() and 1 <= int(v) <= len(names) else (
@@ -667,7 +673,8 @@ def ambitus_menu(data: dict) -> None:
         if part is None:
             _warn(f"ambitus:  no part {v}")
             continue
-        val = ask(f"{part}: LOW-HIGH (e.g. C4-F5, F#3-Bb4), auto, off or on (Enter = no change)", "")
+        val = ask(f"{part}: LOW-HIGH (e.g. C4-F5, F#3-Bb4), auto, off or on (Enter = no change)", "",
+                  key="ambitus.value", item=data.get("id"))
         if not val:
             continue
         cmd_set(argparse.Namespace(id=data["id"], pairs=[f"{part}:ambitus={val}"], build=False))
@@ -696,7 +703,8 @@ def short_menu(data: dict) -> None:
             print(f"  {i}  {p_}: {short_name(p_, cur)}" + ("  (by hand)" if cur else "  (rule)"))
     show(data)
     while True:
-        v = ask("part (Enter = done)", "")
+        v = ask("part (Enter = done)", "", key="short.part", kind="part", item=data.get("id"),
+                choices=[(str(i), p_) for i, p_ in enumerate(names, 1)])
         if not v:
             return
         part = names[int(v) - 1] if v.isdigit() and 1 <= int(v) <= len(names) else (
@@ -704,7 +712,8 @@ def short_menu(data: dict) -> None:
         if part is None:
             _warn(f"short:  no part {v}")
             continue
-        val = ask(f"{part}: short form (auto = the rule; Enter = no change)", "")
+        val = ask(f"{part}: short form (auto = the rule; Enter = no change)", "", key="short.value",
+                  item=data.get("id"))
         if not val:
             continue
         cmd_set(argparse.Namespace(id=data["id"], pairs=[f"{part}:short={val}"], build=False))

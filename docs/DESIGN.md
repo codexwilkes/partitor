@@ -1739,8 +1739,10 @@ Policy of the maintainer (keep it):
   `available_memory`, `console_init`, `tesseract_path`, `ocr_runner` and `ocr_id` (an OCR engine
   that is not the tesseract program, and its name for the stage-cache key; Linux: `None`),
   `default_library`, `locked_hint`, `setup_hint` (the hint when the library folder lacks `inbox/`
-  or `library/`; Linux: `partitor-init`) (`hooks.HOOKS`). `hooks.API` is the version of this list
-  (2 since `setup_hint`, 3 since `ocr_runner` and `ocr_id`); a new hook raises it. `hooks` imports
+  or `library/`; Linux: `partitor-init`), `ask_handler` and `event_handler` (the question
+  protocol, below; Linux: `None`) (`hooks.HOOKS`). `hooks.API` is the version of this list
+  (2 since `setup_hint`, 3 since `ocr_runner` and `ocr_id`, 4 since `ask_handler` and
+  `event_handler`); a new hook raises it. `hooks` imports
   nothing from the package. Callers use `hooks.NAME` (rule R1: `install` rebinds the names).
 - **Platform packs.** A pack is a package in `platforms/<os>/` (Windows: `partitor_windows`;
   the web browser: `partitor_browser` in `platforms/browser/`, experimental). It
@@ -1757,6 +1759,22 @@ Policy of the maintainer (keep it):
   instead; the runner reads one line, with only 0-9 when `digits` is true. `stagecache.tesseract_id`
   is then `runner <ocr_id>`, so the cache key changes with the OCR engine. `cmd_detect` warns
   "tesseract not found" only when there is neither a program nor a runner.
+- **Question protocol (the engine API for screens).** Every question of the engine goes through
+  `console.ask` (and `console.yes`). Its keywords describe the question: `key` (a stable id such
+  as `new.pages`), `kind` (`console.KINDS`: text, yesno, choice, menu, range, part), `choices`
+  ((value, label) pairs), `item` (the item the question is about) and `context` (the lines it is
+  about). On Linux they change nothing: `ask` prints the same line and reads `input()`. When a
+  pack gives `ask_handler`, `cli_main.apply_pack` puts it into `console._UI`, and `ask` sends the
+  handler a `console.Question` (frozen; `to_json()`) instead of calling `input()`. The handler's
+  return value is the typed answer: the same path follows on every system (`q` stops, Enter takes
+  the default, the run log gets the answer). Every call in `cli_*.py` has a key
+  (`tests/test_hooks.py` checks it); the menus are `library.menu`, `item.menu` and `bars.menu`.
+  `console.event(kind, **data)` sends progress and state to `event_handler`; on Linux it does
+  nothing. The events: `progress` (text: every progress line), `analysis` (page, step, steps:
+  one source page of `detect`), `proof` (folder: the proof was drawn), `built` (folder, rc: the
+  end of a build) and `item` (folder, id: the item menu shows this item). So the order and the
+  checks of every wizard stay in one place for Linux and the browser; a page draws forms from the
+  questions, it does not copy the flow.
 - **Stage cache.** No module of the stage-cache hash (`stagecache.analysis_modules`, §12.4)
   imports `hooks` or `outfile`. A pack therefore cannot change the cache key, and a change in a
   pack never makes Linux items analyse their pages again.

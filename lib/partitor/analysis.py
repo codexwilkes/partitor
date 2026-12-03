@@ -13,7 +13,7 @@ import pymupdf
 
 from .bars import edit_barlines
 from .config import D_BARNUM, D_EDGE, D_NOISE, D_NOMUSIC, NOISE_WARN_FRAC, OWN_HEADER_BASE
-from .console import _fail, _ok, _progress, _progress_end, _skip, _warn
+from .console import _fail, _ok, _progress, _progress_end, _skip, _warn, event
 from .model import PageResult, Staff
 from .stagecache import StageCache
 from . import ownership
@@ -130,6 +130,7 @@ def iter_pages(pdf: Path, dpi: int, pages: list[int], ocr: bool = True,
     nsys = 0
     for k, pno in enumerate(pages):
         _progress(f"page {pno + 1} ({k + 1}/{len(pages)}): analysing")
+        event("analysis", page=pno + 1, step=k + 1, steps=len(pages))
         res, recs = analyse_one(doc, pno, dpi, 0 if cache is not None else nsys, ocr=ocr,
                                 bar_edits=bar_edits, cache=cache, joins=joins)
         nsys += len(res.systems)

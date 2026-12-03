@@ -114,17 +114,17 @@ class InstallTests(unittest.TestCase):
         self.assertIn(f"needs API {hooks.API}", str(cm.exception))
         self.assertIsNone(hooks.PACK)
 
-    def test_api_3_names_the_ocr_hooks(self):
-        self.assertEqual(hooks.API, 3)
-        self.assertIn("ocr_runner", hooks.HOOKS)
-        self.assertIn("ocr_id", hooks.HOOKS)
+    def test_api_4_names_the_ocr_and_question_hooks(self):
+        self.assertEqual(hooks.API, 4)
+        for name in ("ocr_runner", "ocr_id", "ask_handler", "event_handler"):
+            self.assertIn(name, hooks.HOOKS)
 
     def test_a_pack_of_api_2_is_refused(self):
         pack = fake_pack(ocr_runner=lambda: None)
         pack.API = 2
         with self.assertRaises(hooks.PackError) as cm:
             hooks.install(pack)
-        self.assertIn("has API 2; this partitor needs API 3", str(cm.exception))
+        self.assertIn("has API 2; this partitor needs API 4", str(cm.exception))
         self.assertIsNone(hooks.PACK)
 
     def test_unknown_hook_name_is_refused(self):
@@ -132,6 +132,127 @@ class InstallTests(unittest.TestCase):
             hooks.install(fake_pack(tesseract_paht=lambda: "x"))
         self.assertIn("tesseract_paht", str(cm.exception))
         self.assertIsNone(hooks.PACK)
+
+
+class QuestionTests(unittest.TestCase):
+    """The question protocol (console.ask, console.yes, console.event; DESIGN.md §12.6)."""
+
+    def setUp(self):
+        self.ui = dict(console._UI)
+        self.addCleanup(console._UI.update, self.ui)
+        self.got = []
+
+    def handler(self, answer):
+        def h(q):
+            self.got.append(q)
+            if isinstance(answer, BaseException):
+                raise answer
+            return answer
+        console._UI["ask"] = h
+
+    def test_linux_reads_input_with_the_same_line(self):
+        self.assertIsNone(console._UI["ask"])
+        with mock.patch("builtins.input", return_value="") as inp:
+            self.assertEqual(console.ask("title", "T", key="new.title", item="2026-12-0001"), "T")
+        inp.assert_called_once_with("  title [T]: ")              # the keywords change nothing here
+
+    def test_handler_gets_the_question_as_data(self):
+        self.handler("  Bach ")
+        got = console.ask("composer", "X", key="new.composer", kind="text", item="2026-12-0001",
+                          context="page 1: J. S. Bach", choices=[("Bach", "J. S. Bach")])
+        self.assertEqual(got, "Bach")
+        q = self.got[0]
+        self.assertEqual((q.prompt, q.text, q.default, q.key, q.kind, q.item, q.context, q.choices),
+                         ("composer", "  composer [X]: ", "X", "new.composer", "text", "2026-12-0001",
+                          "page 1: J. S. Bach", (("Bach", "J. S. Bach"),)))
+
+    def test_handler_answers_go_the_typed_path(self):
+        self.handler("")
+        self.assertEqual(console.ask("pages", "1-3"), "1-3")         # Enter: the default
+        for stop in ("q", "Q", EOFError(), KeyboardInterrupt()):
+            self.handler(stop)
+            with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(console.Abort):
+                console.ask("pages", "1-3")
+
+    def test_handler_answers_reach_the_answer_log(self):
+        log = []
+        console._ANSWER_LOG.append(lambda p, a: log.append((p, a)))
+        self.addCleanup(console._ANSWER_LOG.pop)
+        self.handler("8-9")
+        console.ask("pages", "1-3")
+        self.assertEqual(log, [("pages", "8-9")])
+
+    def test_yes_is_a_yesno_question_with_its_default(self):
+        self.handler("")
+        self.assertTrue(console.yes("Build now?", True, key="new.build"))
+        self.assertFalse(console.yes("Drop?", False))
+        a, b = self.got
+        self.assertEqual((a.kind, a.default, a.key, a.choices), ("yesno", "y", "new.build", (("y", "yes"), ("n", "no"))))
+        self.assertEqual((b.default, b.text), ("n", "  Drop? [y/N]: "))
+        self.handler("n")
+        self.assertFalse(console.yes("Build now?", True))
+
+    def test_unknown_kind_is_refused(self):
+        with self.assertRaises(ValueError):
+            console.ask("x", kind="slider")
+
+    def test_question_to_json(self):
+        import json
+        q = console.Question("pages", "  pages [1-3]: ", "1-3", "new.pages", "range", (("1-3", "all"),), "0001", None)
+        self.assertEqual(json.loads(q.to_json()), {"prompt": "pages", "text": "  pages [1-3]: ", "default": "1-3",
+                                                   "key": "new.pages", "kind": "range", "choices": [["1-3", "all"]],
+                                                   "item": "0001", "context": None})
+
+    def test_progress_line_is_also_an_event(self):
+        got = []
+        console._UI["event"] = lambda kind, data: got.append((kind, data))
+        with contextlib.redirect_stdout(io.StringIO()):
+            console._progress("page 3 (1/2): analysing")
+        self.assertEqual(got, [("progress", {"text": "page 3 (1/2): analysing"})])
+
+    def test_event_does_nothing_on_linux_and_reaches_a_handler(self):
+        console.event("analysis", page=1, pages=9)                    # Linux: no handler, no output
+        got = []
+        console._UI["event"] = lambda kind, data: got.append((kind, data))
+        console.event("analysis", page=2, pages=9)
+        self.assertEqual(got, [("analysis", {"page": 2, "pages": 9})])
+
+
+class QuestionKeyTests(unittest.TestCase):
+    """Every question of the CLI has a key (a page needs it to draw a form) and a known kind."""
+
+    def calls(self):
+        import ast
+        for f in sorted(PKG.glob("cli_*.py")):
+            for node in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+                if isinstance(node, ast.Call) and getattr(node.func, "id", None) in ("ask", "yes"):
+                    yield f.name, node
+
+    def test_every_question_has_a_key_and_a_known_kind(self):
+        import ast
+        keys = set()
+        for name, call in self.calls():
+            kw = {k.arg: k.value for k in call.keywords}
+            where = f"{name}:{call.lineno}"
+            self.assertIn("key", kw, where)
+            key = kw["key"]
+            if isinstance(key, ast.JoinedStr):                     # meta.{key}: a constant prefix
+                key = key.values[0]
+            self.assertIsInstance(key, ast.Constant, where)
+            self.assertRegex(key.value, r"^[a-z]+\.[a-z_]*$", where)
+            keys.add(key.value)
+            if "kind" in kw:
+                self.assertIn(kw["kind"].value, console.KINDS, where)
+        self.assertGreaterEqual(len(keys), 30)
+        for k in ("new.pdf", "new.pages", "new.build", "parts.staff_numbers", "item.menu", "library.menu"):
+            self.assertIn(k, keys)
+
+    def test_the_menus_are_menu_questions(self):
+        menus = {kw.value.value for _, c in self.calls() for kw in c.keywords
+                 if kw.arg == "key" and getattr(kw.value, "value", "").endswith(".menu")}
+        kinds = {kw.value.value for _, c in self.calls() for kw in c.keywords if kw.arg == "kind"}
+        self.assertEqual(menus, {"bars.menu", "item.menu", "library.menu"})
+        self.assertIn("menu", kinds)
 
 
 @needs_deps
@@ -143,9 +264,11 @@ class ApplyPackTests(unittest.TestCase):
         self.cli_main = cli_main
         self.tess = dict(vision._TESS)
         self.lib = library.LIBRARY_DEFAULT
+        self.ui = dict(console._UI)
 
     def tearDown(self):
         hooks.uninstall()
+        console._UI.update(self.ui)
         vision._TESS.clear()
         vision._TESS.update(self.tess)
         library.LIBRARY_DEFAULT = self.lib
@@ -183,6 +306,21 @@ class ApplyPackTests(unittest.TestCase):
         self.cli_main.apply_pack()
         self.assertIsNone(vision._TESS["runner"])
         self.assertIsNone(vision._TESS["id"])
+
+    def test_pack_question_and_event_handlers_reach_the_console(self):
+        def answer(q):
+            return ""
+
+        def note(kind, data):
+            pass
+        hooks.install(fake_pack(ask_handler=lambda: answer, event_handler=lambda: note))
+        self.cli_main.apply_pack()
+        self.assertIs(console._UI["ask"], answer)
+        self.assertIs(console._UI["event"], note)
+        hooks.uninstall()
+        hooks.install(fake_pack())
+        self.cli_main.apply_pack()
+        self.assertEqual(console._UI, {"ask": None, "event": None})    # a pack without them: input()
 
     def test_main_applies_the_pack_only_when_one_is_installed(self):
         with mock.patch.object(self.cli_main, "apply_pack") as ap, \
