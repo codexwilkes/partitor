@@ -44,7 +44,9 @@ PDF copied to <library>/inbox/
 
 There is no web application, no upload handler and no network service. The
 host is an SMB client (SMB mode) and an SSH server (so the operator can log
-in). The engine has no network access at all (§8).
+in). The engine has no network access at all (§8). The experimental browser version
+(`platforms/browser/`, §12.6) is a static page: the engine runs inside the browser, with no
+server program and no upload.
 
 ---
 
@@ -1697,8 +1699,9 @@ A diagnostic record of one CLI run, for the operator who wants to hand over what
 
 ### 12.6 Platform seam (`hooks`) and platform packs
 
-Linux is the product. Windows and macOS are best effort. Work for them must not change, slow
-or block Linux, and people who improve them must not need to change the core.
+Linux is the product. Windows and macOS are best effort; the web browser
+(`platforms/browser/`) is experimental. Work for them must not change, slow or block Linux, and
+people who improve them must not need to change the core.
 
 Policy of the maintainer (keep it):
 
@@ -1727,7 +1730,8 @@ Policy of the maintainer (keep it):
   or `library/`; Linux: `partitor-init`) (`hooks.HOOKS`). `hooks.API` is the version of this list
   (2 since `setup_hint`, 3 since `ocr_runner` and `ocr_id`); a new hook raises it. `hooks` imports
   nothing from the package. Callers use `hooks.NAME` (rule R1: `install` rebinds the names).
-- **Platform packs.** A pack is a package in `platforms/<os>/` (Windows: `partitor_windows`). It
+- **Platform packs.** A pack is a package in `platforms/<os>/` (Windows: `partitor_windows`;
+  the web browser: `partitor_browser` in `platforms/browser/`, experimental). It
   depends on the core; the core never imports it. Its own entry point calls `hooks.install(pack)`,
   then `cli_main.main()`. `install` refuses a pack with another `API` or an unknown hook name. On
   Linux no pack is installed (`hooks.PACK is None`) and no hook code runs at start.
@@ -1757,7 +1761,7 @@ Policy of the maintainer (keep it):
 - **Checks.** `tests/test_hooks.py` checks these rules on the source. The pack tests
   (`platforms/<os>/tests/`) run on Linux with mocks; `tests/test_packs.py` loads them, so they
   count in `MIN_TESTS`. A pack's own docs and build script live in its folder
-  (`platforms/windows/README.md`).
+  (`platforms/windows/README.md`, `platforms/browser/README.md`).
 
 ---
 

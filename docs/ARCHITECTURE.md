@@ -9,6 +9,8 @@ Contributors: the diagrams follow the contract at the end of this page.
 ## The parts of a run
 
 partitor is a command-line program. It has no web interface, no server and no network access.
+An experimental browser pack (`platforms/browser/`) runs the same engine inside a web browser, from
+static files: there is still no server program, and the engine makes no network request.
 On Linux you start the wrapper `bin/partitor` as root. The wrapper checks the paths and the
 library folder and never reads a PDF. It starts the engine as the system user `partitor`, in a
 sandbox (`docs/SANDBOX.md`). The engine reads score PDFs from the `inbox` folder of the library
@@ -148,18 +150,22 @@ flowchart TB
 ## Platforms
 
 Linux is the primary system. The core in `lib/partitor/` has no operating-system checks. The few
-things that differ (free memory, the console, the Tesseract path, the default library folder)
-are hooks in `lib/partitor/hooks.py` with Linux defaults. A platform pack replaces them
-(`platforms/windows/`). On Windows and macOS there is no wrapper and no sandbox: the engine runs
-directly, so open only PDFs that you trust.
+things that differ (free memory, the console, the Tesseract path or another OCR engine, the
+default library folder) are hooks in `lib/partitor/hooks.py` with Linux defaults. A platform pack
+replaces them (`platforms/windows/`, `platforms/browser/`). On Windows and macOS there is no
+wrapper and no sandbox: the engine runs directly, so open only PDFs that you trust. The browser
+pack runs the engine in WebAssembly, inside the browser's sandbox, with the WebAssembly Tesseract
+as its OCR engine.
 
 ```mermaid
 flowchart TB
   core["lib/partitor: the core, no OS checks"]
   hooks["lib/partitor/hooks.py: Linux defaults"]
   windows["platforms/windows: replaces the hooks"]
+  browser["platforms/browser: replaces the hooks, OCR in WebAssembly"]
   core --> hooks
   windows -.->|"installs its hooks"| hooks
+  browser -.->|"installs its hooks"| hooks
 ```
 
 ## Contract for the diagrams

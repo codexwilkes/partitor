@@ -13,7 +13,8 @@ result. It is safe to run again.
   systemd are not supported (`KNOWN-LIMITS.md`). Windows and macOS are best effort:
   an experimental Windows console build exists (`platforms/windows/README.md`), and
   macOS runs the engine from the source without a sandbox. Steps for both are in the
-  operator guide (`docs/operator/guide.md`, "What you need").
+  operator guide (`docs/operator/guide.md`, "What you need"). An experimental browser
+  version needs no install (`platforms/browser/README.md`).
 - Root access (`sudo`).
 - Internet access during the install (apt and PyPI).
 - Memory: not measured on small hosts. A detect or a build uses worker processes under a

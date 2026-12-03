@@ -1,0 +1,343 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+"""Tests for platforms/browser/build-browser.py and serve.py: the manifest, the sha256 check,
+_headers, engine.zip and the assembled folder. No download: fetch is replaced by a local copy.
+tests/test_packs.py loads them.
+
+    venv/bin/python3 -m unittest -v tests/test_packs.py
+"""
+import hashlib
+import importlib.util
+import io
+import json
+import shutil
+import sys
+import tarfile
+import tempfile
+import threading
+import unittest
+import urllib.request
+import zipfile
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[3]
+PACK = ROOT / "platforms" / "browser"
+
+
+def load(name: str, file: str):
+    mod = sys.modules.get(name)
+    if mod is None:
+        spec = importlib.util.spec_from_file_location(name, PACK / file)
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[name] = mod
+        spec.loader.exec_module(mod)
+    return mod
+
+
+bb = load("partitor_build_browser", "build-browser.py")
+serve = load("partitor_browser_serve", "serve.py")
+
+
+def sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def entry(**kw):
+    e = {"id": "x", "version": "1", "licence": "MIT", "project": "https://example.com",
+         "url": "https://example.com/x.whl", "sha256": "0" * 64, "file": "x.whl"}
+    e.update(kw)
+    return e
+
+
+class ManifestTests(unittest.TestCase):
+    def write(self, data) -> Path:
+        d = tempfile.mkdtemp(prefix="mf-")
+        self.addCleanup(shutil.rmtree, d)
+        p = Path(d, "manifest.json")
+        p.write_text(data if isinstance(data, str) else json.dumps(data), encoding="utf-8")
+        return p
+
+    def bad(self, data, text):
+        with self.assertRaises(bb.BuildError) as cm:
+            bb.load_manifest(self.write(data))
+        self.assertIn(text, str(cm.exception))
+
+    def test_the_real_manifest_is_valid(self):
+        items = bb.load_manifest(PACK / "manifest.json")
+        ids = {it["id"]: it for it in items}
+        self.assertEqual(ids["pyodide"]["version"], "0.29.5")
+        self.assertEqual(ids["pymupdf"]["version"], "1.28.2")
+        self.assertEqual(ids["tesseract.js-core"]["version"], "6.1.2")
+        self.assertEqual(ids["numpy"]["version"], "2.2.5")
+        self.assertEqual(ids["opencv-python"]["version"], "4.11.0.86")
+        self.assertEqual(ids["pyyaml"]["version"], "6.0.2")
+        # the OCR data equals Ubuntu's /usr/share/tesseract-ocr/5/tessdata/eng.traineddata
+        self.assertEqual(ids["tessdata_fast eng"]["sha256"],
+                         "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2")
+
+    def test_the_real_manifest_names_the_files_the_worker_loads(self):
+        names = set()
+        for it in bb.load_manifest(PACK / "manifest.json"):
+            names |= {it["file"]} if "file" in it else set(it["extract"].values())
+        for f in ("pyodide.js", "pyodide.asm.wasm", "pyodide-lock.json", "python_stdlib.zip",
+                  "tesseract-core-simd.js", "tesseract-core-simd.wasm", "eng.traineddata"):
+            self.assertIn(f, names)
+
+    def test_every_licence_is_in_the_readme_and_notice(self):
+        readme = (PACK / "README.md").read_text(encoding="utf-8")
+        notice = (ROOT / "NOTICE").read_text(encoding="utf-8")
+        for it in bb.load_manifest(PACK / "manifest.json"):
+            for text in (readme, notice):
+                self.assertIn(it["id"], text)
+                self.assertIn(it["version"], text)
+                self.assertIn(it["licence"].split(" ")[0], text)
+
+    def test_valid_entry(self):
+        self.assertEqual(len(bb.load_manifest(self.write({"downloads": [entry()]}))), 1)
+
+    def test_not_json(self):
+        self.bad("{", "manifest")
+
+    def test_no_downloads(self):
+        self.bad({"downloads": []}, "no list 'downloads'")
+
+    def test_missing_key(self):
+        e = entry()
+        del e["licence"]
+        self.bad({"downloads": [e]}, "no 'licence'")
+
+    def test_http_url_is_refused(self):
+        self.bad({"downloads": [entry(url="http://example.com/x.whl")]}, "not https")
+
+    def test_bad_sha256(self):
+        self.bad({"downloads": [entry(sha256="ABC")]}, "64 lower-case hex")
+
+    def test_file_and_extract_together(self):
+        self.bad({"downloads": [entry(extract={"a": "b"})]}, "either 'file' or 'extract'")
+
+    def test_path_in_a_name_is_refused(self):
+        self.bad({"downloads": [entry(file="../x.whl")]}, "not a plain file name")
+        self.bad({"downloads": [entry(file=".hidden")]}, "not a plain file name")
+
+    def test_a_name_from_two_downloads(self):
+        self.bad({"downloads": [entry(), entry(id="y")]}, "comes from two downloads")
+
+
+class Sha256Tests(unittest.TestCase):
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp(prefix="sha-"))
+        self.addCleanup(shutil.rmtree, self.d)
+        self.data = b"partitor test file\n"
+        self.src = self.d / "src.bin"
+        self.src.write_bytes(self.data)
+        out = mock.patch("sys.stdout", new_callable=io.StringIO)
+        out.start()
+        self.addCleanup(out.stop)
+
+    def fake_fetch(self, url, dest):
+        shutil.copyfile(self.src, dest)
+
+    def test_check_passes_and_fails(self):
+        bb.check_sha256(self.src, sha(self.data), "x")
+        with self.assertRaises(bb.BuildError) as cm:
+            bb.check_sha256(self.src, "0" * 64, "x")
+        self.assertIn("sha256 mismatch", str(cm.exception))
+
+    def test_download_is_kept_when_it_matches(self):
+        cache = self.d / "cache"
+        it = entry(sha256=sha(self.data))
+        with mock.patch.object(bb, "fetch", side_effect=self.fake_fetch) as f:
+            got = bb.obtain(it, cache)
+            bb.obtain(it, cache)                          # second time: from the cache
+        self.assertEqual(f.call_count, 1)
+        self.assertEqual(got, cache / "x.whl")
+        self.assertEqual(got.read_bytes(), self.data)
+        self.assertFalse((cache / "x.whl.part").exists())
+
+    def test_download_with_another_hash_stops_and_is_not_kept(self):
+        cache = self.d / "cache"
+        with mock.patch.object(bb, "fetch", side_effect=self.fake_fetch):
+            with self.assertRaises(bb.BuildError) as cm:
+                bb.obtain(entry(sha256="1" * 64), cache)
+        self.assertIn("sha256 mismatch", str(cm.exception))
+        self.assertEqual(list(cache.iterdir()), [])
+
+    def test_changed_cache_file_stops_the_build(self):
+        cache = self.d / "cache"
+        cache.mkdir()
+        (cache / "x.whl").write_bytes(b"changed")
+        with mock.patch.object(bb, "fetch") as f, self.assertRaises(bb.BuildError):
+            bb.obtain(entry(sha256=sha(self.data)), cache)
+        f.assert_not_called()
+
+    def test_failed_download_leaves_no_part_file(self):
+        cache = self.d / "cache"
+        with mock.patch.object(bb, "fetch", side_effect=OSError("no network")):
+            with self.assertRaises(bb.BuildError) as cm:
+                bb.obtain(entry(), cache)
+        self.assertIn("download failed", str(cm.exception))
+        self.assertEqual(list(cache.iterdir()), [])
+
+    def test_extract_takes_only_the_named_members(self):
+        tgz = self.d / "p.tgz"
+        with tarfile.open(tgz, "w:gz") as t:
+            for name, data in (("package/a.js", b"a"), ("package/b.js", b"b")):
+                info = tarfile.TarInfo(name)
+                info.size = len(data)
+                t.addfile(info, io.BytesIO(data))
+        out = self.d / "out"
+        out.mkdir()
+        names = bb.place({"id": "p", "extract": {"package/a.js": "a.js"}}, tgz, out)
+        self.assertEqual(names, ["a.js"])
+        self.assertEqual(sorted(p.name for p in out.iterdir()), ["a.js"])
+        with self.assertRaises(bb.BuildError):
+            bb.place({"id": "p", "extract": {"package/c.js": "c.js"}}, tgz, out)
+
+
+class OutputTests(unittest.TestCase):
+    def test_headers_give_cross_origin_isolation(self):
+        text = bb.headers_text()
+        self.assertTrue(text.startswith("/*\n"))
+        self.assertIn("  Cross-Origin-Opener-Policy: same-origin\n", text)
+        self.assertIn("  Cross-Origin-Embedder-Policy: require-corp\n", text)
+
+    def test_serve_reads_the_headers_that_build_writes(self):
+        self.assertEqual(serve.parse_headers(bb.headers_text()), bb.HEADERS)
+
+    def test_serve_ignores_other_rules(self):
+        got = serve.parse_headers("/x\n  A: 1\n# note\n/*\n  B: 2\n")
+        self.assertEqual(got, {"B": "2"})
+
+    def test_engine_zip_holds_the_engine_the_fonts_and_the_pack(self):
+        d = Path(tempfile.mkdtemp(prefix="ez-"))
+        self.addCleanup(shutil.rmtree, d)
+        n = bb.write_engine_zip(ROOT, d / "engine.zip")
+        with zipfile.ZipFile(d / "engine.zip") as z:
+            names = z.namelist()
+            self.assertEqual(len(names), n)
+            self.assertEqual(z.read("VERSION"), (ROOT / "VERSION").read_bytes())
+        for want in ("lib/partitor/__init__.py", "lib/partitor/cli_main.py", "lib/partitor/hooks.py",
+                     "share/fonts/Bravura.otf", "platforms/browser/partitor_browser/pack.py",
+                     "platforms/browser/partitor_browser/entry.py", "LICENSE", "NOTICE"):
+            self.assertIn(want, names)
+        self.assertFalse([n for n in names if "__pycache__" in n or n.endswith(".pyc")])
+        self.assertFalse([n for n in names if n.startswith(("tests/", "platforms/windows/", "docs/"))])
+        self.assertEqual(names, sorted(names))
+        for py in (ROOT / "lib" / "partitor").glob("*.py"):
+            self.assertIn(f"lib/partitor/{py.name}", names)      # stagecache hashes every module
+
+    def test_engine_zip_is_the_same_for_the_same_tree(self):
+        d = Path(tempfile.mkdtemp(prefix="ez-"))
+        self.addCleanup(shutil.rmtree, d)
+        bb.write_engine_zip(ROOT, d / "a.zip")
+        bb.write_engine_zip(ROOT, d / "b.zip")
+        self.assertEqual((d / "a.zip").read_bytes(), (d / "b.zip").read_bytes())
+
+    def test_file_size_limit(self):
+        d = Path(tempfile.mkdtemp(prefix="sz-"))
+        self.addCleanup(shutil.rmtree, d)
+        (d / "small").write_bytes(b"x")
+        bb.check_sizes(d)
+        with open(d / "big", "wb") as f:
+            f.truncate(bb.MAX_FILE + 1)
+        with self.assertRaises(bb.BuildError) as cm:
+            bb.check_sizes(d)
+        self.assertIn("big", str(cm.exception))
+
+    def test_dist_is_ignored_by_git(self):
+        lines = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+        self.assertIn("/platforms/browser/dist/", lines)
+
+
+class BuildTests(unittest.TestCase):
+    """The whole build with a small manifest of local files."""
+
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp(prefix="bb-"))
+        self.addCleanup(shutil.rmtree, self.d)
+        self.files = {"pymupdf-1-wasm32.whl": b"wheel", "eng.traineddata": b"data"}
+        items = [entry(id="pymupdf", file=name, url=f"https://example.com/{name}", sha256=sha(data))
+                 if name.startswith("pymupdf") else
+                 entry(id="tessdata", file=name, url=f"https://example.com/{name}", sha256=sha(data))
+                 for name, data in self.files.items()]
+        self.manifest = self.d / "manifest.json"
+        self.manifest.write_text(json.dumps({"downloads": items}), encoding="utf-8")
+
+    def fake_fetch(self, url, dest):
+        Path(dest).write_bytes(self.files[url.rsplit("/", 1)[-1]])
+
+    def test_build_writes_the_folder(self):
+        out = self.d / "dist"
+        with mock.patch.object(bb, "fetch", side_effect=self.fake_fetch), \
+                mock.patch("sys.stdout", new_callable=io.StringIO):
+            names = bb.build(ROOT, self.d / "cache", out, self.manifest)
+        self.assertEqual(sorted(names), sorted(p.name for p in out.iterdir()))
+        for f in ("dev.html", "worker.js", "ocr-bridge.js", "engine.zip", "_headers", "build.json",
+                  "SOURCE.txt", "THIRD-PARTY.txt", "LICENSE", "NOTICE", "eng.traineddata"):
+            self.assertTrue((out / f).is_file(), f)
+        info = json.loads((out / "build.json").read_text(encoding="utf-8"))
+        self.assertEqual(info["pymupdf"], "pymupdf-1-wasm32.whl")
+        self.assertEqual(info["version"], (ROOT / "VERSION").read_text(encoding="utf-8").strip())
+        self.assertIn("github.com/codexwilkes/partitor", (out / "SOURCE.txt").read_text(encoding="utf-8"))
+        self.assertIn("tessdata 1: MIT", (out / "THIRD-PARTY.txt").read_text(encoding="utf-8"))
+
+    def test_a_mismatch_leaves_dist_as_it_was(self):
+        out = self.d / "dist"
+        out.mkdir()
+        (out / "build.json").write_text("{}", encoding="utf-8")
+        self.files["eng.traineddata"] = b"other"
+        with mock.patch.object(bb, "fetch", side_effect=self.fake_fetch), \
+                mock.patch("sys.stdout", new_callable=io.StringIO), self.assertRaises(bb.BuildError):
+            bb.build(ROOT, self.d / "cache", out, self.manifest)
+        self.assertEqual([p.name for p in out.iterdir()], ["build.json"])
+
+    def test_build_refuses_a_folder_it_did_not_make(self):
+        out = self.d / "other"
+        out.mkdir()
+        (out / "keep.txt").write_text("x", encoding="utf-8")
+        with mock.patch.object(bb, "fetch", side_effect=self.fake_fetch), \
+                mock.patch("sys.stdout", new_callable=io.StringIO), self.assertRaises(bb.BuildError):
+            bb.build(ROOT, self.d / "cache", out, self.manifest)
+        self.assertTrue((out / "keep.txt").is_file())
+
+    def test_main_exit_code_on_a_mismatch(self):
+        self.files["eng.traineddata"] = b"other"
+        err = io.StringIO()
+        with mock.patch.object(bb, "fetch", side_effect=self.fake_fetch), \
+                mock.patch("sys.stdout", new_callable=io.StringIO), mock.patch("sys.stderr", err):
+            rc = bb.main(["--cache", str(self.d / "cache"), "--out", str(self.d / "dist"),
+                          "--manifest", str(self.manifest)])
+        self.assertEqual(rc, 1)
+        self.assertIn("sha256 mismatch", err.getvalue())
+
+
+class ServeTests(unittest.TestCase):
+    def test_server_sends_the_headers_on_127_0_0_1(self):
+        import http.server
+        d = Path(tempfile.mkdtemp(prefix="srv-"))
+        self.addCleanup(shutil.rmtree, d)
+        (d / "a.wasm").write_bytes(b"\0asm")
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), serve.make_handler(d, bb.HEADERS))
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{srv.server_address[1]}/a.wasm", timeout=10) as r:
+                self.assertEqual(r.headers["Cross-Origin-Opener-Policy"], "same-origin")
+                self.assertEqual(r.headers["Cross-Origin-Embedder-Policy"], "require-corp")
+                self.assertEqual(r.headers["Content-Type"], "application/wasm")
+                self.assertEqual(r.read(), b"\0asm")
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_main_without_headers_file_fails(self):
+        d = Path(tempfile.mkdtemp(prefix="srv-"))
+        self.addCleanup(shutil.rmtree, d)
+        with mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            self.assertEqual(serve.main(["--dir", str(d), "--port", "0"]), 1)
+        self.assertIn("run build-browser.py first", err.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

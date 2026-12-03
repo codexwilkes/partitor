@@ -1,0 +1,125 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Nathan Wilkes and partitor contributors -->
+# Browser
+
+**Experimental. Not supported. Not for musicians yet.** Linux is the supported system (`INSTALL.md`).
+
+The browser version is a static web page. The partitor engine runs inside the web browser, in
+WebAssembly (Pyodide: Python built for WebAssembly). There is no server program and no upload:
+the host only sends files, and scores never leave the computer. This phase has a developer test
+page only (`dev.html`). Screens for musicians come later, through an engine API.
+
+Targets: desktop browsers on Windows and macOS. Not iPad.
+
+## What works
+
+Tested with partitor 0.21.0 in Node and in headless Chromium (Linux):
+
+- `detect`, `build`, `new` (the library wizard) and `list`, on a vector score and on scans.
+- At the same library versions, the output equals the native output: layout.yaml and every part
+  page, on a vector score, a 1-page scan and a 12-page scan.
+- OCR (staff labels, printed bar numbers, titles) with the WebAssembly Tesseract of
+  tesseract.js-core, called synchronously from the engine (hook `ocr_runner`, `DESIGN.md` §12.6).
+- The engine's questions appear on the page and take the answers.
+- The library stays in the browser's storage after a page reload (IndexedDB).
+- The page makes no request to another site.
+
+Test status: the tests in `platforms/browser/tests/` run on Linux (`tests/test_packs.py` loads
+them): the hooks with mocks, the build script, and `detect` in Node against a native run (it skips
+without `dist/` or `node`; CI skips it). `dev.html` had a check in headless Chromium. That is not a
+test of Safari, Firefox, Edge or a real Windows or Mac computer: those are not tested.
+
+## Limits
+
+- **Slow.** The analysis is 5 to 8 times slower than native Linux. A 12-page scan took about
+  13 to 20 minutes (155 s native). One vector page: about 46 s.
+- **Memory.** The engine used 600 to 930 MB of WebAssembly memory. WebAssembly (wasm32) can use at
+  most 4 GiB; a browser may give a tab less.
+- **One job.** WebAssembly cannot fork. The entry point sets `PARTITOR_JOBS=1`. Do not give
+  `--jobs` above 1: the engine would try a fork, and that fails.
+- **OCR can differ from Linux.** tesseract.js-core 6.1.2 contains Tesseract 5.1.0; Ubuntu 24.04 has
+  5.3.4. The language data is the same file. On a 12-page scan the two read 3 things differently:
+  two staff labels and one printed bar number. Check the staff names in the wizard.
+- **Library versions differ from Linux.** The browser has numpy 2.2.5, OpenCV 4.11.0.86 and PyYAML
+  6.0.2 (the Pyodide 0.29.5 builds); Linux pins newer versions (`requirements.txt`). PyMuPDF is
+  1.28.2 on both. On scans this can change a result: on one 12-page scan, one system had 2 bars
+  against 3. Vector scores gave the same output.
+- **Browser storage can be cleared.** The library lives in the browser's site storage (IndexedDB).
+  Clearing site data, a private window, or the browser itself under low disk space removes it.
+  Keep the part PDFs elsewhere (the test page offers a zip of the newest item).
+- **No stage cache.** The entry point sets `PARTITOR_CACHE=0` (unless set), so the cache does not
+  fill the browser's storage. Analysing again starts from the beginning.
+- **Download.** About 52 MiB (about 40 MB with gzip) at the first visit; the browser caches it. The largest
+  file is the PyMuPDF wheel (18 MB). The build checks that no file is above 25 MiB.
+- **No item lock.** WebAssembly has no `fcntl`. Do not run two pages with the same library.
+
+## How it works
+
+| File | Job |
+|---|---|
+| `partitor_browser/pack.py` | The hooks: OCR through `js.partitorOcr`, `ocr_id` from `js.partitorOcrVersion`, library `/partitor`, a fixed memory value (2 GiB; the page cannot read free memory, and the value only caps the job count), no console set-up, the setup hint. |
+| `partitor_browser/entry.py` | `run(*args)`: sets `PARTITOR_JOBS=1`, calls `hooks.install(pack)`, runs one command, returns the exit code. |
+| `web/worker.js` | The Web Worker: loads Pyodide, the packages, `engine.zip` and the OCR; mounts the library at `/partitor` (IDBFS; not `/lib`, which hides the packages of Pyodide); answers `input()` from the page (`SharedArrayBuffer` and `Atomics.wait`). |
+| `web/ocr-bridge.js` | Loads the WebAssembly Tesseract and gives `partitorOcr(bytes, width, height, digits)`: one line (page segmentation mode 7), digits 0-9 for bar numbers, as `tesseract --psm 7` on Linux. |
+| `web/dev.html` | The developer test page: choose a PDF (it runs `new`), answer the questions, list the library, download the newest item as a zip. |
+| `manifest.json` | URL, version, sha256 and licence of each download. |
+| `build-browser.py` | Assembles `dist/` (see below). |
+| `serve.py` | A local test server on 127.0.0.1 with the same headers. |
+
+The page needs cross-origin isolation for `SharedArrayBuffer`: every answer has the headers
+`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. The
+build writes them to `dist/_headers` (the format of Cloudflare Pages); `serve.py` sends the same.
+All files come from the same origin.
+
+## Build and test on this computer
+
+Needs Python 3.12 or later (standard library only) and network access for the first build.
+
+```
+python3 platforms/browser/build-browser.py            # downloads into ~/.cache/partitor-browser
+python3 platforms/browser/serve.py                    # http://127.0.0.1:8765/dev.html
+```
+
+`build-browser.py` fetches each file of `manifest.json` once into the cache (`--cache DIR`),
+checks its sha256 and stops on a mismatch, then writes `platforms/browser/dist/` (not in git):
+the downloads, `engine.zip` (`lib/`, `share/` and `partitor_browser/` of the working tree, with
+`VERSION`, `LICENSE` and `NOTICE`), the files of `web/`, `_headers`, `build.json`, `SOURCE.txt`
+(the commit) and `THIRD-PARTY.txt` (the licences). Run it again after a change of the engine.
+
+Tests: `venv/bin/python -m unittest -v tests/test_packs.py`. The Node test needs `dist/` and
+`node` (tested with Node 20).
+
+## Downloads and licences
+
+| Download | Version | Licence | From |
+|---|---|---|---|
+| pyodide (core files) | 0.29.5 | MPL-2.0 (Python standard library: PSF-2.0) | npm registry |
+| numpy | 2.2.5 | BSD-3-Clause | Pyodide 0.29.5 distribution (cdn.jsdelivr.net/pyodide) |
+| opencv-python | 4.11.0.86 | Apache-2.0 | Pyodide 0.29.5 distribution |
+| pyyaml | 6.0.2 | MIT | Pyodide 0.29.5 distribution |
+| pymupdf | 1.28.2 | AGPL-3.0-or-later (or the Artifex commercial licence) | PyPI (`pyemscripten_2025_0_wasm32` wheel) |
+| tesseract.js-core | 6.1.2 (Tesseract 5.1.0, SIMD build) | Apache-2.0 | npm registry |
+| tessdata_fast eng | 4.1.0 | Apache-2.0 | github.com/tesseract-ocr/tessdata_fast |
+
+The hashes are in `manifest.json`. The npm tarballs match the registry's sha512; the three Pyodide
+wheels match `pyodide-lock.json` of the npm package; the PyMuPDF wheel matches PyPI.
+`eng.traineddata` is the file of tag 4.1.0 of tessdata_fast: its sha256 equals Ubuntu's
+`/usr/share/tesseract-ocr/5/tessdata/eng.traineddata` (package tesseract-ocr-eng 1:4.1.0-2, source
+tessdata_fast), so the browser reads with the same language data as Linux. The `tessdata` (best)
+file of the same tag is another file.
+
+The Pyodide packages are not on the npm registry or PyPI; the build takes them from the Pyodide
+distribution, which Pyodide itself loads them from.
+
+## Source (AGPL)
+
+partitor is AGPL-3.0-or-later. A site that serves `dist/` gives its users the program, so it must
+offer the corresponding source: `dist/SOURCE.txt` names the repository and the commit, and
+`engine.zip` holds the engine source as it runs. PyMuPDF is AGPL too. Keep `LICENSE`, `NOTICE`,
+`SOURCE.txt` and `THIRD-PARTY.txt` in `dist/`.
+
+## Later
+
+Not in this phase: one set of library versions for Linux and the browser, an engine API (state,
+questions and edits as data), screens for musicians, speed work, a test site, and tests on Windows
+(Edge, Chrome, Firefox) and the Mac (Safari, Chrome).

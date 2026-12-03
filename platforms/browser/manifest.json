@@ -1,0 +1,79 @@
+{
+  "comment": "Pinned downloads of the browser pack (build-browser.py). Change a version only with its sha256, and update README.md and NOTICE.",
+  "downloads": [
+    {
+      "id": "pyodide",
+      "version": "0.29.5",
+      "licence": "MPL-2.0",
+      "project": "https://github.com/pyodide/pyodide",
+      "url": "https://registry.npmjs.org/pyodide/-/pyodide-0.29.5.tgz",
+      "sha256": "6749b10ee515a1458ecea36d860c8ce2a48366e85b3f92d749ad1840e4aff181",
+      "extract": {
+        "package/pyodide.js": "pyodide.js",
+        "package/pyodide.mjs": "pyodide.mjs",
+        "package/pyodide.asm.js": "pyodide.asm.js",
+        "package/pyodide.asm.wasm": "pyodide.asm.wasm",
+        "package/python_stdlib.zip": "python_stdlib.zip",
+        "package/pyodide-lock.json": "pyodide-lock.json"
+      }
+    },
+    {
+      "id": "numpy",
+      "version": "2.2.5",
+      "licence": "BSD-3-Clause",
+      "project": "https://numpy.org",
+      "url": "https://cdn.jsdelivr.net/pyodide/v0.29.5/full/numpy-2.2.5-cp313-cp313-pyemscripten_2025_0_wasm32.whl",
+      "sha256": "800c98edc0c864dfa49f07005680c699b4b42b84eae1f8cb19d35b3634e7f05c",
+      "file": "numpy-2.2.5-cp313-cp313-pyemscripten_2025_0_wasm32.whl"
+    },
+    {
+      "id": "opencv-python",
+      "version": "4.11.0.86",
+      "licence": "Apache-2.0",
+      "project": "https://opencv.org",
+      "url": "https://cdn.jsdelivr.net/pyodide/v0.29.5/full/opencv_python-4.11.0.86-cp313-cp313-pyemscripten_2025_0_wasm32.whl",
+      "sha256": "eb9feb15145b633f2bdc7e9a4758d73dab5be2904d34433391c86e8734c033d9",
+      "file": "opencv_python-4.11.0.86-cp313-cp313-pyemscripten_2025_0_wasm32.whl"
+    },
+    {
+      "id": "pyyaml",
+      "version": "6.0.2",
+      "licence": "MIT",
+      "project": "https://pyyaml.org",
+      "url": "https://cdn.jsdelivr.net/pyodide/v0.29.5/full/pyyaml-6.0.2-cp313-cp313-pyemscripten_2025_0_wasm32.whl",
+      "sha256": "20b40e900704ae4e204a9978d9806f148205df4cbdf44b5eb73a189254a72757",
+      "file": "pyyaml-6.0.2-cp313-cp313-pyemscripten_2025_0_wasm32.whl"
+    },
+    {
+      "id": "pymupdf",
+      "version": "1.28.2",
+      "licence": "AGPL-3.0-or-later (or the Artifex commercial licence)",
+      "project": "https://github.com/pymupdf/PyMuPDF",
+      "url": "https://files.pythonhosted.org/packages/58/8c/d897dcd32a25b58186c968b15ce4324ca029e9d96460de12325314e390be/pymupdf-1.28.2-cp313-abi3-pyemscripten_2025_0_wasm32.whl",
+      "sha256": "2e1b574c0fd2cb238021033fd3c0f9c4388816638df064e4bfb56d9d81736dc8",
+      "file": "pymupdf-1.28.2-cp313-abi3-pyemscripten_2025_0_wasm32.whl"
+    },
+    {
+      "id": "tesseract.js-core",
+      "version": "6.1.2",
+      "licence": "Apache-2.0",
+      "project": "https://github.com/naptha/tesseract.js-core",
+      "url": "https://registry.npmjs.org/tesseract.js-core/-/tesseract.js-core-6.1.2.tgz",
+      "sha256": "1b5863e7d912de9fc639222a38ede7876b2344565f8ad8d9527b242b0d793e24",
+      "extract": {
+        "package/tesseract-core-simd.js": "tesseract-core-simd.js",
+        "package/tesseract-core-simd.wasm": "tesseract-core-simd.wasm",
+        "package/LICENSE": "LICENSE-tesseract.js-core.txt"
+      }
+    },
+    {
+      "id": "tessdata_fast eng",
+      "version": "4.1.0",
+      "licence": "Apache-2.0",
+      "project": "https://github.com/tesseract-ocr/tessdata_fast",
+      "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/eng.traineddata",
+      "sha256": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2",
+      "file": "eng.traineddata"
+    }
+  ]
+}

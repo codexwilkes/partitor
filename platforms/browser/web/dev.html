@@ -1,0 +1,47 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Nathan Wilkes and partitor contributors -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>partitor in the browser: developer test page</title>
+<body style="font-family:sans-serif;max-width:60rem;margin:2rem auto;padding:0 16px">
+<p style="background:#fff3cd;border:1px solid #d6b656;padding:8px"><b>Developer test page.</b>
+Not for musicians: it shows the raw engine output. Experimental (platforms/browser/README.md).</p>
+<h1>partitor in the browser</h1>
+<p>Choose a score PDF: it goes to the inbox and the wizard <code>new</code> starts. The engine's questions
+appear below; type an answer and press Enter (empty = the default in brackets).
+The library is saved in this browser. Nothing leaves this computer.</p>
+<p><input type="file" id="f" accept="application/pdf" disabled> <button id="list" disabled>List library</button>
+<button id="zip" disabled>Download newest item (zip)</button></p>
+<p id="s">Loading engine…</p>
+<form id="q" hidden><label><b id="qt"></b> <input id="a" size="40" autocomplete="off"></label> <button>Answer</button></form>
+<p><a id="dl" hidden download="item.zip">Save zip</a></p>
+<pre id="log" style="white-space:pre-wrap;font-size:12px;background:#f4f4f4;padding:8px"></pre>
+<script>
+"use strict";
+const $ = i => document.getElementById(i);
+if (!self.crossOriginIsolated) {
+  $("s").textContent = "Stopped: this page needs the COOP and COEP headers (see _headers).";
+  throw new Error("not cross-origin isolated");
+}
+const w = new Worker("worker.js");
+const sab = new SharedArrayBuffer(8 + 4096); w.postMessage({sab});
+const flag = new Int32Array(sab, 0, 2), enc = new TextEncoder();
+const busy = b => ["f", "list", "zip"].forEach(i => $(i).disabled = b);
+window.partitorLog = [];
+w.onmessage = ({data: d}) => {
+  if (d.out !== undefined) { $("log").textContent += d.out; partitorLog.push(d.out); }
+  if (d.ready) { $("s").textContent = `Ready in ${d.ready} s (partitor ${d.version}, Tesseract ${d.ocr}).`; busy(false); }
+  if (d.ask !== undefined) { $("qt").textContent = d.ask.trim() || "answer"; $("q").hidden = false; $("a").value = ""; $("a").focus(); }
+  if (d.error) { $("s").textContent = "Failed: " + d.error; busy(false); }
+  if (d.done) { $("s").textContent = "Done: " + JSON.stringify(d.done); $("q").hidden = true; busy(false);
+    if (d.zip) { $("dl").href = URL.createObjectURL(new Blob([d.zip], {type: "application/zip"})); $("dl").hidden = false; } }
+};
+$("q").onsubmit = e => { e.preventDefault(); const b = enc.encode($("a").value).slice(0, 4096);
+  new Uint8Array(sab, 8, b.length).set(b); Atomics.store(flag, 1, b.length); Atomics.store(flag, 0, 1);
+  Atomics.notify(flag, 0); $("q").hidden = true; };
+$("f").onchange = async e => { const file = e.target.files[0]; if (!file) return; busy(true); $("log").textContent = "";
+  $("s").textContent = "Working…"; w.postMessage({pdf: await file.arrayBuffer(), name: file.name, args: ["new", "1"]}); };
+$("list").onclick = () => { busy(true); $("log").textContent = ""; w.postMessage({args: ["list"]}); };
+$("zip").onclick = () => { busy(true); w.postMessage({args: ["list"], zip: true}); };
+</script>
+</html>

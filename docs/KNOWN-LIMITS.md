@@ -93,6 +93,9 @@ per-system consistency.
 - macOS, WSL2 without systemd: the wrapper needs `systemd-run`, so it does not run there. On macOS
   you can run the engine directly, without the sandbox (steps in the operator guide; best effort,
   not supported; the CI tests run on macOS and a failure there does not block a release).
+- Web browser: experimental and not for musicians yet. It is 5 to 8 times slower than
+  native, its OCR and some library versions differ from Linux, and the browser can clear
+  its library (`platforms/browser/README.md`).
 
 Performance: a 70-page score takes minutes to analyse (about 30 minutes on a
 slow mini PC); a build of one piece takes minutes. `detect` and `build` analyse

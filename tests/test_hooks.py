@@ -310,7 +310,7 @@ class BoundaryTests(unittest.TestCase):
 
     def test_platform_docs_live_in_their_pack(self):
         root = PKG.parent.parent
-        name = re.compile(r"windows|win32|macos|darwin|osx", re.I)
+        name = re.compile(r"windows|win32|macos|darwin|osx|browser|wasm|pyodide", re.I)
         core_docs = [p for p in (root / "docs").rglob("*") if p.is_file()] + list(root.glob("*.md"))
         for p in core_docs:
             self.assertIsNone(name.search(p.name), f"{p.name}: a platform doc belongs in platforms/<os>/")

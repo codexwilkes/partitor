@@ -1,0 +1,235 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+"""Tests for the browser pack (platforms/browser/partitor_browser). They run on Linux with mocks:
+fake `js` and `pyodide.ffi` modules stand for Pyodide; no browser is needed.
+tests/test_packs.py loads them.
+
+    venv/bin/python3 -m unittest -v tests/test_packs.py
+"""
+import os
+import sys
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[3]
+for p in (ROOT / "lib", ROOT / "platforms" / "browser"):
+    if str(p) not in sys.path:
+        sys.path.insert(0, str(p))
+
+from partitor import hooks  # noqa: E402
+from partitor_browser import pack  # noqa: E402
+
+try:
+    import numpy as np
+except ImportError:                                  # the tests that need it skip
+    np = None
+
+
+def fake_pyodide(ocr=None, version=None):
+    """fake_pyodide -> sys.modules entries for `js` (the worker's globals) and `pyodide.ffi`."""
+    js = types.ModuleType("js")
+    if ocr is not None:
+        js.partitorOcr = ocr
+    if version is not None:
+        js.partitorOcrVersion = lambda: version
+    ffi = types.ModuleType("pyodide.ffi")
+    ffi.to_js = lambda v: ("to_js", bytes(v))
+    pyo = types.ModuleType("pyodide")
+    pyo.ffi = ffi
+    return mock.patch.dict(sys.modules, {"js": js, "pyodide": pyo, "pyodide.ffi": ffi})
+
+
+class PackShapeTests(unittest.TestCase):
+    def test_pack_fits_the_core(self):
+        self.assertEqual(pack.API, hooks.API)
+        self.assertTrue(set(pack.HOOKS) <= set(hooks.HOOKS))
+        for name in pack.HOOKS:
+            self.assertTrue(callable(getattr(pack, name)), name)
+
+    def test_pack_names_the_ocr_hooks(self):
+        self.assertIn("ocr_runner", pack.HOOKS)
+        self.assertIn("ocr_id", pack.HOOKS)
+        self.assertNotIn("tesseract_path", pack.HOOKS)          # no program in a browser
+
+    def test_install_and_uninstall(self):
+        try:
+            hooks.install(pack)
+            self.assertIs(hooks.PACK, pack)
+            self.assertEqual(hooks.default_library(), "/partitor")
+            self.assertIn("Reload the page", hooks.setup_hint())
+        finally:
+            hooks.uninstall()
+        self.assertIsNone(hooks.PACK)
+
+
+class ValueTests(unittest.TestCase):
+    def test_library_is_the_idbfs_folder_not_lib(self):
+        self.assertEqual(pack.default_library(), "/partitor")
+        self.assertFalse(pack.default_library().startswith("/lib"))
+
+    def test_memory_is_a_fixed_two_gib(self):
+        self.assertEqual(pack.available_memory(), 2 << 30)
+        self.assertLess(pack.available_memory(), 4 << 30)       # below the wasm32 limit
+
+    def test_console_init_does_nothing(self):
+        self.assertIsNone(pack.console_init())
+
+
+class OcrHookTests(unittest.TestCase):
+    def test_without_pyodide_there_is_no_ocr(self):
+        with mock.patch.dict(sys.modules, {"js": None}):
+            self.assertIsNone(pack.ocr_runner())
+            self.assertIsNone(pack.ocr_id())
+
+    def test_without_the_bridge_there_is_no_ocr(self):
+        with fake_pyodide():
+            self.assertIsNone(pack.ocr_runner())
+            self.assertIsNone(pack.ocr_id())
+
+    def test_id_names_the_tesseract_version(self):
+        with fake_pyodide(ocr=lambda *a: "", version="5.1.0-284-g9c08"):
+            self.assertEqual(pack.ocr_id(), "tesseract.js-core 5.1.0-284-g9c08")
+
+    @unittest.skipIf(np is None, "numpy is missing")
+    def test_runner_sends_bytes_width_height_and_digits(self):
+        calls = []
+
+        def ocr(data, w, h, digits):
+            calls.append((data, w, h, digits))
+            return "Tenore I"
+        gray = np.full((3, 5), 255, dtype=np.uint8)
+        gray[1, 2] = 0
+        with fake_pyodide(ocr=ocr, version="5.1.0"):
+            run = pack.ocr_runner()
+            self.assertEqual(run(gray, False), "Tenore I")
+            run(gray, 1)
+        data, w, h, digits = calls[0]
+        self.assertEqual((w, h, digits), (5, 3, False))
+        self.assertEqual(data, ("to_js", gray.tobytes()))
+        self.assertIs(calls[1][3], True)
+
+    @unittest.skipIf(np is None, "numpy is missing")
+    def test_runner_result_is_text(self):
+        with fake_pyodide(ocr=lambda *a: 12, version="5.1.0"):
+            self.assertEqual(pack.ocr_runner()(np.zeros((2, 2), np.uint8), True), "12")
+
+
+@unittest.skipIf(np is None, "numpy is missing")
+class ApplyPackTests(unittest.TestCase):
+    """The pack's runner reaches vision.ocr_line through cli_main.apply_pack."""
+
+    def setUp(self):
+        from partitor import cli_main, library, vision
+        self.cli_main, self.library, self.vision = cli_main, library, vision
+        self.tess = dict(vision._TESS)
+        self.lib = library.LIBRARY_DEFAULT
+
+    def tearDown(self):
+        hooks.uninstall()
+        self.vision._TESS.clear()
+        self.vision._TESS.update(self.tess)
+        self.library.LIBRARY_DEFAULT = self.lib
+
+    def test_ocr_line_uses_the_bridge(self):
+        seen = []
+        ink = np.zeros((4, 6), dtype=bool)
+        ink[1:3, 1:5] = True
+        with fake_pyodide(ocr=lambda d, w, h, digits: seen.append((w, h, digits)) or " 42 ", version="5.1.0"):
+            hooks.install(pack)
+            self.cli_main.apply_pack()
+            self.assertEqual(self.vision.ocr_line(ink, digits=True), "42")
+        self.assertEqual(seen, [(46, 44, True)])                   # 20 px of paper on each side
+        self.assertEqual(self.vision._TESS["id"], "tesseract.js-core 5.1.0")
+        self.assertEqual(self.library.LIBRARY_DEFAULT, "/partitor")
+
+
+class EntryTests(unittest.TestCase):
+    def setUp(self):
+        from partitor_browser import entry
+        self.entry = entry
+        env = mock.patch.dict(os.environ, {}, clear=False)
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop("PARTITOR_JOBS", None)
+        os.environ.pop("PARTITOR_CACHE", None)
+        argv = mock.patch.object(sys, "argv", ["x"])
+        argv.start()
+        self.addCleanup(argv.stop)
+        self.addCleanup(hooks.uninstall)
+
+    def run_main(self, effect):
+        seen = {}
+
+        def fake_main():
+            seen.update(pack=hooks.PACK, argv=list(sys.argv), jobs=os.environ.get("PARTITOR_JOBS"),
+                        cache=os.environ.get("PARTITOR_CACHE"))
+            return effect()
+        with mock.patch.object(self.entry.cli_main, "main", side_effect=fake_main):
+            rc = self.entry.run("new", "1")
+        return rc, seen
+
+    def test_run_installs_the_pack_and_sets_one_job(self):
+        rc, seen = self.run_main(lambda: 0)
+        self.assertEqual(rc, 0)
+        self.assertIs(seen["pack"], pack)
+        self.assertEqual(seen["argv"], ["partitor", "new", "1"])
+        self.assertEqual(seen["jobs"], "1")
+        self.assertEqual(seen["cache"], "0")
+
+    def test_run_keeps_a_cache_setting(self):
+        os.environ["PARTITOR_CACHE"] = "1"
+        _, seen = self.run_main(lambda: 0)
+        self.assertEqual(seen["cache"], "1")
+
+    def test_run_sets_one_job_over_a_setting(self):
+        os.environ["PARTITOR_JOBS"] = "4"
+        _, seen = self.run_main(lambda: 0)
+        self.assertEqual(seen["jobs"], "1")
+
+    def test_run_returns_the_exit_code_of_system_exit(self):
+        def die():
+            raise SystemExit(2)
+        self.assertEqual(self.run_main(die)[0], 2)
+
+        def done():
+            raise SystemExit(None)
+        self.assertEqual(self.run_main(done)[0], 0)
+
+        def msg():
+            raise SystemExit("bad")
+        self.assertEqual(self.run_main(msg)[0], 1)
+
+    def test_run_twice_in_one_python(self):
+        self.assertEqual(self.run_main(lambda: 0)[0], 0)
+        self.assertEqual(self.run_main(lambda: 3)[0], 3)
+        self.assertIs(hooks.PACK, pack)
+
+
+class WebFileTests(unittest.TestCase):
+    """The worker and the bridge keep the settings of the Linux OCR and of the spike."""
+    WEB = ROOT / "platforms" / "browser" / "web"
+
+    def test_bridge_reads_one_line_with_the_digit_whitelist(self):
+        js = (self.WEB / "ocr-bridge.js").read_text(encoding="utf-8")
+        self.assertIn("SetPageSegMode(7)", js)
+        self.assertIn('"0123456789"', js)
+        self.assertIn("SetImage(p, w, h, 1, w)", js)
+
+    def test_worker_mounts_the_library_at_partitor_and_runs_the_entry(self):
+        js = (self.WEB / "worker.js").read_text(encoding="utf-8")
+        self.assertIn('py.FS.mount(py.FS.filesystems.IDBFS, {}, "/partitor")', js)
+        self.assertIn('pyimport("partitor_browser.entry").run(', js)
+        self.assertIn("Atomics.wait", js)
+        self.assertNotRegex(js, r"https?://")                     # every file from the same origin
+
+    def test_dev_page_says_it_is_for_developers(self):
+        html = (self.WEB / "dev.html").read_text(encoding="utf-8")
+        self.assertIn("Developer test page", html)
+        self.assertIn("Not for musicians", html)
+        self.assertNotRegex(html, r"https?://")
+
+
+if __name__ == "__main__":
+    unittest.main()

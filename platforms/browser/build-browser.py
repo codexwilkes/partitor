@@ -1,0 +1,269 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+"""Assemble the static browser version of partitor in platforms/browser/dist/ (README.md there).
+
+    python3 platforms/browser/build-browser.py [--cache DIR] [--out DIR]
+
+Steps: read manifest.json (URL, version, sha256 and licence of each download), fetch each file
+into the cache (once), check its sha256 and stop on a mismatch, copy or unpack it into dist/,
+build engine.zip from lib/ and share/ of the working tree and the pack package
+partitor_browser, copy web/ (worker.js, ocr-bridge.js, dev.html), and write _headers (the
+cross-origin isolation headers), build.json, SOURCE.txt and THIRD-PARTY.txt.
+Only the standard library is used. Exit codes: 0 ok; 1 a step failed."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import urllib.request
+import zipfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent             # platforms/browser
+ROOT = HERE.parents[1]                             # repository root
+SOURCE_URL = "https://github.com/codexwilkes/partitor"
+MAX_FILE = 25 * 1024 * 1024                        # Cloudflare Pages: 25 MiB a file
+# SharedArrayBuffer (the engine's questions, worker.js) needs cross-origin isolation.
+HEADERS = {"Cross-Origin-Opener-Policy": "same-origin",
+           "Cross-Origin-Embedder-Policy": "require-corp"}
+WEB_FILES = ("worker.js", "ocr-bridge.js", "dev.html")
+ENGINE_TREES = ("lib", "share", "platforms/browser/partitor_browser")
+ENGINE_FILES = ("VERSION", "LICENSE", "NOTICE")
+_SHA = re.compile(r"[0-9a-f]{64}")
+_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+_ZIP_TIME = (1980, 1, 1, 0, 0, 0)                  # fixed: the same tree gives the same zip
+
+
+class BuildError(RuntimeError):
+    """A step of the build failed; the message says which and why."""
+
+
+def load_manifest(path: Path) -> list[dict]:
+    """load_manifest -> the downloads of manifest.json, checked: id, version, licence, project,
+    an https url, a sha256 of 64 hex digits, and either file (one name) or extract (tar member ->
+    name). Output names are plain file names and unique."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise BuildError(f"manifest {path}: {e}") from None
+    items = data.get("downloads") if isinstance(data, dict) else None
+    if not isinstance(items, list) or not items:
+        raise BuildError(f"manifest {path}: no list 'downloads'")
+    seen: set[str] = set()
+    for n, it in enumerate(items, 1):
+        where = f"manifest {path}: download {n}"
+        if not isinstance(it, dict):
+            raise BuildError(f"{where}: not an object")
+        for key in ("id", "version", "licence", "project", "url", "sha256"):
+            if not isinstance(it.get(key), str) or not it[key].strip():
+                raise BuildError(f"{where}: no '{key}'")
+        where = f"manifest {path}: {it['id']}"
+        if not it["url"].startswith("https://"):
+            raise BuildError(f"{where}: the url is not https")
+        if not _SHA.fullmatch(it["sha256"]):
+            raise BuildError(f"{where}: sha256 is not 64 lower-case hex digits")
+        if ("file" in it) == ("extract" in it):
+            raise BuildError(f"{where}: give either 'file' or 'extract'")
+        names = [it["file"]] if "file" in it else list((it["extract"] or {}).values())
+        if not names or ("extract" in it and not isinstance(it["extract"], dict)):
+            raise BuildError(f"{where}: 'extract' names no file")
+        for name in names:
+            if not isinstance(name, str) or not _NAME.fullmatch(name):
+                raise BuildError(f"{where}: '{name}' is not a plain file name")
+            if name in seen:
+                raise BuildError(f"{where}: '{name}' comes from two downloads")
+            seen.add(name)
+    return items
+
+
+def sha256_of(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def check_sha256(path: Path, want: str, what: str) -> None:
+    """check_sha256: raise BuildError when the file's sha256 is not `want`."""
+    got = sha256_of(path)
+    if got != want:
+        raise BuildError(f"{what}: sha256 mismatch: {path} has {got}, the manifest says {want}")
+
+
+def fetch(url: str, dest: Path) -> None:
+    """fetch: download url to dest (no other site, no redirect check needed: https only)."""
+    with urllib.request.urlopen(url, timeout=120) as r, open(dest, "wb") as f:   # noqa: S310
+        shutil.copyfileobj(r, f)
+
+
+def obtain(item: dict, cache: Path) -> Path:
+    """obtain -> the cached file of a download, its sha256 checked. A file not yet in the cache is
+    fetched to <name>.part and kept only when its sha256 matches. A cached file that does not
+    match stops the build: remove it to fetch it again."""
+    cache.mkdir(parents=True, exist_ok=True)
+    dest = cache / item["url"].rsplit("/", 1)[-1]
+    if not dest.is_file():
+        part = dest.with_name(dest.name + ".part")
+        print(f"fetch {item['url']}", flush=True)
+        try:
+            fetch(item["url"], part)
+        except OSError as e:
+            part.unlink(missing_ok=True)
+            raise BuildError(f"{item['id']}: download failed: {e}") from None
+        try:
+            check_sha256(part, item["sha256"], item["id"])
+        except BuildError:
+            part.unlink(missing_ok=True)
+            raise
+        part.replace(dest)
+    check_sha256(dest, item["sha256"], item["id"])
+    return dest
+
+
+def place(item: dict, src: Path, out: Path) -> list[str]:
+    """place: copy the file, or unpack the named members of the tar file, into out. Returns the
+    names written."""
+    if "file" in item:
+        shutil.copyfile(src, out / item["file"])
+        return [item["file"]]
+    with tarfile.open(src) as tar:
+        for member, name in item["extract"].items():
+            try:
+                info = tar.getmember(member)
+            except KeyError:
+                raise BuildError(f"{item['id']}: {src.name} has no {member}") from None
+            if not info.isfile():
+                raise BuildError(f"{item['id']}: {member} is not a regular file")
+            with tar.extractfile(info) as f, open(out / name, "wb") as g:
+                shutil.copyfileobj(f, g)
+    return list(item["extract"].values())
+
+
+def engine_files(root: Path) -> list[tuple[str, Path]]:
+    """engine_files -> sorted (name in the zip, file) of the engine: lib/, share/, the pack package
+    and VERSION, LICENSE, NOTICE. No __pycache__, no .pyc, no hidden file."""
+    found: list[tuple[str, Path]] = []
+    for tree in ENGINE_TREES:
+        for p in sorted((root / tree).rglob("*")):
+            rel = p.relative_to(root)
+            if not p.is_file() or "__pycache__" in rel.parts or p.suffix == ".pyc" \
+                    or any(part.startswith(".") for part in rel.parts):
+                continue
+            found.append((rel.as_posix(), p))
+    found += [(name, root / name) for name in ENGINE_FILES]
+    return sorted(found)
+
+
+def write_engine_zip(root: Path, dest: Path) -> int:
+    """write_engine_zip -> number of files in engine.zip. The zip holds the paths of the repository
+    (lib/partitor/..., share/fonts/...), so the engine finds its fonts as in a checkout."""
+    files = engine_files(root)
+    with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, p in files:
+            info = zipfile.ZipInfo(name, _ZIP_TIME)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            z.writestr(info, p.read_bytes())
+    return len(files)
+
+
+def headers_text() -> str:
+    """headers_text -> the _headers file (Cloudflare Pages format; serve.py reads it too)."""
+    return "/*\n" + "".join(f"  {k}: {v}\n" for k, v in HEADERS.items())
+
+
+def git_commit(root: Path) -> tuple[str, bool]:
+    """git_commit -> (commit of the working tree, True when it has changes); ('unknown', False)
+    without git."""
+    try:
+        head = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True,
+                              text=True, check=True).stdout.strip()
+        dirty = bool(subprocess.run(["git", "-C", str(root), "status", "--porcelain"],
+                                    capture_output=True, text=True, check=True).stdout.strip())
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown", False
+    return head, dirty
+
+
+def third_party_text(items: list[dict]) -> str:
+    lines = ["Files in this folder that partitor did not write (platforms/browser/manifest.json).",
+             "partitor itself (engine.zip, worker.js, ocr-bridge.js, dev.html): AGPL-3.0-or-later,",
+             "see LICENSE and NOTICE. The fonts in engine.zip (share/fonts): SIL Open Font License 1.1.", ""]
+    for it in items:
+        names = [it["file"]] if "file" in it else list(it["extract"].values())
+        lines += [f"{it['id']} {it['version']}: {it['licence']}", f"  project: {it['project']}",
+                  f"  from:    {it['url']}", f"  sha256:  {it['sha256']}", f"  files:   {', '.join(names)}", ""]
+    return "\n".join(lines)
+
+
+def check_sizes(out: Path) -> None:
+    """check_sizes: raise BuildError when a file is larger than the host allows."""
+    big = [f"{p.name} ({p.stat().st_size / 1048576:.1f} MiB)" for p in sorted(out.iterdir())
+           if p.is_file() and p.stat().st_size > MAX_FILE]
+    if big:
+        raise BuildError(f"files above {MAX_FILE >> 20} MiB: {', '.join(big)}")
+
+
+def build(root: Path, cache: Path, out: Path, manifest: Path) -> list[str]:
+    """build -> the names in out. out is made new."""
+    items = load_manifest(manifest)
+    cached = [(it, obtain(it, cache)) for it in items]          # every check before dist changes
+    if out.exists():
+        if not (out / "build.json").is_file() and any(out.iterdir()):
+            raise BuildError(f"{out} exists and is not a dist folder of this script")
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    names: list[str] = []
+    for it, src in cached:
+        names += place(it, src, out)
+    for name in WEB_FILES:
+        shutil.copyfile(HERE / "web" / name, out / name)
+    names += list(WEB_FILES)
+    n = write_engine_zip(root, out / "engine.zip")
+    print(f"engine.zip: {n} files")
+    (out / "_headers").write_text(headers_text(), encoding="utf-8", newline="\n")
+    commit, dirty = git_commit(root)
+    version = (root / "VERSION").read_text(encoding="utf-8").strip()
+    pymupdf = next(it["file"] for it in items if it["id"] == "pymupdf")
+    (out / "build.json").write_text(json.dumps({"version": version, "commit": commit, "dirty": dirty,
+                                                "pymupdf": pymupdf}, indent=1) + "\n",
+                                    encoding="utf-8", newline="\n")
+    (out / "SOURCE.txt").write_text(
+        f"partitor {version}, commit {commit}{' with local changes' if dirty else ''}.\n"
+        f"Source code (AGPL-3.0-or-later): {SOURCE_URL}\n", encoding="utf-8", newline="\n")
+    (out / "THIRD-PARTY.txt").write_text(third_party_text(items), encoding="utf-8", newline="\n")
+    for name in ("LICENSE", "NOTICE"):
+        shutil.copyfile(root / name, out / name)
+    names += ["engine.zip", "_headers", "build.json", "SOURCE.txt", "THIRD-PARTY.txt", "LICENSE", "NOTICE"]
+    check_sizes(out)
+    return names
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Assemble the browser version of partitor in dist/")
+    ap.add_argument("--cache", default=os.path.join(Path.home(), ".cache", "partitor-browser"),
+                    help="folder for the downloads (default: ~/.cache/partitor-browser)")
+    ap.add_argument("--out", default=str(HERE / "dist"), help="output folder (default: platforms/browser/dist)")
+    ap.add_argument("--manifest", default=str(HERE / "manifest.json"), help=argparse.SUPPRESS)
+    a = ap.parse_args(argv)
+    out = Path(a.out).resolve()
+    try:
+        names = build(ROOT, Path(a.cache).expanduser(), out, Path(a.manifest))
+    except BuildError as e:
+        print(f"build-browser: {e}", file=sys.stderr)
+        return 1
+    total = sum((out / n).stat().st_size for n in names)
+    print(f"build-browser: {len(names)} files, {total / 1048576:.1f} MiB in {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

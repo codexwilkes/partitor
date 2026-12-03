@@ -13,3 +13,6 @@ __pycache__/
 /build-cache/
 /build/
 /dist/
+
+# Browser build output (platforms/browser/build-browser.py)
+/platforms/browser/dist/
