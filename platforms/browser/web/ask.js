@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Nathan Wilkes and partitor contributors
+// Used by worker.js and dev.html.
 // askContext(text, prompt) -> the lines that a question of the engine is about, for the blue box
 // of dev.html (worker.js; test_browser_page.py runs it in Node). text: the output since the last
 // answer; prompt: the text of input() at its end. The result: the last paragraph before the
@@ -15,4 +16,15 @@ function askContext(text, prompt) {
   while (start > 0 && lines[start - 1].trim() !== "") start--;
   return lines.slice(Math.max(start, lines.length - ASK_MAX_LINES)).join("\n");
 }
-if (typeof module !== "undefined") module.exports = { askContext, ASK_MAX_LINES };
+// withoutContext(log, context, prompt) -> the output box text while the question waits: without
+// the context and the prompt at its end, which the blue box shows, so that no line shows twice.
+// The log is unchanged when it does not end with them.
+function withoutContext(log, context, prompt) {
+  let t = String(log);
+  if (!context) return t;
+  if (prompt && t.endsWith(prompt)) t = t.slice(0, t.length - prompt.length);
+  const i = t.lastIndexOf(context);
+  if (i < 0 || t.slice(i + context.length).trim() !== "") return String(log);
+  return t.slice(0, i).replace(/\s+$/, "");
+}
+if (typeof module !== "undefined") module.exports = { askContext, withoutContext, ASK_MAX_LINES };

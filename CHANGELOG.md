@@ -18,6 +18,7 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 - Browser version, developer test page: the blue question box also shows the lines just before the question (the last paragraph, at most 12 lines), for example the staves and the suggestion of the part-number question (`web/ask.js`).
 - Browser version, developer test page: larger, high-contrast text for reading (engine output in a 16 px monospaced font, buttons at least 32 px high, a clear focus ring). The A− and A+ buttons change the size of the engine output from 12 to 28 px; the browser keeps the size.
 - Browser version, developer test page: a spinner and the seconds since the start show while the engine works. They stop when a question waits for an answer.
+- Browser version, developer test page: while a question waits, the output box leaves out the lines that the blue question box shows; they come back with the answer.
 
 ### Changed
 - Docs: one core, no fork. Linux and the browser run the same `lib/partitor/`; a platform difference goes through a hook, and a core change keeps the Linux output equal (`docs/DESIGN.md` §12.6, `CONTRIBUTING.md`, `platforms/browser/README.md`).

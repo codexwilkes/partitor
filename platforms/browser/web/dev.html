@@ -93,6 +93,7 @@ stops.</li>
 <div id="proofcol"><h2 id="ph">Proof</h2><p id="pinfo">No proof yet. It appears here when the
 engine draws one, and changes when the engine draws it again.</p><div id="proof"></div></div>
 </div>
+<script src="ask.js?v=__BUILD__"></script>
 <script>
 "use strict";
 const $ = i => document.getElementById(i);
@@ -106,6 +107,7 @@ const flag = new Int32Array(sab, 0, 2), enc = new TextEncoder();
 const CONTROLS = ["f", "line", "run", "list", "items", "show", "save", "dir", "zipin"];
 const busy = b => CONTROLS.forEach(i => $(i).disabled = b || (["show", "save"].includes(i) && !$("items").value));
 window.partitorLog = [];
+let logText = "";                          // the whole output of this command (the box can hide its end)
 let t0 = Date.now(), tick = null;           // the spinner and the seconds since the work started
 function working(on) {
   $("spin").hidden = !on; clearInterval(tick); tick = null;
@@ -143,23 +145,26 @@ function showProof({title, pages, pdf}) {
   }));
 }
 function start(msg, label) {
-  busy(true); $("log").textContent = ""; $("dl").hidden = true;
+  busy(true); logText = ""; $("log").textContent = ""; $("dl").hidden = true;
   $("s").textContent = label || "Working…"; t0 = Date.now(); working(true); w.postMessage(msg);
 }
 w.onmessage = ({data: d}) => {
   if (d.out !== undefined) {                     // keep the newest line in view, unless the user scrolled up
     const l = $("log"), atEnd = l.scrollTop + l.clientHeight >= l.scrollHeight - 24;
-    l.textContent += d.out; partitorLog.push(d.out); if (atEnd) l.scrollTop = l.scrollHeight;
+    logText += d.out; l.textContent = logText; partitorLog.push(d.out); if (atEnd) l.scrollTop = l.scrollHeight;
   }
   if (d.proof) showProof(d.proof);
   if (d.ready) { $("s").textContent = `Ready in ${d.ready} s (partitor ${d.version}, Tesseract ${d.ocr}).`;
     setItems(d.items); busy(false); working(false); }
   if (d.ask !== undefined) { $("qt").textContent = d.ask.trim() || "answer"; $("qc").textContent = d.context || ""; $("q").hidden = false; working(false);
+    $("log").textContent = withoutContext(logText, d.context || "", d.ask);   // the box shows those lines
+    $("log").hidden = !$("log").textContent;                     // nothing left: the question moves up
     $("s").textContent = "Question: answer in the blue box.";
     $("a").value = ""; $("a").focus(); $("log").scrollTop = $("log").scrollHeight; }
-  if (d.error) { $("s").textContent = "Failed: " + d.error; $("q").hidden = true; busy(false); working(false); }
+  if (d.error) { $("s").textContent = "Failed: " + d.error; $("q").hidden = true; $("log").textContent = logText; $("log").hidden = false; busy(false); working(false); }
   if (d.done) {
-    setItems(d.items); $("q").hidden = true; busy(false); working(false); $("line").focus();
+    setItems(d.items); $("q").hidden = true; $("log").textContent = logText; $("log").hidden = false; busy(false); working(false);
+    $("line").focus();
     $("s").textContent = "Done: " + JSON.stringify(d.done);
     if (d.importError) {
       if (d.exists && lastImport && confirm(d.importError + "\n\nReplace the item in this browser?")) {
@@ -173,7 +178,8 @@ w.onmessage = ({data: d}) => {
 };
 $("q").onsubmit = e => { e.preventDefault(); const b = enc.encode($("a").value).slice(0, 4096);
   new Uint8Array(sab, 8, b.length).set(b); Atomics.store(flag, 1, b.length); Atomics.store(flag, 0, 1);
-  Atomics.notify(flag, 0); $("q").hidden = true; $("s").textContent = "Working…"; t0 = Date.now(); working(true); };
+  Atomics.notify(flag, 0); $("q").hidden = true;
+  $("log").textContent = logText; $("log").hidden = false; $("log").scrollTop = $("log").scrollHeight; $("s").textContent = "Working…"; t0 = Date.now(); working(true); };
 $("f").onchange = async e => { const file = e.target.files[0]; if (!file) return; e.target.value = "";
   start({pdf: await file.arrayBuffer(), name: file.name}); };
 $("cmd").onsubmit = e => { e.preventDefault(); start({line: $("line").value}); };

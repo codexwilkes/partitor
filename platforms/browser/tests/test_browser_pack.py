@@ -251,6 +251,30 @@ class WebFileTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(json.loads(r.stdout), [c[2] for c in cases])
 
+    @unittest.skipIf(shutil.which("node") is None, "needs node")
+    def test_output_box_hides_the_lines_that_the_question_box_shows(self):
+        menu = "partitor 0.21.0\n  11  2026-11-0011 · Grillo\n  q quit\n  > [q]: "
+        cases = [
+            (menu, "partitor 0.21.0\n  11  2026-11-0011 · Grillo\n  q quit", "  > [q]: ", ""),
+            ("old\n\n[4/9] p9\n   suggestion: 3 0 8\nnumbers: ", "[4/9] p9\n   suggestion: 3 0 8", "numbers: ",
+             "old"),
+            ("a\nb\ntitle [T]: ", "", "title [T]: ", "a\nb\ntitle [T]: "),          # no context: all stays
+            ("a\nb\nc\nq: ", "x", "q: ", "a\nb\nc\nq: "),                           # not at the end: all stays
+        ]
+        script = ("const {withoutContext} = require(process.argv[1]); const cases = JSON.parse(process.argv[2]);"
+                  "console.log(JSON.stringify(cases.map(c => withoutContext(c[0], c[1], c[2]))));")
+        r = subprocess.run(["node", "-e", script, str(self.WEB / "ask.js"), json.dumps(cases)],
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), [c[3] for c in cases])
+        html = (self.WEB / "dev.html").read_text(encoding="utf-8")
+        self.assertIn('<script src="ask.js?v=__BUILD__"></script>', html)
+        self.assertIn('$("log").textContent = withoutContext(logText, d.context || "", d.ask);', html)
+        answer = html[html.index('$("q").onsubmit'):]
+        self.assertIn('$("log").textContent = logText; $("log").hidden = false;',
+                      answer[:answer.index("};")])                                  # the answer brings them back
+        self.assertIn('$("log").hidden = !$("log").textContent;', html)              # empty: the question moves up
+
     def test_dev_page_says_it_is_for_developers(self):
         html = (self.WEB / "dev.html").read_text(encoding="utf-8")
         self.assertIn("Developer test page", html)

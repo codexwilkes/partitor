@@ -102,7 +102,9 @@ question (12 to 28 px). The browser keeps the size for the next visit.
 
 - **New from PDF…**: choose a score PDF. It goes to the inbox, and the wizard `new` starts.
   Answer each question in the blue box. The box shows the question with the lines just before
-  it (for example the staves and the suggestion). Enter with an empty field takes the default in
+  it (for example the staves and the suggestion); while the question waits, the output above
+  leaves those lines out, so no line shows twice (with nothing left, the output box hides until
+  the answer). Enter with an empty field takes the default in
   brackets, `q` stops. The right column shows the score until the analysis has drawn the proof,
   then the proof.
 - **Command line** (bottom): any partitor command, as in a terminal: `menu` (the item menu: edit
