@@ -224,6 +224,10 @@ class WebFileTests(unittest.TestCase):
         self.assertIn("entry.run(", js)
         self.assertIn("entry.setup_page(", js)
         self.assertIn("Atomics.wait", js)
+        for f in ('"ocr-bridge.js" + V', '"build.json" + V', '"engine.zip" + V'):   # no old copies
+            self.assertIn(f, js)
+        html = (self.WEB / "dev.html").read_text(encoding="utf-8")
+        self.assertIn('new Worker("worker.js?v=__BUILD__")', html)
         self.assertNotRegex(js, r"https?://")                     # every file from the same origin
 
     def test_dev_page_says_it_is_for_developers(self):

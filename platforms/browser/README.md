@@ -77,6 +77,9 @@ The page needs cross-origin isolation for `SharedArrayBuffer`: every answer has 
 `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. The
 build writes them to `dist/_headers` (the format of Cloudflare Pages); `serve.py` sends the same.
 All files come from the same origin. `dist/_redirects` sends the site root (`/`) to `dev.html`.
+The page has `Cache-Control: no-cache`, and it loads `worker.js`, `ocr-bridge.js`, `build.json`
+and `engine.zip` with `?v=<build token>` (a hash of these files, in `build.json`): after an
+upload, the browser cannot keep using an old worker with a new page.
 
 ## Use the test page
 

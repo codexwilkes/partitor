@@ -71,7 +71,7 @@ if (!self.crossOriginIsolated) {
   $("s").textContent = "Stopped: this page needs the COOP and COEP headers (see _headers).";
   throw new Error("not cross-origin isolated");
 }
-const w = new Worker("worker.js");
+const w = new Worker("worker.js?v=__BUILD__");       // build-browser.py puts its build token here
 const sab = new SharedArrayBuffer(8 + 4096); w.postMessage({sab});
 const flag = new Int32Array(sab, 0, 2), enc = new TextEncoder();
 const CONTROLS = ["f", "line", "run", "list", "items", "show", "save", "dir", "zipin"];

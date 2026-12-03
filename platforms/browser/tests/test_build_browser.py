@@ -213,6 +213,23 @@ class OutputTests(unittest.TestCase):
     def test_serve_reads_the_headers_that_build_writes(self):
         self.assertEqual(serve.parse_headers(bb.headers_text()), bb.HEADERS)
 
+    def test_the_page_is_not_cached(self):
+        text = bb.headers_text()
+        for path in ("/dev.html", "/dev"):
+            self.assertIn(f"\n{path}\n  Cache-Control: no-cache\n", text)
+        self.assertNotIn("Cache-Control", serve.parse_headers(text))      # only the /* rule
+
+    def test_build_token_follows_the_files_of_partitor(self):
+        d = Path(tempfile.mkdtemp(prefix="tok-"))
+        self.addCleanup(shutil.rmtree, d)
+        for name in (*bb.WEB_FILES, "engine.zip"):
+            (d / name).write_bytes(name.encode())
+        a = bb.build_token(d)
+        self.assertRegex(a, r"^[0-9a-f]{12}$")
+        self.assertEqual(bb.build_token(d), a)
+        (d / "engine.zip").write_bytes(b"other engine")
+        self.assertNotEqual(bb.build_token(d), a)
+
     def test_redirects_send_the_site_root_to_the_test_page(self):
         self.assertEqual(bb.redirects_text(), "/  /dev.html  302\n")
 
@@ -289,6 +306,10 @@ class BuildTests(unittest.TestCase):
             self.assertTrue((out / f).is_file(), f)
         info = json.loads((out / "build.json").read_text(encoding="utf-8"))
         self.assertEqual(info["pymupdf"], "pymupdf-1-wasm32.whl")
+        page = (out / "dev.html").read_text(encoding="utf-8")
+        self.assertNotIn(bb.BUILD_MARK, page)
+        self.assertIn(f'new Worker("worker.js?v={info["token"]}")', page)
+        self.assertRegex(info["token"], r"^[0-9a-f]{12}$")
         self.assertEqual(info["version"], (ROOT / "VERSION").read_text(encoding="utf-8").strip())
         self.assertIn("github.com/codexwilkes/partitor", (out / "SOURCE.txt").read_text(encoding="utf-8"))
         self.assertIn("tessdata 1: MIT", (out / "THIRD-PARTY.txt").read_text(encoding="utf-8"))

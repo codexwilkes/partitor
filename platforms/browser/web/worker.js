@@ -12,7 +12,8 @@
 // Messages to the page: {out}, {ask}, {ready, ocr, version}, {proof: {title, pages, pdf}},
 // {done, items, zip?, folder?, importError?, exists?}, {error}.
 "use strict";
-importScripts("pyodide.js", "tesseract-core-simd.js", "ocr-bridge.js");
+const V = self.location.search;   // ?v=<build token> (dev.html): no old copy of the files of partitor
+importScripts("pyodide.js", "tesseract-core-simd.js", "ocr-bridge.js" + V);
 const out = s => postMessage({out: s});
 let sab = null;            // Int32 [0] = flag, [1] = length; bytes from 8: the answer (UTF-8)
 let pending = "";          // text after the last newline: the prompt of input()
@@ -26,7 +27,7 @@ const sync = (py, populate) => new Promise((ok, no) => py.FS.syncfs(populate, e 
 
 const ready = (async () => {
   const t0 = performance.now();
-  const build = await (await fetch("build.json")).json();
+  const build = await (await fetch("build.json" + V)).json();
   const py = await loadPyodide({indexURL: "./"});
   py.setStdout({write: buf => { const s = dec.decode(buf); out(s); const i = s.lastIndexOf("\n");
     pending = i < 0 ? pending + s : s.slice(i + 1); return buf.length; }});
@@ -43,7 +44,7 @@ const ready = (async () => {
     return ans + "\n";
   }});
   await py.loadPackage(["numpy", "opencv-python", "pyyaml", "./" + build.pymupdf]);
-  py.unpackArchive(await fetchBytes("engine.zip"), "zip", {extractDir: "/engine"});
+  py.unpackArchive(await fetchBytes("engine.zip" + V), "zip", {extractDir: "/engine"});
   let ocr = "off";
   try {
     await setupOcr(TesseractCore, await fetchBytes("eng.traineddata"), {locateFile: f => "./" + f});

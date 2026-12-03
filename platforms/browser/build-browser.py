@@ -35,6 +35,8 @@ MAX_FILE = 25 * 1024 * 1024                        # Cloudflare Pages: 25 MiB a 
 HEADERS = {"Cross-Origin-Opener-Policy": "same-origin",
            "Cross-Origin-Embedder-Policy": "require-corp"}
 WEB_FILES = ("worker.js", "ocr-bridge.js", "dev.html")
+NO_CACHE = ("/dev.html", "/dev")      # the page itself: the browser asks for it again each time
+BUILD_MARK = "__BUILD__"              # in dev.html: replaced by build_token (the worker's address)
 ENGINE_TREES = ("lib", "share", "platforms/browser/partitor_browser")
 ENGINE_FILES = ("VERSION", "LICENSE", "NOTICE")
 _SHA = re.compile(r"[0-9a-f]{64}")
@@ -177,8 +179,22 @@ def write_engine_zip(root: Path, dest: Path) -> int:
 
 
 def headers_text() -> str:
-    """headers_text -> the _headers file (Cloudflare Pages format; serve.py reads it too)."""
-    return "/*\n" + "".join(f"  {k}: {v}\n" for k, v in HEADERS.items())
+    """headers_text -> the _headers file (Cloudflare Pages format; serve.py reads the /* rule).
+    Every file: the cross-origin isolation headers. The page: no-cache, so that a new upload
+    reaches the browser; the page then loads the worker, the bridge, build.json and engine.zip
+    with ?v=<build token> in the address (build_token), so the browser cannot use old copies."""
+    text = "/*\n" + "".join(f"  {k}: {v}\n" for k, v in HEADERS.items())
+    return text + "".join(f"{path}\n  Cache-Control: no-cache\n" for path in NO_CACHE)
+
+
+def build_token(out: Path) -> str:
+    """build_token -> 12 hex digits of the sha256 of the files that change with partitor (the web
+    files and engine.zip of out, before the token goes into dev.html). The downloads of the
+    manifest have their version in their name."""
+    h = hashlib.sha256()
+    for name in (*WEB_FILES, "engine.zip"):
+        h.update(name.encode() + b"\0" + (out / name).read_bytes())
+    return h.hexdigest()[:12]
 
 
 def redirects_text() -> str:
@@ -236,13 +252,17 @@ def build(root: Path, cache: Path, out: Path, manifest: Path) -> list[str]:
     names += list(WEB_FILES)
     n = write_engine_zip(root, out / "engine.zip")
     print(f"engine.zip: {n} files")
+    token = build_token(out)
+    page = out / "dev.html"
+    page.write_text(page.read_text(encoding="utf-8").replace(BUILD_MARK, token), encoding="utf-8",
+                    newline="\n")
     (out / "_headers").write_text(headers_text(), encoding="utf-8", newline="\n")
     (out / "_redirects").write_text(redirects_text(), encoding="utf-8", newline="\n")
     commit, dirty = git_commit(root)
     version = (root / "VERSION").read_text(encoding="utf-8").strip()
     pymupdf = next(it["file"] for it in items if it["id"] == "pymupdf")
     (out / "build.json").write_text(json.dumps({"version": version, "commit": commit, "dirty": dirty,
-                                                "pymupdf": pymupdf}, indent=1) + "\n",
+                                                "pymupdf": pymupdf, "token": token}, indent=1) + "\n",
                                     encoding="utf-8", newline="\n")
     (out / "SOURCE.txt").write_text(
         f"partitor {version}, commit {commit}{' with local changes' if dirty else ''}.\n"
