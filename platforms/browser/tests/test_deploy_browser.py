@@ -111,6 +111,7 @@ class DeployBrowserTests(unittest.TestCase):
         self.assertIn(str(self.script.parent / "dist"), lines[1])
         self.assertEqual(lines[2], "token ok")
         self.assertNotIn(TOKEN, r.stdout + r.stderr)
+        self.assertIn("Access must ask for a log-in", r.stdout)  # the test project is behind Access
 
     def test_settings_come_from_the_env_file_without_running_it(self):
         mark = self.d / "ran"
@@ -212,6 +213,13 @@ class DeployBrowserTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("gh release view 1.0.0", self.calls_text())
         self.assertIn("--project-name partitor-app", self.wrangler_line())
+
+    def test_public_project_upload_says_no_log_in(self):
+        r = self.run_script("--ref", "1.0.0", settings=dict(SETTINGS, CF_BROWSER_PROJECT="partitor-app"),
+                            extra={"TMPDIR": str(self.d)})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("no log-in", r.stdout)                     # the public project is open
+        self.assertNotIn("Access must ask", r.stdout)
 
     def test_public_project_refuses_a_draft_or_a_tag_without_release(self):
         app = dict(SETTINGS, CF_BROWSER_PROJECT="partitor-app")

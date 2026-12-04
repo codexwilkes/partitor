@@ -6,6 +6,12 @@ Format: [SemVer](https://semver.org). Entries list user-visible changes. The
 engine file (`lib/partitor-engine`) keeps the detailed history of the private
 development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
+## 0.23.1 — 2026-12-04
+
+### Changed
+- Browser version: <https://app.partitor.ca/> is open to everyone, without a log-in (a public beta). The musician page header says "Beta" only, and its A− and A+ buttons are small, with a fixed size. The test site moves to <https://test.partitor.ca/> and stays behind Cloudflare Access. After an upload to the public project, `deploy-browser.sh` says that the address must open without a log-in.
+- Docs, browser version: a short "Limits for testers" list for musicians, the set-up of the public project, and how to lock it down again (`platforms/browser/README.md`). README, `docs/KNOWN-LIMITS.md` and `docs/RELEASING.md` name the two addresses.
+
 ## 0.23.0 — 2026-12-03
 
 ### Added

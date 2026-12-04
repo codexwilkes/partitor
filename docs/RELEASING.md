@@ -122,8 +122,9 @@ A serious fault in the released version: release the tested fix soon.
 The browser version is experimental (`platforms/browser/README.md`). It follows the same rule: a tag means
 "ready to test", a release "recommended".
 
-- Two Cloudflare Pages projects. `partitor-test` (test site, behind Cloudflare Access) takes any commit or tag.
-  The public project (`partitor-app`) takes a released tag only.
+- Two Cloudflare Pages projects. `partitor-test` (test site, <https://test.partitor.ca/>, behind Cloudflare
+  Access) takes any commit or tag. The public project (`partitor-app`, <https://app.partitor.ca/>, open to
+  everyone) takes a released tag only.
 - `platforms/browser/deploy-browser.sh --ref TAG` builds the tag in a temporary git worktree and uploads it. For
   the public project the script refuses a deploy without `--ref`, and a tag without a published release
   (`gh release view`). There is no separate browser tag or release.

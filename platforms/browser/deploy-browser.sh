@@ -160,4 +160,8 @@ for f in _headers _redirects build.json SOURCE.txt; do
   fi
 done
 "${deploy[@]}"
-echo "deploy-browser: uploaded. Open the address that Wrangler gave in a private window: Access must ask for a log-in."
+if [[ "$CF_BROWSER_PROJECT" == "$public" ]]; then
+  echo "deploy-browser: uploaded. Open the public address in a private window: no log-in, and the page must say Ready."
+else
+  echo "deploy-browser: uploaded. Open the address that Wrangler gave in a private window: Access must ask for a log-in."
+fi

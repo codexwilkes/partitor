@@ -2,7 +2,7 @@
 <!-- Copyright (C) 2026 Nathan Wilkes and partitor contributors -->
 # Browser
 
-**Experimental. Not supported. A closed beta for invited testers.** Linux is the supported system
+**Experimental. Not supported. A public beta.** Linux is the supported system
 (`INSTALL.md`).
 
 The browser version is a static web page. The partitor engine runs inside the web browser, in
@@ -15,8 +15,8 @@ Targets: desktop browsers on Windows and macOS. Not iPad. A phone is not a targe
 
 ## Try it
 
-- Address: <https://app.partitor.ca/>. The site asks for a log-in: only invited testers can open
-  it. Please send your findings to the maintainer directly.
+- Address: <https://app.partitor.ca/>. It is open to everyone: no account and no log-in. Your
+  scores stay on your computer: the page runs partitor in the browser and uploads nothing.
 - A desktop computer with a recent Chrome, Edge, Firefox or Safari, and about 1 GB of free memory.
   The first visit downloads about 52 MiB.
 - Click **New score from a PDF**, then answer the questions. The proof shows beside them. Then
@@ -24,9 +24,22 @@ Targets: desktop browsers on Windows and macOS. Not iPad. A phone is not a targe
 - The browser keeps your pieces, but it can clear them. **Save zip** keeps a copy of a piece;
   **Open a saved zip** brings it back.
 
+## Limits for testers
+
+- **Use a desktop computer.** A phone can work, but it is slow and is not tested for a whole piece.
+- **It is slow.** A scanned page can take one to two minutes; a 12-page scan can take 20 minutes.
+  Keep the tab open while partitor works.
+- **Check the staff names.** The text recognition can read a name differently from the Linux
+  version. Correct it in the questions.
+- **Save a copy.** The browser keeps your pieces, but clearing the browser's data removes them, and
+  a private window keeps nothing. Use **Save zip** for each piece you want to keep.
+- **One tab.** Do not open partitor in two tabs at the same time.
+
+The full list, for developers, is the section "Limits" of `platforms/browser/README.md`.
+
 ## What works
 
-Tested with partitor 0.23.0 in Node and in headless Chromium (Linux):
+Tested with partitor 0.23.1 in Node and in headless Chromium (Linux):
 
 - `detect`, `build`, `new` (the library wizard) and `list`, on a vector score and on scans.
 - At the same library versions, the output equals the native output: layout.yaml and every part
@@ -116,7 +129,7 @@ upload, the browser cannot keep using an old worker with a new page.
 
 ## The musician page
 
-The site root. First version, for the closed beta; large type (A− and A+ change it).
+The site root. First version, a public beta; large type (A− and A+ change it).
 
 - **Your pieces:** one card a piece, newest first: title, composer, id, status (as the item menu
   says it) and the number of part files. Buttons: **Continue** (the item menu; the page answers
@@ -195,11 +208,12 @@ the downloads, `engine.zip` (`lib/`, `share/` and `partitor_browser/` of the wor
 Tests: `venv/bin/python -m unittest -v tests/test_packs.py`. The Node test needs `dist/` and
 `node` (tested with Node 20).
 
-## Private test site on Cloudflare Pages
+## Test site on Cloudflare Pages
 
-For a live test by the maintainer and invited testers. The site is the same static `dist/`: Cloudflare only sends
-the files, and the engine still runs in the browser. Put the site behind Cloudflare Access
-**before** the first upload, so that only you can open it.
+For a live test by the maintainer, at <https://test.partitor.ca/> (project `partitor-test`). The site is the
+same static `dist/`: Cloudflare only sends the files, and the engine still runs in the browser. Put the site
+behind Cloudflare Access **before** the first upload, so that only you can open it. The public site
+(`partitor-app`, <https://app.partitor.ca/>) is open: see "Public project".
 
 `deploy-browser.sh` needs Node 22.12 or later (Wrangler 4; for example `nvm use 22`) and these
 settings, in the environment or in `.local/browser-deploy.env` (git-ignored, mode 0600):
@@ -225,10 +239,10 @@ One-time set-up:
    without `package.json`; `--force` makes a Pages project, as for the website. Give `--force` only
    here: later commands find the Pages project. If the name is taken on `pages.dev`, Cloudflare
    adds a suffix to the address; Wrangler shows it.
-2. Optional: a custom domain (the test site uses `app.partitor.ca`). Add it before Access covers
+2. Optional: a custom domain (the test site uses `test.partitor.ca`). Add it before Access covers
    it: Cloudflare cannot add a domain that an Access policy already covers. In the project:
    Custom domains > Set up a custom domain. If the dashboard does not add the DNS record, add it
-   in the zone: CNAME, name `app`, target `<project>.pages.dev`, proxied. Choose the final address
+   in the zone: CNAME, name `test`, target `<project>.pages.dev`, proxied. Choose the final address
    early: the browser keeps the library per address, so a new address starts with an empty library.
 3. Turn on Access for the previews: in the project, Settings > General > Preview access >
    Restrict previews. This makes a self-hosted Access application "<project> - Cloudflare Pages"
@@ -237,7 +251,7 @@ One-time set-up:
    address `<hash>.<project>.pages.dev`, and this hostname covers it.
 4. Cover the other addresses in the same application: Zero Trust > Access controls >
    Applications > the application > Edit > Add public hostname. Add `<project>.pages.dev` (empty
-   subdomain) and the custom domain (subdomain `app`, domain `partitor.ca`). Without these, the
+   subdomain) and the custom domain (subdomain `test`, domain `partitor.ca`). Without these, the
    production address and the custom domain are public. Check the policy: Cloudflare fills its
    Include rule with the e-mail addresses of the account members; keep only the people who may
    test. Check from any computer: `curl -sI https://<address>/` must give 302 to
@@ -258,11 +272,17 @@ first visit downloads about 52 MiB. If the Access session ends while the page is
 file the page loads fails: reload the page and log in again. The library is in the storage of this
 address in this browser: another browser, or a new address, starts empty.
 
-## Public project (later)
+## Public project
 
 Two Pages projects (plan B5): `partitor-test` takes any commit, behind Access; the public project
 takes released tags only. Its name is `partitor-app`, or `CF_BROWSER_PUBLIC` in the environment or
-the env file. For that project the script needs `--ref TAG`, and `gh release view TAG` must show a
+the env file. It serves <https://app.partitor.ca/>, open to everyone, without Cloudflare Access
+(maintainer's decision, 2026-12-04).
+
+One-time set-up: make the project as in step 1 above (`... pages project create partitor-app
+--production-branch main --force`), deploy a released tag (below), then add the custom domain `app`.
+Access works by hostname, not by project: no Access application may name `app.partitor.ca` or
+`partitor-app.pages.dev`. Check: `curl -sI https://app.partitor.ca/` must give 200. For that project the script needs `--ref TAG`, and `gh release view TAG` must show a
 published release (not a draft): a tag means "ready to test", a release "recommended"
 (`docs/RELEASING.md`). Without `--ref`, or for a tag without a published release, it stops before
 the build.
@@ -271,6 +291,11 @@ the build.
 platforms/browser/deploy-browser.sh --ref 0.23.0                     # test project, a tag
 CF_BROWSER_PROJECT=partitor-app platforms/browser/deploy-browser.sh --ref 0.23.0  # public, released
 ```
+
+Lock down, if a problem shows: Zero Trust > Access controls > Applications > the `partitor-test`
+application > add the public hostnames `app.partitor.ca` and `partitor-app.pages.dev` > Save. Its
+policy (the maintainer only) applies at once. To take the site off instead: Pages > `partitor-app` >
+Custom domains > remove `app.partitor.ca`.
 
 Roll back: Cloudflare Pages > the project > Deployments > an older deployment > Rollback. The site
 shows its version (`build.json`, `SOURCE.txt` and `/source` name the commit, AGPL section 13).
@@ -308,5 +333,4 @@ offer the corresponding source: `dist/SOURCE.txt` names the repository and the c
 
 Not in this phase: one set of library versions for Linux and the browser, forms for the
 remaining text questions (the part-number grid, bar numbers, cues), speed work, and tests on
-Windows (Edge, Chrome, Firefox) and the Mac (Safari, Chrome). The private test site above is for
-the maintainer and invited testers (Cloudflare Access).
+Windows (Edge, Chrome, Firefox) and the Mac (Safari, Chrome).
