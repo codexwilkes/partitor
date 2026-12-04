@@ -14,6 +14,9 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 - Browser version, musician page: the version of partitor and links to the source code and the licences, at the bottom of the page.
 - Item menu: its question gives the menu keys as choices (`ITEM_MENU_CHOICES`), so a screen can show a button for each. The Linux menu text does not change.
 
+### Changed
+- Docs, browser version: the cause of the different results on scans is the deskew rotation (`cv2.warpAffine`), which OpenCV 4.11 (browser) and 5.0 (Linux) compute differently; `platforms/browser/README.md`, Limits.
+
 ## 0.22.0 — 2026-12-03
 
 ### Added

@@ -65,7 +65,12 @@ test of Safari, Firefox, Edge or a real Windows or Mac computer: those are not t
 - **Library versions differ from Linux.** The browser has numpy 2.2.5, OpenCV 4.11.0.86 and PyYAML
   6.0.2 (the Pyodide 0.29.5 builds); Linux pins newer versions (`requirements.txt`). PyMuPDF is
   1.28.2 on both. On scans this can change a result: on one 12-page scan, one system had 2 bars
-  against 3. Vector scores gave the same output.
+  against 3. Vector scores gave the same output. The cause is the deskew of a scan
+  (`cv2.warpAffine`, bilinear): OpenCV 4.11 and 5.0 give up to 5 grey levels different on about
+  6% of the pixels. Render, flatten and binarize are equal; after the rotation, edge pixels and
+  staff positions move by 1 px. On the 10 real test pages (B1, 2026-12-03): 4 equal, 4 with 1 px or
+  bar-number differences, one clef read as F4 against C4, and one page with other staff labels (OCR).
+  A page without skew is not rotated, so this difference does not occur there.
 - **Browser storage can be cleared.** The library lives in the browser's site storage (IndexedDB).
   Clearing site data, a private window, or the browser itself under low disk space removes it.
   Save each item as a zip (Save zip, on either page) and keep the zip elsewhere.
