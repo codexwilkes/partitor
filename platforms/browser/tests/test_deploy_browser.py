@@ -33,9 +33,12 @@ class DeployBrowserTests(unittest.TestCase):
         self.script.chmod(0o755)
         (self.repo / ".gitignore").write_text("/.local/\n/platforms/browser/dist/\n", encoding="utf-8")
         git = ["git", "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=you@example.com"]
+        self.git = git
         subprocess.run(git[:3] + ["init", "-q"], check=True)
         subprocess.run(git + ["add", "-A"], check=True)
         subprocess.run(git + ["commit", "-q", "-m", "x"], check=True)
+        subprocess.run(git + ["tag", "-a", "1.0.0", "-m", "one"], check=True)
+        subprocess.run(git + ["tag", "light"], check=True)
         self.bin = self.d / "bin"
         self.bin.mkdir()
         self.calls = self.d / "calls.txt"
@@ -46,6 +49,10 @@ class DeployBrowserTests(unittest.TestCase):
                   f'echo "build $*" >> "{self.calls}"')
         self.stub("fakewrangler", f'echo "wrangler $*" >> "{self.calls}"; '
                   f'[ "$CLOUDFLARE_API_TOKEN" = "{TOKEN}" ] && echo "token ok" >> "{self.calls}"')
+        # The stub gh: 1.0.0 is published; any other tag has no release.
+        self.stub("gh", 'echo "gh $*" >> "' + str(self.calls) + '"\n'
+                  '[ "$3" = "1.0.0" ] && { echo "${GH_DRAFT:-false}"; exit 0; }\n'
+                  'echo "release not found" >&2; exit 1')
 
     def stub(self, name: str, body: str) -> None:
         p = self.bin / name
@@ -83,7 +90,8 @@ class DeployBrowserTests(unittest.TestCase):
     def test_help_prints_the_usage(self):
         r = self.run_script("--help", settings={})
         self.assertEqual(r.returncode, 0)
-        self.assertIn("deploy-browser.sh [--dry-run] [--allow-dirty]", r.stdout)
+        self.assertIn("deploy-browser.sh [--dry-run] [--allow-dirty] [--ref TAG]", r.stdout)
+        self.assertIn("release = recommend", r.stdout)
 
     def test_dry_run_prints_the_commands_and_not_the_token(self):
         r = self.run_script("--dry-run")
@@ -159,6 +167,74 @@ class DeployBrowserTests(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("missing after the build", r.stderr)
         self.assertNotIn("pages deploy", self.calls_text())
+
+    def wrangler_line(self) -> str:
+        return next(x for x in self.calls_text().splitlines() if x.startswith("wrangler "))
+
+    def test_ref_builds_the_tag_in_a_worktree_and_removes_it(self):
+        (self.repo / "new.txt").write_text("x", encoding="utf-8")  # local changes do not matter
+        r = self.run_script("--ref", "1.0.0", extra={"TMPDIR": str(self.d)})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        wt = self.d / "partitor-deploy-1.0.0-"
+        build = next(x for x in self.calls_text().splitlines() if x.startswith("build "))
+        self.assertIn(str(wt), build)
+        self.assertIn(str(wt), self.wrangler_line())
+        self.assertNotIn(str(self.script.parent), self.wrangler_line())
+        head = subprocess.run(self.git[:3] + ["rev-parse", "1.0.0^{commit}"], capture_output=True,
+                              text=True, check=True).stdout.strip()
+        self.assertIn(f"--commit-hash {head} --commit-dirty=false", self.wrangler_line())
+        self.assertEqual([x for x in self.d.iterdir() if x.name.startswith("partitor-deploy-")], [])
+        wts = subprocess.run(self.git[:3] + ["worktree", "list"], capture_output=True, text=True).stdout
+        self.assertEqual(len(wts.splitlines()), 1, wts)
+
+    def test_ref_must_be_an_annotated_tag(self):
+        for ref in ("light", "nope", "main"):
+            r = self.run_script("--dry-run", "--ref", ref)
+            self.assertEqual(r.returncode, 1, ref)
+            self.assertIn("not an annotated tag", r.stderr)
+
+    def test_ref_needs_a_tag_name_and_refuses_allow_dirty(self):
+        self.assertEqual(self.run_script("--ref").returncode, 2)
+        self.assertEqual(self.run_script("--ref", "--dry-run").returncode, 2)
+        self.assertEqual(self.run_script("--dry-run", "--ref", "../x").returncode, 2)
+        r = self.run_script("--dry-run", "--allow-dirty", "--ref", "1.0.0")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("does not go with --ref", r.stderr)
+
+    def test_public_project_refuses_a_deploy_without_ref(self):
+        r = self.run_script("--dry-run", settings=dict(SETTINGS, CF_BROWSER_PROJECT="partitor-app"))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("released tag only", r.stderr)
+
+    def test_public_project_takes_a_released_tag(self):
+        r = self.run_script("--ref", "1.0.0", settings=dict(SETTINGS, CF_BROWSER_PROJECT="partitor-app"),
+                            extra={"TMPDIR": str(self.d)})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("gh release view 1.0.0", self.calls_text())
+        self.assertIn("--project-name partitor-app", self.wrangler_line())
+
+    def test_public_project_refuses_a_draft_or_a_tag_without_release(self):
+        app = dict(SETTINGS, CF_BROWSER_PROJECT="partitor-app")
+        r = self.run_script("--dry-run", "--ref", "1.0.0", settings=app, extra={"GH_DRAFT": "true"})
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("no published release", r.stderr)
+        subprocess.run(self.git + ["tag", "-a", "2.0.0", "-m", "two"], check=True)
+        r = self.run_script("--dry-run", "--ref", "2.0.0", settings=app)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("no published release", r.stderr)
+        self.assertNotIn("wrangler", self.calls_text())
+
+    def test_public_project_name_can_be_set(self):
+        r = self.run_script("--dry-run", settings=dict(SETTINGS, CF_BROWSER_PUBLIC="partitor-test"))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("partitor-test is the public project", r.stderr)
+
+    def test_test_project_takes_a_tag_without_release(self):
+        subprocess.run(self.git + ["tag", "-a", "2.0.0", "-m", "two"], check=True)
+        r = self.run_script("--dry-run", "--ref", "2.0.0")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("git worktree add --detach", r.stdout)
+        self.assertNotIn("gh ", self.calls_text())
 
     def test_script_is_executable_in_the_repo(self):
         self.assertTrue(SCRIPT.stat().st_mode & stat.S_IXUSR)

@@ -2,15 +2,18 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Nathan Wilkes and partitor contributors
 #
-# deploy-browser.sh [--dry-run] [--allow-dirty]: build platforms/browser/dist/ and upload it to a
-# Cloudflare Pages project (Direct Upload with Wrangler). For a private test site only: put the
-# project behind Cloudflare Access before the first upload (platforms/browser/README.md).
+# deploy-browser.sh [--dry-run] [--allow-dirty] [--ref TAG]: build platforms/browser/dist/ and
+# upload it to a Cloudflare Pages project (Direct Upload with Wrangler). Put the project behind
+# Cloudflare Access before the first upload (platforms/browser/README.md).
 #
 # Needs CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and CF_BROWSER_PROJECT. Each comes from the
 # environment, or from .local/browser-deploy.env (git-ignored, mode 0600; BROWSER_ENV_FILE names
 # another file). The file is read, never sourced. The script never prints the values.
 # The working tree must be clean, so that dist/SOURCE.txt names the commit that runs
 # (--allow-dirty uploads a tree with local changes).
+# --ref TAG builds an annotated tag in a temporary git worktree; the working tree is not used.
+# The public project (CF_BROWSER_PUBLIC, default partitor-app) takes only --ref with a published
+# GitHub release of that tag (gh release view; a draft is refused): release = recommend.
 # Wrangler: WRANGLER (a wrangler program), else npx with the pinned version below. Node 22.12 or
 # later. --dry-run checks the settings and prints the commands; it builds and uploads nothing.
 # Exit codes: 0 ok; 1 a check or a step failed; 2 bad option.
@@ -22,14 +25,29 @@ root="$(cd "$here/../.." && pwd)"
 
 dry=0
 dirty_ok=0
-for a in "$@"; do
-  case "$a" in
+ref=""
+while (($#)); do
+  case "$1" in
     --dry-run) dry=1 ;;
     --allow-dirty) dirty_ok=1 ;;
-    -h|--help) sed -n '5,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *) echo "deploy-browser: unknown option: $a" >&2; exit 2 ;;
+    --ref)
+      if (($# < 2)) || [[ -z "$2" || "$2" == -* ]]; then
+        echo "deploy-browser: --ref needs a tag." >&2; exit 2
+      fi
+      ref="$2"; shift ;;
+    -h|--help) sed -n '5,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "deploy-browser: unknown option: $1" >&2; exit 2 ;;
   esac
+  shift
 done
+if [[ -n "$ref" && ! "$ref" =~ ^[0-9A-Za-z][0-9A-Za-z._-]*$ ]]; then
+  echo "deploy-browser: --ref takes a tag name (letters, digits, '.', '_', '-')." >&2
+  exit 2
+fi
+if [[ -n "$ref" ]] && ((dirty_ok)); then
+  echo "deploy-browser: --allow-dirty does not go with --ref (a tag has no local changes)." >&2
+  exit 2
+fi
 
 env_file="${BROWSER_ENV_FILE:-$root/.local/browser-deploy.env}"
 if [[ -f "$env_file" ]]; then
@@ -64,10 +82,37 @@ if [[ ! "$CF_BROWSER_PROJECT" =~ ^[a-z0-9][a-z0-9-]{0,57}$ ]]; then
   echo "deploy-browser: CF_BROWSER_PROJECT is not a Pages project name (a-z, 0-9, -)." >&2
   exit 1
 fi
+public="${CF_BROWSER_PUBLIC:-$(from_file CF_BROWSER_PUBLIC || true)}"
+public="${public:-partitor-app}"
 
-commit="$(git -C "$root" rev-parse HEAD)"
-changes="$(git -C "$root" status --porcelain)"
 dirty=false
+if [[ -n "$ref" ]]; then
+  if [[ "$(git -C "$root" cat-file -t "refs/tags/$ref" 2>/dev/null)" != tag ]]; then
+    echo "deploy-browser: $ref is not an annotated tag of this repository." >&2
+    exit 1
+  fi
+  commit="$(git -C "$root" rev-parse "refs/tags/$ref^{commit}")"
+else
+  commit="$(git -C "$root" rev-parse HEAD)"
+fi
+if [[ "$CF_BROWSER_PROJECT" == "$public" ]]; then
+  if [[ -z "$ref" ]]; then
+    echo "deploy-browser: $public is the public project; it takes a released tag only (--ref TAG)." >&2
+    exit 1
+  fi
+  if ! command -v gh > /dev/null; then
+    echo "deploy-browser: the public project needs gh, to check that $ref is released." >&2
+    exit 1
+  fi
+  draft="$(gh release view "$ref" --json isDraft --jq .isDraft 2>/dev/null || true)"
+  if [[ "$draft" != false ]]; then
+    echo "deploy-browser: $ref has no published release (release = recommend; docs/RELEASING.md)." >&2
+    exit 1
+  fi
+fi
+
+changes=""
+[[ -n "$ref" ]] || changes="$(git -C "$root" status --porcelain)"
 if [[ -n "$changes" ]]; then
   if ((dirty_ok)); then
     dirty=true
@@ -79,11 +124,16 @@ if [[ -n "$changes" ]]; then
 fi
 
 if [[ -n "${WRANGLER:-}" ]]; then wrangler=("$WRANGLER"); else wrangler=(npx --yes "wrangler@$WRANGLER_VERSION"); fi
-build=("${PYTHON:-python3}" "$here/build-browser.py")
-deploy=("${wrangler[@]}" pages deploy "$here/dist" --project-name "$CF_BROWSER_PROJECT" --branch main
+src="$here"
+if [[ -n "$ref" ]]; then
+  src="${TMPDIR:-/tmp}/partitor-deploy-$ref-$$/platforms/browser"
+fi
+build=("${PYTHON:-python3}" "$src/build-browser.py")
+deploy=("${wrangler[@]}" pages deploy "$src/dist" --project-name "$CF_BROWSER_PROJECT" --branch main
         --commit-hash "$commit" --commit-dirty="$dirty")
 if ((dry)); then
   echo "deploy-browser: dry run. Would run:"
+  [[ -z "$ref" ]] || echo "  git worktree add --detach ${src%/platforms/browser} $ref"
   echo "  ${build[*]}"
   echo "  ${deploy[*]}"
   exit 0
@@ -96,9 +146,15 @@ if [[ ! "$node_ver" =~ ^v([0-9]+)\.([0-9]+) ]] ||
   exit 1
 fi
 
+if [[ -n "$ref" ]]; then
+  wt="${src%/platforms/browser}"
+  # shellcheck disable=SC2064  # expand $wt now: the path is fixed
+  trap "git -C '$root' worktree remove --force '$wt' 2> /dev/null || rm -rf '$wt'" EXIT
+  git -C "$root" worktree add -q --detach "$wt" "refs/tags/$ref^{commit}"
+fi
 "${build[@]}"
 for f in _headers _redirects build.json SOURCE.txt; do
-  if [[ ! -f "$here/dist/$f" ]]; then
+  if [[ ! -f "$src/dist/$f" ]]; then
     echo "deploy-browser: dist/$f is missing after the build." >&2
     exit 1
   fi

@@ -117,6 +117,21 @@ A serious fault in the released version: release the tested fix soon.
 - A stable release keeps its Windows assets, so that the download links stay valid. The site links the newest stable release only. A release without a Windows asset shows no Windows download.
 - A tag or a release is never deleted for this (R9). Only the Windows assets of a pre-release may be removed with `gh release delete-asset`.
 
+## Browser build
+
+The browser version is experimental (`platforms/browser/README.md`). It follows the same rule: a tag means
+"ready to test", a release "recommended".
+
+- Two Cloudflare Pages projects. `partitor-test` (test site, behind Cloudflare Access) takes any commit or tag.
+  The public project (`partitor-app`) takes a released tag only.
+- `platforms/browser/deploy-browser.sh --ref TAG` builds the tag in a temporary git worktree and uploads it. For
+  the public project the script refuses a deploy without `--ref`, and a tag without a published release
+  (`gh release view`). There is no separate browser tag or release.
+- Order: tag, deploy the tag to the test project, test it there with a real score; then release; then deploy the
+  same tag to the public project.
+- The page shows the version; `SOURCE.txt` names the commit (AGPL section 13).
+- Roll back: Cloudflare Pages > the project > Deployments > an older deployment > Rollback. Then fix forward.
+
 ## Gates by kind of change
 
 CI runs the full test suite on every push. The local gate depends on what the change touches.

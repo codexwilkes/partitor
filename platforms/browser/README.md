@@ -13,6 +13,17 @@ Both use the engine's question protocol (`DESIGN.md` §12.6).
 
 Targets: desktop browsers on Windows and macOS. Not iPad.
 
+## Try it
+
+- Address: <https://app.partitor.ca/>. The site asks for a log-in: only invited testers can open
+  it. Please send your findings to the maintainer directly.
+- A desktop computer with a recent Chrome, Edge, Firefox or Safari, and about 1 GB of free memory.
+  The first visit downloads about 52 MiB.
+- Click **New score from a PDF**, then answer the questions. The proof shows beside them. Then
+  **Build parts** and **Download parts**.
+- The browser keeps your pieces, but it can clear them. **Save zip** keeps a copy of a piece;
+  **Open a saved zip** brings it back.
+
 ## What works
 
 Tested with partitor 0.22.0 in Node and in headless Chromium (Linux):
@@ -57,7 +68,7 @@ test of Safari, Firefox, Edge or a real Windows or Mac computer: those are not t
   against 3. Vector scores gave the same output.
 - **Browser storage can be cleared.** The library lives in the browser's site storage (IndexedDB).
   Clearing site data, a private window, or the browser itself under low disk space removes it.
-  Save each item as a zip (the test page: Save zip) and keep the zip elsewhere.
+  Save each item as a zip (Save zip, on either page) and keep the zip elsewhere.
 - **No stage cache.** The entry point sets `PARTITOR_CACHE=0` (unless set), so the cache does not
   fill the browser's storage. Analysing again starts from the beginning.
 - **Download.** About 52 MiB (about 40 MB with gzip) at the first visit; the browser caches it. The largest
@@ -84,7 +95,7 @@ native integer (WebAssembly has 32 bits).
 | `manifest.json` | URL, version, sha256 and licence of each download. |
 | `build-browser.py` | Assembles `dist/` (see below). |
 | `serve.py` | A local test server on 127.0.0.1 with the same headers. |
-| `deploy-browser.sh` | Builds `dist/` and uploads it to a private test site on Cloudflare Pages (see below). |
+| `deploy-browser.sh` | Builds `dist/` (of the working tree, or of a tag with `--ref`) and uploads it to Cloudflare Pages (see below). |
 
 The page needs cross-origin isolation for `SharedArrayBuffer`: every answer has the headers
 `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. The
@@ -177,7 +188,7 @@ Tests: `venv/bin/python -m unittest -v tests/test_packs.py`. The Node test needs
 
 ## Private test site on Cloudflare Pages
 
-For a live test by the maintainer only. The site is the same static `dist/`: Cloudflare only sends
+For a live test by the maintainer and invited testers. The site is the same static `dist/`: Cloudflare only sends
 the files, and the engine still runs in the browser. Put the site behind Cloudflare Access
 **before** the first upload, so that only you can open it.
 
@@ -192,7 +203,9 @@ CF_BROWSER_PROJECT=partitor-test
 
 The script reads the file and does not run it, and it never prints the values. It refuses a working
 tree with local changes (`--allow-dirty` overrides), so that `SOURCE.txt` names the commit that runs.
-`--dry-run` checks the settings and shows the commands only. Wrangler comes from `npx` at the
+`--ref TAG` builds an annotated tag in a temporary git worktree instead (the working tree is not
+used, and the worktree is removed after). `--dry-run` checks the settings and shows the commands
+only. Wrangler comes from `npx` at the
 version pinned in the script, or from `WRANGLER` (the path of a Wrangler program).
 
 One-time set-up:
@@ -235,6 +248,23 @@ the site root must say "Ready" (and `/dev`: "Ready"), not that it needs the COOP
 first visit downloads about 52 MiB. If the Access session ends while the page is open, the next
 file the page loads fails: reload the page and log in again. The library is in the storage of this
 address in this browser: another browser, or a new address, starts empty.
+
+## Public project (later)
+
+Two Pages projects (plan B5): `partitor-test` takes any commit, behind Access; the public project
+takes released tags only. Its name is `partitor-app`, or `CF_BROWSER_PUBLIC` in the environment or
+the env file. For that project the script needs `--ref TAG`, and `gh release view TAG` must show a
+published release (not a draft): a tag means "ready to test", a release "recommended"
+(`docs/RELEASING.md`). Without `--ref`, or for a tag without a published release, it stops before
+the build.
+
+```
+platforms/browser/deploy-browser.sh --ref 0.23.0                     # test project, a tag
+CF_BROWSER_PROJECT=partitor-app platforms/browser/deploy-browser.sh --ref 0.23.0  # public, released
+```
+
+Roll back: Cloudflare Pages > the project > Deployments > an older deployment > Rollback. The site
+shows its version (`build.json`, `SOURCE.txt` and `/source` name the commit, AGPL section 13).
 
 ## Downloads and licences
 

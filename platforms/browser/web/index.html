@@ -54,6 +54,7 @@
   #pinfo { font-size: 15px; margin: 0 0 8px; }
   #proof img { width: 100%; display: block; margin: 0 0 10px; border: 1px solid #ddd; cursor: zoom-in; }
   .note { font-size: 15px; color: #333; }
+  footer { font-size: 15px; margin: 24px 0 12px; color: #333; }
 </style>
 <body>
 <div class="cols">
@@ -78,13 +79,16 @@
 
 <form id="q" hidden><pre id="qc"></pre><b id="qt"></b>
   <div class="row"><input type="text" id="a" autocomplete="off" aria-label="Answer">
-    <button class="primary">OK</button>
+    <button class="primary" id="ok">OK</button>
     <button type="button" id="qdef" hidden></button>
     <button type="button" id="stop">Stop</button></div>
   <div id="qch"></div></form>
 
 <details><summary>Details (what partitor writes)</summary><pre id="log"></pre></details>
 <a id="dl" hidden></a>
+<footer>partitor <span id="ver">…</span> · free software (AGPL-3.0-or-later):
+  <a href="SOURCE.txt">source code</a> · <a href="THIRD-PARTY.txt">licences of the parts</a> ·
+  <a href="dev.html">developer page</a></footer>
 </main>
 
 <aside id="proofcol"><h2 id="ph">Proof</h2><p id="pinfo">The proof shows here: your score with the
@@ -132,7 +136,7 @@ function showList(items) {                      // one card a piece, newest firs
   if (!items.length) { $("list").innerHTML = '<p class="note">No piece yet.</p>'; return; }
   $("list").replaceChildren(...items.map(it => {
     const c = document.createElement("div"); c.className = "card";
-    c.innerHTML = `<h3>${esc(it.title || it.folder)}</h3><p class="who">${esc(it.composer)} · ${esc(it.id)}
+    c.innerHTML = `<h3>${esc(it.title || it.folder)}</h3><p class="who">${it.composer ? esc(it.composer) + " · " : ""}${esc(it.id)}
       <span class="state ${STATE[it.status] || ""}">${esc(it.status)}</span>` +
       (it.parts ? ` · ${it.parts} part file(s)` : "") + "</p>";
     const row = document.createElement("div"); row.className = "row";
@@ -176,9 +180,10 @@ function answer(text) {
 function showQuestion(q, context) {
   if (auto.length && q && auto[0].key === q.key) { answer(auto.shift().answer); return; }
   working(false, "partitor asks:"); $("pg").hidden = true;
-  $("qc").textContent = context || "";
-  $("qt").textContent = q ? q.prompt : "answer";
   const yn = q && q.kind === "yesno", menu = q && q.kind === "menu" && q.choices.length;
+  $("qc").textContent = menu ? "" : context || "";      // the buttons show the menu: no copy of its text
+  $("qt").textContent = menu ? "Choose what to do next:" : q ? q.prompt : "answer";
+  $("ok").hidden = !!(yn || menu);
   $("a").value = ""; $("a").hidden = !!(yn || menu);
   $("a").placeholder = q && q.default && !yn ? `Enter = ${q.default}` : "";
   const d = $("qdef"); d.hidden = !(q && q.default && !yn && !menu);
@@ -207,7 +212,7 @@ w.onmessage = ({data: d}) => {
     if (kind === "analysis") { $("pg").max = data.steps; $("pg").value = data.step - 1; $("pg").hidden = false;
       $("s").textContent = `Reading page ${data.step} of ${data.steps}…`; }
   }
-  if (d.ready) { setBusy(false); showList(d.info); working(false, "Ready. Start with a new score, or continue a piece."); }
+  if (d.ready) { $("ver").textContent = d.version || "?"; setBusy(false); showList(d.info); working(false, "Ready. Start with a new score, or continue a piece."); }
   if (d.ask !== undefined) showQuestion(d.question, d.context);
   if (d.error) { $("q").hidden = true; auto = []; setBusy(false); working(false, "Something went wrong: " + d.error); }
   if (d.done) {

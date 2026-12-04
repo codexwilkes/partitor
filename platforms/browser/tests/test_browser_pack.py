@@ -369,11 +369,22 @@ class WebFileTests(unittest.TestCase):
         self.assertIn('$("stop").onclick = () => answer("q");', html)
         self.assertIn("start({partsZip: it.folder}", html)
         self.assertIn('if (kind === "analysis")', html)
+        self.assertIn('$("qt").textContent = menu ? "Choose what to do next:"', html)  # not the bare ">"
+        self.assertIn('$("ok").hidden = !!(yn || menu);', html)
+        self.assertIn('${it.composer ? esc(it.composer) + " · " : ""}', html)
         js = html[html.index("<script>") + 8:html.index("</script>")]
         if shutil.which("node"):
             r = subprocess.run(["node", "--check", "--input-type=commonjs", "-"], input=js, capture_output=True,
                                text=True, timeout=60)
             self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_musician_page_shows_the_version_and_the_source(self):
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn('<a href="SOURCE.txt">source code</a>', html)              # AGPL section 13
+        self.assertIn('<a href="THIRD-PARTY.txt">', html)
+        self.assertIn('$("ver").textContent = d.version', html)
+        worker = (self.WEB / "worker.js").read_text(encoding="utf-8")
+        self.assertIn("version: build.version", worker)
 
     def test_dev_page_says_it_is_for_developers(self):
         html = (self.WEB / "dev.html").read_text(encoding="utf-8")
