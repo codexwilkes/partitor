@@ -1199,7 +1199,8 @@ Details:
   `PARTITOR_JOBS`, else auto). The PDF moves into `library/<id>-<slug>/<id>-source.pdf` once title
   and composer are confirmed (q before that leaves it in the inbox). Part
   names: Enter keeps the suggested names; the same number of names renames; a
-  different number runs detect again with `--parts`. Uncertain systems: "parts,
+  different number asks first (default no), then runs detect again with `--parts`.
+  A name that reads `N-name` is refused with the hint `N=name`. Uncertain systems: "parts,
   top first": Enter = suggestion, or part numbers per staff (`2 3 4`; `0` drops
   a staff; `q` stops). An answer that differs from the suggestion becomes the
   suggestion of the systems still to come with the same staff count and clefs.

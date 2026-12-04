@@ -83,6 +83,8 @@ The names come from the printed staff labels. Type one change at a time. Press <
 | `7+8` | joins part 7 into part 8: one part on two staves |
 | `7=-; 8=Continuo` | several changes in one entry |
 
+A list such as `Canto, Alto, Basso` replaces all names. With a different number of names, `new` asks before it analyses the pages again (default: no).
+
 ### Choices for the red systems
 
 For each uncertain system the wizard shows its position, its clefs and labels, and the suggestion as part numbers. Type one part number per staff, top staff first.

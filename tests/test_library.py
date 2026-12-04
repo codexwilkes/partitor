@@ -1261,6 +1261,31 @@ class TestLibrary(unittest.TestCase):
         res, _ = self.quiet_input(["A, B"], pt.rename_parts, item)
         self.assertEqual(res, ["A", "B"])            # other count: detect again
 
+    def test_rename_refuses_a_dash_for_equals(self):
+        """'1-Canto' was read as a list of one name: all pages were analysed again."""
+        item = self.item_with_choice()
+        before = pt.load_item(item)["parts"]
+        for typed, hint in (("1-Canto", "1=Canto"), ("1 - Canto", "1=Canto"), ("2-", "2=-"),
+                            ("A, 2-B, C", "2=B")):
+            res, out = self.quiet_input([typed, ""], pt.rename_parts, item, 12)
+            self.assertIsNone(res, typed)
+            self.assertIn(f"did you mean {hint} ?", out)
+            self.assertEqual(pt.load_item(item)["parts"], before)
+
+    def test_rename_asks_before_a_new_analysis(self):
+        item = self.item_with_choice()
+        before = pt.load_item(item)["parts"]
+        for no in ("", "n"):                          # Enter is no
+            res, _ = self.quiet_input(["Canto", no, ""], pt.rename_parts, item, 12)
+            self.assertIsNone(res)
+            self.assertEqual(pt.load_item(item)["parts"], before)
+        prompts = []
+        it = iter(["A, B", "y"])
+        with mock_attr(builtins, "input", lambda p="": prompts.append(p) or next(it)), \
+             contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(pt.rename_parts(item, 12), ["A", "B"])
+        self.assertIn(f"2 names for {len(before)} parts: analyse 12 pages again? [y/N]", prompts[-1])
+
     def test_leave_out_and_join_parts(self):
         data = {"parts": ["S", "A", "Org R", "BC"],
                 "systems": [{"map": ["S", "A", "Org R", "BC"], "clefs": ["G", "C3", "G", "F"]},

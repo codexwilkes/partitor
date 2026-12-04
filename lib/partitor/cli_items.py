@@ -132,7 +132,7 @@ def cmd_new(a: argparse.Namespace) -> int:
         data = merge_item_keys(item, keep)
         proof_from_preview(item)
         try:
-            new = rename_parts(item)
+            new = rename_parts(item, len(parse_pages(rng, npages)))
             if new:
                 _note(f"{len(new)} names for {len(data.get('parts') or [])} parts: detecting again")
                 if run_detect(item, rng, title, composer, ",".join(new), jobs=jobs):

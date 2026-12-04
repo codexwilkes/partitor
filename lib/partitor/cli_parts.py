@@ -499,37 +499,53 @@ def apply_part_ops(data: dict, line: str) -> str:
     return ""
 
 
-def rename_parts(item: Path) -> list[str] | None:
+DASH_OP = re.compile(r"^\s*(\d+)\s*-\s*(.*?)\s*$")        # '1-Canto', a typo of 1=Canto
+
+
+def rename_parts(item: Path, again_pages: int = 0) -> list[str] | None:
     """Part names: operations as in apply_part_ops (rename, leave out,
     join two staves into one part), shown again after each line; a comma
     list replaces all names; Enter = done. A comma list with a different
     number of names needs detect again: returns that list then (the
-    caller re-runs detect), else None."""
+    caller re-runs detect), else None. again_pages: the pages of that new
+    detect; when set, it is asked about first (default no). An item that
+    reads N-name is refused (the operation is N=name)."""
     data = load_item(item)
+    err = ""
     while True:
         _head("Parts (names come from the printed labels)")
         show_parts(data)
         print("     N=name rename   N=- do not extract   N=+ extract again   "
               "N+M join N into M (two staves, e.g. piano)   "
               "N/k keep only staff k of a two-staff part (N/last)   ; between several")
+        if err:                     # after the list: a page shows the lines next to the question
+            print(f"     {YLW}{err}{RST}")
+            err = ""
         ans = ask("change (Enter = done)", "", key="parts.names", item=data.get("id"))
         if not ans:
             break
         if any(c in ans for c in "=+/"):
             err = apply_part_ops(data, ans)
             if err:
-                print(f"     {YLW}{err}{RST}")
                 data = load_item(item)
                 continue
         else:
             parts = list(data.get("parts") or [])
             new = [x.strip() for x in ans.split(",") if x.strip()]
+            typo = next((m for m in map(DASH_OP.match, new) if m), None)
+            if typo:
+                err = f"not understood: {typo.group(0).strip()} (did you mean {typo[1]}={typo[2] or '-'} ?)"
+                continue
             if len(new) != len(parts):
-                return new
+                if not again_pages or yes(
+                        f"{len(new)} name{'s' * (len(new) != 1)} for {len(parts)} parts: analyse "
+                        f"{again_pages} page{'s' * (again_pages != 1)} again?", False,
+                        key="parts.redetect", item=data.get("id")):
+                    return new
+                continue
             err = apply_part_ops(data, ";".join(f"{k}={v}" for k, v in
                                                 enumerate(new, 1)))
             if err:
-                print(f"     {YLW}{err}{RST}")
                 data = load_item(item)
                 continue
         save_item(item, data)

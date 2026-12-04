@@ -8,8 +8,15 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.23.3 — 2026-12-04
+
 ### Changed
+- `new`, part names: a list with a different number of names asks before the pages are analysed again (default: no).
 - Docs: a change of text or layout only in the browser version may skip the test site (`docs/RELEASING.md`, "Browser build").
+
+### Fixed
+- Part names: a typo such as `1-Canto` for `1=Canto` was read as a list of one name, and `new` analysed all pages again without a question. It is now refused, with a hint.
+- Part names: the message about an answer that cannot be used now shows after the list of parts, next to the question (the browser version showed it only in the engine output).
 
 ## 0.23.2 — 2026-12-04
 
