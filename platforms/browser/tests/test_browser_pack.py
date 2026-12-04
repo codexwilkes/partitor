@@ -372,6 +372,9 @@ class WebFileTests(unittest.TestCase):
         self.assertIn('$("qt").textContent = menu ? "Choose what to do next:"', html)  # not the bare ">"
         self.assertIn('$("ok").hidden = !!(yn || menu);', html)
         self.assertIn('${it.composer ? esc(it.composer) + " · " : ""}', html)
+        self.assertIn('<span class="beta">Beta<span class="long">', html)      # a phone shows "Beta" only
+        self.assertIn('@media (max-width: 520px) { .beta .long { display: none; } }', html)
+        self.assertIn('<span class="fsz"><button type="button" id="smaller"', html)
         js = html[html.index("<script>") + 8:html.index("</script>")]
         if shutil.which("node"):
             r = subprocess.run(["node", "--check", "--input-type=commonjs", "-"], input=js, capture_output=True,

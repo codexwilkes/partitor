@@ -16,6 +16,8 @@
   header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 0; }
   header h1 { font-size: 1.4em; margin: 0 8px 0 0; }
   .beta { background: #fff3cd; border: 1px solid #b08800; padding: 1px 8px; font-size: 15px; }
+  .fsz { display: flex; gap: 10px; margin-left: auto; }        /* A- and A+ stay together, at the right */
+  @media (max-width: 520px) { .beta .long { display: none; } }  /* a phone: "Beta" only */
   button, .btn { font: inherit; font-size: var(--fs); min-height: 44px; padding: 4px 16px; border: 1px solid #555;
                  border-radius: 6px; background: #f2f2f2; color: #111; cursor: pointer; }
   .btn { display: inline-flex; align-items: center; }
@@ -59,9 +61,9 @@
 <body>
 <div class="cols">
 <main id="left">
-<header><h1>partitor</h1><span class="beta">Beta: for invited testers</span>
-  <button type="button" id="smaller" aria-label="Smaller text">A−</button>
-  <button type="button" id="bigger" aria-label="Larger text">A+</button></header>
+<header><h1>partitor</h1><span class="beta">Beta<span class="long">: for invited testers</span></span>
+  <span class="fsz"><button type="button" id="smaller" aria-label="Smaller text">A−</button>
+  <button type="button" id="bigger" aria-label="Larger text">A+</button></span></header>
 <div id="status" role="status"><span id="spin" aria-hidden="true" hidden></span><p id="s">Loading partitor…</p>
   <span id="el"></span><progress id="pg" hidden aria-label="Pages analysed"></progress></div>
 

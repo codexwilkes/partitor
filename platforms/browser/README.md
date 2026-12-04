@@ -11,7 +11,7 @@ the host only sends files, and scores never leave the computer. Two pages: the m
 (`index.html`, the site root; first version) and the developer test page (`dev.html`, `/dev`).
 Both use the engine's question protocol (`DESIGN.md` §12.6).
 
-Targets: desktop browsers on Windows and macOS. Not iPad.
+Targets: desktop browsers on Windows and macOS. Not iPad. A phone is not a target, but see Test status.
 
 ## Try it
 
@@ -50,6 +50,9 @@ engine inside Pyodide, where the
 native integer is 32 bits (they skip without `dist/` or `node`; CI skips them). `dev.html`
 had a check in headless Chromium, and a live test on the test site in a desktop browser. That is not a
 test of Safari, Firefox, Edge or a real Windows or Mac computer: those are not tested.
+Live, by the maintainer (2026-12-03, partitor 0.22.0, the musician page): Safari on an iPhone
+opened the test site, analysed an 8-page score in about 5 minutes and asked its questions
+(up to the title). A whole piece on a phone is not tested yet.
 
 ## Limits
 
