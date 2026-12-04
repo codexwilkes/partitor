@@ -39,7 +39,7 @@ The full list, for developers, is the section "Limits" of `platforms/browser/REA
 
 ## What works
 
-Tested with partitor 0.23.1 in Node and in headless Chromium (Linux):
+Tested with partitor 0.23.2 in Node and in headless Chromium (Linux):
 
 - `detect`, `build`, `new` (the library wizard) and `list`, on a vector score and on scans.
 - At the same library versions, the output equals the native output: layout.yaml and every part
@@ -129,7 +129,10 @@ upload, the browser cannot keep using an old worker with a new page.
 
 ## The musician page
 
-The site root. First version, a public beta; large type (A− and A+ change it).
+The site root. First version, a public beta; large type (A− and A+ change it). **?** in the header
+and **help** at the bottom open the Web browser part of the partitor website in a new tab (the page
+keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt`), **licences**
+(`THIRD-PARTY.txt`) and **help**. The page does not link to the developer test page.
 
 - **Your pieces:** one card a piece, newest first: title, composer, id, status (as the item menu
   says it) and the number of part files. Buttons: **Continue** (the item menu; the page answers

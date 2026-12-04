@@ -361,7 +361,8 @@ class WebFileTests(unittest.TestCase):
     def test_musician_page_uses_the_question_protocol(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         self.assertIn('new Worker("worker.js?v=__BUILD__")', html)
-        self.assertNotRegex(html, r"https?://")                              # every file from the same origin
+        rest = html.replace('href="https://partitor.ca/download/#web"', "")  # the help link loads nothing
+        self.assertNotRegex(rest, r"https?://")                              # every file from the same origin
         self.assertNotIn("innerHTML = `<h3>${it", html)                       # titles go through esc()
         self.assertIn("${esc(it.title || it.folder)}", html)
         self.assertIn('auto = [{key: "library.menu", answer: it.id}, {key: "library.menu", answer: "q"}];', html)
@@ -375,17 +376,27 @@ class WebFileTests(unittest.TestCase):
         self.assertIn('<span class="beta">Beta</span>', html)                 # the app is open: no "invited testers"
         self.assertNotIn("invited", html)
         self.assertIn('<span class="fsz"><button type="button" id="smaller"', html)
-        self.assertIn(".fsz button { font-size: 14px;", html)               # A- and A+ do not grow with the text
+        self.assertIn(".fsz button, .fsz .btn { font-size: 14px;", html)               # A- and A+ do not grow with the text
         js = html[html.index("<script>") + 8:html.index("</script>")]
         if shutil.which("node"):
             r = subprocess.run(["node", "--check", "--input-type=commonjs", "-"], input=js, capture_output=True,
                                text=True, timeout=60)
             self.assertEqual(r.returncode, 0, r.stderr)
 
+    def test_musician_page_help_goes_to_the_website_in_a_new_tab(self):
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        header = html[html.index("<header>"):html.index("</header>")]
+        footer = html[html.index("<footer>"):html.index("</footer>")]
+        for part in (header, footer):                   # a new tab: the page keeps the running engine
+            self.assertIn('href="https://partitor.ca/download/#web" target="_blank" rel="noopener"', part)
+        self.assertIn(">?</a>", header)
+        self.assertNotIn("dev.html", footer)            # the developer page is not linked; /dev still works
+        self.assertIn("<summary>Details</summary>", html)
+
     def test_musician_page_shows_the_version_and_the_source(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
-        self.assertIn('<a href="SOURCE.txt">source code</a>', html)              # AGPL section 13
-        self.assertIn('<a href="THIRD-PARTY.txt">', html)
+        self.assertIn('<a href="SOURCE.txt" title="Source code (AGPL-3.0-or-later)">source</a>', html)  # AGPL section 13
+        self.assertIn('<a href="THIRD-PARTY.txt"', html)
         self.assertIn('$("ver").textContent = d.version', html)
         worker = (self.WEB / "worker.js").read_text(encoding="utf-8")
         self.assertIn("version: build.version", worker)

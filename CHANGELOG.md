@@ -6,6 +6,11 @@ Format: [SemVer](https://semver.org). Entries list user-visible changes. The
 engine file (`lib/partitor-engine`) keeps the detailed history of the private
 development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
+## 0.23.2 — 2026-12-04
+
+### Changed
+- Browser version, musician page: a **?** button beside A− and A+ opens the help on the partitor website in a new tab. The bottom line is shorter: the version, source, licences and help; it no longer links to the developer page (`/dev` still works). The engine output is under "Details".
+
 ## 0.23.1 — 2026-12-04
 
 ### Changed
