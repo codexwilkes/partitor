@@ -247,6 +247,15 @@ class QuestionKeyTests(unittest.TestCase):
         for k in ("new.pdf", "new.pages", "new.build", "parts.staff_numbers", "item.menu", "library.menu"):
             self.assertIn(k, keys)
 
+    def test_item_menu_choices_are_the_keys_of_its_help(self):
+        from partitor import cli_main
+        keys = [k for k, _ in cli_main.ITEM_MENU_CHOICES]
+        self.assertEqual(keys[-1], "")                                        # Enter: back
+        for k, label in cli_main.ITEM_MENU_CHOICES[:-1]:
+            self.assertIn(f"{k}  {label}", cli_main.ITEM_MENU_HELP)
+        self.assertEqual(len(keys), len(set(keys)))
+        self.assertEqual(set(keys[:-1]), set("tpbgkhlecsavrufmx"))
+
     def test_the_menus_are_menu_questions(self):
         menus = {kw.value.value for _, c in self.calls() for kw in c.keywords
                  if kw.arg == "key" and getattr(kw.value, "value", "").endswith(".menu")}

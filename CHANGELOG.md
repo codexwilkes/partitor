@@ -6,6 +6,11 @@ Format: [SemVer](https://semver.org). Entries list user-visible changes. The
 engine file (`lib/partitor-engine`) keeps the detailed history of the private
 development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
+## Unreleased
+
+### Added
+- Item menu: its question gives the menu keys as choices (`ITEM_MENU_CHOICES`), so a screen can show a button for each. The Linux menu text does not change.
+
 ## 0.22.0 — 2026-12-03
 
 ### Added

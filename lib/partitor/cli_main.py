@@ -57,6 +57,9 @@ _ITEM_RIGHT = [
 ]
 ITEM_MENU_HELP = (columns(_ITEM_LEFT, _ITEM_RIGHT)
                   + "\n  A part key takes a part: l Trombones. Without one it asks.")
+# The keys of the help as (key, label) for the question protocol (a page shows buttons); "" = Enter.
+ITEM_MENU_CHOICES = tuple((ln[0], ln[3:].split("  (")[0]) for ln in _ITEM_LEFT + _ITEM_RIGHT
+                          if len(ln) > 3 and ln[0].islower() and ln[1:3] == "  ") + (("", "back"),)
 
 
 def menu_part(data: dict, text: str) -> tuple[bool, str | None]:
@@ -114,7 +117,7 @@ def item_menu(item: Path) -> None:
         print(f"  status: {st_}" + (f" — {', '.join(data['pending'])}" if data.get("pending") else ""))
         print(ITEM_MENU_HELP)
         try:
-            raw = ask(">", key="item.menu", kind="menu", item=iid).strip()
+            raw = ask(">", key="item.menu", kind="menu", item=iid, choices=ITEM_MENU_CHOICES).strip()
         except Abort:
             return
         k, _, rest = raw.partition(" ")             # r Trombones: a key and its words
