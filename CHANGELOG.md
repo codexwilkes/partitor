@@ -6,7 +6,7 @@ Format: [SemVer](https://semver.org). Entries list user-visible changes. The
 engine file (`lib/partitor-engine`) keeps the detailed history of the private
 development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
-## Unreleased
+## 0.22.0 — 2026-12-03
 
 ### Added
 - Platform seam: two hooks, `ocr_runner` and `ocr_id`, let a platform pack read text with its own OCR engine instead of the tesseract program. The stage-cache key then names that engine. `hooks.API` is 3; a pack of API 2 is refused. On Linux nothing changes: no pack is installed, and partitor runs tesseract as before (docs/DESIGN.md §12.6).
@@ -21,7 +21,7 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 - Browser version: the questions of the engine come to the page as data (the question protocol, hook API 4). The developer test page shows a bar with the page of the analysis ("page 4 of 12"), a button for each known answer of a question (yes or no, parts, inbox PDFs, paper), and the key of the question; the proof column follows the item that the item menu opens.
 - Browser version, developer test page: while a question waits, the output box leaves out the lines that the blue question box shows; they come back with the answer.
 
-- Platform seam: the question protocol, the base of an engine API for screens. `console.ask` and `console.yes` take keywords that describe a question (key, kind, choices, item, context). Two new hooks: `ask_handler` lets a platform pack answer each question from the data (`console.Question`) instead of `input()`, and `event_handler` receives progress and state (`console.event`). Every question of the CLI has a key (for example `new.pages`, `item.menu`), a kind and the item it is about; the inbox PDFs, part numbers, paper sizes and the pickup choice come as choices. Events: `progress`, `analysis` (page n of N), `proof`, `built` and `item` (the item menu shows an item). `hooks.API` is 4; the Windows and browser packs follow. On Linux nothing changes: the console shows and reads the same lines (docs/DESIGN.md §12.6).
+- **BREAKING (platform packs):** hook API 4; a pack of API 2 or 3 is refused. Platform seam: the question protocol, the base of an engine API for screens. `console.ask` and `console.yes` take keywords that describe a question (key, kind, choices, item, context). Two new hooks: `ask_handler` lets a platform pack answer each question from the data (`console.Question`) instead of `input()`, and `event_handler` receives progress and state (`console.event`). Every question of the CLI has a key (for example `new.pages`, `item.menu`), a kind and the item it is about; the inbox PDFs, part numbers, paper sizes and the pickup choice come as choices. Events: `progress`, `analysis` (page n of N), `proof`, `built` and `item` (the item menu shows an item). `hooks.API` is 4; the Windows and browser packs follow. On Linux nothing changes: the console shows and reads the same lines (docs/DESIGN.md §12.6).
 
 ### Changed
 - Docs: one core, no fork. Linux and the browser run the same `lib/partitor/`; a platform difference goes through a hook, and a core change keeps the Linux output equal (`docs/DESIGN.md` §12.6, `CONTRIBUTING.md`, `platforms/browser/README.md`).
