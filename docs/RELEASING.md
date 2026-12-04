@@ -130,6 +130,8 @@ The browser version is experimental (`platforms/browser/README.md`). It follows 
   (`gh release view`). There is no separate browser tag or release.
 - Order: tag, deploy the tag to the test project, test it there with a real score; then release; then deploy the
   same tag to the public project.
+- A change of text or layout only (no new function) may skip the test project: tag, release, then deploy to the
+  public project (maintainer, 2026-12-04, while the maintainer is the only user).
 - The page shows the version; `SOURCE.txt` names the commit (AGPL section 13).
 - Roll back: Cloudflare Pages > the project > Deployments > an older deployment > Rollback. Then fix forward.
 
