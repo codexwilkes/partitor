@@ -15,6 +15,7 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 - Item menu: its question gives the menu keys as choices (`ITEM_MENU_CHOICES`), so a screen can show a button for each. The Linux menu text does not change.
 
 ### Changed
+- Scans: the deskew and the dewarp of a page use partitor's own bilinear resampling (integer arithmetic) instead of OpenCV's. The result is the same on every computer and in the browser; before, OpenCV versions and processors gave slightly different pixels, and on one test page the browser read a clef as F4 where Linux read C4. A skewed or bent scan can give parts that differ by a few pixels from before; systems, parts, clefs and bars of the test pages did not change. Items analyse again once (the stage cache key includes `vision.py`). Vector scores are not changed (docs/DESIGN.md §12.6).
 - Docs, browser version: the cause of the different results on scans is the deskew rotation (`cv2.warpAffine`), which OpenCV 4.11 (browser) and 5.0 (Linux) compute differently; `platforms/browser/README.md`, Limits.
 
 ## 0.22.0 — 2026-12-03

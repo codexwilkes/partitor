@@ -1716,6 +1716,13 @@ Policy of the maintainer (keep it):
     integer.
   - A faster method for one platform goes into the core only if Linux is faster or equal with
     it. Otherwise it is a hook with a Linux default.
+  - Pixel resampling is exact. Deskew (`vision.rotate`) and dewarp (`vision.dewarp`) use
+    partitor's own bilinear sampler (`vision._sample`) with integer arithmetic only, not
+    `cv2.warpAffine` or `cv2.remap`: those differ between OpenCV versions (4.11 and 5.0: up to 5
+    grey levels on 6% of a deskewed page) and between the SIMD and the plain path of one build,
+    and a clef on a near tie then changed (C4 against F4). The same page now gives the same pixels
+    on every CPU and in WebAssembly; unit tests pin them, natively and in Pyodide. This change
+    moved pixels of skewed or bent scans once (G0 re-recorded at 0.23.0, operator's decision).
   - The browser stays experimental until its output equals Linux on the real-page set. Its
     library versions (Pyodide) differ from the Linux pins, so one codebase does not yet give the
     same output. `platforms/browser/tests/node-unittest.mjs` runs core unit tests inside Pyodide.

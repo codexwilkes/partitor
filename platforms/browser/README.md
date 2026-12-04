@@ -73,7 +73,8 @@ opened the test site, analysed an 8-page score in about 5 minutes and asked its 
   6% of the pixels. Render, flatten and binarize are equal; after the rotation, edge pixels and
   staff positions move by 1 px. On the 10 real test pages (B1, 2026-12-03): 4 equal, 4 with 1 px or
   bar-number differences, one clef read as F4 against C4, and one page with other staff labels (OCR).
-  A page without skew is not rotated, so this difference does not occur there.
+  Since partitor 0.23.0 the deskew and the dewarp use partitor's own resampling, with the same
+  pixels on Linux and in the browser (`docs/DESIGN.md` §12.6); OCR remains a difference.
 - **Browser storage can be cleared.** The library lives in the browser's site storage (IndexedDB).
   Clearing site data, a private window, or the browser itself under low disk space removes it.
   Save each item as a zip (Save zip, on either page) and keep the zip elsewhere.

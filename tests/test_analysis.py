@@ -85,6 +85,58 @@ class TestConditioning(unittest.TestCase):
 
 
 @needs_deps
+class TestExactResampling(unittest.TestCase):
+    """vision.rotate and vision.dewarp resample with integer arithmetic only: the same pixels on
+    every CPU, OpenCV version and in WebAssembly (OpenCV 4.11 and 5.0 differed by up to 5 grey
+    levels). The pinned hashes are checked natively and in Pyodide (NodeEngineTests)."""
+
+    @staticmethod
+    def page():
+        y, x = np.mgrid[0:300, 0:400]
+        g = ((x * 7 + y * 13 + (x * y) // 5) % 256).astype(np.uint8)  # every grey level, no rng
+        g[100:103, 20:380] = 0                                          # a staff line
+        return g
+
+    @staticmethod
+    def sha(a):
+        import hashlib
+        return hashlib.sha1(np.ascontiguousarray(a).tobytes()).hexdigest()[:16]
+
+    def test_rotate_gives_the_pinned_pixels(self):
+        g = self.page()
+        self.assertEqual(self.sha(vision.rotate(g, 0.4)), "21e6752532e54d03")
+        self.assertEqual(self.sha(vision.rotate(g, -1.3)), "73262a920b4553d3")
+
+    def test_rotate_has_the_geometry_of_opencv(self):
+        g = self.page()
+        for deg in (0.4, -1.3, 2.0):
+            m = cv2.getRotationMatrix2D((g.shape[1] / 2, g.shape[0] / 2), deg, 1)
+            ref = cv2.warpAffine(g, m, (g.shape[1], g.shape[0]), flags=cv2.INTER_LINEAR, borderValue=255)
+            d = np.abs(vision.rotate(g, deg).astype(int) - ref.astype(int))
+            self.assertLessEqual(int(d.max()), 1, deg)        # rounding only
+            self.assertLess(float((d > 0).mean()), 0.05, deg)
+
+    def test_rotate_below_the_threshold_returns_the_input(self):
+        g = self.page()
+        self.assertIs(vision.rotate(g, 0.04), g)
+
+    def test_sample_is_bilinear_rounded_half_up_and_white_outside(self):
+        g = np.array([[0, 100], [200, 255]], np.uint8)
+        half = 1 << (vision.SUB_BITS - 1)
+        X = np.array([[half, 0, -(4 << vision.SUB_BITS), half]], np.int64)
+        Y = np.array([[half, 0, 0, (1 << vision.SUB_BITS) + half]], np.int64)
+        # (0 + 100 + 200 + 255) / 4 = 138.75; a corner; far outside; half outside (border 255)
+        self.assertEqual(vision._sample(g, X, Y).tolist(), [[139, 0, 255, 241]])
+
+    def test_dewarp_gives_the_pinned_pixels(self):
+        img, th, sp = TestStaffTracking.synthetic(None, 14)
+        grey = np.where(img, 0, 255).astype(np.uint8)
+        out, dmax = vision.dewarp(grey, vision.staff_tracks(img, th, sp), img.shape[1], img.shape[0])
+        self.assertGreater(dmax, 2)
+        self.assertEqual(self.sha(out), "67818f8463988dae")
+
+
+@needs_deps
 class TestStaffTracking(unittest.TestCase):
     def synthetic(self, curve_px):
         h, w = 1600, 2000

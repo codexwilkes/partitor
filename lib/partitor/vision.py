@@ -3,6 +3,7 @@
 """Page render, tracking, dewarp, staff and system detection, OCR."""
 from __future__ import annotations
 
+import math
 import re
 import shutil
 import subprocess
@@ -82,13 +83,55 @@ def estimate_skew(ink: np.ndarray) -> float:
     return float(best_a)
 
 
+# Resampling (deskew and dewarp) with integer arithmetic only: the same pixels on every CPU, every
+# OpenCV version and in WebAssembly. cv2.warpAffine and cv2.remap are not bit-exact: OpenCV 4.11
+# and 5.0 differ by up to 5 grey levels on 6% of a deskewed page, and the SIMD and the plain path
+# of one build differ too; a clef read on a near tie then changed (DESIGN.md §12.6).
+SUB_BITS = 10                  # source positions in 1/1024 px
+_COEF_BITS = 30                # cos and sin of the deskew angle, rounded to 2^-30
+_STRIP = 256                   # rows a step: bounded memory (WebAssembly)
+
+
+def _sample(grey: np.ndarray, X: np.ndarray, Y: np.ndarray) -> np.ndarray:
+    """_sample -> uint8 bilinear samples of grey at the fixed-point
+    positions X, Y (int64, SUB_BITS fraction bits). Outside the image the
+    page is white (255), as borderValue=255. Rounded half up."""
+    S = 1 << SUB_BITS
+    h, w = grey.shape
+    pad = np.pad(grey, 1, constant_values=255).astype(np.int64)
+    xi, yi = X >> SUB_BITS, Y >> SUB_BITS          # floor, also below 0
+    fx, fy = X & (S - 1), Y & (S - 1)
+    inside = (xi >= -1) & (xi <= w - 1) & (yi >= -1) & (yi <= h - 1)
+    xa, ya = np.clip(xi + 1, 0, w), np.clip(yi + 1, 0, h)
+    top = pad[ya, xa] * (S - fx) + pad[ya, xa + 1] * fx
+    bot = pad[ya + 1, xa] * (S - fx) + pad[ya + 1, xa + 1] * fx
+    v = (top * (S - fy) + bot * fy + (1 << (2 * SUB_BITS - 1))) >> (2 * SUB_BITS)
+    v[~inside] = 255
+    return v.astype(np.uint8)
+
+
 def rotate(grey: np.ndarray, deg: float) -> np.ndarray:
+    """rotate <grey> <deg> -> grey turned by deg about the image centre
+    (counter-clockwise for deg > 0, the sense of cv2.getRotationMatrix2D),
+    bilinear, white outside. Integer arithmetic (see SUB_BITS)."""
     if abs(deg) < 0.05:
         return grey
     h, w = grey.shape
-    m = cv2.getRotationMatrix2D((w / 2, h / 2), deg, 1)
-    return cv2.warpAffine(grey, m, (w, h), flags=cv2.INTER_LINEAR,
-                          borderValue=255)
+    a = round(math.cos(math.radians(deg)) * (1 << _COEF_BITS))
+    b = round(math.sin(math.radians(deg)) * (1 << _COEF_BITS))
+    # source of the target pixel (x, y), centre c = (w/2, h/2), in doubled
+    # coordinates (2x - w) so that a half-pixel centre stays exact:
+    # sx = a(x - cx) - b(y - cy) + cx,  sy = b(x - cx) + a(y - cy) + cy
+    sh = _COEF_BITS + 1 - SUB_BITS
+    half = 1 << (sh - 1)
+    dx = 2 * np.arange(w, dtype=np.int64) - w
+    out = np.empty_like(grey)
+    for y0 in range(0, h, _STRIP):
+        dy = 2 * np.arange(y0, min(h, y0 + _STRIP), dtype=np.int64)[:, None] - h
+        X = (a * dx[None, :] - b * dy + (w << _COEF_BITS) + half) >> sh
+        Y = (b * dx[None, :] + a * dy + (h << _COEF_BITS) + half) >> sh
+        out[y0:y0 + dy.shape[0]] = _sample(grey, X, Y)
+    return out
 
 
 def run_lengths(ink: np.ndarray) -> tuple[int, int]:
@@ -213,8 +256,11 @@ def dewarp(grey: np.ndarray, tracks: list, w: int, h: int
     mapy = np.empty((h, w), np.float32)
     for x in range(w):
         mapy[:, x] = rows + np.interp(rows, Ya, Da[:, x])
-    mapx = np.broadcast_to(np.arange(w, dtype=np.float32), (h, w)).copy()
-    out = cv2.remap(grey, mapx, mapy, cv2.INTER_LINEAR, borderValue=255)
+    X = np.arange(w, dtype=np.int64)[None, :] << SUB_BITS
+    out = np.empty_like(grey)
+    for y0 in range(0, h, _STRIP):                  # mapy rounded to 1/1024 px (exact float64)
+        Y = np.rint(mapy[y0:y0 + _STRIP].astype(np.float64) * (1 << SUB_BITS)).astype(np.int64)
+        out[y0:y0 + Y.shape[0]] = _sample(grey, np.broadcast_to(X, Y.shape), Y)
     return out, dmax
 
 

@@ -198,6 +198,10 @@ class NodeEngineTests(unittest.TestCase):
         "test_layout.TestEngravedLook.test_justify_keeps_a_final_barline_together",
         "test_layout.TestMergeRestBars.test_justify_stretches_the_h_bar_and_keeps_the_count_in_its_middle",
         "test_cues.TestJustifyKeepsTheCueBars.test_the_bars_under_a_cue_get_no_extra_space_from_justify",
+        # the same pixels as on Linux: deskew and dewarp do not use OpenCV's resampling
+        "test_analysis.TestExactResampling.test_rotate_gives_the_pinned_pixels",
+        "test_analysis.TestExactResampling.test_sample_is_bilinear_rounded_half_up_and_white_outside",
+        "test_analysis.TestExactResampling.test_dewarp_gives_the_pinned_pixels",
     )
 
     def test_justify_tests_pass_in_32_bit_webassembly(self):
