@@ -1,0 +1,234 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Nathan Wilkes and partitor contributors -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>partitor: parts from a score</title>
+<style>
+  /* The page for musicians (platforms/browser/README.md, "The musician page"). Large type and
+     high contrast; the engine's questions come as data (the question protocol) and show as forms.
+     The developer page (dev.html) shows the raw engine; this page keeps it under "Details". */
+  :root { --fs: 18px; --blue: #1a56db; --mono: "Cascadia Mono", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+  body { font-family: system-ui, "Segoe UI", Roboto, Arial, sans-serif; font-size: var(--fs); line-height: 1.45;
+         color: #111; background: #fff; margin: 0; padding: 0 16px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+  @media (max-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr); }
+    #proofcol { position: static; height: auto; border-left: 0; padding-left: 0; } }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 0; }
+  header h1 { font-size: 1.4em; margin: 0 8px 0 0; }
+  .beta { background: #fff3cd; border: 1px solid #b08800; padding: 1px 8px; font-size: 15px; }
+  button, .btn { font: inherit; font-size: var(--fs); min-height: 44px; padding: 4px 16px; border: 1px solid #555;
+                 border-radius: 6px; background: #f2f2f2; color: #111; cursor: pointer; }
+  .btn { display: inline-flex; align-items: center; }
+  button.primary, .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  button:disabled, .btn:has(input:disabled) { opacity: .45; cursor: default; }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 10px 0; }
+  #status { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+  #s { font-weight: bold; margin: 0; }
+  #spin { flex: none; width: 26px; height: 26px; box-sizing: border-box; border-radius: 50%;
+          border: 4px solid #c9d8f5; border-top-color: var(--blue); animation: spin .9s linear infinite; }
+  #spin[hidden], #el:empty { display: none; }
+  #el { font-variant-numeric: tabular-nums; color: #333; white-space: nowrap; }
+  #pg { flex: 1 1 8rem; max-width: 18rem; height: 16px; accent-color: var(--blue); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { #spin { animation-duration: 3s; } }
+  .card { border: 1px solid #999; border-radius: 8px; padding: 12px 14px; margin: 10px 0; }
+  .card h3 { margin: 0; font-size: 1.1em; }
+  .card .who { color: #333; margin: 2px 0 6px; }
+  .state { display: inline-block; font-size: 15px; padding: 0 8px; border-radius: 10px; background: #e8e8e8; }
+  .state.built { background: #d8f0d8; } .state.ready { background: #e7f0ff; }
+  #q { border: 2px solid var(--blue); border-radius: 8px; background: #eef4ff; padding: 14px; }
+  #qc { font-family: var(--mono); font-size: calc(var(--fs) - 2px); white-space: pre-wrap; margin: 0 0 10px;
+        max-height: 40vh; overflow: auto; }
+  #qc:empty, #qch:empty, #qdef[hidden] { display: none; }
+  #qt { display: block; font-size: 1.15em; margin: 0 0 10px; white-space: pre-wrap; }
+  #a { font: inherit; font-family: var(--mono); width: min(30rem, 100%); box-sizing: border-box; padding: 8px 10px;
+       border: 2px solid var(--blue); border-radius: 6px; min-height: 44px; }
+  #qch { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+  #qch button.def { border: 3px solid var(--blue); font-weight: bold; }
+  details { margin: 14px 0; }
+  #log { font-family: var(--mono); font-size: 15px; white-space: pre-wrap; max-height: 50vh; overflow: auto;
+         border: 1px solid #999; border-radius: 6px; padding: 8px; }
+  #proofcol { position: sticky; top: 0; height: 100vh; overflow: auto; border-left: 1px solid #ccc; padding-left: 16px; }
+  #proofcol h2 { font-size: 1.1em; margin: 12px 0 2px; }
+  #pinfo { font-size: 15px; margin: 0 0 8px; }
+  #proof img { width: 100%; display: block; margin: 0 0 10px; border: 1px solid #ddd; cursor: zoom-in; }
+  .note { font-size: 15px; color: #333; }
+</style>
+<body>
+<div class="cols">
+<main id="left">
+<header><h1>partitor</h1><span class="beta">Beta: for invited testers</span>
+  <button type="button" id="smaller" aria-label="Smaller text">A−</button>
+  <button type="button" id="bigger" aria-label="Larger text">A+</button></header>
+<div id="status" role="status"><span id="spin" aria-hidden="true" hidden></span><p id="s">Loading partitor…</p>
+  <span id="el"></span><progress id="pg" hidden aria-label="Pages analysed"></progress></div>
+
+<section id="home" hidden>
+  <div class="row">
+    <label class="btn primary">New score from a PDF…<input type="file" id="f" accept="application/pdf" hidden></label>
+    <label class="btn">Open a saved zip…<input type="file" id="zipin" accept=".zip,application/zip" hidden></label>
+  </div>
+  <p class="note">Your scores stay on this computer: nothing is uploaded. The browser keeps your pieces,
+  but it can clear them: use <b>Save zip</b> to keep a copy, and <b>Open a saved zip</b> to bring it back.
+  The analysis takes time: about 1 to 2 minutes a page.</p>
+  <h2>Your pieces</h2>
+  <div id="list"><p class="note">No piece yet.</p></div>
+</section>
+
+<form id="q" hidden><pre id="qc"></pre><b id="qt"></b>
+  <div class="row"><input type="text" id="a" autocomplete="off" aria-label="Answer">
+    <button class="primary">OK</button>
+    <button type="button" id="qdef" hidden></button>
+    <button type="button" id="stop">Stop</button></div>
+  <div id="qch"></div></form>
+
+<details><summary>Details (what partitor writes)</summary><pre id="log"></pre></details>
+<a id="dl" hidden></a>
+</main>
+
+<aside id="proofcol"><h2 id="ph">Proof</h2><p id="pinfo">The proof shows here: your score with the
+systems, parts and bar numbers that partitor found.</p><div id="proof"></div></aside>
+</div>
+<script>
+"use strict";
+const $ = i => document.getElementById(i);
+if (!self.crossOriginIsolated) {
+  $("s").textContent = "This page cannot start here (it needs the COOP and COEP headers).";
+  throw new Error("not cross-origin isolated");
+}
+const w = new Worker("worker.js?v=__BUILD__");       // build-browser.py puts its build token here
+const sab = new SharedArrayBuffer(8 + 4096); w.postMessage({sab});
+const flag = new Int32Array(sab, 0, 2), enc = new TextEncoder();
+window.partitorLog = [];
+let urls = [], lastImport = null, busy = true, auto = [], t0 = Date.now(), tick = null, info = [];
+
+const setSize = px => { px = Math.min(30, Math.max(14, px));
+  document.documentElement.style.setProperty("--fs", px + "px");
+  try { localStorage.setItem("partitor-app-font-px", String(px)); } catch (e) { /* storage off */ } return px; };
+let fontPx = setSize(Number((() => { try { return localStorage.getItem("partitor-app-font-px"); } catch (e) { return null; } })()) || 18);
+$("smaller").onclick = () => { fontPx = setSize(fontPx - 2); };
+$("bigger").onclick = () => { fontPx = setSize(fontPx + 2); };
+
+function working(on, text) {                    // spinner, seconds and the status line
+  $("spin").hidden = !on; clearInterval(tick); tick = null;
+  if (text) $("s").textContent = text;
+  if (!on) { $("el").textContent = ""; return; }
+  const show = () => { $("el").textContent = Math.round((Date.now() - t0) / 1000) + " s"; };
+  show(); tick = setInterval(show, 1000);
+}
+working(true);
+function setBusy(b) {
+  busy = b;
+  $("home").hidden = b;
+  for (const el of document.querySelectorAll("#home input, #list button")) el.disabled = b;
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const STATE = {"built": "built", "ready to build": "ready", "changes not built": "ready"};
+
+function showList(items) {                      // one card a piece, newest first
+  if (!items) return;
+  info = items;
+  if (!items.length) { $("list").innerHTML = '<p class="note">No piece yet.</p>'; return; }
+  $("list").replaceChildren(...items.map(it => {
+    const c = document.createElement("div"); c.className = "card";
+    c.innerHTML = `<h3>${esc(it.title || it.folder)}</h3><p class="who">${esc(it.composer)} · ${esc(it.id)}
+      <span class="state ${STATE[it.status] || ""}">${esc(it.status)}</span>` +
+      (it.parts ? ` · ${it.parts} part file(s)` : "") + "</p>";
+    const row = document.createElement("div"); row.className = "row";
+    const add = (label, fn, primary) => { const b = document.createElement("button"); b.type = "button";
+      b.textContent = label; if (primary) b.className = "primary"; b.onclick = fn; row.append(b); };
+    add("Continue", () => openItem(it), it.status !== "built");
+    add("Build parts", () => start({line: `rebuild ${it.id}`}, `Building the parts of ${it.title || it.id}…`),
+        it.status === "ready to build" || it.status === "changes not built");
+    if (it.parts) add("Download parts", () => start({partsZip: it.folder}, "Making the zip of the parts…"), it.status === "built");
+    add("Save zip", () => start({exportItem: it.folder}, "Making the zip of the piece…"));
+    add("Show proof", () => start({focus: it.folder}, "Drawing the proof…"));
+    c.append(row); return c;
+  }));
+}
+function openItem(it) {                          // the item menu: the library menu gets the id, then q
+  auto = [{key: "library.menu", answer: it.id}, {key: "library.menu", answer: "q"}];
+  start({line: "menu"}, `Opening ${it.title || it.id}…`);       // the engine's item event shows its proof
+}
+function showProof({title, pages, pdf}) {
+  urls.forEach(URL.revokeObjectURL);
+  const pdfUrl = URL.createObjectURL(new Blob([pdf], {type: "application/pdf"}));
+  urls = [pdfUrl];
+  $("ph").textContent = title.replace(/^Proof: /, "Proof of ").replace(/^Score: /, "Your score: ");
+  $("pinfo").textContent = `${pages.length} page(s). Click a page to open it larger.`;
+  $("proof").replaceChildren(...pages.map((png, i) => {
+    const u = URL.createObjectURL(new Blob([png], {type: "image/png"})); urls.push(u);
+    const img = new Image(); img.src = u; img.alt = `proof page ${i + 1}`;
+    img.onclick = () => window.open(`${pdfUrl}#page=${i + 1}`, "_blank");
+    return img;
+  }));
+}
+function start(msg, label) {
+  setBusy(true); $("dl").hidden = true; $("pg").hidden = true; t0 = Date.now(); working(true, label || "Working…");
+  w.postMessage(msg);
+}
+function answer(text) {
+  const b = enc.encode(text).slice(0, 4096);
+  new Uint8Array(sab, 8, b.length).set(b); Atomics.store(flag, 1, b.length); Atomics.store(flag, 0, 1);
+  Atomics.notify(flag, 0); $("q").hidden = true; t0 = Date.now(); working(true, "Working…");
+}
+function showQuestion(q, context) {
+  if (auto.length && q && auto[0].key === q.key) { answer(auto.shift().answer); return; }
+  working(false, "partitor asks:"); $("pg").hidden = true;
+  $("qc").textContent = context || "";
+  $("qt").textContent = q ? q.prompt : "answer";
+  const yn = q && q.kind === "yesno", menu = q && q.kind === "menu" && q.choices.length;
+  $("a").value = ""; $("a").hidden = !!(yn || menu);
+  $("a").placeholder = q && q.default && !yn ? `Enter = ${q.default}` : "";
+  const d = $("qdef"); d.hidden = !(q && q.default && !yn && !menu);
+  if (!d.hidden) { d.textContent = `Use: ${q.default}`; d.onclick = () => answer(""); }
+  $("qch").replaceChildren(...(q ? q.choices : []).map(([v, label]) => {
+    const b = document.createElement("button"); b.type = "button";
+    b.textContent = yn ? label[0].toUpperCase() + label.slice(1) : (v && label !== v ? `${v}: ${label}` : label);
+    if (v === q.default) b.className = "def";
+    b.onclick = () => answer(v);
+    return b;
+  }));
+  $("q").hidden = false;
+  (yn || menu ? $("qch").querySelector("button") : $("a")).focus();
+}
+$("q").onsubmit = e => { e.preventDefault(); answer($("a").value); };
+$("stop").onclick = () => answer("q");
+
+w.onmessage = ({data: d}) => {
+  if (d.out !== undefined) {
+    const l = $("log"), atEnd = l.scrollTop + l.clientHeight >= l.scrollHeight - 24;
+    l.textContent += d.out; partitorLog.push(d.out); if (atEnd) l.scrollTop = l.scrollHeight;
+  }
+  if (d.proof) showProof(d.proof);
+  if (d.event) {
+    const {kind, data} = d.event;
+    if (kind === "analysis") { $("pg").max = data.steps; $("pg").value = data.step - 1; $("pg").hidden = false;
+      $("s").textContent = `Reading page ${data.step} of ${data.steps}…`; }
+  }
+  if (d.ready) { setBusy(false); showList(d.info); working(false, "Ready. Start with a new score, or continue a piece."); }
+  if (d.ask !== undefined) showQuestion(d.question, d.context);
+  if (d.error) { $("q").hidden = true; auto = []; setBusy(false); working(false, "Something went wrong: " + d.error); }
+  if (d.done) {
+    $("q").hidden = true; $("pg").hidden = true; auto = [];
+    setBusy(false); showList(d.info);
+    working(false, d.done.rc ? "Stopped. See Details for what partitor wrote." : "Done.");
+    if (d.importError) {
+      if (d.exists && lastImport && confirm(d.importError + "\n\nReplace the piece in this browser?")) {
+        start({importItem: lastImport, replace: true}, "Opening the zip…"); return;
+      }
+      $("s").textContent = "Not opened: " + d.importError;
+    } else if (d.folder && !d.zip) { $("s").textContent = "Opened. The piece is in the list."; }
+    if (d.zip) { const a = $("dl"); a.href = URL.createObjectURL(new Blob([d.zip], {type: "application/zip"}));
+      a.download = d.folder + (d.parts ? "-parts" : "") + ".zip"; a.click();
+      $("s").textContent = "Downloaded " + a.download + "."; }
+  }
+};
+$("f").onchange = async e => { const file = e.target.files[0]; if (!file) return; e.target.value = "";
+  start({pdf: await file.arrayBuffer(), name: file.name}, "Reading the score…"); };
+$("zipin").onchange = async e => { const file = e.target.files[0]; if (!file) return; e.target.value = "";
+  lastImport = {paths: [file.name], datas: [new Uint8Array(await file.arrayBuffer())]};
+  start({importItem: lastImport}, "Opening the zip…"); };
+</script>
+</html>

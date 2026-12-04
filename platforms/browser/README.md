@@ -2,12 +2,14 @@
 <!-- Copyright (C) 2026 Nathan Wilkes and partitor contributors -->
 # Browser
 
-**Experimental. Not supported. Not for musicians yet.** Linux is the supported system (`INSTALL.md`).
+**Experimental. Not supported. A closed beta for invited testers.** Linux is the supported system
+(`INSTALL.md`).
 
 The browser version is a static web page. The partitor engine runs inside the web browser, in
 WebAssembly (Pyodide: Python built for WebAssembly). There is no server program and no upload:
-the host only sends files, and scores never leave the computer. This phase has a developer test
-page only (`dev.html`). Screens for musicians come later, through an engine API.
+the host only sends files, and scores never leave the computer. Two pages: the musician page
+(`index.html`, the site root; first version) and the developer test page (`dev.html`, `/dev`).
+Both use the engine's question protocol (`DESIGN.md` §12.6).
 
 Targets: desktop browsers on Windows and macOS. Not iPad.
 
@@ -24,6 +26,8 @@ Tested with partitor 0.22.0 in Node and in headless Chromium (Linux):
 - The library stays in the browser's storage after a page reload (IndexedDB).
 - The page makes no request to another site.
 - The test page shows the proof in a column beside the questions (see "Use the test page").
+- The musician page: pieces, questions as forms, progress, proof, parts as a zip (see "The
+  musician page").
 - An item goes out as a zip and comes back from a zip or a folder, also an item folder of a Linux
   library.
 
@@ -75,6 +79,7 @@ native integer (WebAssembly has 32 bits).
 | `web/ocr-bridge.js` | Loads the WebAssembly Tesseract and gives `partitorOcr(bytes, width, height, digits)`: one line (page segmentation mode 7), digits 0-9 for bar numbers, as `tesseract --psm 7` on Linux. |
 | `partitor_browser/page.py` | For the test page: the proof to show (drawn as PNG pages with PyMuPDF, before each question, only when the file changed), an item folder into the library (folder or zip) and out (zip), the command line. |
 | `web/ask.js` | `askContext`: the paragraph before a question of the engine (the suggestion, the staves), which the page shows with the question. |
+| `web/index.html` | The musician page (see "The musician page"): pieces, questions as forms, proof, parts. |
 | `web/dev.html` | The developer test page: two columns, the engine on the left (buttons, output, question, command line) and the proof on the right (see below). |
 | `manifest.json` | URL, version, sha256 and licence of each download. |
 | `build-browser.py` | Assembles `dist/` (see below). |
@@ -84,12 +89,32 @@ native integer (WebAssembly has 32 bits).
 The page needs cross-origin isolation for `SharedArrayBuffer`: every answer has the headers
 `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. The
 build writes them to `dist/_headers` (the format of Cloudflare Pages); `serve.py` sends the same.
-All files come from the same origin. `dist/_redirects` sends the site root (`/`) to `dev.html`.
-The page has `Cache-Control: no-cache`, and it loads `worker.js`, `ocr-bridge.js`, `build.json`
+All files come from the same origin. The site root (`/`) serves `index.html`; `dist/_redirects`
+sends `/dev` to `dev.html`. The pages have `Cache-Control: no-cache`, and they load `worker.js`, `ocr-bridge.js`, `build.json`
 and `engine.zip` with `?v=<build token>` (a hash of these files, in `build.json`): after an
 upload, the browser cannot keep using an old worker with a new page.
 
+## The musician page
+
+The site root. First version, for the closed beta; large type (A− and A+ change it).
+
+- **Your pieces:** one card a piece, newest first: title, composer, id, status (as the item menu
+  says it) and the number of part files. Buttons: **Continue** (the item menu; the page answers
+  the library menu with the piece's id, and `q` when the item menu ends), **Build parts**
+  (`rebuild <id>`), **Download parts** (a zip of the part PDFs), **Save zip** (the whole piece,
+  to keep) and **Show proof**.
+- **New score from a PDF** starts the wizard `new`. **Open a saved zip** brings a piece back.
+- **Questions** come as forms from the engine's data: the lines the question is about, the
+  question, a field with the default as a hint, a **Use: <default>** button, a button for each
+  known answer (Yes and No; the keys of the item menu; parts; the inbox PDFs), and **Stop**
+  (the answer `q`).
+- **Progress:** a spinner with the seconds, and during the analysis "Reading page n of N" with a
+  bar. The proof column shows the score, then the proof of the piece the engine works on.
+- **Details** (closed) holds what partitor writes, as a terminal shows it.
+
 ## Use the test page
+
+`/dev` (or `/dev.html`).
 
 The left column works like a terminal: one row of buttons at the top, then the engine output,
 the question (a blue box) directly under it, and the command line at the bottom. The output
@@ -138,7 +163,7 @@ Needs Python 3.12 or later (standard library only) and network access for the fi
 
 ```
 python3 platforms/browser/build-browser.py            # downloads into ~/.cache/partitor-browser
-python3 platforms/browser/serve.py                    # http://127.0.0.1:8765/dev.html
+python3 platforms/browser/serve.py                    # http://127.0.0.1:8765/ (dev page: /dev.html)
 ```
 
 `build-browser.py` fetches each file of `manifest.json` once into the cache (`--cache DIR`),
@@ -206,7 +231,7 @@ platforms/browser/deploy-browser.sh
 
 Check: open each address (`<project>.pages.dev`, and the custom domain) in a private window.
 Access must ask for a log-in. After the log-in,
-`dev.html` must say "Ready" and not "Stopped: this page needs the COOP and COEP headers". The
+the site root must say "Ready" (and `/dev`: "Ready"), not that it needs the COOP and COEP headers. The
 first visit downloads about 52 MiB. If the Access session ends while the page is open, the next
 file the page loads fails: reload the page and log in again. The library is in the storage of this
 address in this browser: another browser, or a new address, starts empty.
@@ -242,7 +267,7 @@ offer the corresponding source: `dist/SOURCE.txt` names the repository and the c
 
 ## Later
 
-Not in this phase: one set of library versions for Linux and the browser, an engine API (state,
-questions and edits as data), screens for musicians, speed work, and tests on Windows
-(Edge, Chrome, Firefox) and the Mac (Safari, Chrome). The private test site above is for the
-maintainer only.
+Not in this phase: one set of library versions for Linux and the browser, forms for the
+remaining text questions (the part-number grid, bar numbers, cues), speed work, and tests on
+Windows (Edge, Chrome, Firefox) and the Mac (Safari, Chrome). The private test site above is for
+the maintainer and invited testers (Cloudflare Access).

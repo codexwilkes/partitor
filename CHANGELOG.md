@@ -9,6 +9,7 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 ## Unreleased
 
 ### Added
+- Browser version: a first musician page at the site root (`index.html`), for the closed beta. It lists the pieces of the library (title, composer, status, part files) with Continue, Build parts, Download parts (a zip of the part PDFs), Save zip and Show proof. The questions of the engine show as forms: the lines they are about, a field, a button for the default, a button for each known answer, and Stop. A spinner, the seconds and the page of the analysis show the progress. Large type, with A− and A+. The developer test page moves to `/dev` (`dev.html`).
 - Item menu: its question gives the menu keys as choices (`ITEM_MENU_CHOICES`), so a screen can show a button for each. The Linux menu text does not change.
 
 ## 0.22.0 — 2026-12-03

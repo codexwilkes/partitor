@@ -267,6 +267,39 @@ class ExportImportTests(Tmp):
             page.import_zip(self.lib, b"not a zip")
 
 
+class PiecesTests(Tmp):
+    """item_info and parts_zip: the list and the part PDFs of the musician page (index.html)."""
+
+    def test_item_info_lists_the_pieces_newest_first(self):
+        a = self.item("2026-11-0001-a")
+        (a / "2026-11-0001-score.yaml").write_text("title: Canzon\ncomposer: G. B. Grillo\n", encoding="utf-8")
+        b = self.item("2026-12-0002-b")
+        (b / "2026-12-0002-score.yaml").write_text(": : not yaml [\n", encoding="utf-8")
+        got = page.item_info(self.lib)
+        self.assertEqual([i["folder"] for i in got], ["2026-12-0002-b", "2026-11-0001-a"])
+        self.assertEqual(got[1], {"folder": "2026-11-0001-a", "id": "2026-11-0001", "title": "Canzon",
+                                  "composer": "G. B. Grillo", "status": "not analysed", "parts": 1})
+        self.assertEqual(got[0]["status"], "unreadable")                     # the list still shows it
+        self.assertEqual(page.item_info(self.lib / "none"), [])
+
+    def test_parts_zip_holds_the_part_pdfs_flat(self):
+        import zipfile
+        a = self.item("2026-12-0001-a")
+        (a / "parts" / "Basso.pdf").write_bytes(b"%PDF-basso")
+        (a / "parts" / "note.txt").write_bytes(b"x")
+        with zipfile.ZipFile(io.BytesIO(page.parts_zip(self.lib, a.name))) as z:
+            self.assertEqual(sorted(z.namelist()), ["Alto.pdf", "Basso.pdf"])
+            self.assertEqual(z.read("Basso.pdf"), b"%PDF-basso")
+
+    def test_parts_zip_refuses_an_item_without_parts_or_a_bad_name(self):
+        a = self.item("2026-12-0001-a")
+        for f in (a / "parts").iterdir():
+            f.unlink()
+        for folder in (a.name, "../x", "not-an-item"):
+            with self.assertRaises(ValueError):
+                page.parts_zip(self.lib, folder)
+
+
 class SplitLineTests(unittest.TestCase):
     def test_split(self):
         self.assertEqual(page.split_line("rebuild 2026-12-0001"), ["rebuild", "2026-12-0001"])
@@ -300,8 +333,10 @@ class EntryPageTests(Tmp):
 
     def test_after_command_lists_items_and_sends_the_proof_once(self):
         self.item("2026-12-0001-a")
-        self.assertEqual(json.loads(entry.after_command()), {"items": ["2026-12-0001-a"]})
-        self.assertEqual(json.loads(entry.after_command()), {"items": ["2026-12-0001-a"]})
+        for _ in range(2):
+            got = json.loads(entry.after_command())
+            self.assertEqual(got["items"], ["2026-12-0001-a"])
+            self.assertEqual([i["folder"] for i in got["info"]], ["2026-12-0001-a"])
         self.assertEqual([s[0] for s in self.sent], ["Proof: 2026-12-0001-a"])
 
     def test_run_line(self):

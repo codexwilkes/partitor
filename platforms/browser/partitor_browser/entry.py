@@ -93,7 +93,8 @@ def _focus(args) -> None:
 
 
 def after_command() -> str:
-    """after_command -> JSON {items}: the item folders; a changed proof goes to post first."""
+    """after_command -> JSON {items, info}: the item folders, and a dict a piece for the musician
+    page (page.item_info); a changed proof goes to post first."""
     if _watcher is not None:
         try:
             got = _watcher.check()
@@ -101,7 +102,7 @@ def after_command() -> str:
                 _post(*got)
         except Exception as e:                     # noqa: BLE001 - the page goes on without it
             print(f"(proof not shown: {e})")
-    return json.dumps({"items": page.item_folders(_library())})
+    return json.dumps({"items": page.item_folders(_library()), "info": page.item_info(_library())})
 
 
 def run_line(line: str) -> int:
@@ -135,6 +136,11 @@ def focus_item(folder: str) -> None:
     """focus_item: the proof column shows this item (after_command sends it)."""
     if _watcher is not None:
         _watcher.focus(str(folder))
+
+
+def parts_zip(folder: str) -> bytes:
+    """parts_zip -> the zip of the part PDFs of one item (page.parts_zip)."""
+    return page.parts_zip(_library(), str(folder))
 
 
 def export_item(folder: str) -> bytes:

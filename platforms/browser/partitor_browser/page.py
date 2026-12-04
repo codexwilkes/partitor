@@ -10,7 +10,8 @@ browser's storage, and a command line. Browser code only; the engine does not im
 - export_item: one item folder as a zip, with the folder name at the top.
 - import_files / import_zip: an item folder (chosen as a folder or as a zip) into the library.
   The files of an item: <id>-score.yaml, <id>-source.pdf, <id>-proof.pdf, parts/ and others.
-- split_line: a command line as the arguments of entry.run."""
+- split_line: a command line as the arguments of entry.run.
+- item_info / parts_zip: the list of pieces and the part PDFs for the musician page (index.html)."""
 from __future__ import annotations
 
 import builtins
@@ -243,3 +244,37 @@ def split_line(line: str) -> list[str]:
     if args and args[0] == "partitor":
         args = args[1:]
     return args
+
+
+def item_info(lib: Path) -> list[dict]:
+    """item_info -> one dict a piece, newest first: folder, id, title, composer, status (as the
+    menu says it) and parts (the number of part PDFs). A folder whose score file cannot be read
+    has the status 'unreadable'."""
+    from partitor.library import item_status, load_item
+    out = []
+    for name in reversed(item_folders(lib)):
+        d = Path(lib) / name
+        try:
+            data = load_item(d)
+            status = item_status(data)
+        except Exception:                      # noqa: BLE001 - one bad file must not hide the list
+            data, status = {}, "unreadable"
+        out.append({"folder": name, "id": item_id(name), "title": str(data.get("title") or ""),
+                    "composer": str(data.get("composer") or ""), "status": status,
+                    "parts": len(list((d / "parts").glob("*.pdf")))})
+    return out
+
+
+def parts_zip(lib: Path, folder: str) -> bytes:
+    """parts_zip -> a zip of the part PDFs of one item (parts/*.pdf), without folders."""
+    src = Path(lib) / folder / "parts"
+    if not item_id(folder) or Path(folder).name != folder or not src.is_dir():
+        raise ValueError(f"no parts in {folder}")
+    pdfs = sorted(src.glob("*.pdf"))
+    if not pdfs:
+        raise ValueError(f"no parts in {folder}: build first")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for p in pdfs:
+            z.write(p, p.name)
+    return buf.getvalue()

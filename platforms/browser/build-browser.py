@@ -8,8 +8,8 @@
 Steps: read manifest.json (URL, version, sha256 and licence of each download), fetch each file
 into the cache (once), check its sha256 and stop on a mismatch, copy or unpack it into dist/,
 build engine.zip from lib/ and share/ of the working tree and the pack package
-partitor_browser, copy web/ (worker.js, ocr-bridge.js, ask.js, dev.html), and write _headers (the
-cross-origin isolation headers), _redirects (the site root opens dev.html), build.json,
+partitor_browser, copy web/ (worker.js, ocr-bridge.js, ask.js, index.html, dev.html), and write
+_headers (the cross-origin isolation headers), _redirects (/dev opens dev.html), build.json,
 SOURCE.txt and THIRD-PARTY.txt.
 Only the standard library is used. Exit codes: 0 ok; 1 a step failed."""
 from __future__ import annotations
@@ -34,9 +34,10 @@ MAX_FILE = 25 * 1024 * 1024                        # Cloudflare Pages: 25 MiB a 
 # SharedArrayBuffer (the engine's questions, worker.js) needs cross-origin isolation.
 HEADERS = {"Cross-Origin-Opener-Policy": "same-origin",
            "Cross-Origin-Embedder-Policy": "require-corp"}
-WEB_FILES = ("worker.js", "ocr-bridge.js", "ask.js", "dev.html")
-NO_CACHE = ("/dev.html", "/dev")      # the page itself: the browser asks for it again each time
-BUILD_MARK = "__BUILD__"              # in dev.html: replaced by build_token (the worker's address)
+WEB_FILES = ("worker.js", "ocr-bridge.js", "ask.js", "index.html", "dev.html")
+PAGES = ("index.html", "dev.html")    # the musician page (the site root) and the developer page
+NO_CACHE = ("/", "/index.html", "/dev.html", "/dev")   # the pages: the browser asks for them each time
+BUILD_MARK = "__BUILD__"              # in the pages: replaced by build_token (the worker's address)
 ENGINE_TREES = ("lib", "share", "platforms/browser/partitor_browser")
 ENGINE_FILES = ("VERSION", "LICENSE", "NOTICE")
 _SHA = re.compile(r"[0-9a-f]{64}")
@@ -189,7 +190,7 @@ def headers_text() -> str:
 
 def build_token(out: Path) -> str:
     """build_token -> 12 hex digits of the sha256 of the files that change with partitor (the web
-    files and engine.zip of out, before the token goes into dev.html). The downloads of the
+    files and engine.zip of out, before the token goes into the pages). The downloads of the
     manifest have their version in their name."""
     h = hashlib.sha256()
     for name in (*WEB_FILES, "engine.zip"):
@@ -198,9 +199,9 @@ def build_token(out: Path) -> str:
 
 
 def redirects_text() -> str:
-    """redirects_text -> the _redirects file (Cloudflare Pages format): the site root opens
-    the test page."""
-    return "/  /dev.html  302\n"
+    """redirects_text -> the _redirects file (Cloudflare Pages format). The site root serves
+    index.html, the musician page; /dev opens the developer test page."""
+    return "/dev  /dev.html  302\n"
 
 
 def git_commit(root: Path) -> tuple[str, bool]:
@@ -218,7 +219,8 @@ def git_commit(root: Path) -> tuple[str, bool]:
 
 def third_party_text(items: list[dict]) -> str:
     lines = ["Files in this folder that partitor did not write (platforms/browser/manifest.json).",
-             "partitor itself (engine.zip, worker.js, ocr-bridge.js, ask.js, dev.html): AGPL-3.0-or-later,",
+             "partitor itself (engine.zip, worker.js, ocr-bridge.js, ask.js, index.html, dev.html):",
+             "AGPL-3.0-or-later,",
              "see LICENSE and NOTICE. The fonts in engine.zip (share/fonts): SIL Open Font License 1.1.", ""]
     for it in items:
         names = [it["file"]] if "file" in it else list(it["extract"].values())
@@ -253,9 +255,10 @@ def build(root: Path, cache: Path, out: Path, manifest: Path) -> list[str]:
     n = write_engine_zip(root, out / "engine.zip")
     print(f"engine.zip: {n} files")
     token = build_token(out)
-    page = out / "dev.html"
-    page.write_text(page.read_text(encoding="utf-8").replace(BUILD_MARK, token), encoding="utf-8",
-                    newline="\n")
+    for name in PAGES:
+        page = out / name
+        page.write_text(page.read_text(encoding="utf-8").replace(BUILD_MARK, token), encoding="utf-8",
+                        newline="\n")
     (out / "_headers").write_text(headers_text(), encoding="utf-8", newline="\n")
     (out / "_redirects").write_text(redirects_text(), encoding="utf-8", newline="\n")
     commit, dirty = git_commit(root)

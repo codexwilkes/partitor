@@ -10,10 +10,12 @@
 // for a run without it. partitorEvent(kind, data JSON) passes the engine's events to the page.
 // Messages from the page: {sab} once; then one of {pdf, name} (the file goes to the inbox, then
 // `new` for it), {line} (a command line), {args} (one command), {importItem: {paths, datas},
-// replace}, {exportItem: folder}, {focus: folder} (show the proof of an item).
+// replace}, {exportItem: folder}, {partsZip: folder} (the part PDFs as a zip), {focus: folder}
+// (show the proof of an item).
 // Messages to the page: {out}, {ask, context, question?}, {event: {kind, data}}, {ready, ocr, version},
 // {proof: {title, pages, pdf}},
-// {done, items, zip?, folder?, importError?, exists?}, {error}.
+// {done, items, info, zip?, parts?, folder?, importError?, exists?}, {error}. info: one dict a
+// piece (title, composer, status, parts) for the musician page (index.html).
 "use strict";
 const V = self.location.search;   // ?v=<build token> (dev.html): no old copy of the files of partitor
 importScripts("pyodide.js", "tesseract-core-simd.js", "ocr-bridge.js" + V, "ask.js" + V);
@@ -86,8 +88,9 @@ sys.path[:0] = ["/engine/lib", "/engine/platforms/browser"]
     const p = pages.toJs(), d = pdf.toJs();     // copies; Pyodide frees the argument proxies
     postMessage({proof: {title, pages: p, pdf: d}}, [...p.map(x => x.buffer), d.buffer]);
   });
+  const lib = JSON.parse(entry.after_command());
   postMessage({ready: ((performance.now() - t0) / 1000).toFixed(1), ocr, version: build.version,
-               items: JSON.parse(entry.after_command()).items});
+               items: lib.items, info: lib.info});
   return {py, entry};
 })();
 ready.catch(e => postMessage({error: String(e)}));
@@ -114,11 +117,17 @@ onmessage = async ({data}) => {
     } else if (data.exportItem) {
       const z = entry.export_item(data.exportItem);
       res.zip = z.toJs(); z.destroy(); res.folder = data.exportItem; transfer = [res.zip.buffer];
+    } else if (data.partsZip) {
+      try {
+        const z = entry.parts_zip(data.partsZip);
+        res.zip = z.toJs(); z.destroy(); res.folder = data.partsZip; res.parts = true; transfer = [res.zip.buffer];
+      } catch (e) { out(String(e).split("\n").filter(Boolean).pop() + "\n"); rc = 1; }
     } else if (data.focus) {
       entry.focus_item(data.focus);
     }
     await sync(py, false);
-    res.items = JSON.parse(entry.after_command()).items;
+    const lib = JSON.parse(entry.after_command());
+    res.items = lib.items; res.info = lib.info;
     res.done = {rc, secs: ((performance.now() - t) / 1000).toFixed(1),
       ocr: typeof partitorOcrStats === "function" ? partitorOcrStats() : null,
       heapMB: (py._module.HEAPU8.length / 1048576) | 0};

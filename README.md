@@ -121,9 +121,9 @@ Developers and people who build on partitor: see `CONTRIBUTING.md`.
 - **macOS:** best effort. No installer and no sandbox: you run the engine from
   the source in Terminal. The steps are in `docs/operator/advanced.md`. The tests run on
   macOS in CI, and a failure there does not block a release.
-- **Web browser:** experimental, not supported, not for musicians yet. A static
-  page runs the engine in the browser (WebAssembly); there is only a developer
-  test page so far: `platforms/browser/README.md`.
+- **Web browser:** experimental, not supported; a closed beta for invited
+  testers. A static page runs the engine in the browser (WebAssembly), with a
+  first musician page and a developer test page: `platforms/browser/README.md`.
 
 ## Support
 

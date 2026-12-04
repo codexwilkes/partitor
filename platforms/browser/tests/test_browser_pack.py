@@ -358,6 +358,23 @@ class WebFileTests(unittest.TestCase):
         if r is not None:
             self.assertEqual(r.returncode, 0, r.stderr)
 
+    def test_musician_page_uses_the_question_protocol(self):
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn('new Worker("worker.js?v=__BUILD__")', html)
+        self.assertNotRegex(html, r"https?://")                              # every file from the same origin
+        self.assertNotIn("innerHTML = `<h3>${it", html)                       # titles go through esc()
+        self.assertIn("${esc(it.title || it.folder)}", html)
+        self.assertIn('auto = [{key: "library.menu", answer: it.id}, {key: "library.menu", answer: "q"}];', html)
+        self.assertIn("if (auto.length && q && auto[0].key === q.key) { answer(auto.shift().answer); return; }", html)
+        self.assertIn('$("stop").onclick = () => answer("q");', html)
+        self.assertIn("start({partsZip: it.folder}", html)
+        self.assertIn('if (kind === "analysis")', html)
+        js = html[html.index("<script>") + 8:html.index("</script>")]
+        if shutil.which("node"):
+            r = subprocess.run(["node", "--check", "--input-type=commonjs", "-"], input=js, capture_output=True,
+                               text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr)
+
     def test_dev_page_says_it_is_for_developers(self):
         html = (self.WEB / "dev.html").read_text(encoding="utf-8")
         self.assertIn("Developer test page", html)

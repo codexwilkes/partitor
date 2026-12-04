@@ -215,7 +215,7 @@ class OutputTests(unittest.TestCase):
 
     def test_the_page_is_not_cached(self):
         text = bb.headers_text()
-        for path in ("/dev.html", "/dev"):
+        for path in ("/", "/index.html", "/dev.html", "/dev"):
             self.assertIn(f"\n{path}\n  Cache-Control: no-cache\n", text)
         self.assertNotIn("Cache-Control", serve.parse_headers(text))      # only the /* rule
 
@@ -230,8 +230,10 @@ class OutputTests(unittest.TestCase):
         (d / "engine.zip").write_bytes(b"other engine")
         self.assertNotEqual(bb.build_token(d), a)
 
-    def test_redirects_send_the_site_root_to_the_test_page(self):
-        self.assertEqual(bb.redirects_text(), "/  /dev.html  302\n")
+    def test_the_site_root_is_the_musician_page_and_dev_the_test_page(self):
+        self.assertEqual(bb.redirects_text(), "/dev  /dev.html  302\n")        # / serves index.html
+        self.assertEqual(bb.PAGES, ("index.html", "dev.html"))
+        self.assertTrue(set(bb.PAGES) <= set(bb.WEB_FILES))
 
     def test_serve_ignores_other_rules(self):
         got = serve.parse_headers("/x\n  A: 1\n# note\n/*\n  B: 2\n")
@@ -301,14 +303,15 @@ class BuildTests(unittest.TestCase):
                 mock.patch("sys.stdout", new_callable=io.StringIO):
             names = bb.build(ROOT, self.d / "cache", out, self.manifest)
         self.assertEqual(sorted(names), sorted(p.name for p in out.iterdir()))
-        for f in ("dev.html", "worker.js", "ocr-bridge.js", "engine.zip", "_headers", "_redirects",
+        for f in ("index.html", "dev.html", "worker.js", "ocr-bridge.js", "engine.zip", "_headers", "_redirects",
                   "build.json", "SOURCE.txt", "THIRD-PARTY.txt", "LICENSE", "NOTICE", "eng.traineddata"):
             self.assertTrue((out / f).is_file(), f)
         info = json.loads((out / "build.json").read_text(encoding="utf-8"))
         self.assertEqual(info["pymupdf"], "pymupdf-1-wasm32.whl")
-        page = (out / "dev.html").read_text(encoding="utf-8")
-        self.assertNotIn(bb.BUILD_MARK, page)
-        self.assertIn(f'new Worker("worker.js?v={info["token"]}")', page)
+        for name in bb.PAGES:
+            page = (out / name).read_text(encoding="utf-8")
+            self.assertNotIn(bb.BUILD_MARK, page, name)
+            self.assertIn(f'new Worker("worker.js?v={info["token"]}")', page)
         self.assertRegex(info["token"], r"^[0-9a-f]{12}$")
         self.assertEqual(info["version"], (ROOT / "VERSION").read_text(encoding="utf-8").strip())
         self.assertIn("github.com/codexwilkes/partitor", (out / "SOURCE.txt").read_text(encoding="utf-8"))
