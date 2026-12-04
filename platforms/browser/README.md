@@ -26,7 +26,7 @@ Targets: desktop browsers on Windows and macOS. Not iPad. A phone is not a targe
 
 ## What works
 
-Tested with partitor 0.22.0 in Node and in headless Chromium (Linux):
+Tested with partitor 0.23.0 in Node and in headless Chromium (Linux):
 
 - `detect`, `build`, `new` (the library wizard) and `list`, on a vector score and on scans.
 - At the same library versions, the output equals the native output: layout.yaml and every part

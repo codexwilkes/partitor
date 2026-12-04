@@ -6,7 +6,7 @@ Format: [SemVer](https://semver.org). Entries list user-visible changes. The
 engine file (`lib/partitor-engine`) keeps the detailed history of the private
 development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
-## Unreleased
+## 0.23.0 — 2026-12-03
 
 ### Added
 - Browser version: a first musician page at the site root (`index.html`), for the closed beta. It lists the pieces of the library (title, composer, status, part files) with Continue, Build parts, Download parts (a zip of the part PDFs), Save zip and Show proof. The questions of the engine show as forms: the lines they are about, a field, a button for the default, a button for each known answer, and Stop. A spinner, the seconds and the page of the analysis show the progress. Large type, with A− and A+; on a phone the header stays on one line. The developer test page moves to `/dev` (`dev.html`).
