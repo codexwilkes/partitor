@@ -447,7 +447,7 @@ class WebFileTests(unittest.TestCase):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         self.assertIn('const sys = q && q.key === "parts.staff_numbers" && q.data;', html)
         for text in ("Which parts are these?", "Accept the suggestion", "Join with the system below",
-                     "Leave the whole system out", "leave this staff out"):
+                     "Leave the whole system out", "leave this staff out", "Back to the system before"):
             self.assertIn(text, html)
         self.assertIn("s.value = st.suggest", html)
         self.assertIn("systemCrop(d.view)", html)

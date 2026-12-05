@@ -8,6 +8,11 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.28.0 — 2026-12-05
+
+### Added
+- Choices for the uncertain systems: `b` takes back the last answer and asks that system again, from the second system on. In the browser: **Back to the system before**. Answers of an earlier run, and answers before a join, cannot be taken back this way.
+
 ## 0.27.0 — 2026-12-05
 
 ### Added

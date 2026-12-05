@@ -921,6 +921,39 @@ class TestLibrary(unittest.TestCase):
         self.assertEqual(data["systems_drop"], ["p1.s1", "p1.s2"])
         self.assertEqual(data["systems"][2]["bar"], 1)
 
+    def test_choose_maps_b_takes_back_the_last_answer(self):
+        item = self.share / "library" / "2026-007-b"
+        item.mkdir()
+        q = lambda i: {"id": i, "staves": 2, "map": ["?", "?"], "clefs": ["G2", "F4"],  # noqa: E731
+                       "bars": 4, "widths": [20.0] * 4}
+        pt.save_item(item, {"id": "2026-007", "slug": "b", "parts": ["A", "B"],
+                            "systems": [q("p1.s1"), q("p1.s2")]})
+        _, out = self.quiet_input(["b", "d", "b", "2 1", "1 2"], pt.choose_maps, item)
+        data = pt.load_item(item)
+        self.assertEqual([s["map"] for s in data["systems"]], [["B", "A"], ["A", "B"]])
+        self.assertFalse(data.get("systems_drop"))                 # the drop was taken back
+        self.assertIn("no answer before this one", out)            # on the first system
+
+    def test_choose_maps_offers_b_from_the_second_system_on(self):
+        item = self.share / "library" / "2026-007-c"
+        item.mkdir()
+        q = lambda i: {"id": i, "staves": 2, "map": ["?", "?"], "clefs": ["G2", "F4"],  # noqa: E731
+                       "bars": 4, "widths": [20.0] * 4}
+        pt.save_item(item, {"id": "2026-007", "slug": "c", "parts": ["A", "B"],
+                            "systems": [q("p1.s1"), q("p1.s2")]})
+        seen = []
+        answers = iter(["1 2", "b", "1 2", "1 2"])
+        ui = dict(console._UI)
+        console._UI["ask"] = lambda x: seen.append(x) or next(answers)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertTrue(pt.choose_maps(item))
+        finally:
+            console._UI.update(ui)
+        asked = [x for x in seen if x.key == "parts.staff_numbers"]
+        self.assertEqual([x.data["back"] for x in asked], [False, True, False, True])
+        self.assertEqual(["b = back" in x.prompt for x in asked], [False, True, False, True])
+
     def title_item(self, n=8, **top):
         item = self.share / "library" / f"2026-{n:03d}-t"
         item.mkdir()

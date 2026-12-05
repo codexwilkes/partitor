@@ -348,6 +348,7 @@ function systemForm(d) {
   const rows = picks.map((s, i) => { const l = el("label");
     l.append(el("span", `${names[i] || `Staff ${i + 1}`} (${d.staves[i].clef} clef)`), s); return l; });
   const other = [];
+  if (d.back) other.push(button("Back to the system before", () => answer("b")));
   if (d.join) other.push(button("Join with the system below", () => answer("j")));
   other.push(button("Leave the whole system out", () => {
     if (confirm(`Leave ${d.system} out of every part?`)) answer("d"); }));

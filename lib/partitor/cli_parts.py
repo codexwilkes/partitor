@@ -248,7 +248,7 @@ def system_where(data: dict, e: dict) -> str:
     return f"source page {pno}, system {sno} of {n_on} from the top{pp}"
 
 
-def system_data(data: dict, e: dict, k: int, of: int) -> dict:
+def system_data(data: dict, e: dict, k: int, of: int, back: bool = False) -> dict:
     """system_data -> what a page needs to ask about the parts of one system with its own form
     (DESIGN.md §12.6): the staves and their clefs, the parts, the suggestion as one part number
     per staff ('' unknown, '0' left out), whether a system below can be joined, and where the
@@ -270,7 +270,7 @@ def system_data(data: dict, e: dict, k: int, of: int) -> dict:
     return {"system": e["id"], "number": k, "of": of, "where": system_where(data, e),
             "staves": [{"clef": clefs[j] if j < len(clefs) else "?", "suggest": nums[j]} for j in range(n)],
             "parts": [{"number": str(i), "name": p, "clef": pclefs.get(p, "?")} for i, p in enumerate(parts, 1)],
-            "join": bool(system_cut(data, e["id"])), "view": view}
+            "join": bool(system_cut(data, e["id"])), "back": back, "view": view}
 
 
 def systems_above_title(data: dict) -> tuple[str, list[str]]:
@@ -333,7 +333,8 @@ def choose_maps(item: Path) -> bool:
     """Ask for every system marked '?'. For each: where it is (source and
     proof page, red frame on the proof), its clefs and printed labels, and
     the suggestion. Answer: Enter = suggestion, or one part number per
-    staff, top staff first ('2 3 4'; 0 leaves a staff out), or j: the
+    staff, top staff first ('2 3 4'; 0 leaves a staff out), b: take back
+    the answer before and ask that system again, or j: the
     system and the one below it on the page are one system (the analysis
     took them apart; it is run again and the questions start over). True
     when all systems are set. Before the first question: a title low on the
@@ -357,11 +358,18 @@ def _choose_maps(item: Path) -> bool | None:
     print("     proof.pdf (item folder) frames these systems in red and labels")
     print("     every staff with its part. Parts and their clefs:")
     show_parts(data)
-    for k, s_ in enumerate(todo, 1):
+    order = [s_["id"] for s_ in todo]
+    before: list[dict] = []             # the layout before each answer, for b
+    k = 1
+    while k <= len(order):
+        todo = [next(x for x in data["systems"] if x["id"] == i) for i in order]
+        s_ = todo[k - 1]
         n = s_["staves"]
         sug = s_.get("suggest") or []
         clefs = s_.get("clefs") or []
         labels = [x for x in (s_.get("labels") or []) if x]
+        back = False
+        was = copy.deepcopy(data)
         while True:
             offer = None                    # the suggestion as numbers, for a page's input field
             print(f"\n  [{k}/{len(todo)}] {s_['id']}: {system_where(data, s_)}")
@@ -377,9 +385,17 @@ def _choose_maps(item: Path) -> bool | None:
                       "(Enter = suggestion; 0 = leave out; same number twice = "
                       "one part on two staves; j = join with the system below; "
                       "d = leave the whole system out; "
-                      "q = stop, continue later with rebuild)", key="parts.staff_numbers",
-                      item=data.get("id"), data=system_data(data, s_, k, len(todo)), _shown=offer)
+                      + ("b = back to the system before; " if before else "")
+                      + "q = stop, continue later with rebuild)", key="parts.staff_numbers",
+                      item=data.get("id"), data=system_data(data, s_, k, len(order), bool(before)),
+                      _shown=offer)
             words_ = ans.replace(",", " ").split()
+            if ans.strip().lower() == "b":
+                if not before:
+                    print(f"     {YLW}no answer before this one{RST}")
+                    continue
+                back = True
+                break
             if ans.strip().lower() == "d" or (len(words_) == n and set(words_) == {"0"}):
                 drop_systems(data, [s_["id"]])      # no part reads it: dropped, kept by every analysis
                 _ok(f"drop:  {s_['id']} is left out (undo: partitor analyse <id> --undrop {s_['id']})")
@@ -410,6 +426,12 @@ def _choose_maps(item: Path) -> bool | None:
             ex = " ".join(sn) if sn and "?" not in sn else " ".join(["1"] * n)
             print(f"     {YLW}need {n} numbers from 0 to {len(parts)}, one per staff, "
                   f"e.g. {ex} (0 = staff left out), or j to join{RST}")
+        if back:                            # the layout as it was before that answer
+            data = before.pop()
+            save_item(item, data)
+            k -= 1
+            continue
+        before.append(was)
         # the answer becomes the suggestion for the systems still to come
         # with the same staff count and clefs (operator request 2026-10-24: they kept
         # the wrong suggestion)
@@ -418,6 +440,7 @@ def _choose_maps(item: Path) -> bool | None:
                 if later["staves"] == n and clefs_compatible(later.get("clefs") or [], clefs):
                     later["suggest"] = list(s_["map"])
         save_item(item, data)
+        k += 1
     annotate_proof(item)
     return True
 

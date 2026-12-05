@@ -84,7 +84,7 @@ for you. No questions.
 ```bash
 sudo apt install -y git
 sudo git clone https://github.com/codexwilkes/partitor /opt/partitor
-cd /opt/partitor && sudo git checkout --detach 0.27.0
+cd /opt/partitor && sudo git checkout --detach 0.28.0
 sudo bin/partitor-quick-install
 ```
 

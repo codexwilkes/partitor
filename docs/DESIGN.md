@@ -1787,7 +1787,7 @@ Policy of the maintainer (keep it):
   the edits not saved, and the open differences, each with the menu command that does it
   (`cli_bars.menu_data`). Each bar has its place on the proof (`cli_bars.proof_places`), so that a
   page can offer the edits on the picture; `bars.remove_barline` gives the place of its bar. `parts.staff_numbers` gives the staves with their clefs and suggested part
-  numbers, the parts, whether a join is possible and the place of the system on the proof
+  numbers, the parts, whether a join is possible, whether an answer can be taken back (`b`) and the place of the system on the proof
   (`cli_parts.system_data`).
   `console.event(kind, **data)` sends progress and state to `event_handler`; on Linux it does
   nothing. The events: `progress` (text: every progress line), `analysis` (page, step, steps:

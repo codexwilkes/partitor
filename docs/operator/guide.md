@@ -93,7 +93,7 @@ For each uncertain system the wizard shows its position, its clefs and labels, a
      3 staves, clefs top to bottom: F4 G2 F4
      suggestion: Bass Trombone, Continuo, Continuo  (= 6 7 7)
   part number for each of the 3 staves, top first (Enter = suggestion;
-  0 = leave out; same number twice = one part on two staves; j = join with the system below): <b>6 7 7</b></div>
+  0 = leave out; same number twice = one part on two staves; j = join with the system below; ...): <b>6 7 7</b></div>
 
 | Answer | Does |
 |---|---|
@@ -102,6 +102,7 @@ For each uncertain system the wizard shows its position, its clefs and labels, a
 | same number twice | one part on two staves |
 | <kbd>j</kbd> | joins this system with the one below |
 | <kbd>d</kbd> | drops the whole system |
+| <kbd>b</kbd> | takes back the last answer and asks that system again (from the second system on) |
 | <kbd>q</kbd> | stops. Continue with <kbd>r</kbd> in the item menu |
 
 A corrected answer becomes the suggestion for the next systems with the same clefs. The proof is drawn again after each answer. More: [Advanced](advanced.md).
