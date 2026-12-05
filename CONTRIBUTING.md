@@ -123,6 +123,7 @@ name. The 29 modules and their import levels:
 | 0 | `console` | Output, colours, prompts |
 | 0 | `config` | Tunables, defaults, paper sizes, name helpers |
 | 0 | `model` | Data classes |
+| 0 | `helptext` | Help of each problem kind (`help.json`) |
 | 0 | `hooks` | Platform seam (Linux defaults) |
 | 0 | `outfile` | Output writes, clear error |
 | 0 | `typography` | Fonts, text measure |

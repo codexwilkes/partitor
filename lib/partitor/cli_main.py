@@ -16,7 +16,7 @@ from . import VERSION, cli_items, console, hooks, library, outfile, runlog
 from .cli_bars import cmd_bars
 from .cli_common import _lib_or_die, cmd_set
 from .checks import problems
-from .cli_review import cmd_check, cmd_show
+from .cli_review import cmd_check, cmd_help, cmd_show, show_problems
 from .cli_items import (
     cmd_analyse, cmd_contract, cmd_expand, cmd_list, cmd_meta, cmd_new, cmd_proof, cmd_reid,
     cmd_pages, cmd_plan, cmd_rename, cmd_repage, item_matches, list_page_size,
@@ -48,6 +48,7 @@ _ITEM_RIGHT = [
     "CHECK AND BUILD",
     "a  analyse again",
     "v  review",
+    "o  open problems",
     "r  build  (r Trombones, r 2-4)",
     "",
     "ADVANCED",
@@ -177,6 +178,8 @@ def item_menu(item: Path) -> None:
                                                      dry_run=False))
             elif k == "v":
                 cmd_show(ns)
+            elif k == "o":
+                show_problems(item, data, probs)
             else:
                 _warn(f"menu:  no key {k}")
         except SystemExit:            # _die inside a command: stay in the menu
@@ -442,6 +445,8 @@ def build_parser() -> argparse.ArgumentParser:
                         "answers that fix them")
     ck.add_argument("id", help="12 or 2026-10-0012")
     ck.add_argument("--json", action="store_true", help="the list as JSON")
+    sub.add_parser("help", help="what a problem of check means and what to do"
+                   ).add_argument("kind", nargs="?", help="e.g. bars.count (default: list the kinds)")
     sub.add_parser("plan", help="choose paper, staff size and fold-outs of a part by its page turns "
                    "(read-only until you pick an option; partitor plan --help)")
     rb = sub.add_parser("rebuild", help="build; with parts or groups: only those "
@@ -615,7 +620,7 @@ def _main() -> int:
         from . import build        # the image libraries load only for these commands
         return {"pieces": build.cmd_pieces, "detect": build.cmd_detect,
                 "build": build.cmd_build}[a.cmd](a)
-    cmds = {"menu": cmd_menu, "new": cmd_new, "list": cmd_list, "show": cmd_show, "check": cmd_check,
+    cmds = {"menu": cmd_menu, "new": cmd_new, "list": cmd_list, "show": cmd_show, "check": cmd_check, "help": cmd_help,
             "set": cmd_set, "expand": cmd_expand, "contract": cmd_contract,
             "rebuild": cli_items.cmd_rebuild, "pages": cmd_pages, "repage": cmd_repage, "bars": cmd_bars, "parts": cmd_parts,
             "proof": cmd_proof,

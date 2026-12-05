@@ -8,6 +8,14 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.33.0 — 2026-12-05
+
+### Added
+- `partitor help`: every kind of problem of `check` with one sentence; `partitor help KIND` says what you see, why it comes, what to check and what to do.
+- Item menu key `o`: the open problems (as `partitor check ID`).
+- `check` and key `o` say under the list what to do for each kind of problem in it.
+- One help source, `lib/partitor/help.json` (`format` 1): a data file that the website and the browser version can read without the engine. Each entry has the text per screen (terminal, browser page) in a block of its own. The operator guide (Advanced, "The problem list") holds the same text; a test fails when they differ.
+
 ## 0.32.0 — 2026-12-05
 
 ### Added

@@ -139,6 +139,8 @@ t "list" 0 "$ID" '' list Live
 t "show" 0 'status: +built' '' show "$ID"
 t "check" 0 'Problems:' '' check "$ID"
 t "check --json" 0 '^\[' '' check "$ID" --json
+t "help" 0 'bars.count' '' help
+t "help KIND" 0 'Why: ' '' help bars.count
 t "menu: filter and quit" 0 'filter: Live' '/Live\nq\n' menu
 t "rebuild" 0 'rebuilt:' '' rebuild "$ID" --jobs 1
 t "rebuild one part" 0 'rebuilt:' '' rebuild "$ID" A
@@ -243,6 +245,7 @@ saved "item menu s" 'd["layout"]["gap"] == 11.0'
 key u 'Cues of A' 'u A\n\n'
 key r 'rebuilt:' 'r\n'
 key v 'settings: ' 'v\n'
+key o 'Problems: ' 'o\n'
 key a 'Analyse again\?' 'a\n\n'
 key f 'Plan: A' 'f A\n\n'
 key m 'pages: A' 'm A\n\n'

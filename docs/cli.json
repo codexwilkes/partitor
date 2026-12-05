@@ -1,5 +1,5 @@
 {
- "version": "0.32.0",
+ "version": "0.33.0",
  "commands": [
   {
    "name": "menu",
@@ -67,6 +67,19 @@
       "--json"
      ],
      "help": "the list as JSON"
+    }
+   ]
+  },
+  {
+   "name": "help",
+   "help": "what a problem of check means and what to do",
+   "args": [
+    {
+     "flags": [
+      "kind"
+     ],
+     "help": "e.g. bars.count (default: list the kinds)",
+     "positional": true
     }
    ]
   },
@@ -830,6 +843,7 @@
   "k",
   "l",
   "m",
+  "o",
   "p",
   "r",
   "s",

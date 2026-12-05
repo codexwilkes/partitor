@@ -254,7 +254,7 @@ class QuestionKeyTests(unittest.TestCase):
         for k, label in cli_main.ITEM_MENU_CHOICES[:-1]:
             self.assertIn(f"{k}  {label}", cli_main.ITEM_MENU_HELP)
         self.assertEqual(len(keys), len(set(keys)))
-        self.assertEqual(set(keys[:-1]), set("tpbgkhlecsavrufmx"))
+        self.assertEqual(set(keys[:-1]), set("tpbgkhlecsavourfmx"))
 
     def test_the_menus_are_menu_questions(self):
         menus = {kw.value.value for _, c in self.calls() for kw in c.keywords

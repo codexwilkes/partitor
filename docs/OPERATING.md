@@ -16,6 +16,7 @@ sandbox (`SANDBOX.md`).
 | `partitor new [n]` | Wizard for a PDF in `inbox/`. |
 | `partitor list [words]` | All items, or those that match every word. |
 | `partitor show ID` | Review: parts, groups, settings, open choices, the count of open problems. |
+| `partitor help [KIND]` | What a problem of `check` means, why it comes and what to do. |
 | `partitor check ID [--json]` | The open problems, worst first: where each is, and the answers that fix it. |
 | `partitor set ID` | List every setting: its value, the default and what it accepts (a number key: its range). |
 | `partitor set ID key=value ...` | Change settings (saved, not built). `Part:key=value` for one part; `"Part:short=A. Tbn."` sets the short form of a group staff label (`auto` = the rule). |

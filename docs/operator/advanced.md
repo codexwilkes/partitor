@@ -161,6 +161,22 @@ A page turn falls only beside a multi-bar rest. A turn while playing is a warnin
 
 If a name would change (title, composer, part number), partitor builds all parts and says why. Every command: `COMMANDS.md`.
 
+## The problem list {#check eyebrow="Menu key o"}
+
+Press <kbd>o</kbd> in the item menu, or run `partitor check ID`. partitor lists what it is not sure of, worst first: **blocks** (the parts are wrong until you answer), **harm** (the parts may be wrong), **look** (look at it once). Each problem names the system, the bar or the part, and the answers that fix it. `partitor help KIND` says why a problem comes and what to check.
+
+| Kind | You see | Do |
+|---|---|---|
+| `system.parts` | A staff of a system has no part. | Press `p` and give the part of each staff of that system. `0` leaves a staff out. |
+| `bars.count` | The barlines give another bar number than the number printed in the score. | Press `b`. `d N:I` removes a false barline after bar I of system N. `a N:I` adds a missing one. `k N` keeps the printed number when the score is correct as it is. |
+| `bars.kept` | The printed numbers were kept, but barlines before them may be false. | Press `b`. Remove a false barline with `d N:I`. Confirm a real one with `r N:I`. |
+| `bars.doubtful` | A barline has no stroke between the staves. | Press `b`. Remove it with `d N:I`. Confirm a real barline with `r N:I`. |
+| `clef.odd` | A staff has another clef than the usual clef of its part. | If the score changes the clef there, nothing is wrong. If not, check the ambitus of the part with `k`. |
+| `ambitus.doubt` | The lowest or the highest note of a part may be a misread note. | If the note is wrong, give the ambitus with `k`. |
+| `turn.playing` | A page turn of a part comes while the part plays. | Press `f` to compare paper, staff size and fold-outs, or `m` to move a system to the next page. |
+| `bars.unchecked` | After a split bar, the printed numbers are not compared with the count. | Press `b` to correct a number. |
+| `parts.name` | A part has no name. | Press `p` and give the name. The name is printed on the part and in its file name. |
+
 ## Menu keys {#keys eyebrow="Command line"}
 
 Some menu keys have a command-line form.
@@ -172,6 +188,7 @@ Some menu keys have a command-line form.
 | <kbd>b</kbd> | `partitor bars ID` |
 | <kbd>a</kbd> | `partitor analyse ID` |
 | <kbd>v</kbd> | `partitor show ID` |
+| <kbd>o</kbd> | `partitor check ID`; more about one kind: `partitor help KIND` |
 | <kbd>f</kbd> | `partitor plan ID Trombones` |
 | <kbd>m</kbd> | `partitor pages ID Trombones` |
 | <kbd>h</kbd> | short names: pick a part, type its short form or `auto` |

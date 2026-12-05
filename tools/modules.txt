@@ -13,6 +13,7 @@
 0 mapping     test_mapping.py
 0 model       *
 0 hooks       test_hooks.py
+0 helptext    test_helptext.py,test_checks.py
 0 outfile     test_hooks.py
 0 typography  test_render.py
 1 clef        test_clef.py

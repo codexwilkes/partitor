@@ -1334,7 +1334,8 @@ Details:
      composer (full and short), parts (not extracted, two staves), groups, bar
      numbers, open choices, settings, the count of open problems, the changes not
      built, the last build. `partitor check ID` lists the open problems, worst
-     first, with the answers that fix them (§12.7).
+     first, with the answers that fix them (§12.7); `partitor help KIND` says
+     why a kind of problem comes and what to do (§12.8).
   4. Build: `partitor rebuild ID` (menu `r`); clears `pending`. The wizard ends
      with the review and "Build now? [Y/n]"; n keeps the item "ready to build".
   Status: not analysed, needs choices, ready to build, changes not built, built.
@@ -1503,6 +1504,7 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | 0 | `console` | Output primitives, colours, counters, prompts, `Abort` |
 | 0 | `config` | Tunables, `TUNE`, layout and score keys, defaults, paper sizes (`PAPER`), name helpers |
 | 0 | `model` | Data classes `Staff`, `PageResult`, `Strip`, `RestRun` |
+| 0 | `helptext` | The help of each problem kind, read from `help.json` (§12.8) |
 | 0 | `hooks` | The platform seam: Linux defaults that a platform pack may replace (§12.6) |
 | 0 | `outfile` | Writes of output files with one clear error when permission is denied (§12.6) |
 | 0 | `typography` | Fonts and text measure; cut and fold guides; fold-out assembly text |
@@ -1555,6 +1557,7 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | §12.4 stage cache | `stagecache`, `analysis` |
 | §12.5 run log | `runlog`, `console`, `cli_main` |
 | §12.7 problem list | `checks`, `cli_review` |
+| §12.8 help | `helptext`, `help.json`, `cli_review` |
 | §5.1 to 5.4, 5.6 layout | `render` |
 | §5.7 page-turn planner | `turnplan`; print of fold-outs: `render`, assembly text `typography` |
 | §5.8 part planning | `partplan` |
@@ -1875,6 +1878,23 @@ Severity: `blocks` (the parts are wrong until it is answered), `harm` (the parts
 
 Planned kinds (they need data that the build does not keep yet): rests only on some pages, a
 part that does not fit its page count, cues kept after a new analysis.
+
+### 12.8 Help (`helptext`, `help.json`)
+
+One help source: `lib/partitor/help.json`, a data file beside the code (`format` 1). The website
+can read it without the engine, and `engine.zip` holds it. One entry per id; the ids are the
+problem kinds of §12.7 and stay the same. Each entry: `see` (what the user sees), `why` (the
+cause), `check` (what to look at) and `steps` (what to do), in a block of their own per user
+interface: `cli` (the terminal menus) and `web` (the browser page), because the screens change
+more often than the cause. The text never names a key of score.yaml: every fix is made in a menu
+or on the page.
+
+The engine sends ids, not text: a problem has `help` (its id); a page looks the text up.
+`partitor help` lists the ids with `see`; `partitor help KIND` prints the entry. `check` and menu
+key `o` print under the list what to do for each kind in it (`steps.cli`).
+`docs/operator/advanced.md` ("The problem list") holds the same `see` and `steps.cli` in a table;
+`tests/test_helptext.py` fails when they differ, when a kind has no entry, or when an entry lacks
+a field.
 
 ## 13. Cues
 

@@ -10,8 +10,9 @@ from pathlib import Path
 from .checks import problem_count, problem_lines, problems
 from .clef import ambitus_report, part_clefs
 from .cli_common import _item_or_die, bar_summary
+from .helptext import help_entries, help_lines
 from .config import PART_LAYOUT_KEY, SKIP_KEY, composer_surname
-from .console import BOLD, RST, YLW, _head, _note
+from .console import BOLD, RST, YLW, _die, _head, _note
 from .library import (
     PINS_KEY, build_names, item_file, item_line, item_status, load_item, set_name, set_value,
 )
@@ -100,9 +101,45 @@ def cmd_check(a: argparse.Namespace) -> int:
     if getattr(a, "json", False):
         print(json.dumps(probs, indent=1, ensure_ascii=False))
         return 0
+    show_problems(item, data, probs)
+    return 0
+
+
+def problem_report(probs: list[dict]) -> list[str]:
+    """problem_report -> the problem list for a terminal, then what to do for each kind in it."""
+    out = problem_lines(probs)
+    kinds = [k for k in dict.fromkeys(p["kind"] for p in probs) if k in help_entries()]
+    if kinds:
+        out += ["", "  What to do:"]
+        out += [f"  {k}: {help_entries()[k]['steps']['cli']}" for k in kinds]
+        out.append("  More about one kind: partitor help KIND")
+    return out
+
+
+def show_problems(item: Path, data: dict | None = None, probs: list[dict] | None = None) -> None:
+    """show_problems: `check` and menu key o."""
+    data = data if data is not None else load_item(item)
+    probs = probs if probs is not None else problems(data)
     _head(f"Problems: {item.name} ({problem_count(probs)})")
-    for line in problem_lines(probs):
+    for line in problem_report(probs):
         print(line)
+
+
+def cmd_help(a: argparse.Namespace) -> int:
+    """help [kind]: what a problem of `check` means, why it comes, what to check and what to do
+    (DESIGN.md §12.8). Without a kind: every kind with one sentence."""
+    key = getattr(a, "kind", None)
+    if not key:
+        _head("Help: the kinds of problem (partitor help KIND)")
+        for k, e in help_entries().items():
+            print(f"  {k:<15} {e['see']}")
+        return 0
+    lines = help_lines(key)
+    if not lines:
+        _die(f"help: no help for {key!r}", "partitor help (lists the kinds)")
+    _head(f"Help: {key}")
+    for ln in lines:
+        print(f"  {ln}")
     return 0
 
 
