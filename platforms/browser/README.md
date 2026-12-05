@@ -160,6 +160,14 @@ keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt
   each staff with the suggestion chosen, **Accept the suggestion** (or **Use these parts**), **Back
   to the system before** (from the second one on), **Join
   with the system below**, **Leave the whole system out** (it asks first) and **Stop for now**.
+- **Problems** (the item menu): the open problems of the piece lead (`data.problems` of `item.menu`,
+  DESIGN.md §12.7), one at a time: how bad it is, its text, **Why** and **Check** from `help.json` (by
+  the problem's help id; `build-browser.py` puts the file beside the page), and its fixes as buttons,
+  **Later** and **Next problem**. The problem is framed on the proof. A fix answers the engine's own
+  questions: the menu key (for example **b**), then the typed answer (`d 31:3`), then Enter, so the
+  terminal and the page give the same parts; a fix without an answer opens that menu. After a fix,
+  **Undo** answers menu key **z** (the history) and Yes. The keys of the item menu wait under
+  **All commands**; **r** (build) and **back** stay in view.
 - **Bar numbers** (item menu, **b**) shows forms (**Validate the barlines**), not letter commands: a button for
   each barline that may be false (the orange "?" on the proof). It frames the barline and asks (**No, remove it**,
   **Yes, it is real**, **Later**), then goes to the next. **Confirmed barlines** has **Ask again**. Then lists to combine two bars or split one, a button

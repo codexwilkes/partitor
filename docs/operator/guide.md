@@ -134,6 +134,7 @@ Open it at any time: run `partitor`, then type the number of the item. The statu
 | <kbd>a</kbd> | analyse again. Asks first. Names, groups and settings stay |
 | <kbd>v</kbd> | review (stage 4) |
 | <kbd>o</kbd> | open problems: where each one is and what to do |
+| <kbd>z</kbd> | take back the last change. Asks first |
 | <kbd>r</kbd> | build (stage 5) |
 
 | Key | Advanced |

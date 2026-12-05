@@ -16,7 +16,7 @@ from . import VERSION, cli_items, console, hooks, library, outfile, runlog
 from .cli_bars import cmd_bars
 from .cli_common import _lib_or_die, cmd_set
 from .checks import problems
-from .cli_review import cmd_check, cmd_help, cmd_history, cmd_show, show_problems
+from .cli_review import cmd_check, cmd_help, cmd_history, cmd_show, show_problems, take_back_last
 from .cli_items import (
     cmd_analyse, cmd_contract, cmd_expand, cmd_list, cmd_meta, cmd_new, cmd_proof, cmd_reid,
     cmd_pages, cmd_plan, cmd_rename, cmd_repage, item_matches, list_page_size,
@@ -49,6 +49,7 @@ _ITEM_RIGHT = [
     "a  analyse again",
     "v  review",
     "o  open problems",
+    "z  take back the last change",
     "r  build  (r Trombones, r 2-4)",
     "",
     "ADVANCED",
@@ -180,6 +181,8 @@ def item_menu(item: Path) -> None:
                 cmd_show(ns)
             elif k == "o":
                 show_problems(item, data, probs)
+            elif k == "z":
+                take_back_last(item)
             else:
                 _warn(f"menu:  no key {k}")
         except SystemExit:            # _die inside a command: stay in the menu

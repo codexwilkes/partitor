@@ -479,6 +479,16 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
                      "if (rec) offerResume(rec, d.recovered);"):
             self.assertIn(text, html)
 
+    def test_musician_page_shows_the_problems_beside_the_proof(self):
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn('const probs = q && q.key === "item.menu" && q.data && Array.isArray(q.data.problems);', html)
+        self.assertIn('fetch("help.json?v=__BUILD__")', html)
+        for text in ("Problems to check", "Next problem", "Later", "All commands", "Undo", "Why: ", "Check: "):
+            self.assertIn(text, html)
+        self.assertIn('auto = [{key: "bars.menu", answer: f.answer}, {key: "bars.menu", answer: ""}];', html)
+        self.assertIn('auto = [{key: "history.back", answer: "y"}]; answer("z");', html)
+        self.assertIn('<div id="probwrap"></div>', html)
+
     def test_musician_page_offers_the_bar_edits_as_forms(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         self.assertIn('const bars = q && q.key === "bars.menu" && q.data;', html)
@@ -528,6 +538,7 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
     def test_musician_page_focuses_the_default_choice(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         self.assertIn('$("qch").querySelector("button.def") || $("qch").querySelector("button")', html)
+        self.assertIn(".focus({preventScroll: !!probs});", html)
 
     def test_musician_page_asks_about_a_system_with_lists(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")

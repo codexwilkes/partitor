@@ -1176,7 +1176,7 @@ class TestLibrary(unittest.TestCase):
         self.assertLessEqual(max(len(x) for x in lines), 80)
         import re
         keys = set(re.findall(r"(?:^  |(?<=\s{2}))([a-z])  (?=\S)", cli_main.ITEM_MENU_HELP, re.M))
-        self.assertEqual(keys, set("tpbgkhlecsavourfmx"))        # Enter is not a letter
+        self.assertEqual(keys, set("tpbgkhlecsavozurfmx"))        # Enter is not a letter
         self.assertIn("Enter  back", cli_main.ITEM_MENU_HELP)
 
     def test_menu_names_the_documentation_once(self):

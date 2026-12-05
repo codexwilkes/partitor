@@ -13,7 +13,7 @@ from .cli_common import _item_or_die, bar_summary, locks_item
 from .history import history_line, read_history, take_back
 from .helptext import help_entries, help_lines
 from .config import PART_LAYOUT_KEY, SKIP_KEY, composer_surname
-from .console import BOLD, RST, YLW, _die, _head, _note, _ok
+from .console import BOLD, RST, YLW, _die, _head, _note, _ok, yes
 from .library import (
     HISTORY_NAME, PINS_KEY, build_names, item_file, item_line, item_status, load_item, mark_pending,
     save_item, set_name, set_value,
@@ -184,3 +184,16 @@ def cmd_history(a: argparse.Namespace) -> int:
         annotate_proof(item)
         _note(f"proof.pdf drawn again: {item_file(item, 'proof.pdf').name}")
     return 0
+
+
+def take_back_last(item: Path) -> None:
+    """take_back_last: menu key z. The last saved change that is not an analysis, then
+    "Take it back?" (key history.back); yes takes it back as `history --back N`."""
+    data = load_item(item)
+    entries = [e for e in read_history(item_file(item, HISTORY_NAME)) if e.get("what") != "analysis"]
+    if not entries:
+        _note("history:  no saved change to take back")
+        return
+    print(f"  last change: {history_line(entries[-1])}")
+    if yes("Take it back?", False, key="history.back", item=data.get("id")):
+        cmd_history(argparse.Namespace(id=data.get("id"), back=entries[-1]["n"]))

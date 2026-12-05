@@ -1872,7 +1872,7 @@ Severity: `blocks` (the parts are wrong until it is answered), `harm` (the parts
 | `system.parts` | uncertain | blocks | a staff whose part is `?` in `map` |
 | `bars.count` | conflict | blocks | `bars.bar_mismatches`; fixes: the doubtful barlines in the span (`d`), keep (`k`) |
 | `bars.kept` | conflict | harm | a kept count difference (`bars_ack`) with doubtful barlines before it |
-| `bars.doubtful` | uncertain | harm | a barline without a stroke between the staves (`weak`, not confirmed) outside a count difference; fixes `d`, `r`. None in a score without strokes |
+| `bars.doubtful` | uncertain | harm | a barline without a stroke between the staves (`weak`, not confirmed) outside a count difference; fixes `d`, `r`. look when a printed number later in the movement checks it (the count agrees there). None in a score without strokes |
 | `clef.odd` | conflict | harm | a run of systems where a staff has another clef than the usual clef of its part (`clef.part_clefs`); only the octave (G2, G8): look |
 | `ambitus.doubt` | uncertain | harm | `clef.ambitus_report(...)["doubts"]` of an ambitus that is not set by hand |
 | `turn.playing` | conflict | harm | `built.parts[].bad_turns` |
@@ -1912,7 +1912,8 @@ when the file is read. The file is in the item folder, so a copy or a zip of the
 
 `partitor history ID` lists the entries in words (never a key of score.yaml).
 `partitor history ID --back N` puts the `before` values of entry N back, saved, not built, and
-draws the proof again. It refuses when a key changed again after entry N (it names the later
+draws the proof again. Menu key `z` takes back the last change that is not an analysis, after
+"Take it back?" (`history.back`). It refuses when a key changed again after entry N (it names the later
 entry), when N is an analysis, when a system of the entry is not in the score now, and when the
 number of part names would change (that needs an analysis).
 

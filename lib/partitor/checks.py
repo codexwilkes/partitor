@@ -10,7 +10,7 @@ import re
 
 from .bars import (
     bar_mismatches, doubtful_barlines, effective_systems, mismatch_text, renumber,
-    system_dropped, unchecked_after_split, unchecked_text,
+    _movements, system_dropped, unchecked_after_split, unchecked_text, zero_first,
 )
 from .clef import ambitus_report, part_clefs
 from .proof import _proof_pages, proof_places, unstroked_score
@@ -66,6 +66,29 @@ def _bar_name(e: dict, i: int) -> str:
     return str(nums[i]) if 0 <= i < len(nums) else ""
 
 
+def _checked_by_print(eff: list[dict], rules: dict) -> set[tuple[str, int]]:
+    """_checked_by_print -> {(system id, barline)} of the barlines (from 0) that a printed number
+    later in their movement checks: bar_mismatches compares that number with the count, and no
+    difference means the barline counts right. Not in a movement with a pickup, nor from a split
+    bar on (those numbers are not compared)."""
+    pick, fix = zero_first(rules), {str(k) for k in (rules.get("fix") or {})}
+    split = {str(k).split(":")[0] for k in rules.get("split") or []}
+    out: set[tuple[str, int]] = set()
+    for seg in _movements(eff):
+        if any(eff[k]["id"] in pick for k in seg):
+            continue
+        cut = next((j for j, k in enumerate(seg) if eff[k]["id"] in split), len(seg))
+        later = False
+        for k in reversed(seg[:cut]):
+            e = eff[k]
+            at = [int(a[0]) for a in e.get("anchors") or []]
+            for i in e.get("weak") or []:
+                if later or any(a > int(i) for a in at):
+                    out.add((e["id"], int(i)))
+            later = later or bool(at) or e["id"] in fix
+    return out
+
+
 def problems(data: dict) -> list[dict]:
     """problems -> the open problems of the score data, blocks first, then harm, then look; in
     each, in the order of the score. data: as load_item gives it (not changed)."""
@@ -117,6 +140,7 @@ def problems(data: dict) -> list[dict]:
                          mismatch_text(m) + ".", fixes), sid)
 
     if not unstroked_score(systems):                   # bars.doubtful
+        printed = _checked_by_print(eff, rules)
         for e, ef in zip(systems, eff):
             if system_dropped(e) or e["id"] in in_span:
                 continue
@@ -126,16 +150,19 @@ def problems(data: dict) -> list[dict]:
                 left, right = _bar_name(ef, i), _bar_name(ef, i + 1)
                 b = boxes[e["id"]]
                 box = b[i] if i < len(b) and b[i] else None
-                if box and i + 1 < len(b) and b[i + 1]:
-                    box = {**box, "x1": b[i + 1]["x1"]}
+                if box:                                # the barline itself, as the bar menu frames it
+                    box = {**box, "x0": round(box["x1"] - .01, 4), "x1": round(box["x1"] + .01, 4)}
                 n = line[e["id"]]
+                seen = (e["id"], i) in printed
                 add(_problem("bars.doubtful", f"{e['id']}:{left}", _place(e["id"], left, box),
                              f"{e['id']}: the barline between bar {left} and bar {right} has no "
-                             "stroke between the staves. It may be false.",
+                             "stroke between the staves. " + (
+                                 "The printed bar numbers after it agree with the count: it is "
+                                 "probably real." if seen else "It may be false."),
                              [_fix(f"Remove the barline (bar {left} and bar {right} become one bar)",
                                    f"d {n}:{i + 1}", "bars.menu"),
-                              _fix("It is a real barline", f"r {n}:{i + 1}", "bars.menu", keep=True)]),
-                    e["id"], i)
+                              _fix("It is a real barline", f"r {n}:{i + 1}", "bars.menu", keep=True)],
+                             severity="look" if seen else ""), e["id"], i)
 
     for sid, ids in unchecked_after_split(eff, rules):  # bars.unchecked
         add(_problem("bars.unchecked", sid, _place(sid, box=_system_box(boxes.get(sid) or [])),

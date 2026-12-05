@@ -67,6 +67,21 @@ class ProblemsTest(unittest.TestCase):
         self.assertEqual(ps[0]["place"]["system"], "p2.s1")
         self.assertEqual([f["answer"] for f in ps[0]["fixes"]], ["d 3:2", "r 3:2"])
 
+    def test_a_doubtful_barline_that_a_later_printed_number_checks_is_look(self):
+        d = score()
+        d["systems"].append({"id": "p2.s2", "staves": 2, "map": ["A", "B"], "clefs": ["G2", "F4"],
+                             "bars": 2, "widths": [20.0] * 2, "weak": [], "anchors": [[0, 4]]})
+        p = next(p for p in pt.problems(d) if p["kind"] == "bars.doubtful")
+        self.assertEqual(p["severity"], "look")
+        self.assertIn("probably real", p["text"])
+        d["systems"][-1]["anchors"] = []                 # no printed number after it: harm
+        d["pages"] = "1-2"
+        d["systems"][2]["geom"] = {"page": 2, "h": 1000.0, "staves": [[100.0, 200.0, 240.0], [100.0, 300.0, 340.0]]}
+        p = next(p for p in pt.problems(d) if p["kind"] == "bars.doubtful")
+        self.assertEqual(p["severity"], "harm")
+        b = p["place"]["box"]
+        self.assertAlmostEqual(b["x1"] - b["x0"], .02, places=3)      # the barline, not its bars
+
     def test_a_confirmed_barline_is_not_doubtful(self):
         d = score()
         d["bar_rules"]["bars_real"] = [pt.format_bar_real(d["systems"][2], 1)]

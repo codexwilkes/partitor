@@ -198,6 +198,7 @@ Some menu keys have a command-line form.
 | <kbd>a</kbd> | `partitor analyse ID` |
 | <kbd>v</kbd> | `partitor show ID` |
 | <kbd>o</kbd> | `partitor check ID`; more about one kind: `partitor help KIND` |
+| <kbd>z</kbd> | `partitor history ID --back N` for the last change |
 | <kbd>f</kbd> | `partitor plan ID Trombones` |
 | <kbd>m</kbd> | `partitor pages ID Trombones` |
 | <kbd>h</kbd> | short names: pick a part, type its short form or `auto` |

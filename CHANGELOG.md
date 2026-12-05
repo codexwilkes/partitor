@@ -8,6 +8,16 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.35.0 — 2026-12-05
+
+### Added
+- Browser version: the open problems lead the item menu, one at a time, beside the proof: how bad it is, its text, why it comes and what to check (from `help.json`), the problem framed on the proof, and its fixes as buttons, **Later** and **Next problem**. A fix answers the engine's own questions (for example **b**, then `d 31:3`, then Enter), so the parts are the same as in the terminal. After a fix, **Undo** takes it back. The keys of the item menu wait under **All commands**; **r** (build) and **back** stay in view.
+- Item menu key `z`: take back the last change (the history), after "Take it back?".
+- The browser build puts `help.json` beside the page.
+
+### Changed
+- Problem list: a doubtful barline that a printed bar number later in its movement checks (the count agrees there) is **look**, not **harm**: "it is probably real". The frame of a doubtful barline is the barline itself, not the bars beside it.
+
 ## 0.34.0 — 2026-12-05
 
 ### Added

@@ -141,6 +141,23 @@ class CommandTest(unittest.TestCase):
         self.assertEqual((len(e), e[-1]["what"]), (2, "back 1"))
         self.assertIn("title", pt.load_item(self.item).get("pending") or [])
 
+    def test_menu_key_z_takes_back_the_last_change_after_a_yes(self):
+        d = pt.load_item(self.item)
+        d["title"] = "Other"
+        pt.save_item(self.item, d)
+        from unittest import mock
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), mock_item(self.item), \
+                mock.patch("partitor.cli_review.yes", return_value=False) as ask:
+            pt.take_back_last(self.item)
+        self.assertIn("last change:", out.getvalue())
+        self.assertEqual(ask.call_args.kwargs["key"], "history.back")
+        self.assertEqual(pt.load_item(self.item)["title"], "Other")
+        with contextlib.redirect_stdout(io.StringIO()), mock_item(self.item), \
+                mock.patch("partitor.cli_review.yes", return_value=True):
+            pt.take_back_last(self.item)
+        self.assertEqual(pt.load_item(self.item)["title"], "T")
+
     def test_a_take_back_that_changes_the_number_of_part_names_is_refused(self):
         d = pt.load_item(self.item)
         d["parts"] = ["A", "B", "C"]

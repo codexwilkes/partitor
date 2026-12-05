@@ -58,12 +58,12 @@ class TestLiveScript(unittest.TestCase):
         other.mkdir()
         (other / "keep.txt").write_text("as it was", encoding="utf-8")
         cli = self.root / "cli.json"
-        cli.write_text(json.dumps({"commands": [{"name": "zzz"}], "menu_keys": ["z"]}),
+        cli.write_text(json.dumps({"commands": [{"name": "zzz"}], "menu_keys": ["j"]}),
                        encoding="utf-8")
         r = self.run_script(PARTITOR_LIVE_CLI=str(cli))
         self.assertEqual(r.returncode, 1, r.stdout[-6000:] + r.stderr)
         self.assertIn("no test for the command: zzz", r.stdout)
-        self.assertIn("no test for the item menu key: z", r.stdout)
+        self.assertIn("no test for the item menu key: j", r.stdout)
         self.assertIn(" 2 failed, 4 skipped", r.stdout)      # only those two fail
         self.assertIn("SKIP  analyse --all", r.stdout)
         self.assertIn("PASS  no other item changed", r.stdout)

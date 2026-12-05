@@ -66,6 +66,11 @@
   #qhint { font-size: 15px; color: #333; margin: -4px 0 10px; }
   #qch { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
   #qch button.def { border: 3px solid var(--blue); font-weight: bold; }
+  #qch details { flex-basis: 100%; margin: 6px 0 0; } #probwrap:empty, #qt:empty { display: none; }
+  #probs h3 { margin: 0 0 4px; font-size: 1.1em; } #probs > p { margin: 0 0 8px; }
+  .prob { border-left: 6px solid #777; padding: 6px 0 6px 12px; margin: 8px 0; }
+  .prob.blocks { border-color: #b00020; } .prob.harm { border-color: #c25e00; }
+  .prob p { margin: 0 0 6px; } .prob b { display: block; margin: 0 0 6px; }
   details { margin: 14px 0; }
   #log { font-family: var(--mono); font-size: 15px; white-space: pre-wrap; max-height: 50vh; overflow: auto;
          border: 1px solid #999; border-radius: 6px; padding: 8px; }
@@ -117,7 +122,7 @@
     <button class="primary" id="ok">OK</button>
     <button type="button" id="stop">Stop</button></div>
   <p id="qhint" hidden>To accept the grey value, leave the box empty and choose OK.</p>
-  <div id="qch"></div><div id="sys"></div><div id="bars"></div></form>
+  <div id="probwrap"></div><div id="qch"></div><div id="sys"></div><div id="bars"></div></form>
 
 <details id="logbox"><summary>Log</summary><pre id="log"></pre></details>
 <a id="dl" hidden></a>
@@ -289,6 +294,53 @@ function barSpots(d) {
                   "Remove the barline", () => answer(j.cmd))}); });
   return spots;
 }
+// The open problems of the piece (DESIGN.md §12.7), beside the proof: the item menu sends them as
+// data.problems. One problem at a time: framed on the proof, its text, its help (help.json, by id)
+// and its fixes. A fix answers the engine's own questions (the menu key, then the typed answer),
+// so the browser and the terminal give the same parts. Undo is menu key z (the history).
+let HELP = {};
+fetch("help.json?v=__BUILD__").then(r => r.ok ? r.json() : null).then(d => { if (d && d.format === 1) HELP = d.help; })
+  .catch(() => { /* no help text: the problems still show */ });
+const MENU_FOR = {"bars.menu": "b", "parts.staff_numbers": "p", "parts.names": "p", "ambitus.check": "k",
+                  "layout.pages": "f"};
+const SEV = {blocks: "Must be fixed", harm: "May make the parts wrong", look: "Look at it once"};
+let probAt = 0, probItem = "", probLater = new Set(), lastFix = "";
+function fixProblem(f) {
+  const key = MENU_FOR[f.in];
+  if (!key) return;
+  if (f.answer && f.in === "bars.menu") auto = [{key: "bars.menu", answer: f.answer}, {key: "bars.menu", answer: ""}];
+  lastFix = f.label; answer(key);
+}
+function problemPanel(q) {
+  const probs = q.data.problems, box = el("div"); box.id = "probs";
+  if (q.item !== probItem) { probItem = q.item; probAt = 0; probLater = new Set(); }
+  const count = {}; probs.forEach(p => { count[p.severity] = (count[p.severity] || 0) + 1; });
+  const open = probs.filter(p => !probLater.has(p.id));
+  box.append(el("h3", probs.length ? `Problems to check: ${probs.length}` : "No open problems"));
+  if (probs.length) box.append(el("p", Object.entries(SEV).filter(([s]) => count[s])
+    .map(([s, t]) => `${t}: ${count[s]}`).join(" · ")));
+  if (lastFix) { const u = row(el("span", `Changed: ${lastFix}.`),
+      button("Undo", () => { lastFix = ""; auto = [{key: "history.back", answer: "y"}]; answer("z"); }));
+    u.className = "row undo"; box.append(u); lastFix = ""; }
+  if (!open.length) { if (probs.length) box.append(row(button("Show all problems again",
+      () => { probLater = new Set(); showQuestion(q, ""); }))); return box; }
+  const p = open[probAt % open.length], h = HELP[p.help] || {};
+  const card = el("div"); card.className = `prob ${p.severity}`;
+  card.append(el("p", `${SEV[p.severity]} (${(probAt % open.length) + 1} of ${open.length})`), el("b", p.text));
+  if (h.why) card.append(el("p", `Why: ${h.why}`));
+  if (h.check) card.append(el("p", `Check: ${h.check}`));
+  const fixes = p.fixes.filter(f => MENU_FOR[f.in]);
+  const acts = fixes.map(f => button(f.answer ? f.label : `${f.label}…`, () => fixProblem(f), !f.keep && f === fixes[0]));
+  acts.push(button("Later", () => { probLater.add(p.id); showQuestion(q, ""); }));
+  if (open.length > 1) acts.push(button("Next problem", () => { probAt += 1; showQuestion(q, ""); }));
+  card.append(row(...acts));
+  if (h.steps && !fixes.length) card.append(el("p", h.steps.web));
+  box.append(card);
+  const b = p.place && p.place.box;
+  if (b && p.place.page !== null) { const m = {...b, page: p.place.page, cls: "mark",
+      whole: p.kind === "system.parts" || p.kind === "clef.odd"}; setMarks([m]); showMark(m, true); }
+  return box;
+}
 // Resume after a reload: the command that runs and the answers given to it stay in localStorage
 // until it ends. The worker puts its files back from the journal (journal.js); the page asks first.
 const RESUME = "partitor-app-resume";
@@ -341,7 +393,7 @@ function showQuestion(q, context) {
     const b = document.createElement("button"); b.type = "button";
     b.textContent = yn ? label[0].toUpperCase() + label.slice(1) : (v && label !== v ? `${v}: ${pageText(label)}` : pageText(label));
     if (v === q.default) b.className = "def";
-    b.onclick = () => answer(v);
+    b.dataset.v = v; b.onclick = () => answer(v);
     return b;
   }));
   if (yn || menu) $("qch").append(button("Stop", () => answer("q")));
@@ -367,12 +419,22 @@ function showQuestion(q, context) {
   if (sys && q.data.view) marks = [{page: q.data.view.page, x0: 0, x1: 0, top: q.data.view.top,
     bottom: q.data.view.bottom, cls: "mark", whole: true}];
   setMarks(marks);
+  const probs = q && q.key === "item.menu" && q.data && Array.isArray(q.data.problems);
+  $("probwrap").replaceChildren(...(probs ? [problemPanel(q)] : []));
+  if (probs) {                                  // the problems lead; the menu keys wait under a fold
+    $("qt").textContent = "";
+    const all = el("details"), keep = ["r", ""];
+    all.append(el("summary", "All commands"), row(...[...$("qch").children].filter(b => !keep.includes(b.dataset.v)
+      && b.textContent !== "Stop")));
+    $("qch").append(all);
+  }
   if (gap) { $("qhint").textContent = "The barline is framed on the proof."; $("qhint").hidden = false; showMark(gap); }
   else $("qhint").textContent = "To accept the grey value, leave the box empty and choose OK.";
   if (sys && q.data.view) showMark(marks[0]);
   $("q").hidden = false;
   if (sys) $("sys").querySelector("select").focus({preventScroll: true});
-  else if (!bars) (yn || menu ? $("qch").querySelector("button.def") || $("qch").querySelector("button") : $("a")).focus();
+  else if (!bars) (yn || menu ? $("qch").querySelector("button.def") || $("qch").querySelector("button") : $("a"))
+    .focus({preventScroll: !!probs});              // the problems stay in view above the menu keys
   const next = bars && nextCheck; nextCheck = null;     // the next doubtful barline after an answer
   if (next) { const left = q.data.joins.filter(j => j.doubt && !next.later.has(doubtKey(j)));
     if (left.length) checkBarline(q.data, left[next.at % left.length], next.later); }

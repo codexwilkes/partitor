@@ -252,6 +252,8 @@ def build(root: Path, cache: Path, out: Path, manifest: Path) -> list[str]:
     for name in WEB_FILES:
         shutil.copyfile(HERE / "web" / name, out / name)
     names += list(WEB_FILES)
+    shutil.copyfile(root / "lib" / "partitor" / "help.json", out / "help.json")   # the page reads the help by id
+    names.append("help.json")
     n = write_engine_zip(root, out / "engine.zip")
     print(f"engine.zip: {n} files")
     token = build_token(out)
