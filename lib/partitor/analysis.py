@@ -131,7 +131,8 @@ def iter_pages(pdf: Path, dpi: int, pages: list[int], ocr: bool = True,
     nsys = 0
     for k, pno in enumerate(pages):
         _progress(f"page {pno + 1} ({k + 1}/{len(pages)}): analysing")
-        event("analysis", page=pno + 1, step=k + 1, steps=len(pages))
+        event("analysis", page=pno + 1, step=k + 1, steps=len(pages),
+              saved=bool(cache is not None and cache.present([pno], 0, joins)))
         res, recs = analyse_one(doc, pno, dpi, 0 if cache is not None else nsys, ocr=ocr,
                                 bar_edits=bar_edits, cache=cache, joins=joins)
         nsys += len(res.systems)

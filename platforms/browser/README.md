@@ -149,8 +149,8 @@ keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt
 - **Questions** come as forms from the engine's data: the lines the question is about, the
   question (a long explanation in brackets shows as a short list under it), a field with the default in grey italic (an empty field and **OK** takes it; the page
   says "blank" where the engine says "Enter"), a button for each
-  known answer (Yes and No; the keys of the item menu; parts; the inbox PDFs), and **Stop**
-  (the answer `q`).
+  known answer (Yes and No, without the engine's `[y/N]`; the keys of the item menu, the default one
+  framed and focused; parts; the inbox PDFs), and **Stop** (the answer `q`), after those buttons.
 - **An uncertain system** shows as a form: the system cut from the proof, a list of the parts for
   each staff with the suggestion chosen, **Accept the suggestion** (or **Use these parts**), **Back
   to the system before** (from the second one on), **Join
@@ -164,8 +164,9 @@ keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt
 - **On the proof**, in the bar menu: tap a barline to remove it (an orange one asks as above), or tap inside a bar to split it at
   that place. The page names the bars and asks before it answers. The question about a doubtful
   barline frames it on the proof, and the question about a system frames the system.
-- **Progress:** a spinner with the seconds, and during the analysis "Reading page n of N" with a
-  bar. The proof column shows the score, then the proof of the piece the engine works on.
+- **Progress:** a spinner with the seconds, and during the analysis "Analysing page n of N" with a
+  bar ("Page n of N: from the saved analysis" when the page comes from the page cache), then "Writing the
+  parts" during a build. The proof column shows the score, then the proof of the piece the engine works on.
 - **Log** (closed; it opens when a command fails) holds what partitor writes, as a terminal shows
   it.
 - **Leaving the page** during a command asks first: the browser's storage gets the work only when
@@ -259,7 +260,8 @@ only. Wrangler comes from the lock file `deploy/package-lock.json`
 once into `~/.cache/partitor-deploy/wrangler-<hash of the lock>` (`PARTITOR_DEPLOY_CACHE` moves it) and
 checks the version. `WRANGLER` (the path of a Wrangler program) overrides it. To update Wrangler: change
 the version in `deploy/package.json` and in the script, run `npm install --package-lock-only` in
-`deploy/`, and read the change of the lock file before you commit it.
+`deploy/`, put the `spdx` line back at the top of the lock file (npm drops it), and read the change of the
+lock file before you commit it.
 
 One-time set-up:
 

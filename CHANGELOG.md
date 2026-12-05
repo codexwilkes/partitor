@@ -8,6 +8,16 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.29.2 — 2026-12-05
+
+### Fixed
+- Repository check: the npm files of the browser deploy (0.29.1) had no SPDX line; both have it now as an `spdx` field, which npm ignores. A new `npm install` drops it from the lock file; the check then fails until it is put back.
+
+### Changed
+- Browser version: the status says "Analysing page n of N", or "Page n of N: from the saved analysis" when the page cache has it, and "Writing the parts" after the last page of a build.
+- Browser version: Yes/No questions no longer show `[y/N]`; **Stop** comes after the choices, not above them.
+- Question protocol: the event `analysis` tells whether the page comes from the cache (`saved`); a build sends the event `stage` when it writes the parts.
+
 ## 0.29.1 — 2026-12-05
 
 ### Security

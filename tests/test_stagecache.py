@@ -416,6 +416,18 @@ class TestStageCache(unittest.TestCase):
                analysis.iter_pages(Path(self.pdf), 200, [0, 1], ocr=False, cache=self.cache)]
         self.assertEqual(got, [0, 0])                  # the second page does not start at 2
 
+    def test_the_page_event_says_when_the_page_comes_from_the_cache(self):
+        from partitor import console
+        got, ui = [], dict(console._UI)
+        console._UI["event"] = lambda kind, data: got.append(data) if kind == "analysis" else None
+        try:
+            for _ in range(2):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    list(analysis.iter_pages(Path(self.pdf), 200, [0], ocr=False, cache=self.cache))
+        finally:
+            console._UI.update(ui)
+        self.assertEqual([g["saved"] for g in got], [False, True])
+
     # ── R1 ─────────────────────────────────────────────────────────────────
     def test_patched_names_are_held_by_their_owner_only(self):
         self.assertEqual(package_holders("analyse_page"), ["partitor.ownership"])

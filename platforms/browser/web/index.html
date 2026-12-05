@@ -295,7 +295,8 @@ function showQuestion(q, context) {
   working(false, "partitor asks:"); $("pg").hidden = true;
   const yn = q && q.kind === "yesno", menu = q && q.kind === "menu" && q.choices.length;
   $("qc").textContent = menu ? "" : pageText(context);      // the buttons show the menu: no copy of its text
-  const ask = splitQuestion(q ? pageText(q.prompt) : "answer");
+  const said = q ? pageText(q.prompt) : "answer";      // Yes and No are buttons: no [y/N] after the text
+  const ask = splitQuestion(yn ? said.replace(/\s*\[[yn]\/[yn]\]\s*$/i, "") : said);
   $("qt").textContent = menu ? "Choose what to do next:" : ask.head;
   $("qnotes").replaceChildren(...(menu ? [] : ask.notes).map(t => {
     const li = document.createElement("li"); li.textContent = t; return li; }));
@@ -310,9 +311,10 @@ function showQuestion(q, context) {
     b.onclick = () => answer(v);
     return b;
   }));
+  if (yn || menu) $("qch").append(button("Stop", () => answer("q")));
   const bars = q && q.key === "bars.menu" && q.data;
   const sys = q && q.key === "parts.staff_numbers" && q.data;
-  $("qrow").hidden = !!(bars || sys);           // the forms have their own buttons
+  $("qrow").hidden = !!(bars || sys || yn || menu);   // forms and choices have their own buttons; Stop after them
   $("sys").replaceChildren(...(sys ? systemForm(q.data) : []));
   if (sys) { $("qt").textContent = `Which parts are these? (system ${q.data.number} of ${q.data.of})`;
     $("qnotes").replaceChildren(); $("qch").replaceChildren(); $("qc").textContent = ""; $("qhint").hidden = true; }
@@ -427,7 +429,9 @@ w.onmessage = ({data: d}) => {
   if (d.event) {
     const {kind, data} = d.event;
     if (kind === "analysis") { $("pg").max = data.steps; $("pg").value = data.step - 1; $("pg").hidden = false;
-      $("s").textContent = `Reading page ${data.step} of ${data.steps}…`; }
+      $("s").textContent = data.saved ? `Page ${data.step} of ${data.steps}: from the saved analysis…`
+                                      : `Analysing page ${data.step} of ${data.steps}…`; }
+    if (kind === "stage") { $("pg").hidden = true; $("s").textContent = `${data.text}…`; }
   }
   if (d.ready) { $("ver").textContent = d.version || "?"; setBusy(false); showList(d.info); working(false, "Ready. Start with a new score, or continue a piece."); }
   if (d.ask !== undefined) showQuestion(d.question, d.context);

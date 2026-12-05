@@ -432,7 +432,7 @@ class WebFileTests(unittest.TestCase):
             self.assertIn(text, html)
         self.assertIn("answer(j.cmd)", html)
         self.assertIn('answer("x")', html)
-        self.assertIn('$("qrow").hidden = !!(bars || sys);', html)           # no bare command field
+        self.assertIn('$("qrow").hidden = !!(bars || sys || yn || menu);', html)   # no bare command field
 
     def test_musician_page_changes_bars_by_a_tap_on_the_proof(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
@@ -451,6 +451,16 @@ class WebFileTests(unittest.TestCase):
         self.assertIn("() => checkBarline(d, j)", html)             # a button asks before it changes
         self.assertIn("reply(j.real)", html)
         self.assertNotIn("Mend the bars", html)
+
+    def test_musician_page_yes_no_has_no_letters_and_stop_comes_last(self):
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn('said.replace(/\\s*\\[[yn]\\/[yn]\\]\\s*$/i, "")', html)
+        self.assertIn('if (yn || menu) $("qch").append(button("Stop", () => answer("q")));', html)
+
+    def test_musician_page_says_when_a_page_comes_from_the_saved_analysis(self):
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        for text in ("from the saved analysis", "Analysing page", 'kind === "stage"'):
+            self.assertIn(text, html)
 
     def test_musician_page_focuses_the_default_choice(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")

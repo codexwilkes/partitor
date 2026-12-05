@@ -1791,8 +1791,9 @@ Policy of the maintainer (keep it):
   numbers, the parts, whether a join is possible, whether an answer can be taken back (`b`) and the place of the system on the proof
   (`cli_parts.system_data`).
   `console.event(kind, **data)` sends progress and state to `event_handler`; on Linux it does
-  nothing. The events: `progress` (text: every progress line), `analysis` (page, step, steps:
-  one source page of `detect`), `proof` (folder: the proof was drawn), `built` (folder, rc: the
+  nothing. The events: `progress` (text: every progress line), `analysis` (page, step, steps,
+  saved: one source page of `detect` or `build`; saved is true when the stage cache has it), `stage`
+  (text: a build writes the parts), `proof` (folder: the proof was drawn), `built` (folder, rc: the
   end of a build) and `item` (folder, id: the item menu shows this item). So the order and the
   checks of every wizard stay in one place for Linux and the browser; a page draws forms from the
   questions, it does not copy the flow.

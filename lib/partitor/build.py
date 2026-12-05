@@ -730,7 +730,8 @@ def cmd_build(a: argparse.Namespace) -> int:
         if d_ is None:                    # one open document per process
             d_ = wdocs[os.getpid()] = pymupdf.open(pdf)
         _progress(f"page {pno + 1} ({pages.index(pno) + 1}/{len(pages)}): analysing")
-        event("analysis", page=pno + 1, step=pages.index(pno) + 1, steps=len(pages))
+        event("analysis", page=pno + 1, step=pages.index(pno) + 1, steps=len(pages),
+              saved=bool(cache is not None and cache.present([pno], 0, joins)))
         res, recs = analysis.analyse_one(d_, pno, dpi, 0, ocr=True, bar_edits=bar_edits,
                                          cache=cache, joins=joins)
         _progress_end()
@@ -770,6 +771,7 @@ def cmd_build(a: argparse.Namespace) -> int:
     # part_strips / group_strips keep the raw items (Strip | RestRun); the rest
     # lines are made in emit, in the render worker of the part
     _head("Parts")
+    event("stage", text="Writing the parts")
     parts_dir = Path(getattr(a, "parts_dir", None) or out / "parts")   # library: parts.new
     parts_dir.mkdir(exist_ok=True)
     if not getattr(a, "parts_dir", None):        # library: the item folder is said once, at the end

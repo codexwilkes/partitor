@@ -129,7 +129,7 @@ class NodeQuestionTests(unittest.TestCase):
         self.assertEqual(asks[0][2:], ["range", "null"])                 # before the item exists
         self.assertEqual(keys[-1], "new.build")
         self.assertRegex(asks[-1][3], r"^\d{4}-\d{2}-0001$")                      # the new item's id
-        self.assertRegex(r.stdout, r'EVENT analysis \{"page": 1, "step": 1, "steps": 1\}')
+        self.assertRegex(r.stdout, r'EVENT analysis \{"page": 1, "step": 1, "steps": 1, "saved": false\}')
         self.assertRegex(r.stdout, r'EVENT proof \{"folder": "\d{4}-\d{2}-0001-')
         item = next((work / "lib" / "library").iterdir())
         self.assertIn("title: Test Chorale", (item / f"{item.name[:12]}-score.yaml").read_text(encoding="utf-8"))
