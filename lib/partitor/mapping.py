@@ -125,7 +125,7 @@ def build_reference(sysrecs: list[dict], parts: list[str]) -> tuple[list[str], l
 
 
 def map_system(rec: dict, slots: list[str], slot_clefs: list[str],
-               prev: list[int] | None, slot_braces: list[int] | None = None
+               prev: list[int] | None, slot_braces: list[int] | None = None, near: float = 0.0
                ) -> tuple[list[int], float, float]:
     """map_system -> (slot index per staff, best cost, second-best cost).
 
@@ -139,7 +139,12 @@ def map_system(rec: dict, slots: list[str], slot_clefs: list[str],
     misread); a braced pair on slots not braced in the reference +1.0, the
     reverse +0.2 (braces are often missed); when the reference's lowest
     part is a continuo, a bottom staff on another part +1.0 and the
-    continuo on a higher staff +1.0 (0.3.0-dev.21)."""
+    continuo on a higher staff +1.0 (0.3.0-dev.21).
+
+    near (the suggestion for an uncertain system): among the combinations
+    within near of the best cost, the one whose clefs fit best is returned:
+    fewest staves of another clef family, then of another clef. The two
+    costs stay those of the cheapest."""
     n, m = len(rec["staves"]), len(slots)
     if n > m:
         return [], float("inf"), float("inf")
@@ -193,7 +198,17 @@ def map_system(rec: dict, slots: list[str], slot_clefs: list[str],
     costs.sort(key=lambda t: t[0])
     best = costs[0]
     second = costs[1][0] if len(costs) > 1 else float("inf")
-    return list(best[1]), best[0], second
+    pick = best[1]
+    if near > 0:
+        def misfit(t):
+            cl = [(rec["clefs"][k], slot_clefs[j]) for k, j in enumerate(t[1])]
+            return (sum(1 for a, b in cl if not _clef_same(a, b) and a[:1] != b[:1]),
+                    sum(1 for a, b in cl if "?" not in (a, b) and a != b), t[0])
+        pick = min((t for t in costs if t[0] <= best[0] + near + 1e-9), key=misfit)[1]
+    return list(pick), best[0], second
+
+
+SUGGEST_NEAR = 0.3      # a suggestion may cost this much more than the cheapest, for better clefs
 
 
 def _clef_same(x: str, y: str) -> bool:
@@ -257,7 +272,8 @@ def assign_maps(sysrecs: list[dict], parts: list[str]) -> tuple[list[str], list[
                                     "labels/clefs" if any(rec["labels"]) else "clefs/order")
                 else:
                     entry["map"] = ["?"] * n
-                    entry["suggest"] = names
+                    fit = map_system(rec, slots, slot_clefs, prev, ref.get("braces"), near=SUGGEST_NEAR)[0]
+                    entry["suggest"] = [slots[j] for j in fit]
                     entry["why"] = f"uncertain (cost {best:.1f} vs {second:.1f})"
         if rec["labels"] and any(rec["labels"]):
             entry["labels"] = rec["labels"]

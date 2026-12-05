@@ -307,7 +307,8 @@ function barForms(d) {
       if (p.undo) li.append(button("Undo", () => answer(p.undo))); return li; }));
     out.push(el("h4", "Changes not saved"), list); }
   out.push(row(button(d.changed ? "Save changes" : "Done", () => answer(""), true),
-               ...(d.changed ? [button("Show changes on the proof", () => answer("v"))] : [])));
+               ...(d.changed ? [button("Show changes on the proof", () => answer("v")),
+                                button("Discard changes", () => { if (confirm("Leave and save none of these changes?")) answer("x"); })] : [])));
   return out;
 }
 $("q").onsubmit = e => { e.preventDefault(); answer($("a").value); };

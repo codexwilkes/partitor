@@ -1041,6 +1041,27 @@ class TestExtraBarlines(unittest.TestCase):
         self.assertEqual(sum("doubtful" in a for a in asked), 2)
         self.assertFalse(rules.get("bar_edits"))
 
+    def test_x_leaves_the_bar_menu_and_saves_nothing(self):
+        answers = iter(["d 1:3", "x"])
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "inbox").mkdir()
+            item = Path(d, "library", "2026-007-x")
+            item.mkdir(parents=True)
+            data = {"id": "2026-007", "slug": "x", "parts": ["A"], "systems": self.systems()}
+            pt.renumber(data)
+            pt.save_item(item, data)
+            before = pt.load_item(item)
+            ui = dict(console._UI)
+            console._UI["ask"] = lambda q: next(answers)
+            out = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, {"PARTITOR_LIBRARY": d}):
+                    self.assertEqual(cli_bars.cmd_bars(argparse.Namespace(id="2026-007", build=False)), 0)
+            finally:
+                console._UI.update(ui)
+            self.assertEqual(pt.load_item(item), before)
+            self.assertIn("nothing saved", out.getvalue())
+
     def test_the_menu_gives_a_page_its_forms_and_its_whole_text(self):
         seen = []
         answers = iter(["d 1:3", "d 1:1", "u 1", ""])

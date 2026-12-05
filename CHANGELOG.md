@@ -8,6 +8,14 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.26.0 — 2026-12-04
+
+### Added
+- Bar menu: `x` leaves without saving the edits made in it. In the browser: **Discard changes**.
+
+### Fixed
+- The suggestion for an uncertain system prefers parts whose clefs fit, where the cost is nearly equal (a tenor staff in G8 clef was suggested as a bass part in F4 clef). Which systems are certain is judged as before.
+
 ## 0.25.0 — 2026-12-04
 
 ### Changed

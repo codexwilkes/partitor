@@ -159,6 +159,7 @@ _HELP_LEFT = [
     "",
     "CHECK",
     "v [N]      draw proof.pdf (not saved)",
+    "x          leave, save nothing",
     "?          notes and an example",
     "Enter      save and finish",
 ]
@@ -194,6 +195,7 @@ BARS_NOTES = """\
         close beside them) stand under a difference.
   d N:I delete the barline after bar I. For a clef stub before a repeat sign (a
         first bar under 8 sp wide): d N:1; the repeat sign stays.
+  x     leave the menu without saving the edits made in it.
   v     bar numbers in magenta above the top staff, a tick at each barline, boxed
         letters. v N tells the proof page of system N.
 """
@@ -333,7 +335,7 @@ def _proof_base(data: dict, rules: dict) -> dict:
 def cmd_bars(a: argparse.Namespace) -> int:
     """bars <id>: set pickups, split bars, barlines, system-start numbers and
     rehearsal letters by hand; saved, not built. v draws proof.pdf with the
-    unsaved edits. Each line: one key and a value."""
+    unsaved edits; x leaves without saving. Each line: one key and a value."""
     start = time.monotonic()
     item = _item_or_die(a.id)
     data = load_item(item)
@@ -426,6 +428,11 @@ def cmd_bars(a: argparse.Namespace) -> int:
                       data=menu_data(systems, eff, rules, ms, base, changed)).strip()
             if not cmd:
                 break
+            if cmd == "x":
+                if changed:
+                    annotate_proof(item)            # `v` may have drawn the edits: the saved proof again
+                    _note("bars:  nothing saved")
+                return 0
             op, _, arg = cmd.partition(" ")
             out.enter_context(contextlib.redirect_stdout(buf))
             try:

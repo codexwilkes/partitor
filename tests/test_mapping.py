@@ -254,6 +254,19 @@ class TestMapping(unittest.TestCase):
         self.assertEqual(entries[1]["map"], ["?", "?"])
         self.assertIn("suggest", entries[1])
 
+    def test_a_suggestion_prefers_the_part_with_the_clef(self):
+        """A tenor staff with its two organ staves was suggested as the bass trombone (F4 on a G8
+        staff): the cheapest by 0.1, by the position in the score."""
+        from partitor.mapping import map_system
+        slots = ["Canto", "Alto", "Tenore I", "Tenore II", "Tenore III", "Basso", "Staff 7", "Staff 8"]
+        clefs = ["G2", "C3", "G8", "C4", "F4", "F4", "G2", "F4"]
+        rec = {"staves": [0, 1, 2], "labels": ["", "", ""], "clefs": ["G8", "G2", "F4"], "braces": [-1] * 3}
+        cheapest = map_system(rec, slots, clefs, list(range(8)), [-1] * 8)
+        fit = map_system(rec, slots, clefs, list(range(8)), [-1] * 8, near=0.3)
+        self.assertEqual(cheapest[0], [5, 6, 7])
+        self.assertEqual(fit[0], [2, 6, 7])
+        self.assertEqual(fit[1:], cheapest[1:])                       # certainty is judged as before
+
     def test_more_staves_than_reference_impossible(self):
         full = self.rec("p1.s1", ["A", "B"], ["G", "F"])
         idx, best, _ = pt.map_system(self.rec("x", ["", "", ""], ["?"] * 3),

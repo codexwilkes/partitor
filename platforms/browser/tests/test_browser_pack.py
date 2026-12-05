@@ -431,6 +431,7 @@ class WebFileTests(unittest.TestCase):
         for text in ("Combine two bars", "Split a bar", "Changes not saved", "Save changes", "All bar commands"):
             self.assertIn(text, html)
         self.assertIn("answer(j.cmd)", html)
+        self.assertIn('answer("x")', html)
         self.assertIn('$("qrow").hidden = !!(bars || sys);', html)           # no bare command field
 
     def test_musician_page_asks_about_a_system_with_lists(self):
