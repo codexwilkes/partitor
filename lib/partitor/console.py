@@ -10,6 +10,8 @@ answer path after that is the same on every system: q stops (Abort), Enter takes
 event() sends progress and state to the pack's event handler; on Linux it does nothing."""
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import sys
@@ -151,7 +153,8 @@ class Question:
     console. default: the answer that Enter gives ("y" or "n" for a yes/no question). key: a stable
     id of the question (for example new.pages), or None. kind: one of KINDS. choices: (value,
     label) pairs, when the engine knows them. item: the id of the item the question is about.
-    context: the lines the question is about (the engine's own text), or None."""
+    context: the lines the question is about (the engine's own text), or None. data: what a page
+    needs to draw its own form (JSON values; DESIGN.md §12.6), or None."""
     prompt: str
     text: str
     default: str = ""
@@ -160,13 +163,39 @@ class Question:
     choices: tuple[tuple[str, str], ...] = ()
     item: str | None = None
     context: str | None = None
+    data: dict | None = None
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), ensure_ascii=False)
 
 
+class _BlockCopy:
+    """_BlockCopy: write to the output and keep a copy."""
+
+    def __init__(self, out, copy: io.StringIO) -> None:
+        self.out, self.copy = out, copy
+
+    def write(self, text: str) -> int:
+        self.copy.write(text)
+        return self.out.write(text)
+
+    def __getattr__(self, name: str):
+        return getattr(self.out, name)
+
+
+@contextlib.contextmanager
+def block():
+    """block -> a StringIO with a copy of everything printed inside: the text that a question is
+    about, whatever its length. Pass block.getvalue() as the question's context, after the block.
+    The output itself does not change."""
+    copy = io.StringIO()
+    with contextlib.redirect_stdout(_BlockCopy(sys.stdout, copy)):
+        yield copy
+
+
 def ask(prompt: str, default: str = "", *, key: str | None = None, kind: str = "text",
-        choices=(), item: str | None = None, context: str | None = None, _shown: str | None = None) -> str:
+        choices=(), item: str | None = None, context: str | None = None, data: dict | None = None,
+        _shown: str | None = None) -> str:
     """ask -> the answer, or default on Enter. q stops (Abort).
 
     The keywords describe the question for a platform pack's handler (Question); the console
@@ -183,7 +212,7 @@ def ask(prompt: str, default: str = "", *, key: str | None = None, kind: str = "
             ans = input(line).strip()
         else:
             q = Question(prompt, line, default if _shown is None else _shown, key, kind,
-                         tuple((str(v), str(lbl)) for v, lbl in choices), item, context)
+                         tuple((str(v), str(lbl)) for v, lbl in choices), item, context, data)
             ans = str(handler(q)).strip()
     except (EOFError, KeyboardInterrupt):
         print()

@@ -626,6 +626,42 @@ def possible_barlines(systems: list[dict], rules: dict | None, m: dict) -> list[
             for n, p in e.get("maybe") or []]
 
 
+def doubtful_barlines(systems: list[dict], rules: dict | None, m: dict) -> list[tuple[str, int]]:
+    """doubtful_barlines -> [(system id, bar)] of the barlines that may be false where mismatch m
+    has bars too many: those without a stroke through a gap between the staves (`weak`), in the
+    lines of the mismatch, the latest first. bar: the barline after this bar of the effective
+    system (the operand of `d N:I`), so edits applied in this order keep their numbers.
+    systems: as detected. Empty when no bar is too many, and for a score without any stroked
+    barline (every barline is weak there)."""
+    if m.get("short", 0) >= 0:
+        return []
+    eff = effective_systems(systems, rules)
+    weak = [(e, [int(i) for i in e.get("weak") or []]) for e in eff]
+    inner = sum(max(0, int(e.get("bars", e.get("nbars", 0)) or 0) - 1) for e in eff)
+    if inner and sum(len(w) for _, w in weak) >= inner:
+        return []
+    out = [(e["id"], i + 1) for e, w in weak if e["id"] in (m.get("span") or [])
+           for i in sorted(set(w)) if 0 <= i < int(e.get("bars", e.get("nbars", 0)) or 0) - 1]
+    return out[::-1]
+
+
+def edited_labels(labels: list[str], edits: list[dict]) -> list[str]:
+    """edited_labels -> the names of the bars of one system after these edits, in the numbers of
+    the proof that was drawn before them: a joined bar is '74+75', the halves of a split one
+    '76 (first part)' and '76 (second part)'. An edit that does not fit is left out."""
+    out = list(labels)
+    for ed in edits:
+        n = ed["n"]
+        if ed["op"] == "j":
+            if 1 <= n <= len(out) - 1:
+                out[n - 1:n + 1] = [f"{out[n - 1]}+{out[n]}"]
+        elif 1 <= n <= len(out):
+            out[n - 1:n] = [f"{out[n - 1]} (first part)", f"{out[n - 1]} (second part)"]
+        elif n == len(out) + 1:
+            out.append("new last bar")
+    return out
+
+
 def barline_edits(systems: list[dict], places: list[tuple[str, int, int]]) -> list[str]:
     """barline_edits -> `a` edit strings that add all these places (as
     detected). Per line from right to left, so each bar number stays; a

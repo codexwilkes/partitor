@@ -1777,6 +1777,12 @@ Policy of the maintainer (keep it):
   return value is the typed answer: the same path follows on every system (`q` stops, Enter takes
   the default, the run log gets the answer). Every call in `cli_*.py` has a key
   (`tests/test_hooks.py` checks it); the menus are `library.menu`, `item.menu` and `bars.menu`.
+  A question about a long screen takes all of it as its `context`: the engine prints it inside
+  `console.block()` and passes the copy (`bars.menu`, `parts.names`); a page never counts lines.
+  `data` holds what a page needs to draw its own form: `bars.menu` gives every barline that can be
+  removed and every bar that can be split, named by the bar numbers of the proof on the screen,
+  the edits not saved, and the open differences, each with the menu command that does it
+  (`cli_bars.menu_data`).
   `console.event(kind, **data)` sends progress and state to `event_handler`; on Linux it does
   nothing. The events: `progress` (text: every progress line), `analysis` (page, step, steps:
   one source page of `detect`), `proof` (folder: the proof was drawn), `built` (folder, rc: the

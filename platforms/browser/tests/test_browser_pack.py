@@ -425,6 +425,14 @@ class WebFileTests(unittest.TestCase):
         self.assertEqual([g["notes"] for g in got[1:]], [[], []])
         self.assertEqual(got[1]["head"], cases[1])
 
+    def test_musician_page_offers_the_bar_edits_as_forms(self):
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn('const bars = q && q.key === "bars.menu" && q.data;', html)
+        for text in ("Combine two bars", "Split a bar", "Changes not saved", "Save changes", "All bar commands"):
+            self.assertIn(text, html)
+        self.assertIn("answer(j.cmd)", html)
+        self.assertIn('$("qrow").hidden = !!bars;', html)           # no bare command field
+
     def test_musician_page_warns_before_it_is_left_during_a_command(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         self.assertIn('addEventListener("beforeunload", e => { if (running) {', html)

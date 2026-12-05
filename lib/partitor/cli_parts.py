@@ -12,7 +12,7 @@ from pathlib import Path
 from .clef import ambitus_report, part_clefs
 from .cli_common import _item_or_die, cmd_set, locks_item, saved
 from .config import PART_LAYOUT_KEY, SKIP_KEY
-from .console import Abort, DIM, RST, YLW, _die, _fail, _head, _note, _ok, _reset_counts, _warn, ask, yes
+from .console import Abort, DIM, RST, YLW, _die, _fail, _head, _note, _ok, _reset_counts, _warn, ask, block, yes
 from .bars import system_dropped
 from .library import (
     build_names, drop_systems, item_file, load_item, mark_pending, merge_item_keys, part_names, save_item,
@@ -515,15 +515,17 @@ def rename_parts(item: Path, again_pages: int = 0) -> list[str] | None:
     data = load_item(item)
     err = ""
     while True:
-        _head("Parts (names come from the printed labels)")
-        show_parts(data)
-        print("     N=name rename   N=- do not extract   N=+ extract again   "
-              "N+M join N into M (two staves, e.g. piano)   "
-              "N/k keep only staff k of a two-staff part (N/last)   ; between several")
-        if err:                     # after the list: a page shows the lines next to the question
-            print(f"     {YLW}{err}{RST}")
-            err = ""
-        ans = ask("change (Enter = done)", "", key="parts.names", item=data.get("id"))
+        with block() as screen:
+            _head("Parts (names come from the printed labels)")
+            show_parts(data)
+            print("     N=name rename   N=- do not extract   N=+ extract again   "
+                  "N+M join N into M (two staves, e.g. piano)   "
+                  "N/k keep only staff k of a two-staff part (N/last)   ; between several")
+            if err:                     # after the list: a page shows the lines next to the question
+                print(f"     {YLW}{err}{RST}")
+                err = ""
+        ans = ask("change (Enter = done)", "", key="parts.names", item=data.get("id"),
+                  context=screen.getvalue().strip("\n"))
         if not ans:
             break
         if any(c in ans for c in "=+/"):

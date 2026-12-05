@@ -9,6 +9,7 @@ is skipped. Run with the venv interpreter:
 
 Shared helpers: tests/support.py.
 """
+import argparse
 import builtins
 import contextlib
 import io
@@ -19,6 +20,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -33,6 +35,7 @@ from support import (  # noqa: E402,F401
     setUpModule,
     tearDownModule,
 )
+from partitor import bars, cli_bars, console  # noqa: E402
 
 
 @needs_deps
@@ -982,6 +985,90 @@ class TestBarRules(unittest.TestCase):
                                text=True, env=env, timeout=120)
             self.assertNotEqual(r.returncode, 0)
             self.assertIn("no proof.pdf", r.stdout + r.stderr)
+
+
+@needs_deps
+class TestExtraBarlines(unittest.TestCase):
+    """The count runs ahead of a printed number: a barline is false."""
+
+    def systems(self):
+        return [{"id": "p1.s1", "bars": 4, "widths": [20.0] * 4, "restart": True, "weak": [0, 2],
+                 "anchors": [[0, 1]]},
+                {"id": "p1.s2", "bars": 4, "widths": [20.0] * 4, "anchors": [[0, 3]], "weak": []}]
+
+    def test_the_doubtful_barlines_latest_first(self):
+        m = pt.bar_mismatches(self.systems(), {})[0]
+        self.assertEqual(m["short"], -2)
+        self.assertEqual(bars.doubtful_barlines(self.systems(), {}, m), [("p1.s1", 3), ("p1.s1", 1)])
+
+    def test_none_where_no_barline_has_a_stroke_or_bars_are_missing(self):
+        sy = self.systems()
+        sy[0]["weak"], sy[1]["weak"] = [0, 1, 2], [0, 1, 2]
+        m = pt.bar_mismatches(sy, {})[0]
+        self.assertEqual(bars.doubtful_barlines(sy, {}, m), [])
+        self.assertEqual(bars.doubtful_barlines(self.systems(), {}, {"short": 1, "span": ["p1.s1"]}), [])
+
+    def test_labels_keep_the_numbers_of_the_proof(self):
+        edits = [pt.parse_bar_edit(t) for t in ("p1.s1:j3/4", "p1.s1:j1/4", "p1.s1:a2@50/4")]
+        self.assertEqual(bars.edited_labels(["74", "75", "76", "77"], edits[:2]), ["74+75", "76+77"])
+        self.assertEqual(bars.edited_labels(["74", "75", "76", "77"], edits),
+                         ["74+75", "76+77 (first part)", "76+77 (second part)"])
+
+    def ask_all(self, answer):
+        asked = []
+        with tempfile.TemporaryDirectory() as d:
+            item = Path(d, "2026-005-x")
+            item.mkdir()
+            pt.save_item(item, {"id": "2026-005", "slug": "x", "parts": ["A"], "systems": self.systems()})
+            ui = dict(console._UI)
+            console._UI["ask"] = lambda q: asked.append(q.prompt) or answer(q)
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    cli_bars.confirm_bar_mismatches(item)
+            finally:
+                console._UI.update(ui)
+            return asked, pt.load_item(item).get("bar_rules") or {}
+
+    def test_the_wizard_offers_to_remove_them_by_the_proof_numbers(self):
+        asked, rules = self.ask_all(lambda q: "y" if q.key == "bars.remove_barline" else "")
+        self.assertEqual([a.split(" [")[0] for a in asked],
+                         ["p1.s1: remove the doubtful barline between bar 3 and bar 4?",
+                          "p1.s1: remove the doubtful barline between bar 1 and bar 2?"])
+        self.assertEqual(rules["bar_edits"], ["p1.s1:j3/4", "p1.s1:j1/4"])
+
+    def test_a_no_removes_nothing_and_is_asked_once(self):
+        asked, rules = self.ask_all(lambda q: "n")
+        self.assertEqual(sum("doubtful" in a for a in asked), 2)
+        self.assertFalse(rules.get("bar_edits"))
+
+    def test_the_menu_gives_a_page_its_forms_and_its_whole_text(self):
+        seen = []
+        answers = iter(["d 1:3", "d 1:1", "u 1", ""])
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "inbox").mkdir()
+            item = Path(d, "library", "2026-006-x")
+            item.mkdir(parents=True)
+            data = {"id": "2026-006", "slug": "x", "parts": ["A"], "systems": self.systems()}
+            pt.renumber(data)
+            pt.save_item(item, data)
+            ui = dict(console._UI)
+            console._UI["ask"] = lambda q: seen.append(q) or next(answers)
+            try:
+                with contextlib.redirect_stdout(io.StringIO()), \
+                     mock.patch.dict(os.environ, {"PARTITOR_LIBRARY": d}):
+                    cli_bars.cmd_bars(argparse.Namespace(id="2026-006", build=False))
+            finally:
+                console._UI.update(ui)
+        first, two = seen[0], seen[2]
+        self.assertIn("BARLINES (a wrong one in the proof)", first.context)       # above the last lines
+        self.assertIn("NUMBERS", first.context)
+        self.assertEqual([j["cmd"] for j in first.data["joins"] if j["doubt"]], ["d 1:1", "d 1:3"])
+        self.assertEqual([p["text"] for p in two.data["pending"]],
+                         ["combine bar 3 and bar 4", "combine bar 1 and bar 2"])
+        self.assertEqual([p["undo"] for p in two.data["pending"]], ["", "u 1"])
+        names = [b["bar"] for b in two.data["bars"] if b["system"] == "p1.s1"]
+        self.assertEqual(names, ["1+2", "3+4"])
+        self.assertEqual(len(seen[3].data["pending"]), 1)
 
 
 @needs_deps

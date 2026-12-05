@@ -41,6 +41,7 @@
   .state { display: inline-block; font-size: 15px; padding: 0 8px; border-radius: 10px; background: #e8e8e8; }
   .state.built { background: #d8f0d8; } .state.ready { background: #e7f0ff; }
   #q { border: 2px solid var(--blue); border-radius: 8px; background: #eef4ff; padding: 14px; }
+  .cmds { font-family: var(--mono); font-size: calc(var(--fs) - 3px); white-space: pre-wrap; overflow: auto; }
   #qc { font-family: var(--mono); font-size: calc(var(--fs) - 3px); white-space: pre-wrap; margin: 0 0 10px;
         max-height: 40vh; overflow: auto; }
   #qc:empty, #qch:empty, #qhint[hidden] { display: none; }
@@ -49,6 +50,11 @@
   #qnotes:empty { display: none; }
   #a { font: inherit; font-family: var(--mono); width: min(30rem, 100%); box-sizing: border-box; padding: 8px 10px;
        border: 2px solid var(--blue); border-radius: 6px; min-height: 44px; }
+  #bars h4 { margin: 12px 0 4px; font-size: 1em; }
+  #bars input { font: inherit; font-family: var(--mono); min-height: 44px; max-width: 100%; }
+  #bars select { font: inherit; font-size: calc(var(--fs) - 2px); min-height: 44px; max-width: 100%; }
+  #bars ul { margin: 4px 0; padding-left: 22px; }
+  #bars:empty, #qrow[hidden] { display: none; }
   #a::placeholder { font-style: italic; color: #666; opacity: 1; }
   #qhint { font-size: 15px; color: #333; margin: -4px 0 10px; }
   #qch { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
@@ -88,11 +94,11 @@
 </section>
 
 <form id="q" hidden><pre id="qc"></pre><b id="qt"></b><ul id="qnotes"></ul>
-  <div class="row"><input type="text" id="a" autocomplete="off" aria-label="Answer">
+  <div class="row" id="qrow"><input type="text" id="a" autocomplete="off" aria-label="Answer">
     <button class="primary" id="ok">OK</button>
     <button type="button" id="stop">Stop</button></div>
   <p id="qhint" hidden>To accept the grey value, leave the box empty and choose OK.</p>
-  <div id="qch"></div></form>
+  <div id="qch"></div><div id="bars"></div></form>
 
 <details id="logbox"><summary>Log</summary><pre id="log"></pre></details>
 <a id="dl" hidden></a>
@@ -209,8 +215,53 @@ function showQuestion(q, context) {
     b.onclick = () => answer(v);
     return b;
   }));
+  const bars = q && q.key === "bars.menu" && q.data;
+  $("qrow").hidden = !!bars;                    // the forms have their own buttons
+  $("bars").replaceChildren(...(bars ? barForms(q.data) : []));
+  if (bars) {                                   // forms instead of letter commands; those stay under a fold
+    $("qt").textContent = "Mend the bars"; $("qnotes").replaceChildren(); $("qch").replaceChildren();
+    const all = el("details"); all.append(el("summary", "All bar commands"), $("qc").cloneNode(true));
+    all.lastChild.removeAttribute("id"); all.lastChild.className = "cmds"; $("bars").append(all);
+    const cmd = el("input"); cmd.type = "text"; cmd.setAttribute("aria-label", "Bar command");
+    cmd.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); if (cmd.value.trim()) answer(cmd.value); } };
+    all.append(row(cmd, button("Run command", () => { if (cmd.value.trim()) answer(cmd.value); })));
+    $("qc").textContent = "";
+  }
   $("q").hidden = false;
-  (yn || menu ? $("qch").querySelector("button") : $("a")).focus();
+  if (!bars) (yn || menu ? $("qch").querySelector("button") : $("a")).focus();
+}
+// The bar menu as forms (the question's data, cli_bars.menu_data). Bars are named as the proof on
+// the right shows them; each button answers the engine's own menu command.
+function el(tag, text) { const e = document.createElement(tag); if (text) e.textContent = text; return e; }
+function button(text, fn, primary) { const b = el("button", text); b.type = "button"; b.onclick = fn;
+  if (primary) b.className = "primary"; return b; }
+function picker(label, options) { const s = el("select"); s.setAttribute("aria-label", label);
+  s.append(...options.map(([v, t]) => { const o = el("option", t); o.value = v; return o; })); return s; }
+function row(...parts) { const d = el("div"); d.className = "row"; d.append(...parts); return d; }
+function barForms(d) {
+  const out = [el("p", "Bar numbers are those that the proof shows now. Collect your changes, then save.")];
+  const joinText = j => `bar ${j.left} + bar ${j.right}  (${j.system})`;
+  const doubts = d.joins.filter(j => j.doubt);
+  if (doubts.length) out.push(el("h4", "Barlines that may be false (orange ? on the proof)"),
+    row(...doubts.map(j => button(`Combine ${j.left} + ${j.right} (${j.system})`, () => answer(j.cmd)))));
+  if (d.differences.length) out.push(el("h4", "Numbers that differ from the printed ones"),
+    ...d.differences.map(x => row(el("span", x.text), button("Keep the printed numbers", () => answer(x.keep)))));
+  if (d.joins.length) { const s = picker("Bars to combine", d.joins.map(j => [j.cmd, joinText(j)]));
+    out.push(el("h4", "Combine two bars"), row(s, button("Combine", () => answer(s.value)))); }
+  if (d.bars.length) {
+    const s = picker("Bar to split", d.bars.map(b => [b.cmd, `bar ${b.bar}  (${b.system})`]));
+    const at = picker("Place of the new barline", [[25, "after a quarter"], [33, "after a third"], [50, "in the middle"],
+      [67, "after two thirds"], [75, "after three quarters"]]);
+    at.value = "50";
+    out.push(el("h4", "Split a bar"), row(s, at, button("Split", () => answer(`${s.value} ${at.value}`))));
+  }
+  if (d.pending.length) { const list = el("ul");
+    list.append(...d.pending.map(p => { const li = el("li", `${p.system}: ${p.text} `);
+      if (p.undo) li.append(button("Undo", () => answer(p.undo))); return li; }));
+    out.push(el("h4", "Changes not saved"), list); }
+  out.push(row(button(d.changed ? "Save changes" : "Done", () => answer(""), true),
+               ...(d.changed ? [button("Show changes on the proof", () => answer("v"))] : [])));
+  return out;
 }
 $("q").onsubmit = e => { e.preventDefault(); answer($("a").value); };
 $("stop").onclick = () => answer("q");

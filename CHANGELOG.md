@@ -8,6 +8,16 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.24.0 — 2026-12-04
+
+### Added
+- Bar numbers, `new` and the analysis questions: where the barline count runs ahead of a printed number, each doubtful barline (no stroke between the staves) is offered for removal, the latest first, named by the bar numbers of the proof (default: no).
+- Browser version, musician page: the bar menu shows forms: buttons for the doubtful barlines, lists to combine or split bars, "keep the printed numbers", the changes not saved with Undo, Save, and "Show changes on the proof". Bars keep the numbers of the proof on the screen. The letter commands are under "All bar commands".
+- Question protocol: a question can carry `data` for a page's own form.
+
+### Fixed
+- Browser version: the bar menu and the part names showed only the last lines of their text in the question box. The engine now gives the whole screen with the question.
+
 ## 0.23.5 — 2026-12-04
 
 ### Changed

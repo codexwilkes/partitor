@@ -201,7 +201,7 @@ class QuestionTests(unittest.TestCase):
         q = console.Question("pages", "  pages [1-3]: ", "1-3", "new.pages", "range", (("1-3", "all"),), "0001", None)
         self.assertEqual(json.loads(q.to_json()), {"prompt": "pages", "text": "  pages [1-3]: ", "default": "1-3",
                                                    "key": "new.pages", "kind": "range", "choices": [["1-3", "all"]],
-                                                   "item": "0001", "context": None})
+                                                   "item": "0001", "context": None, "data": None})
 
     def test_progress_line_is_also_an_event(self):
         got = []

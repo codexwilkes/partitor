@@ -151,6 +151,11 @@ keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt
   says "blank" where the engine says "Enter"), a button for each
   known answer (Yes and No; the keys of the item menu; parts; the inbox PDFs), and **Stop**
   (the answer `q`).
+- **Bar numbers** (item menu, **b**) shows forms, not letter commands: a button for each barline
+  that may be false (the orange "?" on the proof), lists to combine two bars or split one, a button
+  to keep the printed numbers, the changes not saved with **Undo** (the latest of each system),
+  **Save changes** and **Show changes on the proof**. Bars keep the numbers of the proof on the
+  screen until it is drawn again. The letter commands are under **All bar commands**.
 - **Progress:** a spinner with the seconds, and during the analysis "Reading page n of N" with a
   bar. The proof column shows the score, then the proof of the piece the engine works on.
 - **Log** (closed; it opens when a command fails) holds what partitor writes, as a terminal shows

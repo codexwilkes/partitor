@@ -10,12 +10,12 @@ import time
 from pathlib import Path
 
 from .bars import (
-    _boundaries, _flat_bars, _movements, bar_mismatches, barline_edits, effective_systems, format_bar_edit,
-    possible_barlines, unchecked_after_split, unchecked_text,
+    _boundaries, _flat_bars, _movements, bar_edits_by_system, bar_mismatches, barline_edits, doubtful_barlines, edited_labels,
+    effective_systems, format_bar_edit, possible_barlines, unchecked_after_split, unchecked_text,
     mismatch_text, parse_bar_edit, renumber, toggle_mark,
 )
 from .cli_common import _item_or_die, bar_summary, locks_item, saved
-from .console import Abort, DIM, RST, YLW, _head, _note, _ok, _warn, ask, columns, yes
+from .console import Abort, DIM, RST, YLW, _head, _note, _ok, _warn, ask, block, columns, yes
 from .library import item_file, load_item, mark_pending, save_item
 from .proof import _proof_pages, annotate_proof
 
@@ -23,8 +23,10 @@ from .proof import _proof_pages, annotate_proof
 def confirm_bar_mismatches(item: Path) -> None:
     """Where the printed bar numbers of the source disagree with the count
     of barlines, ask the operator, one place at a time. The parts should
-    follow the source score. Where bars are missing, each possible barline
-    is offered first (default no); then the question to keep the printed
+    follow the source score. Where bars are too many, each doubtful
+    barline is offered first, the latest first (default no: remove it?),
+    named by the bar numbers of the proof. Where bars are missing, each
+    possible barline is offered first (default no); then the question to keep the printed
     numbers, which adds no barline (default no there, yes elsewhere). Y
     keeps them (recorded, not asked again); n leaves the place open (the
     build stops until it is settled: partitor bars)."""
@@ -33,6 +35,10 @@ def confirm_bar_mismatches(item: Path) -> None:
     rules = dict(data.get("bar_rules") or {})
     ack = list(rules.get("bars_ack") or [])
     asked: set[str] = set()
+    declined: set[str] = set()
+    renumber(data)
+    shown = {e["id"]: [str(x) for x in e.get("bar_nums") or []] for e in systems}      # as the proof
+    first = bar_edits_by_system(rules)
     changed = False
     headed = False
     while True:                 # an added barline changes the later places
@@ -47,6 +53,29 @@ def confirm_bar_mismatches(item: Path) -> None:
             headed = True
         _warn(f"bars:  {mismatch_text(m)}")
         short = m.get("short", 0)
+        removed = 0
+        for sid, n in doubtful_barlines(systems, rules, m):
+            if removed >= -short:
+                break
+            now = bar_edits_by_system(rules).get(sid, [])
+            names = edited_labels(shown.get(sid, []), now[len(first.get(sid, [])):])
+            if n >= len(names) or f"{sid}:{names[n - 1]}|{names[n]}" in declined:
+                continue
+            if yes(f"{sid}: remove the doubtful barline between bar {names[n - 1]} and bar {names[n]}?",
+                   False, key="bars.remove_barline", item=data.get("id")):
+                raw = next(int(e.get("bars") or 0) for e in systems if e["id"] == sid)
+                rules["bar_edits"] = list(rules.get("bar_edits") or []) + \
+                    [format_bar_edit(sid, "j", n, raw)]
+                removed += 1
+                changed = True
+            else:
+                declined.add(f"{sid}:{names[n - 1]}|{names[n]}")
+        if removed:
+            asked.discard(m["key"])
+            if any(x["key"] == m["key"] for x in bar_mismatches(effective_systems(systems, rules), rules)):
+                asked.add(m["key"])
+            else:
+                continue
         if short > 0:
             places = possible_barlines(systems, rules, m)
             _warn(f"bars:  {short} barline(s) may be missing in {', '.join(m['span'])}; "
@@ -253,6 +282,53 @@ def _at(word: str, systems: list[dict]) -> tuple[int, int]:
     return _line(n, systems), int(i)
 
 
+def menu_data(systems: list[dict], eff: list[dict], rules: dict, ms: list[dict],
+              base: dict, changed: bool) -> dict:
+    """menu_data -> what a page needs to offer the bar edits as forms (DESIGN.md §12.6): every
+    barline that can be removed and every bar that can be split, named by the numbers of the
+    proof on the screen, the edits made since then, and the open differences. Each entry holds
+    the menu command that does it. base: {system id: (edits in the proof, bar names there)}."""
+    by = bar_edits_by_system(rules)
+    joins, bars, pending, line_of = [], [], [], {e["id"]: n for n, e in enumerate(systems, 1)}
+    for n, (e, ef) in enumerate(zip(systems, eff), 1):
+        sid = e["id"]
+        old, names = base[sid]
+        mine = by.get(sid, [])
+        kept = [x["text"] for x in mine[:len(old)]] == old
+        new = mine[len(old):] if kept else []
+        if kept:
+            labels = edited_labels(names, new)
+        else:                                   # an edit that the proof shows was taken back
+            labels = [str(x) for x in e.get("bar_nums") or []]
+        weak = {int(i) for i in ef.get("weak") or []}
+        for i, name in enumerate(labels, 1):
+            bars.append({"cmd": f"a {n}:{i}", "system": sid, "bar": name})
+            if i < len(labels):
+                joins.append({"cmd": f"d {n}:{i}", "system": sid, "left": name, "right": labels[i],
+                              "doubt": i - 1 in weak})
+        for k, ed in enumerate(new):
+            before = edited_labels(names, new[:k])
+            if ed["op"] == "j" and ed["n"] < len(before):
+                text = f"combine bar {before[ed['n'] - 1]} and bar {before[ed['n']]}"
+            else:
+                what = before[ed["n"] - 1] if ed["n"] <= len(before) else "after the last barline"
+                text = f"split bar {what} at {ed['pct']} %"
+            pending.append({"system": sid, "text": text, "undo": f"u {n}" if k == len(new) - 1 else ""})
+        if not kept:
+            pending.append({"system": sid, "text": "a saved bar edit was taken back: show the changes "
+                            "on the proof for its numbers", "undo": ""})
+    return {"changed": changed, "joins": joins, "bars": bars, "pending": pending,
+            "differences": [{"text": mismatch_text(m), "keep": f"k {line_of[m['id']]}"} for m in ms
+                            if m["id"] in line_of]}
+
+
+def _proof_base(data: dict, rules: dict) -> dict:
+    """_proof_base -> {system id: (edit texts, bar names)} of a proof drawn from data."""
+    by = bar_edits_by_system(rules)
+    return {e["id"]: ([x["text"] for x in by.get(e["id"], [])], [str(x) for x in e.get("bar_nums") or []])
+            for e in data.get("systems") or []}
+
+
 @locks_item
 def cmd_bars(a: argparse.Namespace) -> int:
     """bars <id>: set pickups, split bars, barlines, system-start numbers and
@@ -271,6 +347,7 @@ def cmd_bars(a: argparse.Namespace) -> int:
     movement_first = [e["id"] for k, e in enumerate(systems) if k == 0 or e.get("restart")]
     line_of = {e["id"]: n_ for n_, e in enumerate(systems, 1)}
     changed = False
+    base: "dict | None" = None            # the bars as the proof on the screen names them
     last: list[str] = []                 # output of the last command, shown again under the help
     buf, out = io.StringIO(), contextlib.ExitStack()
     try:
@@ -287,62 +364,66 @@ def cmd_bars(a: argparse.Namespace) -> int:
                 for b in _boundaries(eff, seg, flat):
                     k, i = flat[b]
                     cands.append(f"{eff[k]['id']}:{i}")
-            ms = bar_mismatches(eff, rules)
-            _head(f"Bar numbers: {data.get('id')}   "
-                  + ("(edits not saved: Enter saves)" if changed else "(no edits yet)"))
-            for t in edit_notes:
-                _warn(f"bars:  {t}")
-            for n_, e in enumerate(systems, 1):
-                tags = []
-                if e["id"] in rules["pickup"]:
-                    tags.append("pickup")
-                if e["id"] in rules["incipit"]:
-                    tags.append("incipit")
-                if e["id"] in rules["fix"]:
-                    tags.append("fixed")
-                mine_ = [t for t in rules["bar_edits"]
-                         if parse_bar_edit(t) and parse_bar_edit(t)["sid"] == e["id"]]
-                found_ = rules.get("bars_found") or []
-                if any(t in found_ for t in mine_):
-                    tags.append("barline added from printed numbers")
-                if any(t not in found_ for t in mine_):
-                    tags.append("bars edited")
-                bn_ = e.get("bar_nums") or []
-                if any(k_.startswith(e["id"] + ":") for k_ in rules["split"]):
-                    tags.append("split bar")
-                tags += [f"mark {m[1]} at bar {bn_[m[0]]}" for m in (e.get("marks") or [])
-                         if m[0] < len(bn_)]
-                span = bar_span_text(bn_) if bn_ else f"starts at bar {e['bar']}"
-                print(f"  {n_:2d}  {e['id']:7s} {span}"
-                      f"{'  (' + ', '.join(tags) + ')' if tags else ''}")
-            if ms:
-                print(f"  {YLW}The barline count and the printed numbers of the source differ "
-                      f"(the build stops until each is settled):{RST}")
-                for m in ms:
-                    ln_ = line_of.get(m['id'], '?')
-                    print(f"     system {ln_}: {mismatch_text(m)}")
-                    ef_ = eff[ln_ - 1] if isinstance(ln_, int) else {}
-                    for sid_, n_, p_ in possible_barlines(systems, rules, m):
-                        print(f"       uncertain barline in {sid_}: a {line_of[sid_]}:{n_} {p_}")
-                    if ef_ and stub_bar(ef_):
-                        print(f"       its first bar is only {float(ef_['widths'][0]):g} sp wide "
-                              f"(a clef before a repeat sign, no music): d {ln_}:1 removes it")
-                print("     The parts should follow the source. Fix with:")
-                print("       k N  keep the printed numbers      f N=B  set the number of system N")
-                print("       a / d  mend a barline")
-                print("       s N:I  split bar: the halves get one number")
-            for sid_, ids_ in unchecked_after_split(eff, rules):
-                _warn(f"bars:  {unchecked_text(sid_, ids_)}")
-            print(BARS_HELP, end="")
-            if cands:
-                places = []
-                for c in cands:
-                    sid_, _, i_ = c.rpartition(":")
-                    places.append(f"{line_of[sid_]}:{int(i_) + 1}{'*' if c in rules['split'] else ''}")
-                print("  Repeat signs (s N:I): " + "  ".join(places) + "   (* = on)")
-            for t_ in last:
-                print(t_)
-            cmd = ask(">", "", key="bars.menu", kind="menu", item=data.get("id")).strip()
+            with block() as screen:
+                ms = bar_mismatches(eff, rules)
+                if base is None:
+                    base = _proof_base(data, rules)
+                _head(f"Bar numbers: {data.get('id')}   "
+                      + ("(edits not saved: Enter saves)" if changed else "(no edits yet)"))
+                for t in edit_notes:
+                    _warn(f"bars:  {t}")
+                for n_, e in enumerate(systems, 1):
+                    tags = []
+                    if e["id"] in rules["pickup"]:
+                        tags.append("pickup")
+                    if e["id"] in rules["incipit"]:
+                        tags.append("incipit")
+                    if e["id"] in rules["fix"]:
+                        tags.append("fixed")
+                    mine_ = [t for t in rules["bar_edits"]
+                             if parse_bar_edit(t) and parse_bar_edit(t)["sid"] == e["id"]]
+                    found_ = rules.get("bars_found") or []
+                    if any(t in found_ for t in mine_):
+                        tags.append("barline added from printed numbers")
+                    if any(t not in found_ for t in mine_):
+                        tags.append("bars edited")
+                    bn_ = e.get("bar_nums") or []
+                    if any(k_.startswith(e["id"] + ":") for k_ in rules["split"]):
+                        tags.append("split bar")
+                    tags += [f"mark {m[1]} at bar {bn_[m[0]]}" for m in (e.get("marks") or [])
+                             if m[0] < len(bn_)]
+                    span = bar_span_text(bn_) if bn_ else f"starts at bar {e['bar']}"
+                    print(f"  {n_:2d}  {e['id']:7s} {span}"
+                          f"{'  (' + ', '.join(tags) + ')' if tags else ''}")
+                if ms:
+                    print(f"  {YLW}The barline count and the printed numbers of the source differ "
+                          f"(the build stops until each is settled):{RST}")
+                    for m in ms:
+                        ln_ = line_of.get(m['id'], '?')
+                        print(f"     system {ln_}: {mismatch_text(m)}")
+                        ef_ = eff[ln_ - 1] if isinstance(ln_, int) else {}
+                        for sid_, n_, p_ in possible_barlines(systems, rules, m):
+                            print(f"       uncertain barline in {sid_}: a {line_of[sid_]}:{n_} {p_}")
+                        if ef_ and stub_bar(ef_):
+                            print(f"       its first bar is only {float(ef_['widths'][0]):g} sp wide "
+                                  f"(a clef before a repeat sign, no music): d {ln_}:1 removes it")
+                    print("     The parts should follow the source. Fix with:")
+                    print("       k N  keep the printed numbers      f N=B  set the number of system N")
+                    print("       a / d  mend a barline")
+                    print("       s N:I  split bar: the halves get one number")
+                for sid_, ids_ in unchecked_after_split(eff, rules):
+                    _warn(f"bars:  {unchecked_text(sid_, ids_)}")
+                print(BARS_HELP, end="")
+                if cands:
+                    places = []
+                    for c in cands:
+                        sid_, _, i_ = c.rpartition(":")
+                        places.append(f"{line_of[sid_]}:{int(i_) + 1}{'*' if c in rules['split'] else ''}")
+                    print("  Repeat signs (s N:I): " + "  ".join(places) + "   (* = on)")
+                for t_ in last:
+                    print(t_)
+            cmd = ask(">", "", key="bars.menu", kind="menu", item=data.get("id"), context=screen.getvalue().rstrip(),
+                      data=menu_data(systems, eff, rules, ms, base, changed)).strip()
             if not cmd:
                 break
             op, _, arg = cmd.partition(" ")
@@ -357,6 +438,7 @@ def cmd_bars(a: argparse.Namespace) -> int:
                         print(f"     {YLW}no proof.pdf: analyse again makes it{RST}")
                         continue
                     annotate_proof(item, data)
+                    base = _proof_base(data, rules)
                     g_ = (systems[ln_ - 1].get("geom") or {}).get("page") if ln_ else None
                     first_ = (_proof_pages(data) or [1])[0]
                     _ok("proof.pdf drawn with the edits (not saved yet)"
