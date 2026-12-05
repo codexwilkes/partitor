@@ -35,7 +35,7 @@ from support import (  # noqa: E402,F401
     setUpModule,
     tearDownModule,
 )
-from partitor import bars, cli_bars, console  # noqa: E402
+from partitor import bars, cli_bars, cli_main, console  # noqa: E402
 
 
 @needs_deps
@@ -1104,6 +1104,89 @@ class TestExtraBarlines(unittest.TestCase):
         names = [b["bar"] for b in two.data["bars"] if b["system"] == "p1.s1"]
         self.assertEqual(names, ["1+2", "3+4"])
         self.assertEqual(len(seen[3].data["pending"]), 1)
+
+
+@needs_deps
+class TestConfirmedBarlines(unittest.TestCase):
+    """The operator says a doubtful barline is real (bar_rules.bars_real)."""
+
+    systems = TestExtraBarlines.systems
+
+    def menu(self, answers, rules=None):
+        seen, out = [], io.StringIO()
+        replies = iter(answers)
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "inbox").mkdir()
+            item = Path(d, "library", "2026-008-x")
+            item.mkdir(parents=True)
+            data = {"id": "2026-008", "slug": "x", "parts": ["A"], "systems": self.systems()}
+            if rules:
+                data["bar_rules"] = rules
+            pt.renumber(data)
+            pt.save_item(item, data)
+            ui = dict(console._UI)
+            console._UI["ask"] = lambda q: seen.append(q) or next(replies)
+            try:
+                with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, {"PARTITOR_LIBRARY": d}):
+                    cli_bars.cmd_bars(argparse.Namespace(id="2026-008", build=False))
+            finally:
+                console._UI.update(ui)
+            return seen, pt.load_item(item).get("bar_rules") or {}, out.getvalue()
+
+    def test_a_confirmed_barline_is_not_weak_and_not_offered(self):
+        rules = {"bars_real": ["p1.s1:3/4"]}
+        eff = bars.effective_systems(self.systems(), rules)
+        self.assertEqual(eff[0]["weak"], [0])
+        m = pt.bar_mismatches(eff, rules)[0]
+        self.assertEqual(m["short"], -2)                      # the numbers still differ
+        self.assertEqual(bars.doubtful_barlines(self.systems(), rules, m), [("p1.s1", 1)])
+        self.assertEqual(self.systems()[0]["weak"], [0, 2])   # the detection stays as detected
+
+    def test_it_keeps_its_barline_through_other_edits(self):
+        rules = {"bars_real": ["p1.s1:3/4"], "bar_edits": ["p1.s1:j1/4"]}
+        self.assertEqual(bars.effective_systems(self.systems(), rules)[0]["weak"], [])
+        e = self.systems()[0]
+        self.assertEqual(bars.barline_now(e, [pt.parse_bar_edit("p1.s1:j1/4")], 2), 1)
+        self.assertIsNone(bars.barline_now(e, [pt.parse_bar_edit("p1.s1:j3/4")], 2))
+
+    def test_another_number_of_detected_bars_drops_it(self):
+        rules = {"bars_real": ["p1.s1:3/4", "p1.s1:1/5", "p9.s9:1/4"]}
+        self.assertEqual(bars.confirmed_barlines(self.systems()[0], rules), [2])
+        self.assertEqual(bars.stale_reals(self.systems(), rules), ["p1.s1:1/5", "p9.s9:1/4"])
+
+    def test_the_menu_confirms_and_saves(self):
+        seen, rules, out = self.menu(["r 1:3", ""])
+        self.assertEqual(rules["bars_real"], ["p1.s1:3/4"])
+        self.assertNotIn("bar_edits", rules)
+        data = seen[1].data
+        self.assertEqual([j["cmd"] for j in data["joins"] if j["doubt"]], ["d 1:1"])
+        self.assertEqual([(c["cmd"], c["left"], c["right"]) for c in data["confirmed"]], [("r 1:3", "3", "4")])
+        self.assertEqual([j.get("real") for j in seen[0].data["joins"] if j["doubt"]], ["r 1:1", "r 1:3"])
+        self.assertIn("barline confirmed", seen[1].context)
+
+    def test_the_same_command_makes_it_doubtful_again(self):
+        _, rules, out = self.menu(["r 1:3", ""], {"bars_real": ["p1.s1:3/4"]})
+        self.assertNotIn("bars_real", rules)
+
+    def test_only_a_doubtful_barline_can_be_confirmed(self):
+        _, rules, out = self.menu(["r 1:2", "r 1:9", ""])
+        self.assertNotIn("bars_real", rules)
+        self.assertIn("no doubtful barline after bar 2", out)
+
+    def test_the_menu_help_names_the_command(self):
+        self.assertIn("r N:I      the ? after bar I is real", cli_bars.BARS_HELP)
+        self.assertIn("r N:I the barline after bar I", cli_bars.BARS_NOTES)
+
+    def test_the_item_menu_names_the_staff_size_and_the_cues_apart(self):
+        labels = dict(cli_main.ITEM_MENU_CHOICES)
+        self.assertEqual((labels["e"], labels["c"], labels["u"]),
+                         ("larger staff size", "smaller staff size", "cues: another voice above a rest"))
+
+    def test_a_score_without_any_stroke_offers_no_doubtful_barline(self):
+        sy = [{"id": f"p1.s{i}", "bars": 4, "weak": [0, 1, 2]} for i in range(1, 4)]
+        pt.renumber({"systems": sy})
+        data = cli_bars.menu_data(sy, sy, {}, [], cli_bars._proof_base({"systems": sy}, {}), False)
+        self.assertEqual([j for j in data["joins"] if j["doubt"]], [])
 
 
 @needs_deps

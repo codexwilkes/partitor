@@ -212,6 +212,9 @@ LAYOUT_HELP = """\
 #   last barline (bars + 1); bars_found lists the edits made that way. A new
 #   analysis removes an edit that no longer fits its system. bars_ack: printed bar numbers
 #   the operator kept where they differ from the barline count (k).
+#   bars_real: barlines the operator confirmed (r), '<system id>:<N>/<R>': the
+#   barline after detected bar N of a system detected with R bars is not weak.
+#   A new analysis removes one that no longer fits its system.
 #   bar_rules_status: proposed (by detect) or confirmed (by the CLI).
 """
 

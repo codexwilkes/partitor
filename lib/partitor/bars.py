@@ -429,6 +429,34 @@ def format_bar_edit(sid: str, op: str, n: int, raw: int, pct: int | None = None)
     return f"{sid}:{op}{n}" + (f"@{pct}" if op == "a" else "") + f"/{raw}"
 
 
+def format_bar_real(e: dict, i: int) -> str:
+    """format_bar_real -> the rule text 'p9.s4:2/3': the barline after detected bar i + 1 of this
+    system (R = 3 bars detected) is real, whatever the detection doubts (bar_rules.bars_real)."""
+    return f"{e['id']}:{i + 1}/{int(e.get('bars', e.get('nbars', 0)) or 0)}"
+
+
+def confirmed_barlines(e: dict, rules: dict | None) -> list[int]:
+    """confirmed_barlines -> the barlines of this system as detected (index from 0) that the
+    operator confirmed. A rule made for another number of detected bars does not count."""
+    real = set((rules or {}).get("bars_real") or [])
+    return [i for i in range(int(e.get("bars", e.get("nbars", 0)) or 0) - 1)
+            if format_bar_real(e, i) in real]
+
+
+def barline_now(e: dict, edits: list[dict], i: int) -> int | None:
+    """barline_now -> where the detected barline i (from 0) stands after these edits, as an index
+    of the effective system; None when an edit removed it."""
+    at = edit_bars({**e, "weak": [i]}, edits)[0]["weak"]
+    return at[0] if at else None
+
+
+def stale_reals(systems: list[dict], rules: dict | None) -> list[str]:
+    """stale_reals -> the confirmed barlines that no longer fit their system (another number of
+    detected bars, or the system is gone). systems: as detected."""
+    fits = {format_bar_real(e, i) for e in systems for i in confirmed_barlines(e, rules)}
+    return [t for t in (rules or {}).get("bars_real") or [] if t not in fits]
+
+
 def bar_edits_by_system(rules: dict | None) -> dict[str, list[dict]]:
     """bar_edits_by_system -> {system id: [edit, ...]} in order; unreadable
     strings are left out."""
@@ -512,12 +540,16 @@ def edit_bars(e: dict, edits: list[dict]) -> tuple[dict, list[str]]:
 def effective_systems(systems: list[dict], rules: dict | None,
                       notes: list[str] | None = None) -> list[dict]:
     """effective_systems -> the systems with the operator's bar edits applied
-    (copies; the stored detection stays as detected)."""
+    (copies; the stored detection stays as detected). A confirmed barline is no
+    longer weak."""
     by = bar_edits_by_system(rules)
-    if not by:
+    if not by and not (rules or {}).get("bars_real"):
         return list(systems)
     out = []
     for e in systems:
+        real = confirmed_barlines(e, rules)
+        if real:
+            e = {**e, "weak": [int(i) for i in e.get("weak") or [] if int(i) not in real]}
         ne, nt = edit_bars(e, by.get(e["id"], []))
         out.append(ne)
         if notes is not None:

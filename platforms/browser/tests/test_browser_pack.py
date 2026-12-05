@@ -443,6 +443,19 @@ class WebFileTests(unittest.TestCase):
         self.assertIn('q.key === "bars.remove_barline"', html)
         self.assertIn("setMarks([]); $(\"q\").hidden = true;", html)      # no stale tap places
 
+    def test_musician_page_validates_the_barlines_one_by_one(self):
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        for text in ('"Validate the barlines"', "Is there a barline between bar", "No, remove it",
+                     "Yes, it is real", "Later", "Confirmed barlines", "Ask again"):
+            self.assertIn(text, html)
+        self.assertIn("() => checkBarline(d, j)", html)             # a button asks before it changes
+        self.assertIn("reply(j.real)", html)
+        self.assertNotIn("Mend the bars", html)
+
+    def test_musician_page_focuses_the_default_choice(self):
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn('$("qch").querySelector("button.def") || $("qch").querySelector("button")', html)
+
     def test_musician_page_asks_about_a_system_with_lists(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         self.assertIn('const sys = q && q.key === "parts.staff_numbers" && q.data;', html)

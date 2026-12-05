@@ -8,6 +8,20 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.29.0 — 2026-12-05
+
+### Added
+- Bar menu: `r N:I` says that a doubtful barline (orange "?") is real. The mark goes away and no question offers to remove it. The same command again makes it doubtful again. A new analysis drops it when the system has another number of bars.
+- Browser version: a suspect barline (button or tap) is framed on the proof and asked about: **No, remove it**, **Yes, it is real**, **Later**. The next one follows. **Confirmed barlines** lists the answers, each with **Ask again**.
+
+### Changed
+- Item menu: `e` and `c` read "larger staff size" and "smaller staff size"; `u` reads "cues: another voice above a rest".
+- Browser version: the bar panel is named **Validate the barlines**; its buttons read **Check** and no longer change the bars at once.
+
+### Fixed
+- Browser version: a menu showed two highlighted buttons; the default choice now has the focus.
+- Bar menu data: a score without any stroked barline offered every barline as doubtful, while its proof marks none.
+
 ## 0.28.1 — 2026-12-05
 
 ### Fixed

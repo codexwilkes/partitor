@@ -124,7 +124,7 @@ Open it at any time: run `partitor`, then type the number of the item. The statu
 | <kbd>k</kbd> | ambitus of a part |
 | <kbd>h</kbd> | short names of staves in a group score |
 | <kbd>l</kbd> | layout: paper (Letter, A4, Ledger), then number of pages. <kbd>Enter</kbd> keeps each value |
-| <kbd>e</kbd> / <kbd>c</kbd> | larger / smaller staves |
+| <kbd>e</kbd> / <kbd>c</kbd> | larger / smaller staff size |
 | <kbd>s</kbd> | any setting as `key=value` |
 
 <kbd>l</kbd>, <kbd>e</kbd> and <kbd>c</kbd> act on one part or all. Type the part after the key (`l Trombones`). Without one, partitor asks.

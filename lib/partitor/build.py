@@ -21,7 +21,7 @@ from .analysis import (
 )
 from .bars import (
     assign_bars, bar_edits_by_system, bar_mismatches, effective_systems, mismatch_text,
-    recover_barlines, stale_edits, unchecked_after_split, unchecked_text,
+    recover_barlines, stale_edits, stale_reals, unchecked_after_split, unchecked_text,
     propose_bar_rules, renumber,
 )
 from .clef import ambitus_for, refresh_ambitus
@@ -261,7 +261,7 @@ def cmd_detect(a: argparse.Namespace) -> int:
                          ).get("bar_rules") or {}
         except yaml.YAMLError:
             old_rules = {}
-    keep_rules = {k: list(old_rules[k]) for k in ("bar_edits", "bars_ack", "bars_found")
+    keep_rules = {k: list(old_rules[k]) for k in ("bar_edits", "bars_ack", "bars_found", "bars_real")
                   if old_rules.get(k)}
     # an edit whose line was detected with another number of bars is dropped
     # (it is never applied, and would warn at every build)
@@ -270,6 +270,12 @@ def cmd_detect(a: argparse.Namespace) -> int:
         keep_rules["bar_edits"] = [t for t in keep_rules["bar_edits"] if t not in stale]
         for t in stale:
             _note(f"bars:  old bar edit {t} removed: that system is detected with another "
+                  "number of bars now")
+    gone = stale_reals(entries, keep_rules)
+    if gone:
+        keep_rules["bars_real"] = [t for t in keep_rules["bars_real"] if t not in gone]
+        for t in gone:
+            _note(f"bars:  confirmed barline {t} dropped: that system is detected with another "
                   "number of bars now")
     found = recover_barlines(entries, keep_rules)
     if found:

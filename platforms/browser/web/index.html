@@ -236,9 +236,34 @@ function propose(text, label, fn) {                   // a tap on the proof asks
   p.replaceChildren(el("p", text), row(yes, button("Cancel", () => { p.hidden = true; }))); p.hidden = false;
   yes.focus({preventScroll: true});
 }
-function showMark(m) { const box = $("proof").children[m.page];
-  if (box && matchMedia("(min-width: 901px)").matches)
-    $("proofcol").scrollTo({top: box.offsetTop + m.top * box.offsetHeight - 120, behavior: "smooth"}); }
+function showMark(m, narrow) { const box = $("proof").children[m.page];
+  if (!box) return;
+  if (matchMedia("(min-width: 901px)").matches)
+    $("proofcol").scrollTo({top: box.offsetTop + m.top * box.offsetHeight - 120, behavior: "smooth"});
+  else if (narrow)                                    // one column: bring the page itself into view
+    scrollTo({top: scrollY + box.getBoundingClientRect().top + m.top * box.offsetHeight - 120, behavior: "smooth"}); }
+// One doubtful barline: framed on the proof, then asked about. After an answer the next one follows.
+let nextCheck = null;           // {at, later}: set by an answer, read when the bar menu comes again
+const doubtKey = j => `${j.system} ${j.left} ${j.right}`;
+function checkBarline(d, j, later = new Set()) {
+  const left = d.joins.filter(x => x.doubt && !later.has(doubtKey(x))), at = left.indexOf(j);
+  const b = d.bars.find(b => b.system === j.system && b.bar === j.left);
+  const frame = b && b.at && {...b.at, x0: b.at.x1 - .01, x1: b.at.x1 + .01, cls: "mark"};
+  setMarks([...barSpots(d), ...(frame ? [frame] : [])]);
+  if (frame) showMark(frame, true);
+  const reply = cmd => () => { nextCheck = {at, later}; answer(cmd); };
+  const skip = () => { later.add(doubtKey(j)); const rest = left.filter(x => x !== j);
+    if (rest.length) checkBarline(d, rest[at % rest.length], later); else setMarks(barSpots(d)); };
+  ask2(`Is there a barline between bar ${j.left} and bar ${j.right} (${j.system})?`
+       + (left.length > 1 ? ` (${left.length} to check)` : ""),
+       [["No, remove it", reply(j.cmd)], ["Yes, it is real", reply(j.real)], ["Later", skip],
+        ["Close", () => setMarks(barSpots(d))]]);
+}
+function ask2(text, choices) {                        // the small dialog over the proof
+  const p = $("pick"), buttons = choices.map(([label, fn]) => button(label, () => { p.hidden = true; fn(); }));
+  p.replaceChildren(el("p", text), row(...buttons)); p.hidden = false;
+  buttons[0].focus({preventScroll: true});
+}
 function barSpots(d) {
   const spots = [];
   d.bars.forEach(b => { if (!b.at) return;
@@ -251,8 +276,9 @@ function barSpots(d) {
     if (!b || !b.at) return;
     spots.push({...b.at, x0: b.at.x1, line: true, cls: `spot line${j.doubt ? " doubt" : ""}`,
       label: `Remove the barline between bar ${j.left} and bar ${j.right} (${j.system})`,
-      act: () => propose(`Remove the barline between bar ${j.left} and bar ${j.right} (${j.system})?`,
-                         "Remove the barline", () => answer(j.cmd))}); });
+      act: () => j.doubt ? checkBarline(d, j)
+        : propose(`Remove the barline between bar ${j.left} and bar ${j.right} (${j.system})?`,
+                  "Remove the barline", () => answer(j.cmd))}); });
   return spots;
 }
 function start(msg, label) {
@@ -292,7 +318,7 @@ function showQuestion(q, context) {
     $("qnotes").replaceChildren(); $("qch").replaceChildren(); $("qc").textContent = ""; $("qhint").hidden = true; }
   $("bars").replaceChildren(...(bars ? barForms(q.data) : []));
   if (bars) {                                   // forms instead of letter commands; those stay under a fold
-    $("qt").textContent = "Mend the bars"; $("qnotes").replaceChildren(); $("qch").replaceChildren();
+    $("qt").textContent = "Validate the barlines"; $("qnotes").replaceChildren(); $("qch").replaceChildren();
     const all = el("details"); all.append(el("summary", "All bar commands"), $("qc").cloneNode(true));
     all.lastChild.removeAttribute("id"); all.lastChild.className = "cmds"; $("bars").append(all);
     const cmd = el("input"); cmd.type = "text"; cmd.setAttribute("aria-label", "Bar command");
@@ -311,7 +337,10 @@ function showQuestion(q, context) {
   if (sys && q.data.view) showMark(marks[0]);
   $("q").hidden = false;
   if (sys) $("sys").querySelector("select").focus({preventScroll: true});
-  else if (!bars) (yn || menu ? $("qch").querySelector("button") : $("a")).focus();
+  else if (!bars) (yn || menu ? $("qch").querySelector("button.def") || $("qch").querySelector("button") : $("a")).focus();
+  const next = bars && nextCheck; nextCheck = null;     // the next doubtful barline after an answer
+  if (next) { const left = q.data.joins.filter(j => j.doubt && !next.later.has(doubtKey(j)));
+    if (left.length) checkBarline(q.data, left[next.at % left.length], next.later); }
 }
 // The bar menu as forms (the question's data, cli_bars.menu_data). Bars are named as the proof on
 // the right shows them; each button answers the engine's own menu command.
@@ -361,7 +390,11 @@ function barForms(d) {
   const joinText = j => `bar ${j.left} + bar ${j.right}  (${j.system})`;
   const doubts = d.joins.filter(j => j.doubt);
   if (doubts.length) out.push(el("h4", "Barlines that may be false (orange ? on the proof)"),
-    row(...doubts.map(j => button(`Combine ${j.left} + ${j.right} (${j.system})`, () => answer(j.cmd)))));
+    row(...doubts.map(j => button(`Check ${j.left} | ${j.right} (${j.system})`, () => checkBarline(d, j)))));
+  if (d.confirmed.length) { const fold = el("details"), list = el("ul");
+    list.append(...d.confirmed.map(c => { const li = el("li", `${c.system}: barline between bar ${c.left} and bar ${c.right} `);
+      li.append(button("Ask again", () => answer(c.cmd))); return li; }));
+    fold.append(el("summary", `Confirmed barlines (${d.confirmed.length})`), list); out.push(fold); }
   if (d.differences.length) out.push(el("h4", "Numbers that differ from the printed ones"),
     ...d.differences.map(x => row(el("span", x.text), button("Keep the printed numbers", () => answer(x.keep)))));
   if (d.joins.length) { const s = picker("Bars to combine", d.joins.map(j => [j.cmd, joinText(j)]));

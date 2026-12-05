@@ -294,12 +294,13 @@ notehead, slur or word goes whole to one owner.
    - The CLI asks about each proposal (`new`): a pickup (Enter), an incipit
      (`i`) or neither (`n`), and Y/n for a split bar. `partitor bars ID`
      corrects by hand: pickup on/off (`p N`), incipit on/off (`i N`), split on/off (`s N:I`), line start fixed
-     (`f 3=16`); the lines after it follow. Barlines: `a N:I [P]` adds, `d N:I` deletes, `u N` undoes.
+     (`f 3=16`); the lines after it follow. Barlines: `a N:I [P]` adds, `d N:I` deletes, `u N` undoes; `r N:I` confirms a doubtful barline.
    - Weak barlines: `ownership.detect_barlines(weak_out=...)` reports the barlines kept without a stroke
      through a gap (evidence C): stems, digits or a clef edge at one x on several staves pass the other
      tests. They are stored as `weak` (indexes of the barlines) per system, follow the bar edits
      (`bars.edit_bars`) and are drawn orange with a `?` in the proof. Rejecting them was tried: it removed
-     two real barlines of the same scan, so they are only marked. When every barline of a score of 8 or more
+     two real barlines of the same scan, so they are only marked. The operator may confirm one (`bar_rules.bars_real`,
+     stored by the detected barline, so bar edits do not move it): it is then not weak. When every barline of a score of 8 or more
      is weak (`proof.unstroked_score`, 0.19.2), the proof marks none.
 8. **Rehearsal letters.** A boxed letter (Source Sans 3 Semibold) at the first full bar after
    each repeat (after the completing half of a split bar), A, B, ...

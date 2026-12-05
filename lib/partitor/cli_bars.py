@@ -10,14 +10,14 @@ import time
 from pathlib import Path
 
 from .bars import (
-    _boundaries, _flat_bars, _movements, bar_edits_by_system, bar_mismatches, barline_edits, doubtful_barlines, edited_labels,
+    _boundaries, _flat_bars, _movements, bar_edits_by_system, bar_mismatches, barline_edits, barline_now, confirmed_barlines, doubtful_barlines, edited_labels, format_bar_real,
     effective_systems, format_bar_edit, possible_barlines, unchecked_after_split, unchecked_text,
     mismatch_text, parse_bar_edit, renumber, toggle_mark,
 )
 from .cli_common import _item_or_die, bar_summary, locks_item, saved
 from .console import Abort, DIM, RST, YLW, _head, _note, _ok, _warn, ask, block, columns, yes
 from .library import item_file, load_item, mark_pending, save_item
-from .proof import _proof_pages, annotate_proof
+from .proof import _proof_pages, annotate_proof, unstroked_score
 
 
 def confirm_bar_mismatches(item: Path) -> None:
@@ -173,6 +173,7 @@ _HELP_RIGHT = [
     "d N:I      delete barline after bar I",
     "u N        undo the last a / d of N",
     "b N        list the bars of system N",
+    "r N:I      the ? after bar I is real",
     "",
     "REHEARSAL LETTERS",
     "m B [B..]  letter on/off at bar B",
@@ -199,6 +200,8 @@ BARS_NOTES = """\
         close beside them) stand under a difference.
   d N:I delete the barline after bar I. For a clef stub before a repeat sign (a
         first bar under 8 sp wide): d N:1; the repeat sign stays.
+  r N:I the barline after bar I of system N is real: its orange ? goes away and no
+        question offers to remove it. The same command again = doubtful again.
   x     leave the menu without saving the edits made in it.
   v     bar numbers in magenta above the top staff, a tick at each barline, boxed
         letters. v N tells the proof page of system N.
@@ -318,6 +321,7 @@ def menu_data(systems: list[dict], eff: list[dict], rules: dict, ms: list[dict],
     the menu command that does it. base: {system id: (edits in the proof, bar names there)}."""
     by = bar_edits_by_system(rules)
     joins, bars, pending, line_of = [], [], [], {e["id"]: n for n, e in enumerate(systems, 1)}
+    confirmed, plain = [], unstroked_score(systems)
     for n, (e, ef) in enumerate(zip(systems, eff), 1):
         sid = e["id"]
         old, names = base[sid]
@@ -328,7 +332,12 @@ def menu_data(systems: list[dict], eff: list[dict], rules: dict, ms: list[dict],
             labels = edited_labels(names, new)
         else:                                   # an edit that the proof shows was taken back
             labels = [str(x) for x in e.get("bar_nums") or []]
-        weak = {int(i) for i in ef.get("weak") or []}
+        weak = set() if plain else {int(i) for i in ef.get("weak") or []}
+        for r in confirmed_barlines(e, rules):
+            at = barline_now(e, mine, r)
+            if at is not None and at + 1 < len(labels):
+                confirmed.append({"cmd": f"r {n}:{at + 1}", "system": sid, "left": labels[at],
+                                  "right": labels[at + 1]})
         places = proof_places(e, ef, pages or [])
         for i, name in enumerate(labels, 1):
             bars.append({"cmd": f"a {n}:{i}", "system": sid, "bar": name,
@@ -336,6 +345,8 @@ def menu_data(systems: list[dict], eff: list[dict], rules: dict, ms: list[dict],
             if i < len(labels):
                 joins.append({"cmd": f"d {n}:{i}", "system": sid, "left": name, "right": labels[i],
                               "doubt": i - 1 in weak})
+                if i - 1 in weak:
+                    joins[-1]["real"] = f"r {n}:{i}"
         for k, ed in enumerate(new):
             before = edited_labels(names, new[:k])
             if ed["op"] == "j" and ed["n"] < len(before):
@@ -348,6 +359,7 @@ def menu_data(systems: list[dict], eff: list[dict], rules: dict, ms: list[dict],
             pending.append({"system": sid, "text": "a saved bar edit was taken back: show the changes "
                             "on the proof for its numbers", "undo": ""})
     return {"changed": changed, "joins": joins, "bars": bars, "pending": pending,
+            "confirmed": confirmed,
             "differences": [{"text": mismatch_text(m), "keep": f"k {line_of[m['id']]}"} for m in ms
                             if m["id"] in line_of]}
 
@@ -373,7 +385,8 @@ def cmd_bars(a: argparse.Namespace) -> int:
              "incipit": list(rules.get("incipit") or []),
              "split": list(rules.get("split") or []), "fix": dict(rules.get("fix") or {}),
              "bar_edits": list(rules.get("bar_edits") or []),
-             "bars_ack": list(rules.get("bars_ack") or [])}
+             "bars_ack": list(rules.get("bars_ack") or []),
+             "bars_real": list(rules.get("bars_real") or [])}
     movement_first = [e["id"] for k, e in enumerate(systems) if k == 0 or e.get("restart")]
     line_of = {e["id"]: n_ for n_, e in enumerate(systems, 1)}
     changed = False
@@ -417,6 +430,8 @@ def cmd_bars(a: argparse.Namespace) -> int:
                         tags.append("barline added from printed numbers")
                     if any(t not in found_ for t in mine_):
                         tags.append("bars edited")
+                    if confirmed_barlines(e, rules):
+                        tags.append("barline confirmed")
                     bn_ = e.get("bar_nums") or []
                     if any(k_.startswith(e["id"] + ":") for k_ in rules["split"]):
                         tags.append("split bar")
@@ -577,6 +592,23 @@ def cmd_bars(a: argparse.Namespace) -> int:
                             print(f"     {YLW}system {ln} has {cur} bar(s); place 5-95 %{RST}")
                             continue
                         rules["bar_edits"].append(format_bar_edit(sy["id"], "a", n, raw, pc))
+                elif op == "r":
+                    word_, = arg.split()
+                    ln, n = _at(word_, systems)
+                    sy = systems[ln - 1]
+                    mine = bar_edits_by_system(rules).get(sy["id"], [])
+                    hit = next((i for i in range(int(sy.get("bars") or 0) - 1)
+                                if barline_now(sy, mine, i) == n - 1), None)
+                    text = format_bar_real(sy, hit) if hit is not None else ""
+                    if text in rules["bars_real"]:
+                        rules["bars_real"].remove(text)
+                        print(f"     doubtful again: {ln}:{n}")
+                    elif hit is not None and hit in (sy.get("weak") or []) and not unstroked_score(systems):
+                        rules["bars_real"].append(text)
+                        print(f"     barline confirmed: {ln}:{n}")
+                    else:
+                        print(f"     {YLW}system {ln} has no doubtful barline after bar {n}{RST}")
+                        continue
                 elif op == "u":
                     sid = systems[_line(arg, systems) - 1]["id"]
                     mine = [t for t in rules["bar_edits"]
@@ -618,7 +650,7 @@ def cmd_bars(a: argparse.Namespace) -> int:
     if not changed:
         return 0
     rules["bars_found"] = [t for t in rules.get("bars_found") or [] if t in rules["bar_edits"]]
-    for k_ in ("bar_edits", "bars_ack", "bars_found", "incipit"):
+    for k_ in ("bar_edits", "bars_ack", "bars_found", "bars_real", "incipit"):
         if not rules.get(k_):
             rules.pop(k_, None)
     data["bar_rules"] = rules

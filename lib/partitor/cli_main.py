@@ -38,8 +38,8 @@ _ITEM_LEFT = [
     "k  ambitus",
     "h  short names",
     "l  layout: paper, pages",
-    "e  larger staves",
-    "c  smaller staves",
+    "e  larger staff size",
+    "c  smaller staff size",
     "s  set key=value",
 ]
 _ITEM_RIGHT = [
@@ -49,7 +49,7 @@ _ITEM_RIGHT = [
     "r  build  (r Trombones, r 2-4)",
     "",
     "ADVANCED",
-    "u  cues: small staves above a rest",
+    "u  cues: another voice above a rest",
     "f  fit: paper, staff size, turns",
     "m  move page turns",
     "x  repage: turns while resting (kept)",

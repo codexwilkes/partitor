@@ -155,12 +155,13 @@ keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt
   each staff with the suggestion chosen, **Accept the suggestion** (or **Use these parts**), **Back
   to the system before** (from the second one on), **Join
   with the system below**, **Leave the whole system out** (it asks first) and **Stop for now**.
-- **Bar numbers** (item menu, **b**) shows forms, not letter commands: a button for each barline
-  that may be false (the orange "?" on the proof), lists to combine two bars or split one, a button
+- **Bar numbers** (item menu, **b**) shows forms (**Validate the barlines**), not letter commands: a button for
+  each barline that may be false (the orange "?" on the proof). It frames the barline and asks (**No, remove it**,
+  **Yes, it is real**, **Later**), then goes to the next. **Confirmed barlines** has **Ask again**. Then lists to combine two bars or split one, a button
   to keep the printed numbers, the changes not saved with **Undo** (the latest of each system),
   **Save changes**, **Show changes on the proof** and **Discard changes** (it asks first). Bars keep the numbers of the proof on the
   screen until it is drawn again. The letter commands are under **All bar commands**.
-- **On the proof**, in the bar menu: tap a barline to remove it, or tap inside a bar to split it at
+- **On the proof**, in the bar menu: tap a barline to remove it (an orange one asks as above), or tap inside a bar to split it at
   that place. The page names the bars and asks before it answers. The question about a doubtful
   barline frames it on the proof, and the question about a system frames the system.
 - **Progress:** a spinner with the seconds, and during the analysis "Reading page n of N" with a
