@@ -267,6 +267,34 @@ class ExportImportTests(Tmp):
             page.import_zip(self.lib, b"not a zip")
 
 
+class CacheTests(Tmp):
+    def cached(self, folder: str, size: int, age: int) -> Path:
+        it = self.item(folder)
+        (it / "cache").mkdir()
+        f = it / "cache" / "p0001-x.pcache"
+        f.write_bytes(b"x" * size)
+        os.utime(f, (time.time() - age, time.time() - age))
+        return it
+
+    def test_the_oldest_cache_goes_first_when_over_the_limit(self):
+        old = self.cached("2026-12-0001-a", 600, 100)
+        new = self.cached("2026-12-0002-b", 600, 10)
+        self.assertEqual(page.prune_cache(self.lib, 2000), [])
+        self.assertEqual(page.prune_cache(self.lib, 1000), ["2026-12-0001-a"])
+        self.assertFalse((old / "cache").exists())
+        self.assertTrue((new / "cache").exists())
+        self.assertTrue((old / "parts" / "Alto.pdf").is_file())        # only the cache goes
+
+    def test_a_zip_holds_no_cache_and_brings_none(self):
+        self.cached("2026-12-0001-a", 10, 1)
+        data = page.export_item(self.lib, "2026-12-0001-a")
+        names = zipfile.ZipFile(io.BytesIO(data)).namelist()
+        self.assertFalse([n for n in names if "pcache" in n])
+        folder = page.import_files(self.d / "other", [("2026-12-0001-a/2026-12-0001-score.yaml", b"title: T\n"),
+                                                      ("2026-12-0001-a/cache/p0001-x.pcache", b"x")])
+        self.assertFalse((self.d / "other" / folder / "cache").exists())
+
+
 class PiecesTests(Tmp):
     """item_info and parts_zip: the list and the part PDFs of the musician page (index.html)."""
 

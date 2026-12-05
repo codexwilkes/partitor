@@ -41,10 +41,12 @@
   .state { display: inline-block; font-size: 15px; padding: 0 8px; border-radius: 10px; background: #e8e8e8; }
   .state.built { background: #d8f0d8; } .state.ready { background: #e7f0ff; }
   #q { border: 2px solid var(--blue); border-radius: 8px; background: #eef4ff; padding: 14px; }
-  #qc { font-family: var(--mono); font-size: calc(var(--fs) - 2px); white-space: pre-wrap; margin: 0 0 10px;
+  #qc { font-family: var(--mono); font-size: calc(var(--fs) - 3px); white-space: pre-wrap; margin: 0 0 10px;
         max-height: 40vh; overflow: auto; }
   #qc:empty, #qch:empty, #qhint[hidden] { display: none; }
-  #qt { display: block; font-size: 1.15em; margin: 0 0 10px; white-space: pre-wrap; }
+  #qt { display: block; font-weight: 600; margin: 0 0 8px; white-space: pre-wrap; }
+  #qnotes { font-size: calc(var(--fs) - 3px); margin: 0 0 10px; padding-left: 22px; }
+  #qnotes:empty { display: none; }
   #a { font: inherit; font-family: var(--mono); width: min(30rem, 100%); box-sizing: border-box; padding: 8px 10px;
        border: 2px solid var(--blue); border-radius: 6px; min-height: 44px; }
   #a::placeholder { font-style: italic; color: #666; opacity: 1; }
@@ -85,7 +87,7 @@
   <div id="list"><p class="note">No piece yet.</p></div>
 </section>
 
-<form id="q" hidden><pre id="qc"></pre><b id="qt"></b>
+<form id="q" hidden><pre id="qc"></pre><b id="qt"></b><ul id="qnotes"></ul>
   <div class="row"><input type="text" id="a" autocomplete="off" aria-label="Answer">
     <button class="primary" id="ok">OK</button>
     <button type="button" id="stop">Stop</button></div>
@@ -192,7 +194,10 @@ function showQuestion(q, context) {
   working(false, "partitor asks:"); $("pg").hidden = true;
   const yn = q && q.kind === "yesno", menu = q && q.kind === "menu" && q.choices.length;
   $("qc").textContent = menu ? "" : pageText(context);      // the buttons show the menu: no copy of its text
-  $("qt").textContent = menu ? "Choose what to do next:" : q ? pageText(q.prompt) : "answer";
+  const ask = splitQuestion(q ? pageText(q.prompt) : "answer");
+  $("qt").textContent = menu ? "Choose what to do next:" : ask.head;
+  $("qnotes").replaceChildren(...(menu ? [] : ask.notes).map(t => {
+    const li = document.createElement("li"); li.textContent = t; return li; }));
   $("ok").hidden = !!(yn || menu);
   $("a").value = ""; $("a").hidden = !!(yn || menu);
   const def = q && q.default && !yn && !menu ? q.default : "";      // empty box + OK: the default

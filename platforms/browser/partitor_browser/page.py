@@ -26,6 +26,8 @@ from typing import Callable, Iterable
 ITEM_RE = re.compile(r"^(\d{4})-(?:(\d{2})-(\d{4})|(\d{3}))(?:-|$)")   # as partitor.library.ITEM_RE
 PROOF_DPI = 96
 MAX_IMPORT = 200 << 20            # bytes of one imported item
+CACHE_DIR = "cache"               # as partitor.stagecache.CACHE_DIR: the analysed pages of an item
+CACHE_LIMIT = 150 << 20           # bytes of all page caches in the browser (about 250 pages)
 
 
 class ItemImportError(ValueError):
@@ -152,15 +154,36 @@ def install_input_hook(watcher: ProofWatcher, post: Callable[[str, list[bytes], 
     return remove
 
 
+def prune_cache(lib: Path, limit: int = CACHE_LIMIT) -> list[str]:
+    """prune_cache: while the page caches of all items are larger than limit bytes, remove the
+    cache of the item that was analysed longest ago. -> the folders whose cache was removed."""
+    caches = []
+    for name in item_folders(Path(lib)):
+        files = [p for p in (Path(lib) / name / CACHE_DIR).glob("*") if p.is_file()]
+        if files:
+            st = [p.stat() for p in files]
+            caches.append((max(s.st_mtime for s in st), name, sum(s.st_size for s in st)))
+    total = sum(c[2] for c in caches)
+    gone = []
+    for _, name, size in sorted(caches):
+        if total <= limit:
+            break
+        shutil.rmtree(Path(lib) / name / CACHE_DIR, ignore_errors=True)
+        total -= size
+        gone.append(name)
+    return gone
+
+
 def export_item(lib: Path, folder: str) -> bytes:
-    """export_item -> a zip of the item folder, with the folder name at the top."""
+    """export_item -> a zip of the item folder, with the folder name at the top. Without the page
+    cache: it is large, and the engine makes it again."""
     src = Path(lib) / folder
     if not item_id(folder) or not src.is_dir() or Path(folder).name != folder:
         raise ValueError(f"no item folder {folder}")
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for p in sorted(src.rglob("*")):
-            if p.is_file():
+            if p.is_file() and p.relative_to(src).parts[0] != CACHE_DIR:
                 z.write(p, f"{folder}/{p.relative_to(src).as_posix()}")
     return buf.getvalue()
 
@@ -187,7 +210,8 @@ def import_files(lib: Path, files: Iterable[tuple[str, bytes]], replace: bool = 
     else '<id>-item' from the score file name. An item with the same id stops the import, unless
     replace: then the old folder is removed first."""
     entries = [(_clean(r), d) for r, d in files]
-    entries = [(p, d) for p, d in entries if not _junk(p.name)]
+    entries = [(p, d) for p, d in entries       # no page cache from outside: it is made again
+               if not _junk(p.name) and CACHE_DIR not in p.parts[:-1]]
     if not entries:
         raise ItemImportError("no files")
     if sum(len(d) for _, d in entries) > MAX_IMPORT:

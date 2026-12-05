@@ -31,4 +31,11 @@ function withoutContext(log, context, prompt) {
 // empty box and OK is the same answer, so the word is "blank" there (the same length, so the
 // columns of a menu stay). The output box keeps the engine's words.
 function pageText(text) { return String(text || "").replace(/\bEnter\b/g, "blank"); }
-if (typeof module !== "undefined") module.exports = { askContext, withoutContext, pageText, ASK_MAX_LINES };
+// splitQuestion(prompt) -> {head, notes}: a long explanation in brackets at the end of a question
+// ("... (a = x; b = y)") becomes a list under a short question. Else notes is empty.
+function splitQuestion(prompt) {
+  const text = String(prompt || ""), m = /^([\s\S]*?)\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*$/.exec(text);
+  if (!m || !m[1] || m[2].length < 40 || !m[2].includes(";")) return {head: text, notes: []};
+  return {head: m[1], notes: m[2].split(/;\s*/).filter(Boolean)};
+}
+if (typeof module !== "undefined") module.exports = { askContext, withoutContext, pageText, splitQuestion, ASK_MAX_LINES };

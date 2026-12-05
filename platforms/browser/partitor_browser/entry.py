@@ -20,10 +20,10 @@ from partitor_browser import pack, page
 
 def run(*args: str) -> int:
     """run <command and its arguments> -> exit code. PARTITOR_JOBS is 1: Pyodide has os.fork, but
-    a fork cannot work in WebAssembly, so the engine must not try one. PARTITOR_CACHE is 0 unless
-    set: the stage cache would fill the browser's storage."""
+    a fork cannot work in WebAssembly, so the engine must not try one. The stage cache stays on
+    (as on Linux): a second analysis and the build read the pages of the first one. after_command
+    keeps its size in the browser's storage under page.CACHE_LIMIT."""
     os.environ["PARTITOR_JOBS"] = "1"
-    os.environ.setdefault("PARTITOR_CACHE", "0")
     hooks.install(pack)
     sys.argv = ["partitor", *args]
     try:
@@ -95,6 +95,7 @@ def _focus(args) -> None:
 def after_command() -> str:
     """after_command -> JSON {items, info}: the item folders, and a dict a piece for the musician
     page (page.item_info); a changed proof goes to post first."""
+    page.prune_cache(_library())
     if _watcher is not None:
         try:
             got = _watcher.check()

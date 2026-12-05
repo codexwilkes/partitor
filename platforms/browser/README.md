@@ -94,8 +94,11 @@ opened the test site, analysed an 8-page score in about 5 minutes and asked its 
 - **Browser storage can be cleared.** The library lives in the browser's site storage (IndexedDB).
   Clearing site data, a private window, or the browser itself under low disk space removes it.
   Save each item as a zip (Save zip, on either page) and keep the zip elsewhere.
-- **No stage cache.** The entry point sets `PARTITOR_CACHE=0` (unless set), so the cache does not
-  fill the browser's storage. Analysing again starts from the beginning.
+- **Page cache.** The stage cache is on, as on Linux (`docs/DESIGN.md` §12.4): a second analysis and
+  the build read the pages that are analysed already (2 scanned pages, headless Chromium, i7-10610U:
+  build 126 s without the cache, 11 s with it). About 0.6 MB a page. All caches together stay
+  under 150 MiB: after each command the cache of the item analysed longest ago goes first. **Save zip**
+  leaves the cache out, and an opened zip brings none.
 - **Download.** About 52 MiB (about 40 MB with gzip) at the first visit; the browser caches it. The largest
   file is the PyMuPDF wheel (18 MB). The build checks that no file is above 25 MiB.
 - **No item lock.** WebAssembly has no `fcntl`. Do not run two pages with the same library.
@@ -144,7 +147,7 @@ keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt
   to keep) and **Show proof**.
 - **New score from a PDF** starts the wizard `new`. **Open a saved zip** brings a piece back.
 - **Questions** come as forms from the engine's data: the lines the question is about, the
-  question, a field with the default in grey italic (an empty field and **OK** takes it; the page
+  question (a long explanation in brackets shows as a short list under it), a field with the default in grey italic (an empty field and **OK** takes it; the page
   says "blank" where the engine says "Enter"), a button for each
   known answer (Yes and No; the keys of the item menu; parts; the inbox PDFs), and **Stop**
   (the answer `q`).

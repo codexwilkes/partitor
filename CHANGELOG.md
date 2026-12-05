@@ -8,7 +8,11 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.23.5 — 2026-12-04
+
 ### Changed
+- Browser version: the page cache is on. A second analysis (for example after a part list of another length) and the build read the pages that are analysed already (2 pages of a scan in headless Chromium: build 126 s before, 11 s now). All caches together stay under 150 MiB; a saved zip holds none.
+- Browser version, musician page: smaller question and context text; a long explanation in a question shows as a short list under it.
 - Browser version: `deploy-browser.sh` gives the public project a tag whose commit passed CI; a published GitHub release is no longer needed. In the beta a tag goes to the test project and the public project at the same time (`docs/RELEASING.md`, "Browser build").
 
 ## 0.23.4 — 2026-12-04

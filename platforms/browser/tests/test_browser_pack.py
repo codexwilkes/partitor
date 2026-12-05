@@ -244,12 +244,12 @@ class EntryTests(unittest.TestCase):
         self.assertIs(seen["pack"], pack)
         self.assertEqual(seen["argv"], ["partitor", "new", "1"])
         self.assertEqual(seen["jobs"], "1")
-        self.assertEqual(seen["cache"], "0")
+        self.assertIsNone(seen["cache"])                    # the engine's default: the cache is on
 
     def test_run_keeps_a_cache_setting(self):
-        os.environ["PARTITOR_CACHE"] = "1"
+        os.environ["PARTITOR_CACHE"] = "0"
         _, seen = self.run_main(lambda: 0)
-        self.assertEqual(seen["cache"], "1")
+        self.assertEqual(seen["cache"], "0")
 
     def test_run_sets_one_job_over_a_setting(self):
         os.environ["PARTITOR_JOBS"] = "4"
@@ -391,6 +391,9 @@ class WebFileTests(unittest.TestCase):
         self.assertIn('<script src="ask.js?v=__BUILD__"></script>', html)
         self.assertIn('$("qc").textContent = menu ? "" : pageText(context);', html)
         self.assertIn("pageText(q.prompt)", html)
+        self.assertIn("const ask = splitQuestion(", html)
+        self.assertIn('<ul id="qnotes"></ul>', html)
+        self.assertNotIn("font-size: 1.15em", html)
 
     @unittest.skipIf(shutil.which("node") is None, "needs node")
     def test_musician_page_says_blank_where_the_engine_says_enter(self):
@@ -404,6 +407,23 @@ class WebFileTests(unittest.TestCase):
         self.assertEqual(json.loads(r.stdout), ["pages (blank = all; a range such as 8-9)",
                                                 "  blank      save and finish",
                                                 "Title and composer (blank accepts)", "Entering, Center", ""])
+
+    @unittest.skipIf(shutil.which("node") is None, "needs node")
+    def test_a_long_question_splits_into_a_question_and_a_list(self):
+        cases = ["part number for each of the 3 staves, top first (blank = suggestion; 0 = leave out; "
+                 "same number twice = one part (two staves); j = join)",
+                 "pages (blank = all; a range such as 8-9)", "title"]
+        script = ("const {splitQuestion} = require(process.argv[1]);"
+                  "console.log(JSON.stringify(JSON.parse(process.argv[2]).map(splitQuestion)));")
+        r = subprocess.run(["node", "-e", script, str(self.WEB / "ask.js"), json.dumps(cases)],
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        got = json.loads(r.stdout)
+        self.assertEqual(got[0], {"head": "part number for each of the 3 staves, top first",
+                                  "notes": ["blank = suggestion", "0 = leave out",
+                                            "same number twice = one part (two staves)", "j = join"]})
+        self.assertEqual([g["notes"] for g in got[1:]], [[], []])
+        self.assertEqual(got[1]["head"], cases[1])
 
     def test_musician_page_warns_before_it_is_left_during_a_command(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
