@@ -8,6 +8,20 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.31.0 — 2026-12-05
+
+### Added
+- Before a long step, partitor says how long it will take: `analyse` (before "Analyse again?"), the part-name question that analyses again, "Build now?" of `new` and `rebuild` print `analysis time: 12 of 12 page(s) to analyse, about 14 minute(s) on this computer`, or that every page is in the saved analysis. The time is the median of the page analyses on this computer, kept in `cache/timing.json` of the item.
+- Page cache: a page that is analysed again although an older saved analysis of it exists says why, once a run: `analysis cache: page 3 analysed again: the analysis code of partitor changed (saved by partitor 0.26.0)`. The entries keep the parts of their key for this; the key is unchanged, so saved analyses stay valid.
+- Browser version: the card of a piece says how many pages **Build parts** must analyse first and about how long that takes.
+
+### Changed
+- Proof: the labels are larger, to read them in the proof column on a laptop: bar numbers 17 pt (11 before), system ids 20 pt, rehearsal letters 17 pt, part names 15 pt, ambitus labels 11 pt, the barline ticks longer, the staff numbers in the margin larger. A bar number that would overlap the one before moves right; the bar count of a system stands under its top staff.
+
+### Fixed
+- `new`: a stop at the composer question (`q`, or the end of the input) replaced the typed title by the suggestion. Each answer is now saved at once, so a reload of the browser page during the next question keeps it too.
+- Browser version: a framed barline or system could be out of view when the proof had been drawn just before the question; the proof column now keeps it in view while the pages load.
+
 ## 0.30.0 — 2026-12-05
 
 ### Added

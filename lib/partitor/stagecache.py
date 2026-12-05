@@ -11,7 +11,9 @@ import ast
 import gzip
 import hashlib
 import io
+import json
 import os
+import statistics
 import pickle
 import subprocess
 import zlib
@@ -25,6 +27,15 @@ ANALYSIS_CACHE_FORMAT = 1
 CACHE_DIR = "cache"
 CACHE_SUFFIX = ".pcache"
 CACHE_ENV = "PARTITOR_CACHE"
+TIMING_FILE = "timing.json"   # {page: seconds of its analysis on this computer}; in the cache folder
+# What a part of the key means, for the note on a miss (the musician reads it in the Log)
+KEY_WHY = {"src": "the analysis code of partitor changed", "format": "the cache format changed",
+           "cv2": "a library of partitor changed", "numpy": "a library of partitor changed",
+           "pymupdf": "a library of partitor changed", "music": "the music font changed",
+           "tesseract": "the text reader changed", "pdf": "the source PDF changed",
+           "dpi": "the resolution changed", "ocr": "the text-reading setting changed",
+           "sys_base": "the number of systems before this page changed",
+           "header_sp": "the page-header setting changed", "joins": "the system joins on this page changed"}
 
 _PKG = Path(__file__).resolve().parent
 _CACHE_NP_OK = {"_reconstruct", "ndarray", "dtype", "scalar", "_frombuffer"}
@@ -116,17 +127,22 @@ class StageCache:
         self.folder = folder
         self.base = f"{pdf_sha}|dpi={dpi}|ocr={int(ocr)}|{env}"
         self._noted = False
+        self._why_noted = False
 
     def key(self, pno: int, sys_base: int, joins: tuple[int, ...] = ()) -> str:
         """key -> hash of every input of analyse_page for this page. The
         page header limit is read now: detect and build set it first. joins
         (the operator's system joins on this page) are part of the key only
         when there are some, so a page without them keeps its entry."""
+        return hashlib.sha256(self.raw(pno, sys_base, joins).encode()).hexdigest()
+
+    def raw(self, pno: int, sys_base: int, joins: tuple[int, ...] = ()) -> str:
+        """raw -> the text the key hashes: the base, page, sys_base, header limit and joins."""
         raw = f"{self.base}|page={pno}|sys_base={sys_base}|" \
               f"header_sp={config.TUNE['page_header_sp']!r}"
         if joins:
             raw += f"|joins={','.join(str(j) for j in sorted(joins))}"
-        return hashlib.sha256(raw.encode()).hexdigest()
+        return raw
 
     def path(self, pno: int, sys_base: int, joins: tuple[int, ...] = ()) -> Path:
         return self.folder / f"p{pno + 1:04d}-{self.key(pno, sys_base, joins)[:32]}{CACHE_SUFFIX}"
@@ -146,6 +162,7 @@ class StageCache:
         """get -> the stored PageResult, or None (a miss)."""
         path = self.path(pno, sys_base, joins)
         if not path.is_file():
+            self._note_miss(pno, sys_base, joins)
             return None
         try:
             with gzip.open(path, "rb") as f:
@@ -166,15 +183,39 @@ class StageCache:
                 pass
             return None
 
-    def put(self, pno: int, sys_base: int, res: PageResult, joins: tuple[int, ...] = ()) -> None:
+    def _note_miss(self, pno: int, sys_base: int, joins: tuple[int, ...]) -> None:
+        """One note a run on the first page that misses while an older entry of it exists: which
+        part of the key differs, and the version that made the entry (DESIGN.md §12.4)."""
+        if self._why_noted:
+            return
+        old = sorted(self.folder.glob(f"p{pno + 1:04d}-*{CACHE_SUFFIX}"), key=lambda p: p.stat().st_mtime)
+        if not old:
+            return
+        self._why_noted = True
+        try:
+            with gzip.open(old[-1], "rb") as f:
+                d = _CacheUnpickler(io.BytesIO(f.read())).load()
+            made, was = d.get("version", "?"), d.get("parts")
+        except Exception:                   # a damaged entry: the reason is unknown, not an error
+            made, was = "?", None
+        _note(f"analysis cache: page {pno + 1} analysed again: "
+              f"{miss_reason(was, key_parts(self.raw(pno, sys_base, joins)))} "
+              f"(saved by partitor {made})")
+
+    def put(self, pno: int, sys_base: int, res: PageResult, joins: tuple[int, ...] = (),
+            seconds: float | None = None) -> None:
         """put: write the entry (temp name, then rename) and remove the other
-        entries of this page. A write that fails is skipped, with one note."""
+        entries of this page. A write that fails is skipped, with one note.
+        seconds: how long the analysis of the page took (TIMING_FILE)."""
         path = self.path(pno, sys_base, joins)
         tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
         try:
             self.folder.mkdir(parents=True, exist_ok=True)
+            if seconds is not None:
+                record_seconds(self.folder, pno, seconds)
             payload = {"format": ANALYSIS_CACHE_FORMAT, "key": self.key(pno, sys_base, joins),
-                       "version": VERSION, "result": res}
+                       "version": VERSION, "parts": key_parts(self.raw(pno, sys_base, joins)),
+                       "result": res}
             with gzip.GzipFile(tmp, "wb", compresslevel=1) as f:
                 pickle.dump(payload, f, protocol=pickle.HIGHEST_PROTOCOL)
             os.replace(tmp, path)
@@ -187,6 +228,56 @@ class StageCache:
                 tmp.unlink()
             except OSError:
                 pass
+
+
+def key_parts(raw: str) -> dict[str, str]:
+    """key_parts -> the raw key as {name: value}; the first part (the PDF hash) is "pdf"."""
+    out: dict[str, str] = {}
+    for i, part in enumerate(raw.split("|")):
+        name, eq, value = part.partition("=")
+        if i == 0 and not eq:
+            out["pdf"] = part
+        elif eq:
+            out[name] = value
+    return out
+
+
+def miss_reason(was: "dict | None", now: dict[str, str]) -> str:
+    """miss_reason -> why an entry of this page does not fit, in words (KEY_WHY)."""
+    if not isinstance(was, dict):
+        return "the entry is from an older partitor"
+    why = [KEY_WHY.get(k, k) for k in sorted(set(was) | set(now)) if was.get(k) != now.get(k)]
+    return ", ".join(dict.fromkeys(why)) or "the entry does not fit"
+
+
+def record_seconds(folder: Path, pno: int, seconds: float) -> None:
+    """record_seconds: keep how long page pno took, in TIMING_FILE of the cache folder (per
+    computer: the folder is not in a saved zip). Workers may write at the same time: a lost
+    value only makes the estimate rest on fewer pages."""
+    path = Path(folder) / TIMING_FILE
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            data = {}
+    except (OSError, ValueError):
+        data = {}
+    data[str(pno + 1)] = round(float(seconds), 1)
+    tmp = path.with_name(f".{TIMING_FILE}.{os.getpid()}.tmp")
+    try:
+        tmp.write_text(json.dumps(data, sort_keys=True), encoding="utf-8", newline="\n")
+        os.replace(tmp, path)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+
+
+def page_seconds(folder: Path) -> float | None:
+    """page_seconds -> the median seconds of one page analysis on this computer, or None."""
+    try:
+        data = json.loads((Path(folder) / TIMING_FILE).read_text(encoding="utf-8"))
+        vals = [float(v) for v in data.values()] if isinstance(data, dict) else []
+    except (OSError, ValueError, TypeError):
+        return None
+    return statistics.median(vals) if vals else None
 
 
 def open_cache(out: Path, pdf_sha: str, dpi: int, ocr: bool = True) -> StageCache | None:

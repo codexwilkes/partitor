@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -1668,6 +1669,65 @@ class TestLibrary(unittest.TestCase):
         r = self.run_cli("rebuild", "1", stdin="\n\n")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertTrue(any((item / "parts").glob("*.pdf")))
+
+    def test_new_keeps_the_typed_title_when_stopped_at_the_composer(self):
+        make_score_pdf(str(self.share / "inbox" / "chorale.pdf"))
+        r = self.run_cli("new", stdin="1\n\nMy Own Title\n")            # end of input at the composer
+        self.assertIn("answers given are kept", r.stdout)
+        item = next((self.share / "library").iterdir())
+        self.assertEqual(pt.load_item(item)["title"], "My Own Title")
+
+    def test_new_saves_the_title_before_it_asks_for_the_composer(self):
+        # a browser reload during the composer question keeps the files as they are then
+        make_score_pdf(str(self.share / "inbox" / "chorale.pdf"))
+        env = dict(os.environ, PARTITOR_ALLOW_ROOT="1", PARTITOR_LIBRARY=str(self.share))
+        p = subprocess.Popen([sys.executable, SRC, "new"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, env=env, cwd=self.tmp.name)
+        seen = bytearray()
+
+        def read():
+            for ch in iter(lambda: p.stdout.read(1), b""):
+                seen.extend(ch)
+        threading.Thread(target=read, daemon=True).start()
+        try:
+            p.stdin.write(b"1\n\nMy Own Title\n")
+            p.stdin.flush()
+            end = time.monotonic() + 120
+            while b"composer, full name" not in seen and time.monotonic() < end and p.poll() is None:
+                time.sleep(0.1)
+            self.assertIn(b"composer, full name", bytes(seen))
+            item = next((self.share / "library").iterdir())
+            self.assertEqual(pt.load_item(item)["title"], "My Own Title")    # saved while the question waits
+        finally:
+            p.kill()
+            p.wait()
+            p.stdin.close()
+            p.stdout.close()
+
+    def test_analyse_again_says_the_time_first(self):
+        make_score_pdf(str(self.share / "inbox" / "chorale.pdf"))
+        r = self.run_cli("new", stdin="1\n\nTest Chorale\nJ. H. Schein\n\nA,T,B\n\nn\n")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        item = next((self.share / "library").iterdir())
+        self.assertTrue((item / "cache" / "timing.json").is_file())       # the page time is kept
+        r = self.run_cli("analyse", "1", stdin="n\n")
+        self.assertIn("analysis time: all 1 page(s) are in the saved analysis", r.stdout)
+        self.assertLess(r.stdout.index("analysis time:"), r.stdout.index("Analyse again?"))
+        for f in (item / "cache").glob("*.pcache"):
+            f.unlink()
+        r = self.run_cli("analyse", "1", stdin="n\n")
+        self.assertIn("analysis time: 1 of 1 page(s) to analyse, under a minute on this computer", r.stdout)
+
+    def test_time_text(self):
+        from partitor import cli_common, parallel
+        self.assertEqual(cli_common.time_text(0, 12, 70.0),
+                         "analysis time: all 12 page(s) are in the saved analysis: a few seconds")
+        self.assertIn("no time measured yet", cli_common.time_text(3, 12, None))
+        with mock.patch.object(parallel, "can_fork", return_value=False):
+            self.assertEqual(cli_common.time_text(12, 12, 70.0),
+                             "analysis time: 12 of 12 page(s) to analyse, about 14 minute(s) on this computer")
+        with mock.patch.object(parallel, "can_fork", return_value=True):
+            self.assertIn("up to about 14 minute(s)", cli_common.time_text(12, 12, 70.0))
 
     def test_new_build_later(self):
         make_score_pdf(str(self.share / "inbox" / "chorale.pdf"))

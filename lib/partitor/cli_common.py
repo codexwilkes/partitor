@@ -163,3 +163,48 @@ def _cmd_step(a: argparse.Namespace, bigger: bool) -> int:
     save_item(item, data)
     _ok(f"{'expand' if bigger else 'contract'}:  {why} ({'; '.join(changes)})")
     return saved(item, a, start)
+
+
+def analysis_estimate(item: Path, data: dict) -> tuple[int, int, "float | None"]:
+    """analysis_estimate -> (pages to analyse, pages of the item, seconds a page on this computer
+    or None): the pages whose saved analysis (stage cache) does not fit, as detect and build
+    look it up. A cache that is off counts every page."""
+    import re
+    from . import config, stagecache
+    from .analysis import parse_joins
+    m = re.fullmatch(r"\s*(\d+)\s*-\s*(\d+)\s*", str(data.get("pages") or ""))
+    pages = list(range(int(m.group(1)) - 1, int(m.group(2)))) if m else []
+    if not pages or not data.get("sha256"):
+        return 0, 0, None
+    cache = stagecache.open_cache(item, data["sha256"], int(data.get("dpi") or 400))
+    if cache is None:
+        return len(pages), len(pages), None
+    old = config.TUNE["page_header_sp"]
+    config.TUNE["page_header_sp"] = float(data.get("page_header_sp", old))   # as detect and build key it
+    try:
+        have = cache.present(pages, 0, parse_joins(data.get("system_joins")))
+    finally:
+        config.TUNE["page_header_sp"] = old
+    return len(pages) - have, len(pages), stagecache.page_seconds(cache.folder)
+
+
+def time_text(todo: int, total: int, secs: "float | None") -> str:
+    """time_text -> the cost of an analysis in words, for the line before a question that starts
+    one ("analysis time:", which G0 leaves out: it differs between computers)."""
+    if not todo:
+        return f"analysis time: all {total} page(s) are in the saved analysis: a few seconds"
+    head = f"analysis time: {todo} of {total} page(s) to analyse"
+    if secs is None:
+        return head + " (no time measured yet on this computer)"
+    sec = todo * secs
+    span = "under a minute" if sec < 60 else f"about {round(sec / 60)} minute(s)"
+    from . import parallel
+    return head + f", {'up to ' if parallel.can_fork() and todo > 1 else ''}{span} on this computer"
+
+
+def note_time(item: Path, data: dict, quiet_if_saved: bool = False) -> int:
+    """note_time: the line of time_text before a step that analyses. -> pages to analyse."""
+    todo, total, secs = analysis_estimate(item, data)
+    if total and not (quiet_if_saved and not todo):
+        _note(time_text(todo, total, secs))
+    return todo

@@ -90,6 +90,54 @@ class TestStageCache(unittest.TestCase):
         config.TUNE["page_header_sp"] = self.old_tune
         pt._reset_counts()
 
+    # ── why a page misses, and how long a page takes (0.31.0) ──────────────
+    def test_the_key_is_the_hash_of_its_raw_text(self):
+        import hashlib
+        self.assertEqual(self.cache.key(1, 2, (3,)),
+                         hashlib.sha256(self.cache.raw(1, 2, (3,)).encode()).hexdigest())
+
+    def test_key_parts_name_each_input(self):
+        parts = stagecache.key_parts(self.cache.raw(1, 2, (3,)))
+        self.assertEqual((parts["pdf"], parts["dpi"], parts["page"], parts["sys_base"], parts["joins"]),
+                         ("a" * 64, "200", "1", "2", "3"))
+
+    def test_a_miss_names_the_changed_part_and_the_version(self):
+        self.cache.put(0, 0, self.res)
+        other = stagecache.StageCache(self.dir, "a" * 64, 200, False, "env")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertIsNone(other.get(0, 3))                   # one more system before the page
+            self.assertIsNone(other.get(0, 4))
+        self.assertIn("analysis cache: page 1 analysed again: the number of systems before this page "
+                      f"changed (saved by partitor {pt.VERSION})", out.getvalue())
+        self.assertEqual(out.getvalue().count("analysed again"), 1)    # once a run
+
+    def test_an_entry_without_parts_is_from_an_older_partitor(self):
+        self.assertEqual(stagecache.miss_reason(None, {"src": "x"}), "the entry is from an older partitor")
+        self.assertEqual(stagecache.miss_reason({"src": "a", "cv2": "1"}, {"src": "b", "cv2": "2"}),
+                         "a library of partitor changed, the analysis code of partitor changed")
+
+    def test_a_miss_without_an_older_entry_says_nothing(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertIsNone(self.cache.get(0, 0))
+        self.assertEqual(out.getvalue(), "")
+
+    def test_put_keeps_the_seconds_and_the_median_is_the_estimate(self):
+        self.assertIsNone(stagecache.page_seconds(self.dir))
+        for pno, s in ((0, 10.0), (1, 30.0), (2, 20.0)):
+            self.cache.put(pno, 0, self.res, seconds=s)
+        self.assertEqual(stagecache.page_seconds(self.dir), 20.0)
+        self.cache.put(1, 0, self.res)                     # a put without seconds keeps the time
+        self.assertEqual(stagecache.page_seconds(self.dir), 20.0)
+
+    def test_a_damaged_timing_file_gives_no_estimate(self):
+        self.dir.mkdir(parents=True, exist_ok=True)
+        (self.dir / stagecache.TIMING_FILE).write_text("[1, 2", encoding="utf-8")
+        self.assertIsNone(stagecache.page_seconds(self.dir))
+        stagecache.record_seconds(self.dir, 0, 5.0)        # written again from nothing
+        self.assertEqual(stagecache.page_seconds(self.dir), 5.0)
+
     # ── key: one test per input ────────────────────────────────────────────
     def test_key_is_stable(self):
         other = stagecache.StageCache(self.dir, "a" * 64, 200, False, "env")
@@ -538,7 +586,9 @@ class TestCacheOutputIsIdentical(unittest.TestCase):
         other.save(str(next(item.glob("*-source.pdf"))), garbage=0)
         text = self.run_item(item)
         detect_text = text.split("— build")[0]
-        self.assertNotIn("analysis cache:", detect_text)       # the new PDF has no entries
+        self.assertNotIn("page(s) found", detect_text)         # the new PDF has no entries
+        self.assertIn("analysis cache: page 1 analysed again: the source PDF changed", detect_text)
+        self.assertEqual(detect_text.count("analysed again:"), 1)     # one note a run
         self.assertNotEqual(before, sorted(p.name for p in (item / "cache").glob("*.pcache")))
 
 

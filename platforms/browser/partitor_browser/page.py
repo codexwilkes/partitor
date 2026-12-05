@@ -272,8 +272,10 @@ def split_line(line: str) -> list[str]:
 
 def item_info(lib: Path) -> list[dict]:
     """item_info -> one dict a piece, newest first: folder, id, title, composer, status (as the
-    menu says it) and parts (the number of part PDFs). A folder whose score file cannot be read
-    has the status 'unreadable'."""
+    menu says it), parts (the number of part PDFs) and analyse: the time of the analysis a build
+    needs first, in words, or "" when every page is in the saved analysis (0.31.0). A folder whose
+    score file cannot be read has the status 'unreadable'."""
+    from partitor.cli_common import analysis_estimate, time_text
     from partitor.library import item_status, load_item
     out = []
     for name in reversed(item_folders(lib)):
@@ -283,9 +285,14 @@ def item_info(lib: Path) -> list[dict]:
             status = item_status(data)
         except Exception:                      # noqa: BLE001 - one bad file must not hide the list
             data, status = {}, "unreadable"
+        try:
+            todo, total, secs = analysis_estimate(d, data) if data.get("systems") else (0, 0, None)
+        except Exception:                      # noqa: BLE001 - an estimate never hides the piece
+            todo, total, secs = 0, 0, None
         out.append({"folder": name, "id": item_id(name), "title": str(data.get("title") or ""),
                     "composer": str(data.get("composer") or ""), "status": status,
-                    "parts": len(list((d / "parts").glob("*.pdf")))})
+                    "parts": len(list((d / "parts").glob("*.pdf"))),
+                    "analyse": time_text(todo, total, secs).split(": ", 1)[1] if todo else ""})
     return out
 
 

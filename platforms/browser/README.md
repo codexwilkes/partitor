@@ -31,6 +31,8 @@ Targets: desktop browsers on Windows and macOS. Not iPad. A phone is not a targe
   recent phone, 12 to 15 minutes on an older laptop. Extra processor cores do not help.
   Keep the tab open while partitor works. If the page closes or reloads, partitor keeps the pages
   analysed and the answers saved so far, and asks **Continue where you stopped?** when you open it again.
+  Before a long step (analyse again, build) partitor says how many pages it must analyse and about how
+  long that takes on this computer.
 - **Check the staff names.** The text recognition can read a name differently from the Linux
   version. Correct it in the questions.
 - **Save a copy.** The browser keeps your pieces, but clearing the browser's data removes them, and
@@ -142,7 +144,9 @@ keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt
 (`THIRD-PARTY.txt`) and **help**. The page does not link to the developer test page.
 
 - **Your pieces:** one card a piece, newest first: title, composer, id, status (as the item menu
-  says it) and the number of part files. Buttons: **Continue** (the item menu; the page answers
+  says it) and the number of part files; when a build must analyse pages first, a line says how
+  many and how long on this computer (`page.item_info` `analyse`, from the times of the analyses
+  before). Buttons: **Continue** (the item menu; the page answers
   the library menu with the piece's id, and `q` when the item menu ends), **Build parts**
   (`rebuild <id>`), **Download parts** (a zip of the part PDFs), **Save zip** (the whole piece,
   to keep) and **Show proof**.
@@ -164,7 +168,8 @@ keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt
   screen until it is drawn again. The letter commands are under **All bar commands**.
 - **On the proof**, in the bar menu: tap a barline to remove it (an orange one asks as above), or tap inside a bar to split it at
   that place. The page names the bars and asks before it answers. The question about a doubtful
-  barline frames it on the proof, and the question about a system frames the system.
+  barline frames it on the proof, and the question about a system frames the system. The proof
+  column keeps the framed place in view while the pages of a proof drawn just before still load.
 - **Progress:** a spinner with the seconds, and during the analysis "Analysing page n of N" with a
   bar ("Page n of N: from the saved analysis" when the page comes from the page cache), then "Writing the
   parts" during a build. The proof column shows the score, then the proof of the piece the engine works on.

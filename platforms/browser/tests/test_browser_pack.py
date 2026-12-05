@@ -516,6 +516,15 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
         for text in ("from the saved analysis", "Analysing page", 'kind === "stage"'):
             self.assertIn(text, html)
 
+    def test_musician_page_keeps_the_framed_place_in_view_while_the_proof_loads(self):
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn("img.onload = () => { drawMarks(i); scrollToMark(false); }", html)
+        self.assertIn("if (!list.length) markFocus = null;", html)          # an answer ends it
+
+    def test_musician_page_says_the_time_of_a_build_on_the_card(self):
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn("Build parts: ${esc(it.analyse)}", html)
+
     def test_musician_page_focuses_the_default_choice(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         self.assertIn('$("qch").querySelector("button.def") || $("qch").querySelector("button")', html)

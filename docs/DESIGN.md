@@ -1216,9 +1216,11 @@ Details:
   suggestion with part numbers. `proof.pdf` names every system (blue), labels
   every staff with its part, frames systems that need a choice in red with
   `? suggestion`, and is redrawn after each answer or rename.
-  Labels are set large to read on a printed page (0.8.58): the staff number in
-  the left margin with its clef small below it, part names 13 pt, bar numbers
-  11 pt, rehearsal letters 12 pt, system ids 14 pt.
+  Labels are set large to read on a printed page (0.8.58) and in the proof column of the
+  browser on a laptop (0.31.0): the staff number in the left margin with its clef below it,
+  part names 15 pt, bar numbers 17 pt (a label that would overlap the one before moves right;
+  its tick stays at the barline), rehearsal letters 17 pt, system ids 20 pt, the bar count
+  13 pt under the top staff, ambitus labels 11 pt.
 - Part names one at a time: `N=name` (several with `;`), Enter ends; a comma
   list still replaces all. `parts ID` renames later.
 - Couple or leave out: `N=-` leaves part N out everywhere (it stays in the
@@ -1668,6 +1670,21 @@ applies those edits to every result, read or new.
   wrapper passes the variable into the sandbox.
 - **Visible.** When entries exist, `detect` and `build` print one line:
   `analysis cache: N of M page(s) found`. Nothing else in the output changes.
+- **Why a miss (0.31.0).** Each entry also keeps the parts of its raw key (`key_parts`: pdf,
+  dpi, ocr, format, src, cv2, numpy, pymupdf, tesseract, music, page, sys_base, header_sp,
+  joins); the key itself is the same hash as before, so older entries still hit. On the first
+  page of a run that misses while an older entry of that page exists, one note names the parts
+  that differ in words and the version that saved the entry: `analysis cache: page 3 analysed
+  again: the analysis code of partitor changed (saved by partitor 0.26.0)`. An entry from
+  before 0.31.0 has no parts: "the entry is from an older partitor".
+- **Time (0.31.0).** `analyse_one` measures each page it really analyses; `put` keeps the
+  seconds in `cache/timing.json` (`{page: seconds}`; per computer, as the whole folder).
+  `cli_common.analysis_estimate` counts the pages without a fitting entry and takes the median
+  seconds; `time_text` says it in words. `analyse` (before "Analyse again?"), the part-name
+  question that analyses again, "Build now?" of `new` and `rebuild` print one line first:
+  `analysis time: 12 of 12 page(s) to analyse, about 14 minute(s) on this computer` ("up to"
+  where workers can fork). The browser card of a piece shows it under **Build parts**. G0
+  leaves out `analysis time:` and `analysis cache:` lines: they differ between computers.
 - **Size.** About 0.6 MB per page; a 70-page score about 40 MB. The folder is part of the
   item: `rm -r cache/` is always safe.
 - **After the read.** A build cuts one strip per part and system from the owner image

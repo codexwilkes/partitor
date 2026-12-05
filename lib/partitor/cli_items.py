@@ -16,7 +16,7 @@ import yaml
 from . import VERSION
 from .clef import ambitus_report, part_clefs
 from .cli_bars import confirm_bar_rules
-from .cli_common import _cmd_step, _item_or_die, _lib_or_die, bar_summary, locks_item, saved
+from .cli_common import _cmd_step, _item_or_die, _lib_or_die, bar_summary, locks_item, note_time, saved
 from . import cli_parts
 from .cli_parts import choose_maps, confirm_ambitus, rename_parts, set_drop, set_join
 from .config import (
@@ -30,7 +30,7 @@ from .library import (
     PART_FILE_KEYS, PARTS_NEW, PARTS_PREV, PINS_KEY, REPAGE_KEYS, ItemBusy, _id_parts, apply_set, build_names,
     folder_name, id_order, inbox_pdfs, item_dirs, item_file, item_id, item_line, item_lock, item_status,
     keep_other_parts, library_logo, library_root, load_item, mark_pending, merge_item_keys,
-    next_id, parse_parts, part_layout, part_pins, recover_parts, restore_previous_parts, save_item,
+    next_id, parse_parts, part_layout, part_pins, recover_parts, restore_previous_parts, save_item, save_key,
     selection_help, set_name, set_pins, set_value, suggest_meta, swap_parts,
 )
 from .proof import annotate_proof, proof_from_preview
@@ -113,15 +113,19 @@ def cmd_new(a: argparse.Namespace) -> int:
         t_sug = detected.get("title") or title0
         c_sug = detected.get("composer") or comp0
         short = ""
+        title, composer = t_sug, c_sug
         try:
             _head("Title and composer (Enter accepts)")
+            # each answer is saved at once: a stop, or a page reload in the browser (its journal
+            # keeps the files before each question), loses none of the answers given
             title = ask("title", t_sug, key="new.title", item=iid)
+            save_key(item, "title", title)
             composer = ask("composer, full name (page 1)", c_sug, key="new.composer", item=iid)
+            save_key(item, "composer", composer)
             short = ask("composer, short (interior pages)", composer_surname(composer),
                         key="new.composer_short", item=iid)
         except Abort:
-            title, composer = t_sug, c_sug
-            _warn("new:  stopped; title and composer kept as suggested")
+            _warn("new:  stopped; the answers given are kept, the others as suggested")
         slug = make_slug(composer, title)
         final = lib / f"{iid}-{slug}"
         os.replace(item, final)
@@ -147,6 +151,7 @@ def cmd_new(a: argparse.Namespace) -> int:
             _head(f"Review: {item.name}")
             for line in review_lines(item, load_item(item))[1:]:
                 print(line)
+            note_time(item, load_item(item), quiet_if_saved=True)
             go = yes("Build now? (n: edit first — groups, settings — then menu r)", True, key="new.build",
                      item=iid)
         except Abort:
@@ -453,6 +458,8 @@ def cmd_analyse(a: argparse.Namespace) -> int:
     if drops and not edits:
         return saved(item, a, start)
     data = load_item(item)
+    if data.get("systems") and not quiet and not edits:
+        note_time(item, data)
     try:
         if data.get("systems") and not quiet and not edits and not yes(
                 "Analyse again? Names, groups and settings are kept; choices and "
@@ -1187,6 +1194,7 @@ def cmd_rebuild(a: argparse.Namespace) -> int:
         except ValueError as e:
             _die(f"rebuild: {e}", f"Parts: {selection_help(data)}")
     data = load_item(item)
+    note_time(item, data, quiet_if_saved=True)
     if _rebuild_report(item, data.get("built"), only, getattr(a, "jobs", None)) == 0:
         maybe_offer_reflow(item, only)
     return _summary(start)

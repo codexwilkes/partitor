@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import html
 import re
+import time
 from pathlib import Path
 
 import cv2
@@ -71,9 +72,10 @@ def analyse_one(doc: "pymupdf.Document", pno: int, dpi: int, nsys: int, ocr: boo
     jn = (joins or {}).get(pno, ())
     res = cache.get(pno, nsys, jn) if cache is not None else None
     if res is None:
+        t0 = time.monotonic()
         res = ownership.analyse_page_mixed(doc[pno], pno, dpi, nsys, ocr=ocr, joins=jn)
         if cache is not None:
-            cache.put(pno, nsys, res, jn)
+            cache.put(pno, nsys, res, jn, seconds=time.monotonic() - t0)
     for j, grp in enumerate(res.systems):
         eds = (bar_edits or {}).get(f"p{pno + 1}.s{j + 1}")
         if not eds:
@@ -230,7 +232,7 @@ def preview_page(res: PageResult, recs: list[dict], pdir: Path) -> str:
         x_r = int(max(0, st.x0 - 0.4 * res.sp))
         cv2.putText(img, num, (max(0, x_r - tw), int(st.lines[3])),
                     cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), thick)
-        cs = res.sp / 16
+        cs = res.sp / 11
         (cw_, _), _ = cv2.getTextSize(st.clef, cv2.FONT_HERSHEY_SIMPLEX, cs, 2)
         cv2.putText(img, st.clef, (max(0, x_r - cw_), int(st.lines[3] + 1.1 * res.sp)),
                     cv2.FONT_HERSHEY_SIMPLEX, cs, (0, 0, 0), 2)
@@ -264,4 +266,4 @@ def write_preview_index(pdir: Path, items: list[str], pdfname: str) -> Path:
 
 
 PROOF_H = 1400        # preview page height (px); a constant, nothing sets it
-STAFF_TAG_DIV = 7.0      # staff number drawn at sp / STAFF_TAG_DIV (cv2 font scale)
+STAFF_TAG_DIV = 5.0      # staff number drawn at sp / STAFF_TAG_DIV (cv2 font scale; 7.0 before 0.31.0)

@@ -109,7 +109,7 @@ the real numbers.
 | `path outside /var/lib/partitor/work` | Copy the PDF into the work folder first. |
 | A run stops after an hour | Raise `PARTITOR_RUNTIME_MAX`. (`menu` and `new` have `PARTITOR_MENU_RUNTIME_MAX`, default 8 hours, `infinity` = none; a build started from the menu runs in the menu's unit.) |
 | Killed during a detect or a build (out of memory) | Lower `PARTITOR_JOBS` or raise `PARTITOR_MEMORY_MAX`. |
-| A `build` is slow although only the layout changed | The first `detect` or `build` of a PDF fills `cache/` in the item folder; later ones read it (`analysis cache: N of M page(s) found`). A new PDF, a new dpi, a change of the analysis code or of the cv2, numpy, pymupdf or tesseract version analyses again. `PARTITOR_CACHE=0` turns it off; `rm -r cache/` is safe. |
+| A `build` is slow although only the layout changed | The first `detect` or `build` of a PDF fills `cache/` in the item folder; later ones read it (`analysis cache: N of M page(s) found`). A page that is analysed again says why on one line (`analysis cache: page 3 analysed again: …`), and `analysis time:` before a long step says how long it will take on this computer. A new PDF, a new dpi, a change of the analysis code or of the cv2, numpy, pymupdf or tesseract version analyses again. `PARTITOR_CACHE=0` turns it off; `rm -r cache/` is safe. |
 | A part prints with a very small staff (4 mm) | The page limit is too low. See "Change the paper or the staff size of one part". |
 | Wrong parts or bar numbers | `KNOWN-LIMITS.md`; correct in the item menu; check the proof PDF. |
 

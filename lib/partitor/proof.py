@@ -50,10 +50,16 @@ PROOF_BAR = (0.62, 0.0, 0.62)       # bar numbers and barline ticks (magenta)
 PROOF_WEAK = (0.95, 0.5, 0.0)       # a barline without a stroke through the gaps between the staves (orange)
 PROOF_ALERT = (0.85, 0.0, 0.0)      # a bar number that differs from the number printed in the source (red)
 PROOF_LETTER = (0.85, 0.38, 0.0)    # rehearsal letters (orange)
-NAME_FS = 13.0     # part name above a staff (pt)
-BAR_FS = 11.0      # bar numbers
-LETTER_FS = 12.0   # rehearsal letters
-ID_FS = 14.0       # system id (p3.s1)
+# Label sizes (pt on the proof page, which has the size of the source page). 0.31.0: larger, so
+# that a laptop shows them readable in a proof column half the screen wide (operator, 2026-12-05).
+NAME_FS = 15.0     # part name above a staff
+BAR_FS = 17.0      # bar numbers
+LETTER_FS = 17.0   # rehearsal letters
+ID_FS = 20.0       # system id (p3.s1)
+COUNT_FS = 13.0    # "3 bars" under the system id
+AMBITUS_FS = 11.0  # the label of a ringed lowest or highest note
+HEAD_FS = 14.0     # the line at the top of a page (shrunk to the page width)
+TICK = 14.0        # length of the barline tick above the top staff
 
 
 UNSTROKED_MIN = 8   # barlines a score needs before "no stroke anywhere" is trusted
@@ -105,12 +111,14 @@ def proof_bars(page, e: dict, ef: dict, rules: dict, f: float, sts: list, prev_l
     name_w = pymupdf.get_text_length(nm if nm not in ("?", "-") else "(left out)",
                                      fontname="helv", fontsize=NAME_FS) + 8
     edge = x0
+    base = ty - TICK - 3                          # baseline of the labels
+    end = 0.0                                     # right end of the label before: labels do not overlap
     for i, n in enumerate(nums):
         left = edge * f
         edge += wd[i] * sp
         if i > 0:                                 # tick at the barline before bar i
-            page.draw_line((left, ty - 9), (left, ty - 1), color=PROOF_WEAK if i - 1 in weak else PROOF_BAR,
-                           width=1.6 if i - 1 in weak else 1.0)
+            page.draw_line((left, ty - TICK), (left, ty - 1), color=PROOF_WEAK if i - 1 in weak else PROOF_BAR,
+                           width=2.4 if i - 1 in weak else 1.4)
         lab = str(n) + (" cont." if f"{e['id']}:{i}" in split else "")
         if i > 0 and i - 1 in weak:
             lab += " ?"                                   # no stroke through the gaps: check this barline
@@ -123,20 +131,21 @@ def proof_bars(page, e: dict, ef: dict, rules: dict, f: float, sts: list, prev_l
             lab += f" (after {prev_last})"                # the system before ended at another number
         if i == 0 and e["id"] in incipit:
             lab = "inc."                           # an incipit has no number
-        x = left + 2 + (name_w if i == 0 else 0)
+        x = max(left + 2 + (name_w if i == 0 else 0), end + 4)
         if i in letters:
             fs = LETTER_FS
             tw = pymupdf.get_text_length(letters[i], fontname="hebo", fontsize=fs)
-            box = pymupdf.Rect(x, ty - 11 - fs - 3, x + tw + 6, ty - 10)
-            page.draw_rect(box, color=PROOF_LETTER, fill=(1, 1, 1), width=1.2)
-            page.insert_text((x + 3, ty - 12.0), letters[i], fontsize=fs, fontname="hebo",
+            box = pymupdf.Rect(x, base - fs - 1, x + tw + 6, base + 3)
+            page.draw_rect(box, color=PROOF_LETTER, fill=(1, 1, 1), width=1.4)
+            page.insert_text((x + 3, base), letters[i], fontsize=fs, fontname="hebo",
                              color=PROOF_LETTER)
             x = box.x1 + 2
         lw = pymupdf.get_text_length(lab, fontname="hebo", fontsize=BAR_FS)
-        page.draw_rect(pymupdf.Rect(x - 1, ty - 11 - BAR_FS, x + lw + 1, ty - 10), color=None,
+        page.draw_rect(pymupdf.Rect(x - 1, base - BAR_FS + 1, x + lw + 1, base + 3), color=None,
                        fill=(1, 1, 1), fill_opacity=0.6)
-        page.insert_text((x, ty - 12.0), lab, fontsize=BAR_FS, fontname="hebo",
+        page.insert_text((x, base), lab, fontsize=BAR_FS, fontname="hebo",
                          color=PROOF_ALERT if off else PROOF_BAR)
+        end = x + lw
 
 
 def annotate_proof(item: Path, data: dict | None = None) -> None:
@@ -206,14 +215,14 @@ def annotate_proof(item: Path, data: dict | None = None) -> None:
         head = (f"source page {pno}" + (f"  -  {len(need)} system(s) to choose (red)"
                                          if need else "")
                 + f"  |  bars: magenta numbers (red: not the printed number; {ticks}), boxed letters")
-        hw = pymupdf.get_text_length(head, fontname="hebo", fontsize=12)
-        hfs = min(12.0, 12.0 * (page.rect.width - 16) / max(hw, 1.0))
-        page.insert_text((8, 16), head, fontsize=hfs, fontname="hebo",
+        hw = pymupdf.get_text_length(head, fontname="hebo", fontsize=HEAD_FS)
+        hfs = min(HEAD_FS, HEAD_FS * (page.rect.width - 16) / max(hw, 1.0))
+        page.insert_text((8, 18), head, fontsize=hfs, fontname="hebo",
                          color=(0.8, 0, 0) if need else (0, 0, 0.6))
         if k == 0 and amb:
-            aw = pymupdf.get_text_length(amb_line, fontname="helv", fontsize=9)
-            afs = min(9.0, 9.0 * (page.rect.width - 16) / max(aw, 1.0))
-            page.insert_text((8, 28), amb_line, fontsize=afs, fontname="helv",
+            aw = pymupdf.get_text_length(amb_line, fontname="helv", fontsize=AMBITUS_FS)
+            afs = min(AMBITUS_FS, AMBITUS_FS * (page.rect.width - 16) / max(aw, 1.0))
+            page.insert_text((8, 32), amb_line, fontsize=afs, fontname="helv",
                              color=(0, 0.45, 0))
         for e in by_page.get(pno, []):
             g = e["geom"]
@@ -224,7 +233,7 @@ def annotate_proof(item: Path, data: dict | None = None) -> None:
             hgt = max(4.0, sts[0][2] - sts[0][1])
             if uncertain:
                 x0 = min(s_[0] for s_ in sts) - 0.6 * hgt
-                page.draw_rect(pymupdf.Rect(x0, sts[0][1] - 1.2 * hgt,
+                page.draw_rect(pymupdf.Rect(x0, sts[0][1] - TICK - BAR_FS - 6,
                                             page.rect.width - 4, sts[-1][2] + 0.5 * hgt),
                                color=col, width=2)
             page.insert_text((max(2.0, sts[0][0] - 3.2 * hgt), sts[0][1] - 0.5 * hgt),
@@ -232,8 +241,9 @@ def annotate_proof(item: Path, data: dict | None = None) -> None:
                              fontsize=ID_FS, fontname="hebo", color=col)
             nb = len(eff_.get(e["id"], e).get("widths") or [])
             if nb and not system_dropped(e):               # how many bars the program counts here
-                page.insert_text((max(2.0, sts[0][0] - 3.2 * hgt), sts[0][1] + 0.6 * hgt),
-                                 f"{nb} bar" + ("s" if nb != 1 else ""), fontsize=9.0, fontname="helv",
+                # under the top staff: the margin beside it holds the large staff number
+                page.insert_text((max(2.0, sts[0][0] - 3.2 * hgt), sts[0][2] + COUNT_FS + 2),
+                                 f"{nb} bar" + ("s" if nb != 1 else ""), fontsize=COUNT_FS, fontname="helv",
                                  color=PROOF_BAR)
             maps = e.get("map") or []
             sug = e.get("suggest") or []
@@ -263,11 +273,11 @@ def annotate_proof(item: Path, data: dict | None = None) -> None:
                     bn = extreme_bar(data, e["id"], st_, which)
                     lbl = (f"{part} {which} {pitch_name(d)}" + (f", bar {bn}" if bn else "")
                            + f" ({e['id']})")
-                    ly = cy + rad + 8 if which == "low" else cy - rad - 3
-                    lw_ = pymupdf.get_text_length(lbl, fontname="helv", fontsize=7.5)
-                    page.draw_rect(pymupdf.Rect(cx - 1, ly - 7.5, cx + lw_ + 3, ly + 2),
+                    ly = cy + rad + AMBITUS_FS if which == "low" else cy - rad - 3
+                    lw_ = pymupdf.get_text_length(lbl, fontname="helv", fontsize=AMBITUS_FS)
+                    page.draw_rect(pymupdf.Rect(cx - 1, ly - AMBITUS_FS, cx + lw_ + 3, ly + 2),
                                    color=None, fill=(1, 1, 1), fill_opacity=0.85)
-                    page.insert_text((cx + 1, ly), lbl, fontsize=7.5, fontname="helv",
+                    page.insert_text((cx + 1, ly), lbl, fontsize=AMBITUS_FS, fontname="helv",
                                      color=(0, 0.45, 0))
     tmp = proof.with_name(proof.name + ".tmp")
     out.save(tmp, garbage=3, deflate=True)

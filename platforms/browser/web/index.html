@@ -177,7 +177,8 @@ function showList(items) {                      // one card a piece, newest firs
     const c = document.createElement("div"); c.className = "card";
     c.innerHTML = `<h3>${esc(it.title || it.folder)}</h3><p class="who">${it.composer ? esc(it.composer) + " · " : ""}${esc(it.id)}
       <span class="state ${STATE[it.status] || ""}">${esc(it.status)}</span>` +
-      (it.parts ? ` · ${it.parts} part file(s)` : "") + "</p>";
+      (it.parts ? ` · ${it.parts} part file(s)` : "") + "</p>" +
+      (it.analyse && it.status !== "built" ? `<p class="note">Build parts: ${esc(it.analyse)}.</p>` : "");
     const row = document.createElement("div"); row.className = "row";
     const add = (label, fn, primary) => { const b = document.createElement("button"); b.type = "button";
       b.textContent = label; if (primary) b.className = "primary"; b.onclick = fn; row.append(b); };
@@ -204,7 +205,7 @@ function showProof({title, pages, pdf}) {
   $("proof").replaceChildren(...pages.map((png, i) => {
     const u = URL.createObjectURL(new Blob([png], {type: "image/png"})); urls.push(u); proofPages[i] = u;
     const box = el("div"), img = new Image(); box.className = "pg"; box.append(img);
-    img.onload = () => drawMarks(i); img.src = u; img.alt = `proof page ${i + 1}`;
+    img.onload = () => { drawMarks(i); scrollToMark(false); }; img.src = u; img.alt = `proof page ${i + 1}`;
     img.onclick = () => window.open(`${pdfUrl}#page=${i + 1}`, "_blank");
     return box;
   }));
@@ -212,7 +213,8 @@ function showProof({title, pages, pdf}) {
 // Marks and tap places on the proof, from the data of the question that waits. Positions are
 // fractions of the page height (cli_bars.proof_places), so x needs the shape of the page image.
 let onProof = [];               // [{page, x0, x1, top, bottom, cls, label, act}]; act: null = a frame
-function setMarks(list) { onProof = list; $("pick").hidden = true; [...$("proof").children].forEach((_, i) => drawMarks(i)); }
+function setMarks(list) { onProof = list; if (!list.length) markFocus = null;
+  $("pick").hidden = true; [...$("proof").children].forEach((_, i) => drawMarks(i)); }
 function drawMarks(i) {
   const box = $("proof").children[i], img = box && box.querySelector("img");
   if (!img || !img.naturalWidth) return;
@@ -236,12 +238,18 @@ function propose(text, label, fn) {                   // a tap on the proof asks
   p.replaceChildren(el("p", text), row(yes, button("Cancel", () => { p.hidden = true; }))); p.hidden = false;
   yes.focus({preventScroll: true});
 }
-function showMark(m, narrow) { const box = $("proof").children[m.page];
+// The framed place stays the target until the question is answered: a proof drawn again just before
+// the question loads its pages one by one, and each page that loads moves the ones below it.
+let markFocus = null;               // {m, narrow}
+function showMark(m, narrow) { markFocus = {m, narrow}; scrollToMark(true); }
+function scrollToMark(smooth) {
+  if (!markFocus) return;
+  const {m, narrow} = markFocus, box = $("proof").children[m.page], behavior = smooth ? "smooth" : "auto";
   if (!box) return;
   if (matchMedia("(min-width: 901px)").matches)
-    $("proofcol").scrollTo({top: box.offsetTop + m.top * box.offsetHeight - 120, behavior: "smooth"});
+    $("proofcol").scrollTo({top: box.offsetTop + m.top * box.offsetHeight - 120, behavior});
   else if (narrow)                                    // one column: bring the page itself into view
-    scrollTo({top: scrollY + box.getBoundingClientRect().top + m.top * box.offsetHeight - 120, behavior: "smooth"}); }
+    scrollTo({top: scrollY + box.getBoundingClientRect().top + m.top * box.offsetHeight - 120, behavior}); }
 // One doubtful barline: framed on the proof, then asked about. After an answer the next one follows.
 let nextCheck = null;           // {at, later}: set by an answer, read when the bar menu comes again
 const doubtKey = j => `${j.system} ${j.left} ${j.right}`;

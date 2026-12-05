@@ -649,6 +649,14 @@ def drop_systems(data: dict, ids: list[str], on: bool = True) -> list[str]:
     return bad
 
 
+def save_key(item: Path, key: str, value: object) -> None:
+    """save_key: one value into score.yaml at once (an answer of `new`, 0.31.0)."""
+    data = load_item(item)
+    if data.get(key) != value:
+        data[key] = value
+        save_item(item, data)
+
+
 def merge_item_keys(item: Path, keep: dict, again: bool = False,
                     old_parts: bool = True) -> dict:
     """After detect rewrote score.yaml: put back the item keys and settings.

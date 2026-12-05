@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 
 from .clef import ambitus_report, part_clefs
-from .cli_common import _item_or_die, cmd_set, locks_item, saved
+from .cli_common import _item_or_die, cmd_set, locks_item, note_time, saved
 from .config import PART_LAYOUT_KEY, SKIP_KEY
 from .console import Abort, DIM, RST, YLW, _die, _fail, _head, _note, _ok, _reset_counts, _warn, ask, block, yes
 from .bars import system_dropped
@@ -589,6 +589,8 @@ def rename_parts(item: Path, again_pages: int = 0) -> list[str] | None:
                 err = f"not understood: {typo.group(0).strip()} (did you mean {typo[1]}={typo[2] or '-'} ?)"
                 continue
             if len(new) != len(parts):
+                if again_pages:
+                    note_time(item, data)
                 if not again_pages or yes(
                         f"{len(new)} name{'s' * (len(new) != 1)} for {len(parts)} parts: analyse "
                         f"{again_pages} page{'s' * (again_pages != 1)} again?", False,

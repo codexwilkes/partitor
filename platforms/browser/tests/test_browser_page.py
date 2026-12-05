@@ -306,9 +306,21 @@ class PiecesTests(Tmp):
         got = page.item_info(self.lib)
         self.assertEqual([i["folder"] for i in got], ["2026-12-0002-b", "2026-11-0001-a"])
         self.assertEqual(got[1], {"folder": "2026-11-0001-a", "id": "2026-11-0001", "title": "Canzon",
-                                  "composer": "G. B. Grillo", "status": "not analysed", "parts": 1})
+                                  "composer": "G. B. Grillo", "status": "not analysed", "parts": 1,
+                                  "analyse": ""})
         self.assertEqual(got[0]["status"], "unreadable")                     # the list still shows it
         self.assertEqual(page.item_info(self.lib / "none"), [])
+
+    def test_item_info_says_the_time_of_the_analysis_a_build_needs(self):
+        a = self.item("2026-11-0001-a")
+        (a / "2026-11-0001-score.yaml").write_text(
+            "title: T\npages: 1-2\nsha256: " + "a" * 64 + "\ndpi: 400\nsystems: [{id: p1.s1}]\n", encoding="utf-8")
+        self.assertEqual(page.item_info(self.lib)[0]["analyse"],
+                         "2 of 2 page(s) to analyse (no time measured yet on this computer)")
+        (a / "cache").mkdir()
+        (a / "cache" / "timing.json").write_text('{"1": 90.0}', encoding="utf-8")
+        self.assertIn("2 of 2 page(s) to analyse", page.item_info(self.lib)[0]["analyse"])
+        self.assertIn("minute(s) on this computer", page.item_info(self.lib)[0]["analyse"])
 
     def test_parts_zip_holds_the_part_pdfs_flat(self):
         import zipfile

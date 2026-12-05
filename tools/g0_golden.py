@@ -183,8 +183,10 @@ def norm(text, tmp=None):
     t = DURATION.sub("<T>", t)
     t = MEMORY.sub("<MEM>", t)
     t = VERSION.sub(r"\1<VERSION>", t)
-    # the one line of the stage cache (0.7.0) is no part of the contract
-    lines = (l.rstrip() for l in t.splitlines() if not l.strip().startswith("analysis cache:"))
+    # the lines of the stage cache (0.7.0) and the time estimate (0.31.0) are no part of the
+    # contract: they differ between computers and runs
+    lines = (l.rstrip() for l in t.splitlines()
+             if not l.strip().startswith(("analysis cache:", "analysis time:")))
     return "\n".join(lines).strip() + "\n"
 
 

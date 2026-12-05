@@ -36,6 +36,11 @@ class TestG0RunControl(unittest.TestCase):
     def setUp(self):
         self.g0 = load_tool()
 
+    def test_norm_leaves_out_the_cache_and_time_lines(self):
+        t = ("a\n     analysis cache: 2 of 2 page(s) found\n"
+             "     analysis time: 3 of 12 page(s) to analyse, about 4 minute(s) on this computer\nb\n")
+        self.assertEqual(self.g0.norm(t), "a\nb\n")
+
     def test_timed_stores_the_seconds_and_returns_the_result(self):
         sink = {}
         self.assertEqual(self.g0.timed("a", lambda: 7, sink), 7)
