@@ -31,6 +31,7 @@ class DeployBrowserTests(unittest.TestCase):
         self.script = pack / "deploy-browser.sh"
         shutil.copyfile(SCRIPT, self.script)
         self.script.chmod(0o755)
+        shutil.copytree(SCRIPT.parent / "deploy", pack / "deploy")
         (self.repo / ".gitignore").write_text("/.local/\n/platforms/browser/dist/\n", encoding="utf-8")
         git = ["git", "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=you@example.com"]
         self.git = git
@@ -77,6 +78,46 @@ class DeployBrowserTests(unittest.TestCase):
 
     def calls_text(self) -> str:
         return self.calls.read_text(encoding="utf-8") if self.calls.exists() else ""
+
+    def locked(self, version="4.166.0"):
+        """locked -> the run settings without WRANGLER; the stub npm installs a wrangler that gives
+        this version and records each install."""
+        self.stub("npm", f'echo "npm $* in $(pwd)" >> "{self.calls}"\n'
+                  'mkdir -p node_modules/.bin\n'
+                  f'printf \'#!/bin/sh\\nif [ "$1" = --version ]; then echo {version}; '
+                  f'else echo "wrangler $*" >> "{self.calls}"; fi\\n\' > node_modules/.bin/wrangler\n'
+                  'chmod 755 node_modules/.bin/wrangler')
+        return {"WRANGLER": "", "PARTITOR_DEPLOY_CACHE": str(self.d / "cache")}
+
+    def test_the_lock_pins_the_version_of_the_script(self):
+        import json
+        pkg = json.loads((SCRIPT.parent / "deploy" / "package.json").read_text(encoding="utf-8"))
+        lock = json.loads((SCRIPT.parent / "deploy" / "package-lock.json").read_text(encoding="utf-8"))
+        want = next(ln.split("=")[1] for ln in SCRIPT.read_text(encoding="utf-8").splitlines()
+                    if ln.startswith("WRANGLER_VERSION="))
+        self.assertEqual(pkg["devDependencies"]["wrangler"], want)
+        self.assertEqual(lock["packages"]["node_modules/wrangler"]["version"], want)
+        self.assertTrue(all(v.get("integrity") for k, v in lock["packages"].items() if k))
+        self.assertNotIn("npx", SCRIPT.read_text(encoding="utf-8").split("set -euo pipefail")[1])
+
+    def test_the_locked_wrangler_is_installed_once_and_used(self):
+        extra = self.locked()
+        r = self.run_script("--dry-run", extra=extra)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("npm ci --no-audit --no-fund", r.stdout)
+        self.assertEqual(self.calls_text(), "")
+        for _ in range(2):
+            r = self.run_script(extra=extra)
+            self.assertEqual(r.returncode, 0, r.stderr)
+        calls = self.calls_text()
+        self.assertEqual(calls.count("npm ci --no-audit --no-fund"), 1, calls)
+        self.assertEqual(calls.count("wrangler pages deploy"), 2, calls)
+
+    def test_a_locked_wrangler_of_another_version_stops_the_deploy(self):
+        r = self.run_script(extra=self.locked("4.1.0"))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("is not 4.166.0", r.stderr)
+        self.assertNotIn("pages deploy", self.calls_text())
 
     def test_missing_settings_are_named_and_nothing_runs(self):
         r = self.run_script(settings={})

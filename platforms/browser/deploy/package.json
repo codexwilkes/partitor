@@ -1,0 +1,10 @@
+{
+  "name": "partitor-browser-deploy",
+  "private": true,
+  "description": "Wrangler for platforms/browser/deploy-browser.sh, locked with package-lock.json",
+  "license": "AGPL-3.0-or-later",
+  "engines": { "node": ">=22.12" },
+  "devDependencies": {
+    "wrangler": "4.166.0"
+  }
+}

@@ -8,6 +8,11 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.29.1 — 2026-12-05
+
+### Security
+- Browser deploy: Wrangler and all its dependencies come from a lock file with hashes (`platforms/browser/deploy/package-lock.json`, `npm ci`), not from `npx` at the time of the deploy. The script checks the version of the copy it runs.
+
 ## 0.29.0 — 2026-12-05
 
 ### Added

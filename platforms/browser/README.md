@@ -254,13 +254,18 @@ The script reads the file and does not run it, and it never prints the values. I
 tree with local changes (`--allow-dirty` overrides), so that `SOURCE.txt` names the commit that runs.
 `--ref TAG` builds an annotated tag in a temporary git worktree instead (the working tree is not
 used, and the worktree is removed after). `--dry-run` checks the settings and shows the commands
-only. Wrangler comes from `npx` at the
-version pinned in the script, or from `WRANGLER` (the path of a Wrangler program).
+only. Wrangler comes from the lock file `deploy/package-lock.json`
+(Wrangler and every package below it, with their hashes): at the first deploy the script runs `npm ci`
+once into `~/.cache/partitor-deploy/wrangler-<hash of the lock>` (`PARTITOR_DEPLOY_CACHE` moves it) and
+checks the version. `WRANGLER` (the path of a Wrangler program) overrides it. To update Wrangler: change
+the version in `deploy/package.json` and in the script, run `npm install --package-lock-only` in
+`deploy/`, and read the change of the lock file before you commit it.
 
 One-time set-up:
 
 1. Make the Pages project (Direct Upload), from a folder outside the repository:
-   `npx --yes wrangler@4.166.0 pages project create partitor-test --production-branch main --force`.
+   `~/.cache/partitor-deploy/wrangler-*/node_modules/.bin/wrangler pages project create partitor-test --production-branch main --force`
+   (after one `--dry-run`-free deploy, or `npm ci` in a copy of `deploy/`).
    Wrangler 4.166 tries to make a new project as a Workers project, and that fails for a folder
    without `package.json`; `--force` makes a Pages project, as for the website. Give `--force` only
    here: later commands find the Pages project. If the name is taken on `pages.dev`, Cloudflare

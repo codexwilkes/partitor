@@ -14,8 +14,9 @@
 # --ref TAG builds an annotated tag in a temporary git worktree; the working tree is not used.
 # The public project (CF_BROWSER_PUBLIC, default partitor-app) takes only --ref with a tag whose
 # commit passed CI (gh run list, workflow ci.yml). It needs no GitHub release.
-# Wrangler: WRANGLER (a wrangler program), else npx with the pinned version below. Node 22.12 or
-# later. --dry-run checks the settings and prints the commands; it builds and uploads nothing.
+# Wrangler: WRANGLER (a wrangler program), else the locked copy: npm ci of deploy/package-lock.json
+# once into ~/.cache/partitor-deploy (PARTITOR_DEPLOY_CACHE), checked for the version below. Node
+# 22.12 or later. --dry-run checks the settings and prints the commands; it builds and uploads nothing.
 # Exit codes: 0 ok; 1 a check or a step failed; 2 bad option.
 set -euo pipefail
 
@@ -35,7 +36,7 @@ while (($#)); do
         echo "deploy-browser: --ref needs a tag." >&2; exit 2
       fi
       ref="$2"; shift ;;
-    -h|--help) sed -n '5,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '5,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "deploy-browser: unknown option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -124,7 +125,19 @@ if [[ -n "$changes" ]]; then
   fi
 fi
 
-if [[ -n "${WRANGLER:-}" ]]; then wrangler=("$WRANGLER"); else wrangler=(npx --yes "wrangler@$WRANGLER_VERSION"); fi
+lock="$here/deploy/package-lock.json"
+install=""                    # the folder of the locked Wrangler; empty with WRANGLER
+if [[ -n "${WRANGLER:-}" ]]; then
+  wrangler=("$WRANGLER")
+else
+  if [[ ! -f "$lock" || ! -f "$here/deploy/package.json" ]]; then
+    echo "deploy-browser: $lock or its package.json is missing." >&2
+    exit 1
+  fi
+  sum="$(sha256sum "$lock" | cut -c1-12)"
+  install="${PARTITOR_DEPLOY_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/partitor-deploy}/wrangler-$sum"
+  wrangler=("$install/node_modules/.bin/wrangler")
+fi
 src="$here"
 if [[ -n "$ref" ]]; then
   src="${TMPDIR:-/tmp}/partitor-deploy-$ref-$$/platforms/browser"
@@ -135,6 +148,7 @@ deploy=("${wrangler[@]}" pages deploy "$src/dist" --project-name "$CF_BROWSER_PR
 if ((dry)); then
   echo "deploy-browser: dry run. Would run:"
   [[ -z "$ref" ]] || echo "  git worktree add --detach ${src%/platforms/browser} $ref"
+  [[ -z "$install" || -x "${wrangler[0]}" ]] || echo "  npm ci --no-audit --no-fund  (in $install, from $lock)"
   echo "  ${build[*]}"
   echo "  ${deploy[*]}"
   exit 0
@@ -145,6 +159,26 @@ if [[ ! "$node_ver" =~ ^v([0-9]+)\.([0-9]+) ]] ||
    (( BASH_REMATCH[1] < 22 || (BASH_REMATCH[1] == 22 && BASH_REMATCH[2] < 12) )); then
   echo "deploy-browser: Wrangler needs Node 22.12 or later; node gives: ${node_ver:-nothing}." >&2
   exit 1
+fi
+
+if [[ -n "$install" && ! -x "${wrangler[0]}" ]]; then
+  rm -rf "$install.tmp"
+  mkdir -p "$install.tmp"
+  cp "$here/deploy/package.json" "$lock" "$install.tmp/"
+  if ! (cd "$install.tmp" && npm ci --no-audit --no-fund); then
+    rm -rf "$install.tmp"
+    echo "deploy-browser: npm ci of the locked Wrangler failed." >&2
+    exit 1
+  fi
+  rm -rf "$install"
+  mv "$install.tmp" "$install"
+fi
+if [[ -n "$install" ]]; then
+  got="$("${wrangler[@]}" --version 2>&1 | tail -n 3 || true)"
+  if [[ "$got" != *"$WRANGLER_VERSION"* ]]; then
+    echo "deploy-browser: the locked Wrangler is not $WRANGLER_VERSION. It gives: $got" >&2
+    exit 1
+  fi
 fi
 
 if [[ -n "$ref" ]]; then
