@@ -177,6 +177,15 @@ Press <kbd>o</kbd> in the item menu, or run `partitor check ID`. partitor lists 
 | `bars.unchecked` | After a split bar, the printed numbers are not compared with the count. | Press `b` to correct a number. |
 | `parts.name` | A part has no name. | Press `p` and give the name. The name is printed on the part and in its file name. |
 
+## Take a choice back {#history eyebrow="Command line"}
+
+Every saved choice (names, groups, bar numbers, settings, the parts of a system) is kept in the history of the piece.
+
+| Need | Do |
+|---|---|
+| See the saved choices | `partitor history ID` |
+| Put back the values from before entry 14 | `partitor history ID --back 14`. Saved, not built. If the same choice changed again later, partitor names that entry: take it back first |
+
 ## Menu keys {#keys eyebrow="Command line"}
 
 Some menu keys have a command-line form.

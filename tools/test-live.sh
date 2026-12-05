@@ -156,6 +156,9 @@ t "reid refuses a new id" 1 'already YYYY-MM-NNNN' '' reid "$ID"
 # ── edit commands ──────────────────────────────────────────────────────────
 t "set" 0 'set:  gap' '' set "$ID" gap=11
 saved "set" 'd["layout"]["gap"] == 11.0'
+t "history" 0 'saved: settings' '' history "$ID"
+t "history --back" 0 'taken back' '' history "$ID" --back "$(grep -c . "$ITEM/$ID-history.jsonl")"
+saved "history --back" 'd["layout"].get("gap") != 11.0'
 t "set --build" 0 'rebuilt:' '' set "$ID" gap=10 --build
 t "expand" 0 'expand:' '' expand "$ID" A
 t "contract" 0 'contract:' '' contract "$ID" A

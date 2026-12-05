@@ -1335,7 +1335,8 @@ Details:
      numbers, open choices, settings, the count of open problems, the changes not
      built, the last build. `partitor check ID` lists the open problems, worst
      first, with the answers that fix them (§12.7); `partitor help KIND` says
-     why a kind of problem comes and what to do (§12.8).
+     why a kind of problem comes and what to do (§12.8). `partitor history ID`
+     lists the saved choices; `--back N` takes one back (§12.9).
   4. Build: `partitor rebuild ID` (menu `r`); clears `pending`. The wizard ends
      with the review and "Build now? [Y/n]"; n keeps the item "ready to build".
   Status: not analysed, needs choices, ready to build, changes not built, built.
@@ -1516,6 +1517,7 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | 1 | `reflow` | Re-flow of strips |
 | 1 | `strips` | Strip build, group strips, bar marks, rehearsal boxes |
 | 1 | `turnplan` | Page-turn planner: spreads, fold-outs, turn classes (§5.7) |
+| 1 | `history` | History of the saved choices (§12.9) |
 | 1 | `runlog` | Run log of one CLI run, off by default (§12.5) |
 | 2 | `ownership` | Ink ownership, safety gate, barline detect |
 | 2 | `lines` | Line fitting, labels, multi-bar rests, saved lines |
@@ -1558,6 +1560,7 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | §12.5 run log | `runlog`, `console`, `cli_main` |
 | §12.7 problem list | `checks`, `cli_review` |
 | §12.8 help | `helptext`, `help.json`, `cli_review` |
+| §12.9 history | `history`, `library`, `cli_review` |
 | §5.1 to 5.4, 5.6 layout | `render` |
 | §5.7 page-turn planner | `turnplan`; print of fold-outs: `render`, assembly text `typography` |
 | §5.8 part planning | `partplan` |
@@ -1895,6 +1898,23 @@ key `o` print under the list what to do for each kind in it (`steps.cli`).
 `docs/operator/advanced.md` ("The problem list") holds the same `see` and `steps.cli` in a table;
 `tests/test_helptext.py` fails when they differ, when a kind has no entry, or when an entry lacks
 a field.
+
+### 12.9 History of the saved choices (`history`)
+
+`library.save_item` compares the choices of the operator in the new score data with the saved
+file (after an analysis: with the score before it) and appends one entry to
+`<id>-history.jsonl` when one differs. A choice is every top-level key that the analysis or the
+build does not set (`history.NOT_CHOICES` lists those), so a key of a later release is a choice
+too, and the map of each system (`map:<system id>`). An entry: `format` (1), `n`, `time`,
+`version`, `what` (`analysis`, `back N`, or empty) and `changes` ([{key, before, after}];
+`before` or `after` is null when the key is not there). A line of another format is left out
+when the file is read. The file is in the item folder, so a copy or a zip of the item keeps it.
+
+`partitor history ID` lists the entries in words (never a key of score.yaml).
+`partitor history ID --back N` puts the `before` values of entry N back, saved, not built, and
+draws the proof again. It refuses when a key changed again after entry N (it names the later
+entry), when N is an analysis, when a system of the entry is not in the score now, and when the
+number of part names would change (that needs an analysis).
 
 ## 13. Cues
 

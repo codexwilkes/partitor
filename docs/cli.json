@@ -1,5 +1,5 @@
 {
- "version": "0.33.0",
+ "version": "0.34.0",
  "commands": [
   {
    "name": "menu",
@@ -80,6 +80,26 @@
      ],
      "help": "e.g. bars.count (default: list the kinds)",
      "positional": true
+    }
+   ]
+  },
+  {
+   "name": "history",
+   "help": "one item: the saved choices; --back N takes one back",
+   "args": [
+    {
+     "flags": [
+      "id"
+     ],
+     "help": "12 or 2026-10-0012",
+     "positional": true
+    },
+    {
+     "flags": [
+      "--back"
+     ],
+     "help": "put back the values from before entry N",
+     "metavar": "N"
     }
    ]
   },

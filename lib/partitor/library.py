@@ -14,7 +14,7 @@ from pathlib import Path
 
 import yaml
 
-from . import config, outfile
+from . import config, history, outfile
 
 try:
     import fcntl
@@ -305,17 +305,30 @@ def load_item(item: Path) -> dict:
     return data
 
 
-def save_item(item: Path, data: dict) -> None:
+HISTORY_NAME = "history.jsonl"      # <id>-history.jsonl: the saved choices (history.py)
+
+
+def save_item(item: Path, data: dict, what: str = "", before: dict | None = None) -> None:
     """Write <id>-score.yaml atomically (temp file + rename on the share).
-    The ambitus of every part follows the maps (refresh_ambitus)."""
+    The ambitus of every part follows the maps (refresh_ambitus). A change of a
+    choice of the operator adds an entry to <id>-history.jsonl (what: its label),
+    against the saved file, or against `before` (the score before an analysis)."""
     if data.get("systems"):
         refresh_ambitus(data)
     dst = item_file(item, SCORE_FILE)
+    old = before
+    if old is None:
+        try:
+            old = config.yaml_load(dst.read_text(encoding="utf-8")) or {}
+        except (OSError, yaml.YAMLError):
+            old = None
     tmp = dst.with_name(dst.name + ".tmp")
     tmp.write_text(ITEM_HELP + LAYOUT_HELP + yaml.safe_dump(
         data, sort_keys=False, allow_unicode=True, default_flow_style=None, width=100),
         encoding="utf-8", newline="\n")
     os.replace(tmp, dst)
+    if old is not None:
+        history.record(item_file(item, HISTORY_NAME), old, data, what)
 
 
 def natural_key(name: str) -> list:
@@ -702,7 +715,7 @@ def merge_item_keys(item: Path, keep: dict, again: bool = False,
         for k in ("groups", SKIP_KEY, "cues"):         # (cues: by bar number; the build checks them)
             if keep.get(k):
                 data[k] = keep[k]
-    save_item(item, data)
+    save_item(item, data, "analysis", before=keep)
     return data
 
 

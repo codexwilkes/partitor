@@ -8,6 +8,12 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.34.0 — 2026-12-05
+
+### Added
+- History of the saved choices: each save that changes a choice (title, names, groups, ambitus, bar numbers, settings, cues, the parts of a system) adds one entry to `<id>-history.jsonl` in the item folder, with the values before and after. The file has a `format` field (1); score.yaml gets no new key.
+- `partitor history ID` lists the entries in words; `partitor history ID --back N` puts back the values from before entry N (saved, not built) and draws the proof again. It refuses when the same choice changed again later (it names that entry), for an analysis, and when the number of part names would change.
+
 ## 0.33.0 — 2026-12-05
 
 ### Added

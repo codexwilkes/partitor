@@ -123,6 +123,7 @@ flowchart TB
     parallel["parallel"]
     reflow["reflow"]
     runlog["runlog"]
+    history["history"]
     strips["strips"]
     turnplan["turnplan"]
     vision["vision"]

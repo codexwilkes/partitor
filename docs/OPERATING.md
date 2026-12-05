@@ -16,6 +16,7 @@ sandbox (`SANDBOX.md`).
 | `partitor new [n]` | Wizard for a PDF in `inbox/`. |
 | `partitor list [words]` | All items, or those that match every word. |
 | `partitor show ID` | Review: parts, groups, settings, open choices, the count of open problems. |
+| `partitor history ID [--back N]` | The saved choices of an item; `--back N` puts back the values from before entry N (saved, not built). |
 | `partitor help [KIND]` | What a problem of `check` means, why it comes and what to do. |
 | `partitor check ID [--json]` | The open problems, worst first: where each is, and the answers that fix it. |
 | `partitor set ID` | List every setting: its value, the default and what it accepts (a number key: its range). |

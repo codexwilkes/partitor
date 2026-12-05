@@ -9,12 +9,14 @@ from pathlib import Path
 
 from .checks import problem_count, problem_lines, problems
 from .clef import ambitus_report, part_clefs
-from .cli_common import _item_or_die, bar_summary
+from .cli_common import _item_or_die, bar_summary, locks_item
+from .history import history_line, read_history, take_back
 from .helptext import help_entries, help_lines
 from .config import PART_LAYOUT_KEY, SKIP_KEY, composer_surname
-from .console import BOLD, RST, YLW, _die, _head, _note
+from .console import BOLD, RST, YLW, _die, _head, _note, _ok
 from .library import (
-    PINS_KEY, build_names, item_file, item_line, item_status, load_item, set_name, set_value,
+    HISTORY_NAME, PINS_KEY, build_names, item_file, item_line, item_status, load_item, mark_pending,
+    save_item, set_name, set_value,
 )
 
 
@@ -148,3 +150,37 @@ def problem_note(item: Path) -> None:
     data = load_item(item)
     probs = problems(data)
     _note(f"problems:  {problem_count(probs)}" + (f"  (partitor check {data.get('id')})" if probs else ""))
+
+
+@locks_item
+def cmd_history(a: argparse.Namespace) -> int:
+    """history <id> [--back N]: the saved choices of the item, oldest first (DESIGN.md §12.9).
+    --back N puts back the values from before entry N, when they have not changed since
+    (saved, not built)."""
+    item = _item_or_die(a.id)
+    entries = read_history(item_file(item, HISTORY_NAME))
+    if getattr(a, "back", None) is None:
+        _head(f"History: {item.name} ({len(entries)} saved change(s); partitor history ID --back N)")
+        for e in entries:
+            print(f"  {history_line(e)}")
+        if not entries:
+            print("  (no saved change yet)")
+        return 0
+    data = load_item(item)
+    try:
+        new = take_back(entries, a.back, data)
+    except ValueError as e:
+        _die(f"history: {e}", f"partitor history {data.get('id')}")
+    if len(new.get("parts") or []) != len(data.get("parts") or []):
+        _die("history: the take-back changes the number of part names; the analysis would run "
+             "again", "Change the part names with p (part names) instead")
+    entry = next(e for e in entries if e["n"] == a.back)
+    keys = [c["key"] for c in entry["changes"]]
+    mark_pending(new, *dict.fromkeys("parts" if k.startswith("map:") else k for k in keys))
+    save_item(item, new, f"back {a.back}")
+    _ok(f"history:  entry {a.back} taken back (saved, not built)")
+    if item_file(item, "proof.pdf").is_file():
+        from .proof import annotate_proof
+        annotate_proof(item)
+        _note(f"proof.pdf drawn again: {item_file(item, 'proof.pdf').name}")
+    return 0
