@@ -15,9 +15,11 @@ import yaml
 from . import VERSION, cli_items, console, hooks, library, outfile, runlog
 from .cli_bars import cmd_bars
 from .cli_common import _lib_or_die, cmd_set
+from .checks import problems
+from .cli_review import cmd_check, cmd_show
 from .cli_items import (
     cmd_analyse, cmd_contract, cmd_expand, cmd_list, cmd_meta, cmd_new, cmd_proof, cmd_reid,
-    cmd_pages, cmd_plan, cmd_rename, cmd_repage, cmd_show, item_matches, list_page_size,
+    cmd_pages, cmd_plan, cmd_rename, cmd_repage, item_matches, list_page_size,
 )
 from .cli_cues import CUE_OPTIONS, cmd_cue, cmd_cues
 from .cli_parts import ambitus_menu, ask_part, cmd_groups, cmd_parts, short_menu
@@ -112,12 +114,15 @@ def item_menu(item: Path) -> None:
                 return
         data = load_item(item)
         console.event("item", folder=item.name, id=iid)     # the page shows this item's proof
+        probs = problems(data)
+        console.event("problems", id=iid, problems=probs)
         print(f"\n {BOLD}{item_line(item, data)}{RST}")
         st_ = item_status(data)
         print(f"  status: {st_}" + (f" — {', '.join(data['pending'])}" if data.get("pending") else ""))
         print(ITEM_MENU_HELP)
         try:
-            raw = ask(">", key="item.menu", kind="menu", item=iid, choices=ITEM_MENU_CHOICES).strip()
+            raw = ask(">", key="item.menu", kind="menu", item=iid, choices=ITEM_MENU_CHOICES,
+                      data={"problems": probs}).strip()
         except Abort:
             return
         k, _, rest = raw.partition(" ")             # r Trombones: a key and its words
@@ -433,6 +438,10 @@ def build_parser() -> argparse.ArgumentParser:
     ls_.add_argument("words", nargs="*", help="e.g. Schein (composer, title, part, id)")
     sub.add_parser("show", help="one item: status, parts, settings and what is not built yet"
                    ).add_argument("id", help="12 or 2026-10-0012")
+    ck = sub.add_parser("check", help="one item: the open problems, worst first, with the "
+                        "answers that fix them")
+    ck.add_argument("id", help="12 or 2026-10-0012")
+    ck.add_argument("--json", action="store_true", help="the list as JSON")
     sub.add_parser("plan", help="choose paper, staff size and fold-outs of a part by its page turns "
                    "(read-only until you pick an option; partitor plan --help)")
     rb = sub.add_parser("rebuild", help="build; with parts or groups: only those "
@@ -606,7 +615,7 @@ def _main() -> int:
         from . import build        # the image libraries load only for these commands
         return {"pieces": build.cmd_pieces, "detect": build.cmd_detect,
                 "build": build.cmd_build}[a.cmd](a)
-    cmds = {"menu": cmd_menu, "new": cmd_new, "list": cmd_list, "show": cmd_show,
+    cmds = {"menu": cmd_menu, "new": cmd_new, "list": cmd_list, "show": cmd_show, "check": cmd_check,
             "set": cmd_set, "expand": cmd_expand, "contract": cmd_contract,
             "rebuild": cli_items.cmd_rebuild, "pages": cmd_pages, "repage": cmd_repage, "bars": cmd_bars, "parts": cmd_parts,
             "proof": cmd_proof,

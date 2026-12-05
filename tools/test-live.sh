@@ -137,6 +137,8 @@ saved "new" 'd["parts"] == ["A", "T", "B"] and d["title"] == "Test Live"'
 
 t "list" 0 "$ID" '' list Live
 t "show" 0 'status: +built' '' show "$ID"
+t "check" 0 'Problems:' '' check "$ID"
+t "check --json" 0 '^\[' '' check "$ID" --json
 t "menu: filter and quit" 0 'filter: Live' '/Live\nq\n' menu
 t "rebuild" 0 'rebuilt:' '' rebuild "$ID" --jobs 1
 t "rebuild one part" 0 'rebuilt:' '' rebuild "$ID" A

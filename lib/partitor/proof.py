@@ -46,6 +46,28 @@ def _proof_pages(data: dict) -> list[int]:
     return list(range(int(m.group(1)), int(m.group(2)) + 1)) if m else []
 
 
+def proof_places(e: dict, ef: dict, pages: list[int]) -> list["dict | None"]:
+    """proof_places -> where each bar of an effective system stands on the proof: page (from 0),
+    left and right edge, top of the top staff and bottom of the lowest one. x and y are all
+    fractions of the page HEIGHT (the proof page keeps the shape of the source page). None per
+    bar without positions."""
+    g = e.get("geom") or {}
+    st, wd = g.get("staves") or [], [float(w) for w in ef.get("widths") or []]
+    count = int(ef.get("bars", ef.get("nbars", 0)) or 0)
+    if not (st and g.get("h") and g.get("page")) or len(wd) != count:
+        return [None] * count
+    h, pno = float(g["h"]), int(g["page"])
+    sp = (float(st[0][2]) - float(st[0][1])) / 4.0
+    edge = min(float(s[0]) for s in st)
+    page = pages.index(pno) if pno in pages else pno - 1
+    out: list["dict | None"] = []
+    for w in wd:
+        out.append({"page": page, "x0": round(edge / h, 4), "x1": round((edge + w * sp) / h, 4),
+                    "top": round(float(st[0][1]) / h, 4), "bottom": round(float(st[-1][2]) / h, 4)})
+        edge += w * sp
+    return out
+
+
 PROOF_BAR = (0.62, 0.0, 0.62)       # bar numbers and barline ticks (magenta)
 PROOF_WEAK = (0.95, 0.5, 0.0)       # a barline without a stroke through the gaps between the staves (orange)
 PROOF_ALERT = (0.85, 0.0, 0.0)      # a bar number that differs from the number printed in the source (red)

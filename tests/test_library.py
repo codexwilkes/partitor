@@ -13,6 +13,7 @@ import argparse
 import builtins
 import contextlib
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -1506,6 +1507,13 @@ class TestLibrary(unittest.TestCase):
                                 for k, n in ((1, "a"), (2, "t"), (3, "b"))
                                 for x in ("", "-11x17")))
         self.assertIn("Review:", r.stdout)                  # shown before "Build now?"
+        self.assertIn("problems:", r.stdout)                # in the review and after the build
+        r = self.run_cli("check", "1")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("Problems:", r.stdout)
+        r = self.run_cli("check", "1", "--json")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(json.loads(r.stdout), pt.problems(pt.load_item(item)))
         # edits are saved, not built (operator request 2026-10-24)
         before = {p.name: p.stat().st_mtime for p in (item / "parts").iterdir()}
         r = self.run_cli("set", "1", "title=Other Title", "gap=12")
@@ -1810,10 +1818,12 @@ class TestLibrary(unittest.TestCase):
 
         def handler(q):
             asked.append((q.key, q.kind, q.item))
+            if q.key == "item.menu":
+                menu_data.append(q.data)
             if len(asked) > 40:
                 raise AssertionError(f"too many questions: {asked[-5:]}")
             return answers.pop(q.key, "")                      # once each; then Enter
-        events = []
+        events, menu_data = [], []
         ui = dict(console._UI)
         console._UI["ask"] = handler
         console._UI["event"] = lambda kind, data: events.append((kind, data))
@@ -1849,7 +1859,10 @@ class TestLibrary(unittest.TestCase):
         self.assertTrue(steps)
         self.assertEqual(steps[-1]["step"], steps[-1]["steps"])
         self.assertIn(("proof", {"folder": item.name}), events)
-        self.assertEqual(events[-1], ("item", {"folder": item.name, "id": iid}))
+        self.assertEqual(events[-2], ("item", {"folder": item.name, "id": iid}))
+        probs = pt.problems(data)                                       # the page's problem list
+        self.assertEqual(events[-1], ("problems", {"id": iid, "problems": probs}))
+        self.assertEqual(menu_data, [{"problems": probs}])
 
     def test_the_item_lock_survives_the_rename_of_the_folder(self):
         """`new` renames the folder (slug) while it holds the lock: the lock is on the folder itself."""

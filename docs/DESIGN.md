@@ -1332,7 +1332,9 @@ Details:
      line).
   3. Review: `partitor show ID` (menu `v`): status, files, title, subtitle,
      composer (full and short), parts (not extracted, two staves), groups, bar
-     numbers, open choices, settings, the changes not built, the last build.
+     numbers, open choices, settings, the count of open problems, the changes not
+     built, the last build. `partitor check ID` lists the open problems, worst
+     first, with the answers that fix them (§12.7).
   4. Build: `partitor rebuild ID` (menu `r`); clears `pending`. The wizard ends
      with the review and "Build now? [Y/n]"; n keeps the item "ready to build".
   Status: not analysed, needs choices, ready to build, changes not built, built.
@@ -1524,9 +1526,11 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | 4 | `library` | Item folder, ids, load and save, parts folder swap, `step_size` |
 | 5 | `build` | `pieces`, `detect`, `build`, run and report helpers |
 | 5 | `proof` | Proof PDF |
+| 6 | `checks` | The problem list of a score (§12.7) |
 | 6 | `cli_common` | Shared CLI helpers, `set` |
 | 7 | `cli_bars` | `bars` command |
 | 7 | `cli_parts` | `parts`, `groups`, ambitus menu |
+| 7 | `cli_review` | `show` (the review) and `check` (§12.7) |
 | 7 | `cli_cues` | `cues` and `cue` commands (§13) |
 | 8 | `cli_items` | Item commands |
 | 9 | `cli_main` | Menu, `main`, sandbox check |
@@ -1550,6 +1554,7 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | §13 cues | `cues`, `cueplace`, `cli_cues` |
 | §12.4 stage cache | `stagecache`, `analysis` |
 | §12.5 run log | `runlog`, `console`, `cli_main` |
+| §12.7 problem list | `checks`, `cli_review` |
 | §5.1 to 5.4, 5.6 layout | `render` |
 | §5.7 page-turn planner | `turnplan`; print of fold-outs: `render`, assembly text `typography` |
 | §5.8 part planning | `partplan` |
@@ -1803,7 +1808,7 @@ Policy of the maintainer (keep it):
   `data` holds what a page needs to draw its own form: `bars.menu` gives every barline that can be
   removed and every bar that can be split, named by the bar numbers of the proof on the screen,
   the edits not saved, and the open differences, each with the menu command that does it
-  (`cli_bars.menu_data`). Each bar has its place on the proof (`cli_bars.proof_places`), so that a
+  (`cli_bars.menu_data`). Each bar has its place on the proof (`proof.proof_places`), so that a
   page can offer the edits on the picture; `bars.remove_barline` gives the place of its bar. `parts.staff_numbers` gives the staves with their clefs and suggested part
   numbers, the parts, whether a join is possible, whether an answer can be taken back (`b`) and the place of the system on the proof
   (`cli_parts.system_data`).
@@ -1811,7 +1816,9 @@ Policy of the maintainer (keep it):
   nothing. The events: `progress` (text: every progress line), `analysis` (page, step, steps,
   saved: one source page of `detect` or `build`; saved is true when the stage cache has it), `stage`
   (text: a build writes the parts), `proof` (folder: the proof was drawn), `built` (folder, rc: the
-  end of a build) and `item` (folder, id: the item menu shows this item). So the order and the
+  end of a build), `item` (folder, id: the item menu shows this item) and `problems` (id,
+  problems: the open problems of that item, §12.7; the item menu sends them before each
+  answer, and `item.menu` has them as `data.problems`). So the order and the
   checks of every wizard stay in one place for Linux and the browser; a page draws forms from the
   questions, it does not copy the flow.
 - **Stage cache.** No module of the stage-cache hash (`stagecache.analysis_modules`, §12.4)
@@ -1833,6 +1840,41 @@ Policy of the maintainer (keep it):
   (`platforms/windows/README.md`, `platforms/browser/README.md`).
 
 ---
+
+### 12.7 Problem list (`checks`)
+
+`checks.problems(data)` gives the open problems of a score: what the operator must answer, or
+look at once, before the parts are right. It reads score.yaml as it is. It prints nothing,
+changes nothing and runs no analysis. `partitor check ID` prints the list (`--json`: as JSON);
+the review (`show`, menu `v`) and the end of a build give the count; the item menu sends the list
+to a page (§12.6). So the CLI and a page show the same problems.
+
+Each problem: `id` (kind and place, for example `bars.count:p10.s3:89:88`; it stays the same
+after an edit somewhere else), `kind`, `basis` (`uncertain`: the analysis is not sure;
+`missing`: something is not there; `conflict`: two readings do not agree), `severity`,
+`state` (`open`), `place` (system, bar, part, proof page from 0 and box: fractions of the page
+height, as `proof.proof_places`), `text`, `fixes` and `help` (the kind). A fix is the typed
+answer of a question that exists: `answer` (for example `d 41:2`), `in` (the question key, for
+example `bars.menu`), `label`, `cost` (`instant`), `reversible`, and `keep` for "keep as it is".
+An empty answer means: that question asks for the value.
+
+Severity: `blocks` (the parts are wrong until it is answered), `harm` (the parts may be wrong),
+`look` (look at it once). The list is in that order, then in the order of the score.
+
+| Kind | Basis | Severity | From |
+|---|---|---|---|
+| `system.parts` | uncertain | blocks | a staff whose part is `?` in `map` |
+| `bars.count` | conflict | blocks | `bars.bar_mismatches`; fixes: the doubtful barlines in the span (`d`), keep (`k`) |
+| `bars.kept` | conflict | harm | a kept count difference (`bars_ack`) with doubtful barlines before it |
+| `bars.doubtful` | uncertain | harm | a barline without a stroke between the staves (`weak`, not confirmed) outside a count difference; fixes `d`, `r`. None in a score without strokes |
+| `clef.odd` | conflict | harm | a run of systems where a staff has another clef than the usual clef of its part (`clef.part_clefs`); only the octave (G2, G8): look |
+| `ambitus.doubt` | uncertain | harm | `clef.ambitus_report(...)["doubts"]` of an ambitus that is not set by hand |
+| `turn.playing` | conflict | harm | `built.parts[].bad_turns` |
+| `bars.unchecked` | missing | look | `bars.unchecked_after_split` |
+| `parts.name` | uncertain | look | a part with the name `Staff N` |
+
+Planned kinds (they need data that the build does not keep yet): rests only on some pages, a
+part that does not fit its page count, cues kept after a new analysis.
 
 ## 13. Cues
 

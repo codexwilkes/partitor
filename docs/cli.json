@@ -1,5 +1,5 @@
 {
- "version": "0.31.0",
+ "version": "0.32.0",
  "commands": [
   {
    "name": "menu",
@@ -48,6 +48,25 @@
      ],
      "help": "12 or 2026-10-0012",
      "positional": true
+    }
+   ]
+  },
+  {
+   "name": "check",
+   "help": "one item: the open problems, worst first, with the answers that fix them",
+   "args": [
+    {
+     "flags": [
+      "id"
+     ],
+     "help": "12 or 2026-10-0012",
+     "positional": true
+    },
+    {
+     "flags": [
+      "--json"
+     ],
+     "help": "the list as JSON"
     }
    ]
   },

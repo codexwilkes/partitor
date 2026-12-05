@@ -8,6 +8,17 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.32.0 — 2026-12-05
+
+### Added
+- `partitor check ID`: the open problems of a score, worst first. Each problem says where it is (system, bar, part) and gives the answers that fix it, for example `Remove the barline after bar 76 in p9.s1: d 31:3 in the bars menu`. Severity: **blocks** (the parts are wrong until you answer), **harm** (the parts may be wrong), **look** (look at it once). `--json` gives the list as data.
+- The problems found: a staff without a part, a bar count that differs from the printed numbers, kept printed numbers with doubtful barlines before them, a doubtful barline (no stroke between the staves), a clef that differs from the usual clef of the part, a doubtful ambitus, a page turn while the part plays, printed numbers after a split bar that are not checked, a part without a name.
+- The review (`show`, menu `v`) and the end of a build give the count of open problems.
+- Question protocol: the item menu sends the problem list (event `problems`, and `data.problems` of `item.menu`), so a page can show the same list.
+
+### Fixed
+- Kept printed numbers hid barlines that may be false: when you keep the printed numbers of a count difference, the doubtful barlines before it are now in the problem list (**harm**), with the answer that removes each one.
+
 ## 0.31.0 — 2026-12-05
 
 ### Added

@@ -163,9 +163,10 @@ Press <kbd>v</kbd> in the item menu, or run `partitor show ID`. The wizard shows
      7  Continuo  (G2+F4)  — two staves, ambitus none (off)
   group:     Trombones: Alto Trombone, Tenor Trombone I, …
   bars:      system starts 1, 3, 6, 9 …; letters A (p10.s3)
-  settings:  paper=letter</div>
+  settings:  paper=letter
+  problems:  harm 2, look 1  (partitor check 2026-10-0001)</div>
 
-Check the parts, the groups and the title. If something is wrong, go back to stage 3. Nothing is built yet.
+Check the parts, the groups and the title. `problems` counts what partitor is not sure of: `partitor check ID` lists each one, worst first, with its place and the answers that fix it. If something is wrong, go back to stage 3. Nothing is built yet.
 
 **Ambitus.** The lowest and highest note of each part, printed before the first system. The proof rings them in green, with bar, page and system. Check them. Fix a wrong value with <kbd>k</kbd>.
 

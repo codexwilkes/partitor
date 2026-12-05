@@ -1,0 +1,206 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+"""One list of the open problems of a score (DESIGN.md §12.7): what the operator must answer or
+look at before the parts are right. Data only: it reads score.yaml as it is, prints nothing and
+adds no analysis. The CLI (`partitor check`, review, the build report) and a platform page show
+the same list."""
+from __future__ import annotations
+
+import re
+
+from .bars import (
+    bar_mismatches, doubtful_barlines, effective_systems, mismatch_text, renumber,
+    system_dropped, unchecked_after_split, unchecked_text,
+)
+from .clef import ambitus_report, part_clefs
+from .proof import _proof_pages, proof_places, unstroked_score
+
+# kind -> (basis, severity). basis: uncertain (the analysis is not sure), missing (something is
+# not there), conflict (two readings disagree). severity: blocks (the parts are wrong until it
+# is answered), harm (the parts may be wrong), look (look at it once).
+PROBLEM_KINDS = {
+    "system.parts": ("uncertain", "blocks"),
+    "bars.count": ("conflict", "blocks"),
+    "bars.kept": ("conflict", "harm"),
+    "bars.doubtful": ("uncertain", "harm"),
+    "clef.odd": ("conflict", "harm"),
+    "ambitus.doubt": ("uncertain", "harm"),
+    "turn.playing": ("conflict", "harm"),
+    "bars.unchecked": ("missing", "look"),
+    "parts.name": ("uncertain", "look"),
+}
+PROBLEM_SEVERITY = ("blocks", "harm", "look")
+STAFF_NAME = re.compile(r"Staff \d+")
+
+
+def _problem(kind: str, key: str, place: dict, text: str, fixes: list[dict] | None = None,
+             severity: str = "") -> dict:
+    basis, sev = PROBLEM_KINDS[kind]
+    return {"id": f"{kind}:{key}", "kind": kind, "basis": basis, "severity": severity or sev,
+            "state": "open", "place": place, "text": text, "fixes": fixes or [], "help": kind}
+
+
+def _fix(label: str, answer: str, where: str, keep: bool = False) -> dict:
+    out = {"label": label, "answer": answer, "in": where, "cost": "instant", "reversible": True}
+    if keep:
+        out["keep"] = True
+    return out
+
+
+def _place(sid: str, bar: str = "", box: "dict | None" = None, part: str = "") -> dict:
+    out = {"system": sid, "bar": bar, "page": box["page"] if box else None,
+           "box": {k: box[k] for k in ("x0", "x1", "top", "bottom")} if box else None}
+    if part:
+        out["part"] = part
+    return out
+
+
+def _system_box(boxes: list) -> "dict | None":
+    if not boxes or any(b is None for b in boxes):
+        return None
+    return {**boxes[0], "x1": boxes[-1]["x1"]}
+
+
+def _bar_name(e: dict, i: int) -> str:
+    nums = e.get("bar_nums") or []
+    return str(nums[i]) if 0 <= i < len(nums) else ""
+
+
+def problems(data: dict) -> list[dict]:
+    """problems -> the open problems of the score data, blocks first, then harm, then look; in
+    each, in the order of the score. data: as load_item gives it (not changed)."""
+    data = {**data, "systems": [dict(e) for e in data.get("systems") or []]}
+    systems = data["systems"]
+    rules = data.get("bar_rules") or {}
+    if systems:
+        renumber(data)
+    eff = effective_systems(systems, rules)
+    pages = _proof_pages(data)
+    line = {e["id"]: n for n, e in enumerate(systems, 1)}
+    pos = {e["id"]: k for k, e in enumerate(systems)}
+    boxes = {e["id"]: proof_places(e, ef, pages) for e, ef in zip(systems, eff)}
+    out: list[dict] = []
+    order: list[tuple] = []
+
+    def add(p: dict, sid: str, at: int = 0) -> None:
+        out.append(p)
+        order.append((PROBLEM_SEVERITY.index(p["severity"]), pos.get(sid, len(systems)), at, len(out)))
+
+    for e in systems:                                  # system.parts
+        if "?" in (e.get("map") or []):
+            k = [j + 1 for j, x in enumerate(e["map"]) if x == "?"]
+            add(_problem("system.parts", e["id"], _place(e["id"], box=_system_box(boxes[e["id"]])),
+                         f"{e['id']}: the part of staff {', '.join(map(str, k))} is not known.",
+                         [_fix("Give the part of each staff", "", "parts.staff_numbers")]), e["id"])
+
+    in_span: set[str] = set()
+    ack = set(rules.get("bars_ack") or [])
+    for m in bar_mismatches(eff, {**rules, "bars_ack": []}):  # bars.count, bars.kept
+        sid, kept = m["id"], m["key"] in ack
+        doubt = doubtful_barlines(systems, rules, m)
+        in_span.update(m.get("span") or [])
+        if kept and not doubt:
+            continue
+        n = line.get(sid)
+        b = boxes.get(sid) or []
+        box = b[0] if b else None
+        fixes = [_fix(f"Remove the barline after bar {_bar_name(eff[pos[s]], i - 1)} in {s}",
+                      f"d {line[s]}:{i}", "bars.menu") for s, i in doubt if s in line]
+        if kept:
+            text = (f"{mismatch_text(m)}. The printed numbers were kept, but "
+                    f"{len(doubt)} barline(s) before it may be false.")
+            add(_problem("bars.kept", m["key"], _place(sid, _bar_name(eff[pos[sid]], 0), box),
+                         text, fixes), sid)
+        else:
+            fixes.append(_fix("Keep the printed numbers as they are", f"k {n}", "bars.menu", keep=True))
+            add(_problem("bars.count", m["key"], _place(sid, _bar_name(eff[pos[sid]], 0), box),
+                         mismatch_text(m) + ".", fixes), sid)
+
+    if not unstroked_score(systems):                   # bars.doubtful
+        for e, ef in zip(systems, eff):
+            if system_dropped(e) or e["id"] in in_span:
+                continue
+            for i in sorted({int(x) for x in ef.get("weak") or []}):
+                if not 0 <= i < int(ef.get("bars", ef.get("nbars", 0)) or 0) - 1:
+                    continue
+                left, right = _bar_name(ef, i), _bar_name(ef, i + 1)
+                b = boxes[e["id"]]
+                box = b[i] if i < len(b) and b[i] else None
+                if box and i + 1 < len(b) and b[i + 1]:
+                    box = {**box, "x1": b[i + 1]["x1"]}
+                n = line[e["id"]]
+                add(_problem("bars.doubtful", f"{e['id']}:{left}", _place(e["id"], left, box),
+                             f"{e['id']}: the barline between bar {left} and bar {right} has no "
+                             "stroke between the staves. It may be false.",
+                             [_fix(f"Remove the barline (bar {left} and bar {right} become one bar)",
+                                   f"d {n}:{i + 1}", "bars.menu"),
+                              _fix("It is a real barline", f"r {n}:{i + 1}", "bars.menu", keep=True)]),
+                    e["id"], i)
+
+    for sid, ids in unchecked_after_split(eff, rules):  # bars.unchecked
+        add(_problem("bars.unchecked", sid, _place(sid, box=_system_box(boxes.get(sid) or [])),
+                     unchecked_text(sid, ids)[0].upper() + unchecked_text(sid, ids)[1:] + "."), sid)
+
+    usual = part_clefs(data)                           # clef.odd: one per run of systems
+    runs: dict[tuple, list] = {}                       # (part, clef) -> [[first k, last k, staff]]
+    for k, e in enumerate(systems):
+        for j, (p, c) in enumerate(zip(e.get("map") or [], e.get("clefs") or [])):
+            u = usual.get(p, "?")
+            if p in ("?", "-") or "+" in u or "?" in (u, c) or c == u:
+                continue
+            r = runs.setdefault((p, c), [])
+            if r and r[-1][1] == k - 1:
+                r[-1][1] = k
+            else:
+                r.append([k, k, j])
+    for (p, c), rs in runs.items():
+        u = usual[p]
+        octave = {c, u} == {"G2", "G8"}
+        for k0, k1, j in rs:
+            a, b = systems[k0]["id"], systems[k1]["id"]
+            where = f"{a}, staff {j + 1}" if k0 == k1 else f"{a} to {b}"
+            add(_problem("clef.odd", f"{p}:{a}", _place(a, box=_system_box(boxes[a]), part=p),
+                         f"{where} ({p}): clef {c} was read; the usual clef of this part is {u}."
+                         + (" Only the octave is different." if octave else
+                            " If the score changes the clef here, this is correct."),
+                         severity="look" if octave else ""), a, j)
+
+    skip = set(data.get("skip") or [])
+    for p in data.get("parts") or []:                  # ambitus.doubt, parts.name
+        if STAFF_NAME.fullmatch(str(p)):
+            add(_problem("parts.name", p, _place(""), f"{p} has no name.",
+                         [_fix("Give the part a name", "", "parts.names")]), "")
+        a_ = (data.get("ambitus") or {}).get(p) or {}
+        if p in skip or a_.get("from", "auto") not in ("auto", "on") or not a_.get("range"):
+            continue
+        for t in ambitus_report(data, p)["doubts"]:
+            add(_problem("ambitus.doubt", f"{p}:{t.split(' ')[0]}", _place("", part=p),
+                         f"{p}: the ambitus {a_['range']} may be wrong: {t}.",
+                         [_fix("Give the ambitus", "", "ambitus.check")]), "")
+
+    for r in (data.get("built") or {}).get("parts") or []:   # turn.playing
+        if int(r.get("bad_turns") or 0):
+            add(_problem("turn.playing", r["part"], _place("", part=r["part"]),
+                         f"{r['part']}: {r['bad_turns']} page turn(s) while the part plays.",
+                         [_fix("Change the layout of the part", "", "layout.pages")]), "")
+    return [out[t[-1] - 1] for t in sorted(order)]
+
+
+def problem_lines(probs: list[dict]) -> list[str]:
+    """problem_lines -> the problems as numbered lines for a terminal, with the fixes."""
+    if not probs:
+        return ["  no open problems"]
+    out = []
+    for k, p in enumerate(probs, 1):
+        out.append(f"  {k:>3}  {p['severity']:<6}  {p['text']}")
+        for f in p["fixes"]:
+            if f["answer"]:
+                out.append(f"              {f['label']}: {f['answer']} in the "
+                           f"{f['in'].split('.')[0]} menu")
+    return out
+
+
+def problem_count(probs: list[dict]) -> str:
+    """problem_count -> 'blocks 2, harm 5, look 1' (only those with a count)."""
+    n = {s: sum(1 for p in probs if p["severity"] == s) for s in PROBLEM_SEVERITY}
+    return ", ".join(f"{s} {v}" for s, v in n.items() if v) or "none"

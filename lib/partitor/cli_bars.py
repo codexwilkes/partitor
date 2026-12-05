@@ -17,7 +17,7 @@ from .bars import (
 from .cli_common import _item_or_die, bar_summary, locks_item, saved
 from .console import Abort, DIM, RST, YLW, _head, _note, _ok, _warn, ask, block, columns, yes
 from .library import item_file, load_item, mark_pending, save_item
-from .proof import _proof_pages, annotate_proof, unstroked_score
+from .proof import _proof_pages, annotate_proof, proof_places, unstroked_score
 
 
 def confirm_bar_mismatches(item: Path) -> None:
@@ -289,28 +289,6 @@ def _at(word: str, systems: list[dict]) -> tuple[int, int]:
     if not sep or not i.isdigit():
         raise ValueError(word)
     return _line(n, systems), int(i)
-
-
-def proof_places(e: dict, ef: dict, pages: list[int]) -> list["dict | None"]:
-    """proof_places -> where each bar of an effective system stands on the proof: page (from 0),
-    left and right edge, top of the top staff and bottom of the lowest one. x and y are all
-    fractions of the page HEIGHT (the proof page keeps the shape of the source page). None per
-    bar without positions."""
-    g = e.get("geom") or {}
-    st, wd = g.get("staves") or [], [float(w) for w in ef.get("widths") or []]
-    count = int(ef.get("bars", ef.get("nbars", 0)) or 0)
-    if not (st and g.get("h") and g.get("page")) or len(wd) != count:
-        return [None] * count
-    h, pno = float(g["h"]), int(g["page"])
-    sp = (float(st[0][2]) - float(st[0][1])) / 4.0
-    edge = min(float(s[0]) for s in st)
-    page = pages.index(pno) if pno in pages else pno - 1
-    out: list["dict | None"] = []
-    for w in wd:
-        out.append({"page": page, "x0": round(edge / h, 4), "x1": round((edge + w * sp) / h, 4),
-                    "top": round(float(st[0][1]) / h, 4), "bottom": round(float(st[-1][2]) / h, 4)})
-        edge += w * sp
-    return out
 
 
 def menu_data(systems: list[dict], eff: list[dict], rules: dict, ms: list[dict],

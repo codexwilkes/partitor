@@ -1,0 +1,170 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+"""Tests of the problem list (lib/partitor/checks.py, DESIGN.md §12.7)."""
+import copy
+import os
+import sys
+import unittest
+from unittest import mock
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+from support import needs_deps, pt, setUpModule, tearDownModule  # noqa: E402,F401
+
+
+def score(**kw):
+    """Two systems of one movement: the barlines count bar 5 at p1.s2, the score prints 3; two
+    barlines of p1.s1 have no stroke. A third system, stroked, with one doubtful barline."""
+    sy = [{"id": "p1.s1", "staves": 2, "map": ["A", "B"], "clefs": ["G2", "F4"], "bars": 4,
+           "widths": [20.0] * 4, "restart": True, "weak": [0, 2], "anchors": [[0, 1]]},
+          {"id": "p1.s2", "staves": 2, "map": ["A", "B"], "clefs": ["G2", "F4"], "bars": 4,
+           "widths": [20.0] * 4, "anchors": [[0, 3]], "weak": []},
+          {"id": "p2.s1", "staves": 2, "map": ["A", "B"], "clefs": ["G2", "F4"], "bars": 3,
+           "widths": [20.0] * 3, "restart": True, "weak": [1], "anchors": [[0, 1]]}]
+    d = {"id": "2026-12-0001", "parts": ["A", "B"], "systems": sy,
+         "bar_rules": {"pickup": [], "split": [], "fix": {}}}
+    d.update(kw)
+    return d
+
+
+def kinds(probs):
+    return [p["kind"] for p in probs]
+
+
+@needs_deps
+class ProblemsTest(unittest.TestCase):
+    def test_a_bar_count_difference_blocks_and_offers_the_doubtful_barlines(self):
+        ps = pt.problems(score())
+        p = ps[0]
+        self.assertEqual((p["kind"], p["severity"], p["basis"], p["state"]),
+                         ("bars.count", "blocks", "conflict", "open"))
+        self.assertEqual(p["id"], "bars.count:p1.s2:5:3")
+        self.assertIn("the barlines count bar 5", p["text"])
+        self.assertEqual([f["answer"] for f in p["fixes"]], ["d 1:3", "d 1:1", "k 2"])
+        self.assertTrue(p["fixes"][-1]["keep"])
+        self.assertEqual({f["in"] for f in p["fixes"]}, {"bars.menu"})
+
+    def test_kept_numbers_with_doubtful_barlines_before_them_stay_in_the_list(self):
+        d = score()
+        d["bar_rules"]["bars_ack"] = ["p1.s2:5:3"]
+        ps = pt.problems(d)
+        self.assertNotIn("bars.count", kinds(ps))
+        p = next(p for p in ps if p["kind"] == "bars.kept")
+        self.assertEqual(p["severity"], "harm")
+        self.assertIn("2 barline(s) before it may be false", p["text"])
+        self.assertEqual([f["answer"] for f in p["fixes"]], ["d 1:3", "d 1:1"])
+
+    def test_kept_numbers_without_a_doubtful_barline_are_not_a_problem(self):
+        d = score()
+        d["systems"][0]["weak"] = []
+        d["bar_rules"]["bars_ack"] = ["p1.s2:5:3"]
+        self.assertFalse({"bars.count", "bars.kept"} & set(kinds(pt.problems(d))))
+
+    def test_a_doubtful_barline_outside_a_difference(self):
+        ps = [p for p in pt.problems(score()) if p["kind"] == "bars.doubtful"]
+        self.assertEqual([p["id"] for p in ps], ["bars.doubtful:p2.s1:2"])
+        self.assertEqual(ps[0]["place"]["system"], "p2.s1")
+        self.assertEqual([f["answer"] for f in ps[0]["fixes"]], ["d 3:2", "r 3:2"])
+
+    def test_a_confirmed_barline_is_not_doubtful(self):
+        d = score()
+        d["bar_rules"]["bars_real"] = [pt.format_bar_real(d["systems"][2], 1)]
+        self.assertNotIn("bars.doubtful", kinds(pt.problems(d)))
+
+    def test_no_doubtful_barline_in_a_score_without_strokes(self):
+        d = score()
+        for e in d["systems"]:
+            e["weak"] = list(range(int(e["bars"]) - 1))
+        self.assertNotIn("bars.doubtful", kinds(pt.problems(d)))
+
+    def test_a_staff_without_a_part_blocks(self):
+        d = score()
+        d["systems"][2]["map"] = ["A", "?"]
+        p = next(p for p in pt.problems(d) if p["kind"] == "system.parts")
+        self.assertEqual((p["id"], p["severity"]), ("system.parts:p2.s1", "blocks"))
+        self.assertIn("staff 2", p["text"])
+        self.assertEqual(p["fixes"][0]["in"], "parts.staff_numbers")
+
+    def test_an_odd_clef_one_problem_per_run_of_systems(self):
+        d = score()
+        d["systems"].append(copy.deepcopy(d["systems"][2]))
+        d["systems"][-1]["id"] = "p2.s2"
+        d["systems"].append(copy.deepcopy(d["systems"][2]))
+        d["systems"][-1]["id"] = "p2.s3"
+        d["systems"][1]["clefs"] = ["G2", "C4"]
+        d["systems"][2]["clefs"] = ["G2", "C4"]
+        d["systems"][4]["clefs"] = ["G8", "F4"]
+        ps = [p for p in pt.problems(d) if p["kind"] == "clef.odd"]
+        self.assertEqual([(p["id"], p["severity"]) for p in ps],
+                         [("clef.odd:B:p1.s2", "harm"), ("clef.odd:A:p2.s3", "look")])
+        self.assertIn("p1.s2 to p2.s1 (B): clef C4 was read", ps[0]["text"])
+        self.assertIn("Only the octave", ps[1]["text"])
+
+    def test_a_part_without_a_name_and_a_doubtful_ambitus(self):
+        d = score(parts=["A", "Staff 2"], ambitus={"A": {"range": "C4-C6", "from": "auto"}})
+        rep = {"doubts": ["high C6 (bar 3 (page 1, system 1)): seen once"]}
+        with mock.patch("partitor.checks.ambitus_report", return_value=rep):
+            ps = pt.problems(d)
+        self.assertIn("parts.name:Staff 2", [p["id"] for p in ps])
+        p = next(p for p in ps if p["kind"] == "ambitus.doubt")
+        self.assertEqual((p["id"], p["place"]["part"]), ("ambitus.doubt:A:high", "A"))
+        self.assertIn("C4-C6 may be wrong", p["text"])
+
+    def test_an_ambitus_by_hand_is_not_doubted(self):
+        d = score(ambitus={"A": {"range": "C4-C6", "from": "operator"}})
+        with mock.patch("partitor.checks.ambitus_report", return_value={"doubts": ["x"]}):
+            self.assertNotIn("ambitus.doubt", kinds(pt.problems(d)))
+
+    def test_a_page_turn_while_playing(self):
+        d = score(built={"parts": [{"part": "A", "bad_turns": 2}, {"part": "B", "bad_turns": 0}]})
+        ps = [p for p in pt.problems(d) if p["kind"] == "turn.playing"]
+        self.assertEqual([p["id"] for p in ps], ["turn.playing:A"])
+        self.assertIn("2 page turn(s)", ps[0]["text"])
+
+    def test_numbers_after_a_split_bar_are_not_checked(self):
+        d = score()
+        d["bar_rules"]["split"] = ["p2.s1:1"]
+        p = next(p for p in pt.problems(d) if p["kind"] == "bars.unchecked")
+        self.assertEqual((p["id"], p["severity"]), ("bars.unchecked:p2.s1", "look"))
+
+    def test_blocks_first_then_harm_then_look(self):
+        d = score(parts=["A", "Staff 2"])
+        d["systems"][2]["map"] = ["A", "?"]
+        sev = [p["severity"] for p in pt.problems(d)]
+        self.assertEqual(sev, sorted(sev, key=pt.PROBLEM_SEVERITY.index))
+        self.assertEqual(sev[:2], ["blocks", "blocks"])
+
+    def test_the_id_stays_after_an_edit_elsewhere_and_the_data_is_not_changed(self):
+        d = score()
+        before = copy.deepcopy(d)
+        ids = [p["id"] for p in pt.problems(d)]
+        self.assertEqual(d, before)
+        d["title"] = "Other"
+        d["bar_rules"]["bars_real"] = [pt.format_bar_real(d["systems"][2], 1)]
+        self.assertEqual([p["id"] for p in pt.problems(d)], [i for i in ids if "p2.s1" not in i])
+
+    def test_a_fix_answer_closes_the_problem(self):
+        d = score()
+        d["bar_rules"]["bar_edits"] = [pt.format_bar_edit("p1.s1", "j", 3, 4),
+                                       pt.format_bar_edit("p1.s1", "j", 1, 4)]
+        self.assertFalse({"bars.count", "bars.kept"} & set(kinds(pt.problems(d))))
+
+    def test_every_kind_is_known_and_has_a_basis_and_severity(self):
+        for k, (basis, sev) in pt.PROBLEM_KINDS.items():
+            with self.subTest(kind=k):
+                self.assertIn(basis, ("uncertain", "missing", "conflict"))
+                self.assertIn(sev, pt.PROBLEM_SEVERITY)
+
+    def test_lines_and_count(self):
+        self.assertEqual(pt.problem_lines([]), ["  no open problems"])
+        ps = pt.problems(score())
+        lines = pt.problem_lines(ps)
+        self.assertTrue(lines[0].startswith("    1  blocks"))
+        self.assertIn("d 1:3 in the bars menu", "\n".join(lines))
+        self.assertEqual(pt.problem_count(ps), "blocks 1, harm 1")
+        self.assertEqual(pt.problem_count([]), "none")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -92,9 +92,11 @@ flowchart TB
   subgraph L7["Level 7"]
     cli_bars["cli_bars"]
     cli_parts["cli_parts"]
+    cli_review["cli_review"]
     cli_cues["cli_cues"]
   end
   subgraph L6["Level 6"]
+    checks["checks"]
     cli_common["cli_common"]
   end
   subgraph L5["Level 5"]
@@ -137,8 +139,8 @@ flowchart TB
   end
   cli_main ~~~ cli_items
   cli_items ~~~ cli_bars
-  cli_bars ~~~ cli_common
-  cli_common ~~~ build
+  cli_bars ~~~ checks
+  checks ~~~ build
   build ~~~ partplan
   partplan ~~~ cueplace
   cueplace ~~~ lines

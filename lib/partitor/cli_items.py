@@ -14,26 +14,26 @@ from pathlib import Path
 import yaml
 
 from . import VERSION
-from .clef import ambitus_report, part_clefs
 from .cli_bars import confirm_bar_rules
-from .cli_common import _cmd_step, _item_or_die, _lib_or_die, bar_summary, locks_item, note_time, saved
+from .cli_common import _cmd_step, _item_or_die, _lib_or_die, locks_item, note_time, saved
 from . import cli_parts
 from .cli_parts import choose_maps, confirm_ambitus, rename_parts, set_drop, set_join
 from .config import (
     LAYOUT_DEFAULTS, PART_LAYOUT_KEY, SCORE_FILE, SKIP_KEY, composer_surname, make_slug,
 )
 from .console import (
-    Abort, BOLD, GRN, RST, YLW, _die, _fail, _head, _note, _ok, _reset_counts, _summary, _warn,
+    Abort, BOLD, GRN, RST, _die, _fail, _head, _note, _ok, _reset_counts, _summary, _warn,
     ask, yes,
 )
 from .library import (
-    PART_FILE_KEYS, PARTS_NEW, PARTS_PREV, PINS_KEY, REPAGE_KEYS, ItemBusy, _id_parts, apply_set, build_names,
+    PART_FILE_KEYS, PARTS_NEW, PARTS_PREV, REPAGE_KEYS, ItemBusy, _id_parts, apply_set, build_names,
     folder_name, id_order, inbox_pdfs, item_dirs, item_file, item_id, item_line, item_lock, item_status,
     keep_other_parts, library_logo, library_root, load_item, mark_pending, merge_item_keys,
     next_id, parse_parts, part_layout, part_pins, recover_parts, restore_previous_parts, save_item, save_key,
-    selection_help, set_name, set_pins, set_value, suggest_meta, swap_parts,
+    selection_help, set_pins, suggest_meta, swap_parts,
 )
 from .proof import annotate_proof, proof_from_preview
+from .cli_review import problem_note, review_lines
 
 
 @locks_item
@@ -172,6 +172,7 @@ def cmd_new(a: argparse.Namespace) -> int:
         else:
             _ok(f"built:  {item_line(item, load_item(item))}")
             build_report(item)
+            problem_note(item)
             maybe_offer_reflow(item)
             _note(f"Parts: {item / 'parts'}   Proof: {item_file(item, 'proof.pdf')}")
         return _summary(start)
@@ -218,77 +219,6 @@ def cmd_list(a: argparse.Namespace) -> int:
             print(f"  {item_line(d, load_item(d))}")
         except (OSError, yaml.YAMLError):
             print(f"  {d.name} · (no score.yaml)")
-    return 0
-
-
-def review_lines(item: Path, data: dict) -> list[str]:
-    """The review screen (DESIGN.md §6.2): everything a build will use."""
-    lay = data.get("layout") or {}
-    skip = set(data.get(SKIP_KEY) or [])
-    clefs = part_clefs(data)
-    joined = {p for p, c in clefs.items() if "+" in c}
-    out = [f"{BOLD}{item_line(item, data)}{RST}",
-           f"  status:    {item_status(data)}",
-           f"  folder:    {item}",
-           f"  proof:     {item_file(item, 'proof.pdf').name}",
-           f"  source:    pages {data.get('pages', '') or 'all'} of {data.get('source', '')}",
-           f"  title:     {data.get('title', '')}",
-           f"  subtitle:  {data.get('subtitle', '')}",
-           f"  composer:  {data.get('composer', '')}",
-           f"  short:     {data.get('composer_short') or composer_surname(data.get('composer', ''))}"
-           f"{'' if data.get('composer_short') else '  (from the composer)'}",
-           "  parts:"]
-    for i, p in enumerate(data.get("parts") or [], 1):
-        tags = (["not extracted"] if p in skip else []) + (["two staves"] if p in joined else [])
-        a_ = (data.get("ambitus") or {}).get(p) or {}
-        if p not in skip:
-            frm = a_.get("from", "auto")
-            extra = ""
-            if frm in ("auto", "on") and a_.get("range"):
-                rp = ambitus_report(data, p)
-                lb = "; ".join(rp["low_at"][:2])
-                hb = "; ".join(rp["high_at"][:2])
-                extra = f" [low {lb or '?'}; high {hb or '?'}]" + (" ?" if rp["doubts"] else "")
-            tags.append(f"ambitus {a_.get('range') or 'none'}{extra}"
-                        + ("" if frm == "auto" else f" ({'by hand' if frm == 'operator' else frm})"))
-        out.append(f"     {i}  {p}  ({clefs.get(p, '?')}){'  — ' + ', '.join(tags) if tags else ''}")
-    nums = {nm: n for n, nm in build_names(data)}
-    for g, ps in (data.get("groups") or {}).items():
-        out.append(f"  group:     {g}: {', '.join(ps)}"
-                   + (f"  (no. {nums[str(g)]})" if str(g) in nums else ""))
-    if data.get("systems"):
-        out.append(f"  bars:      {bar_summary(data)}")
-        open_ = [e["id"] for e in data["systems"] if "?" in (e.get("map") or [])]
-        if open_:
-            out.append(f"  choices:   {len(open_)} open ({', '.join(open_[:6])}"
-                       f"{' …' if len(open_) > 6 else ''})")
-    # settings by their `set` names; pages always shown (operator request 2026-10-24:
-    # "how do I view the pages=auto or pages=5 setting?")
-    item_lay = {k: v for k, v in lay.items() if k != PART_LAYOUT_KEY}
-    out.append("  settings:  " + "  ".join(
-        [f"pages={set_value('pages', item_lay.get('page_count'))}"] +
-        [f"{set_name(k)}={v}" for k, v in item_lay.items() if k != "page_count"]) +
-        "  (others default; partitor set <id> key=value)")
-    for pname, pl in (lay.get(PART_LAYOUT_KEY) or {}).items():
-        out.append(f"  {pname}:  " + "  ".join(
-            f"pins={pl[k].get('bars')}" if k == PINS_KEY and isinstance(pl[k], dict) else
-            f"{set_name(k)}={set_value(set_name(k), v)}" for k, v in pl.items()))
-    if data.get("pending"):
-        out.append(f"  {YLW}not built: {', '.join(data['pending'])}{RST}")
-    b = data.get("built") or {}
-    if b.get("parts"):
-        out.append(f"  built:     {b.get('date', '')}")
-        for r in b["parts"]:
-            out.append(f"     {r['part']}: {r['pages']} p  staff {r['staff_mm']:.1f} mm  "
-                       f"gap {r['gap']:.1f} sp")
-    return out
-
-
-def cmd_show(a: argparse.Namespace) -> int:
-    """show <id>: review before a build."""
-    item = _item_or_die(a.id)
-    for line in review_lines(item, load_item(item)):
-        print(line)
     return 0
 
 
@@ -1196,5 +1126,6 @@ def cmd_rebuild(a: argparse.Namespace) -> int:
     data = load_item(item)
     note_time(item, data, quiet_if_saved=True)
     if _rebuild_report(item, data.get("built"), only, getattr(a, "jobs", None)) == 0:
+        problem_note(item)
         maybe_offer_reflow(item, only)
     return _summary(start)

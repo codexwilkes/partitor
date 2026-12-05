@@ -146,9 +146,11 @@ name. The 29 modules and their import levels:
 | 4 | `library` | Item folder, ids, load and save, `step_size` |
 | 5 | `build` | `pieces`, `detect`, `build` |
 | 5 | `proof` | Proof PDF |
+| 6 | `checks` | Problem list of a score |
 | 6 | `cli_common` | Shared CLI helpers |
 | 7 | `cli_bars` | `bars` command |
 | 7 | `cli_parts` | `parts`, `groups` commands |
+| 7 | `cli_review` | `show`, `check` commands |
 | 7 | `cli_cues` | `cues`, `cue` commands |
 | 8 | `cli_items` | Item commands |
 | 9 | `cli_main` | Menu, `main` |

@@ -236,14 +236,14 @@ class TestRealRepo(unittest.TestCase):
         r = subprocess.run([sys.executable, "-I", TOOL, "--static"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
-    def test_repo_modules_table_has_32_modules_with_known_levels(self):
+    def test_repo_modules_table_has_34_modules_with_known_levels(self):
         r = subprocess.run([sys.executable, "-I", TOOL, "--affected", "console"],
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("tests: *", r.stdout)
         with open(os.path.join(ROOT, "tools", "modules.txt"), encoding="utf-8") as fh:
             rows = [ln.split() for ln in fh if ln.strip() and not ln.startswith("#")]
-        self.assertEqual(len(rows), 32)
+        self.assertEqual(len(rows), 34)
         self.assertEqual(sorted({int(r[0]) for r in rows}), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
 
     def test_every_existing_module_imports_alone(self):
@@ -267,7 +267,7 @@ class TestRealRepo(unittest.TestCase):
         self.assertIn("library", present)          # moved in step M5
         for m in ("build", "proof"):
             self.assertIn(m, present)              # moved in step M6
-        for m in ("cli_common", "cli_bars", "cli_parts", "cli_items"):
+        for m in ("cli_common", "cli_bars", "cli_parts", "cli_review", "cli_items"):
             self.assertIn(m, present)              # moved in step M7
         self.assertIn("cli_main", present)         # moved in step M8
         self.assertIn("turnplan", present)         # added in 0.8.3
@@ -457,9 +457,9 @@ class TestRealRepo(unittest.TestCase):
         level = {"console": 0, "config": 0, "model": 0, "typography": 0, "mapping": 0, "bars": 0, "hooks": 0, "outfile": 0,
                  "parallel": 1, "reflow": 1, "strips": 1, "vision": 1, "clef": 1,
                  "lines": 2, "ownership": 2, "stagecache": 2, "cues": 2, "cueplace": 3, "cli_cues": 7, "analysis": 3, "render": 3, "partplan": 4, "library": 4,
-                 "build": 5, "proof": 5, "cli_common": 6, "cli_bars": 7, "cli_parts": 7,
+                 "build": 5, "proof": 5, "checks": 6, "cli_common": 6, "cli_bars": 7, "cli_parts": 7, "cli_review": 7,
                  "cli_items": 8}
-        for m in ("cli_common", "cli_bars", "cli_parts", "cli_items"):
+        for m in ("cli_common", "cli_bars", "cli_parts", "cli_review", "cli_items"):
             with open(os.path.join(ROOT, "lib", "partitor", m + ".py"), encoding="utf-8") as fh:
                 tree = ast.parse(fh.read())
             for node in ast.walk(tree):
@@ -477,7 +477,7 @@ class TestRealRepo(unittest.TestCase):
         with open(os.path.join(ROOT, "tests", "patchable.txt"), encoding="utf-8") as fh:
             patched = {ln.strip() for ln in fh if ln.strip() and not ln.startswith("#")}
         self.assertIn("cmd_rebuild", patched)
-        for m in ("cli_common", "cli_bars", "cli_parts", "cli_items"):
+        for m in ("cli_common", "cli_bars", "cli_parts", "cli_review", "cli_items"):
             with open(os.path.join(ROOT, "lib", "partitor", m + ".py"), encoding="utf-8") as fh:
                 tree = ast.parse(fh.read())
             for node in ast.walk(tree):
@@ -504,7 +504,7 @@ class TestRealRepo(unittest.TestCase):
         level = {"console": 0, "config": 0, "model": 0, "typography": 0, "mapping": 0, "bars": 0, "hooks": 0, "outfile": 0,
                  "parallel": 1, "reflow": 1, "strips": 1, "vision": 1, "clef": 1, "runlog": 1,
                  "lines": 2, "ownership": 2, "stagecache": 2, "cues": 2, "cueplace": 3, "cli_cues": 7, "analysis": 3, "render": 3, "partplan": 4, "library": 4,
-                 "build": 5, "proof": 5, "cli_common": 6, "cli_bars": 7, "cli_parts": 7,
+                 "build": 5, "proof": 5, "checks": 6, "cli_common": 6, "cli_bars": 7, "cli_parts": 7, "cli_review": 7,
                  "cli_items": 8, "cli_main": 9}
         with open(os.path.join(ROOT, "lib", "partitor", "cli_main.py"), encoding="utf-8") as fh:
             tree = ast.parse(fh.read())
