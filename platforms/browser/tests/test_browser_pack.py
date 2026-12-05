@@ -383,6 +383,36 @@ class WebFileTests(unittest.TestCase):
                                text=True, timeout=60)
             self.assertEqual(r.returncode, 0, r.stderr)
 
+    def test_musician_page_shows_the_default_in_the_box(self):
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn('$("a").placeholder = def; $("qhint").hidden = !def;', html)
+        self.assertIn("#a::placeholder { font-style: italic;", html)
+        self.assertNotIn("qdef", html)
+        self.assertIn('<script src="ask.js?v=__BUILD__"></script>', html)
+        self.assertIn('$("qc").textContent = menu ? "" : pageText(context);', html)
+        self.assertIn("pageText(q.prompt)", html)
+
+    @unittest.skipIf(shutil.which("node") is None, "needs node")
+    def test_musician_page_says_blank_where_the_engine_says_enter(self):
+        cases = ["pages (Enter = all; a range such as 8-9)", "  Enter      save and finish",
+                 "Title and composer (Enter accepts)", "Entering, Center", None]
+        script = ("const {pageText} = require(process.argv[1]);"
+                  "console.log(JSON.stringify(JSON.parse(process.argv[2]).map(pageText)));")
+        r = subprocess.run(["node", "-e", script, str(self.WEB / "ask.js"), json.dumps(cases)],
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), ["pages (blank = all; a range such as 8-9)",
+                                                "  blank      save and finish",
+                                                "Title and composer (blank accepts)", "Entering, Center", ""])
+
+    def test_musician_page_warns_before_it_is_left_during_a_command(self):
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn('addEventListener("beforeunload", e => { if (running) {', html)
+        self.assertIn("running = true; setBusy(true);", html)
+        for key in ("if (d.error) { running = false;", "running = false; $(\"q\").hidden = true;"):
+            self.assertIn(key, html)
+        self.assertIn('$("logbox").open = true', html)                      # a failure opens the log
+
     def test_musician_page_help_goes_to_the_website_in_a_new_tab(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         header = html[html.index("<header>"):html.index("</header>")]
@@ -391,7 +421,7 @@ class WebFileTests(unittest.TestCase):
             self.assertIn('href="https://partitor.ca/download/#web" target="_blank" rel="noopener"', part)
         self.assertIn(">?</a>", header)
         self.assertNotIn("dev.html", footer)            # the developer page is not linked; /dev still works
-        self.assertIn("<summary>Details</summary>", html)
+        self.assertIn("<summary>Log</summary>", html)
 
     def test_musician_page_shows_the_version_and_the_source(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")

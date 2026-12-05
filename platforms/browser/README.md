@@ -26,9 +26,10 @@ Targets: desktop browsers on Windows and macOS. Not iPad. A phone is not a targe
 
 ## Limits for testers
 
-- **Use a desktop computer.** A phone can work, but it is slow and is not tested for a whole piece.
-- **It is slow.** A scanned page can take one to two minutes; a 12-page scan can take 20 minutes.
-  Keep the tab open while partitor works.
+- **Use a desktop computer.** A phone can work, but it is not tested for a whole piece.
+- **It is slow, and the speed depends on your processor.** For a 12-page scan: about 5 minutes on a
+  recent phone, 12 to 15 minutes on an older laptop. Extra processor cores do not help.
+  Keep the tab open while partitor works: if you leave the page, the piece in work is lost.
 - **Check the staff names.** The text recognition can read a name differently from the Linux
   version. Correct it in the questions.
 - **Save a copy.** The browser keeps your pieces, but clearing the browser's data removes them, and
@@ -69,7 +70,9 @@ opened the test site, analysed an 8-page score in about 5 minutes and asked its 
 
 ## Limits
 
-- **Slow.** The analysis is 5 to 8 times slower than native Linux. A 12-page scan took about
+- **Slow.** The analysis uses one processor core, so its time depends on the speed of one core (a
+  12-page scan, partitor 0.23.2: about 5 minutes on an iPhone 14 Pro Max, 12 to 15 minutes on a
+  laptop with an Intel i7-10610U). It is 5 to 8 times slower than native Linux. A 12-page scan took about
   13 to 20 minutes (155 s native). One vector page: about 46 s.
 - **Memory.** The engine used 600 to 930 MB of WebAssembly memory. WebAssembly (wasm32) can use at
   most 4 GiB; a browser may give a tab less.
@@ -141,12 +144,16 @@ keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt
   to keep) and **Show proof**.
 - **New score from a PDF** starts the wizard `new`. **Open a saved zip** brings a piece back.
 - **Questions** come as forms from the engine's data: the lines the question is about, the
-  question, a field with the default as a hint, a **Use: <default>** button, a button for each
+  question, a field with the default in grey italic (an empty field and **OK** takes it; the page
+  says "blank" where the engine says "Enter"), a button for each
   known answer (Yes and No; the keys of the item menu; parts; the inbox PDFs), and **Stop**
   (the answer `q`).
 - **Progress:** a spinner with the seconds, and during the analysis "Reading page n of N" with a
   bar. The proof column shows the score, then the proof of the piece the engine works on.
-- **Details** (closed) holds what partitor writes, as a terminal shows it.
+- **Log** (closed; it opens when a command fails) holds what partitor writes, as a terminal shows
+  it.
+- **Leaving the page** during a command asks first: the browser's storage gets the work only when
+  the command ends. Safari on an iPhone or iPad does not show this question.
 
 ## Use the test page
 

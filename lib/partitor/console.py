@@ -171,7 +171,8 @@ def ask(prompt: str, default: str = "", *, key: str | None = None, kind: str = "
 
     The keywords describe the question for a platform pack's handler (Question); the console
     line does not change with them. _shown: the default that the handler sees when it differs
-    from the default that ask returns (yes: "y" or "n", while Enter gives "")."""
+    from the default that ask returns (yes: "y" or "n", while Enter gives ""; a suggestion
+    that the caller applies to an empty answer)."""
     if kind not in KINDS:
         raise ValueError(f"ask: unknown kind {kind!r}")
     shown = f" [{default}]" if default else ""

@@ -27,4 +27,8 @@ function withoutContext(log, context, prompt) {
   if (i < 0 || t.slice(i + context.length).trim() !== "") return String(log);
   return t.slice(0, i).replace(/\s+$/, "");
 }
-if (typeof module !== "undefined") module.exports = { askContext, withoutContext, ASK_MAX_LINES };
+// pageText(text) -> an engine text for the musician page (index.html), which has no "Enter": an
+// empty box and OK is the same answer, so the word is "blank" there (the same length, so the
+// columns of a menu stay). The output box keeps the engine's words.
+function pageText(text) { return String(text || "").replace(/\bEnter\b/g, "blank"); }
+if (typeof module !== "undefined") module.exports = { askContext, withoutContext, pageText, ASK_MAX_LINES };

@@ -212,14 +212,14 @@ def confirm_ambitus(item: Path) -> None:
         if sug:
             print(f"     suggested: {sug}  ({rep_['why']})")
             v = ask(f"Enter = {sug}, k = keep {rng}, or the range (e.g. G3-E5), off", "",
-                    key="ambitus.check", item=data.get("id"))
+                    key="ambitus.check", item=data.get("id"), _shown=sug)
             if not v:
                 v = sug
             elif v.lower() == "k":
                 continue
         else:
             v = ask("Enter = accept, or the range (e.g. G3-E5), off", "", key="ambitus.check",
-                    item=data.get("id"))
+                    item=data.get("id"), _shown=rng)
         if v:
             try:
                 cmd_set(argparse.Namespace(id=data["id"], pairs=[f"{part}:ambitus={v}"],
@@ -338,6 +338,7 @@ def _choose_maps(item: Path) -> bool | None:
         clefs = s_.get("clefs") or []
         labels = [x for x in (s_.get("labels") or []) if x]
         while True:
+            offer = None                    # the suggestion as numbers, for a page's input field
             print(f"\n  [{k}/{len(todo)}] {s_['id']}: {system_where(data, s_)}")
             print(f"     {n} staves, clefs top to bottom: {' '.join(clefs) or '?'}"
                   + (f"; printed labels: {', '.join(labels)}" if labels else ""))
@@ -346,12 +347,13 @@ def _choose_maps(item: Path) -> bool | None:
                         for x in sug]
                 shown = ["(left out)" if x == "-" else x for x in sug]
                 print(f"     suggestion: {', '.join(shown)}  (= {' '.join(nums)})")
+                offer = " ".join(nums) if "?" not in nums else None
             ans = ask(f"part number for each of the {n} staves, top first "
                       "(Enter = suggestion; 0 = leave out; same number twice = "
                       "one part on two staves; j = join with the system below; "
                       "d = leave the whole system out; "
                       "q = stop, continue later with rebuild)", key="parts.staff_numbers",
-                      item=data.get("id"))
+                      item=data.get("id"), _shown=offer)
             words_ = ans.replace(",", " ").split()
             if ans.strip().lower() == "d" or (len(words_) == n and set(words_) == {"0"}):
                 drop_systems(data, [s_["id"]])      # no part reads it: dropped, kept by every analysis

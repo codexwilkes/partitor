@@ -8,6 +8,16 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.23.4 — 2026-12-04
+
+### Changed
+- Browser version, musician page: a default or suggestion shows in grey italic in the answer box, and **OK** with an empty box takes it. The **Use: …** button is gone. The suggested part numbers of an uncertain system and the suggested ambitus show there too. The page says "blank" where the engine says "Enter".
+- Browser version, musician page: "Details" is now **Log**; it opens when a command fails.
+- Browser version, musician page and docs: the time of the analysis depends on the processor.
+
+### Added
+- Browser version, musician page: leaving or reloading the page during a command asks first (not on Safari for iPhone and iPad).
+
 ## 0.23.3 — 2026-12-04
 
 ### Changed

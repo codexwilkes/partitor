@@ -1249,6 +1249,24 @@ class TestLibrary(unittest.TestCase):
         self.assertGreaterEqual(sizes["Alto"], 13.0)
         self.assertGreaterEqual(sizes["? Tenor"], 13.0)
 
+    def test_a_suggestion_is_the_default_a_page_sees(self):
+        """The handler of a pack gets the suggestion as the default; an empty answer still takes it."""
+        item = self.item_with_choice()
+        sug = pt.load_item(item)["systems"][1]["suggest"]
+        seen = []
+        ui = dict(console._UI)
+        console._UI["ask"] = lambda q: seen.append((q.key, q.default, q.text)) or ""
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertTrue(pt.choose_maps(item))
+        finally:
+            console._UI.update(ui)
+        parts = pt.load_item(item)["parts"]
+        key, default, text = next(s for s in seen if s[0] == "parts.staff_numbers")
+        self.assertEqual(default, " ".join(str(parts.index(x) + 1) for x in sug))
+        self.assertNotIn("[", text)                                  # the terminal line is unchanged
+        self.assertEqual(pt.load_item(item)["systems"][1]["map"], sug)
+
     def test_rename_one_part(self):
         item = self.item_with_choice()
         res, _ = self.quiet_input(["2=Tenore", "9=X", "3=Alto", "3=Basso; 1=Altus", ""],
