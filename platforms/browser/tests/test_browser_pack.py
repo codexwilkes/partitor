@@ -499,6 +499,13 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
         self.assertIn('auto = [{key: "ambitus.value", answer: t.value.trim()}]; answer(String(p.number));', html)
         self.assertIn('<div id="form"></div>', html)
 
+    def test_musician_page_lists_the_built_parts_with_a_way_to_fix_a_turn(self):
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn("const parts = q.data.built || [];", html)
+        self.assertIn("answer(`f ${p.part}`)", html)
+        for text in ("Your parts", "Fix page turns", "while the part plays"):
+            self.assertIn(text, html)
+
     def test_musician_page_offers_the_bar_edits_as_forms(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         self.assertIn('const bars = q && q.key === "bars.menu" && q.data;', html)

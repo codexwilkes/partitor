@@ -8,6 +8,12 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.37.0 — 2026-12-05
+
+### Added
+- Browser version: **Your parts** under the problems after a build: each part file with its pages and page turns. A part that turns while it plays has **Fix page turns**, which opens the page-turn planner (menu key **f**) for that part.
+- Question protocol: `item.menu` gives `built`, the part files of the last build (empty while changes are not built).
+
 ## 0.36.0 — 2026-12-05
 
 ### Added

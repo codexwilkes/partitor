@@ -1862,7 +1862,8 @@ class TestLibrary(unittest.TestCase):
         self.assertEqual(events[-2], ("item", {"folder": item.name, "id": iid}))
         probs = pt.problems(data)                                       # the page's problem list
         self.assertEqual(events[-1], ("problems", {"id": iid, "problems": probs}))
-        self.assertEqual(menu_data, [{"problems": probs, "steps": pt.job_steps(data, probs)}])
+        self.assertEqual(menu_data, [{"problems": probs, "steps": pt.job_steps(data, probs),
+                                      "built": pt.built_parts(data)}])
 
     def test_the_item_lock_survives_the_rename_of_the_folder(self):
         """`new` renames the folder (slug) while it holds the lock: the lock is on the folder itself."""

@@ -197,6 +197,18 @@ class ProblemsTest(unittest.TestCase):
 
 
 @needs_deps
+class BuiltTest(unittest.TestCase):
+    def test_the_parts_of_the_last_build(self):
+        d = score(built={"parts": [{"part": "A", "pages": 2, "turns": 1, "bad_turns": 1, "staff_mm": 6.1,
+                                    "file": "x.pdf"}]})
+        self.assertEqual(pt.built_parts(d), [{"part": "A", "pages": 2, "turns": 1, "bad_turns": 1,
+                                              "staff_mm": 6.1}])
+        d["pending"] = ["gap"]                         # changes not built: no list
+        self.assertEqual(pt.built_parts(d), [])
+        self.assertEqual(pt.built_parts(score()), [])
+
+
+@needs_deps
 class FormDataTest(unittest.TestCase):
     def test_the_names_and_groups_form_data(self):
         d = score(groups={"Low": ["B"]}, skip=["A"])

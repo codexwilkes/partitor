@@ -171,6 +171,9 @@ keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt
 - **Steps** above the problems: Parts and names, Bar numbers, Clefs and ambitus, Groups, Page turns,
   Build, each with its count of open problems (`steps` of `item.menu`). A step shows only its
   problems; **Open:** goes to its menu.
+- **Your parts** (after a build, under the problems): each part file with its pages and page turns;
+  a part that turns while it plays has **Fix page turns** (menu key **f** with the part: the
+  page-turn planner).
 - **Part names, groups and ambitus** show as forms: a name field and **extract** for each part
   (**Save names** answers `1=Canto;3=-`), the groups with **Delete** and a new group from the part
   boxes (`Low=2,3`), the ambitus of each part with **Set** and the suggested range. The typed

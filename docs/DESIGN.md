@@ -1821,7 +1821,9 @@ Policy of the maintainer (keep it):
   extracted or not), the groups by part numbers and the error of the last answer
   (`cli_parts.parts_data`); `ambitus.part` gives each part with its ambitus, its doubts and a
   suggestion. `item.menu` gives `problems` and `steps` (`checks.job_steps`: id, label, menu key,
-  problem kinds, count of open problems; build: 1 while the parts are not built as set).
+  problem kinds, count of open problems; build: 1 while the parts are not built as set) and
+  `built` (`checks.built_parts`: each part file of the last build with pages, page turns, turns
+  while the part plays and staff height; empty while changes are not built).
   `console.event(kind, **data)` sends progress and state to `event_handler`; on Linux it does
   nothing. The events: `progress` (text: every progress line), `analysis` (page, step, steps,
   saved: one source page of `detect` or `build`; saved is true when the stage cache has it), `stage`

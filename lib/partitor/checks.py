@@ -234,6 +234,16 @@ def job_steps(data: dict, probs: list[dict]) -> list[dict]:
     return out
 
 
+def built_parts(data: dict) -> list[dict]:
+    """built_parts -> the part files of the last build for a page: part, pages, page turns, turns
+    while the part plays, staff height in mm; [] before a build or when changes are not built."""
+    if data.get("pending"):
+        return []
+    return [{"part": r["part"], "pages": int(r.get("pages") or 0), "turns": int(r.get("turns") or 0),
+             "bad_turns": int(r.get("bad_turns") or 0), "staff_mm": float(r.get("staff_mm") or 0)}
+            for r in (data.get("built") or {}).get("parts") or []]
+
+
 def problem_lines(probs: list[dict]) -> list[str]:
     """problem_lines -> the problems as numbered lines for a terminal, with the fixes."""
     if not probs:
