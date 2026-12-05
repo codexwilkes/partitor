@@ -12,8 +12,8 @@
 # The working tree must be clean, so that dist/SOURCE.txt names the commit that runs
 # (--allow-dirty uploads a tree with local changes).
 # --ref TAG builds an annotated tag in a temporary git worktree; the working tree is not used.
-# The public project (CF_BROWSER_PUBLIC, default partitor-app) takes only --ref with a published
-# GitHub release of that tag (gh release view; a draft is refused): release = recommend.
+# The public project (CF_BROWSER_PUBLIC, default partitor-app) takes only --ref with a tag whose
+# commit passed CI (gh run list, workflow ci.yml). It needs no GitHub release.
 # Wrangler: WRANGLER (a wrangler program), else npx with the pinned version below. Node 22.12 or
 # later. --dry-run checks the settings and prints the commands; it builds and uploads nothing.
 # Exit codes: 0 ok; 1 a check or a step failed; 2 bad option.
@@ -97,16 +97,17 @@ else
 fi
 if [[ "$CF_BROWSER_PROJECT" == "$public" ]]; then
   if [[ -z "$ref" ]]; then
-    echo "deploy-browser: $public is the public project; it takes a released tag only (--ref TAG)." >&2
+    echo "deploy-browser: $public is the public project; it takes a tag only (--ref TAG)." >&2
     exit 1
   fi
   if ! command -v gh > /dev/null; then
-    echo "deploy-browser: the public project needs gh, to check that $ref is released." >&2
+    echo "deploy-browser: the public project needs gh, to check that $ref passed CI." >&2
     exit 1
   fi
-  draft="$(gh release view "$ref" --json isDraft --jq .isDraft 2>/dev/null || true)"
-  if [[ "$draft" != false ]]; then
-    echo "deploy-browser: $ref has no published release (release = recommend; docs/RELEASING.md)." >&2
+  passed="$(cd "$root" && gh run list --workflow ci.yml --commit "$commit" --limit 20 --json conclusion \
+              --jq '[.[] | select(.conclusion == "success")] | length' 2> /dev/null || true)"
+  if [[ ! "$passed" =~ ^[1-9][0-9]*$ ]]; then
+    echo "deploy-browser: no successful CI run found for the commit of $ref (docs/RELEASING.md)." >&2
     exit 1
   fi
 fi

@@ -49,10 +49,10 @@ class DeployBrowserTests(unittest.TestCase):
                   f'echo "build $*" >> "{self.calls}"')
         self.stub("fakewrangler", f'echo "wrangler $*" >> "{self.calls}"; '
                   f'[ "$CLOUDFLARE_API_TOKEN" = "{TOKEN}" ] && echo "token ok" >> "{self.calls}"')
-        # The stub gh: 1.0.0 is published; any other tag has no release.
+        # The stub gh: the number of successful CI runs of the commit (GH_PASSED, default 1).
         self.stub("gh", 'echo "gh $*" >> "' + str(self.calls) + '"\n'
-                  '[ "$3" = "1.0.0" ] && { echo "${GH_DRAFT:-false}"; exit 0; }\n'
-                  'echo "release not found" >&2; exit 1')
+                  '[ "${GH_PASSED:-1}" = fail ] && exit 1\n'
+                  'echo "${GH_PASSED:-1}"')
 
     def stub(self, name: str, body: str) -> None:
         p = self.bin / name
@@ -91,7 +91,7 @@ class DeployBrowserTests(unittest.TestCase):
         r = self.run_script("--help", settings={})
         self.assertEqual(r.returncode, 0)
         self.assertIn("deploy-browser.sh [--dry-run] [--allow-dirty] [--ref TAG]", r.stdout)
-        self.assertIn("release = recommend", r.stdout)
+        self.assertIn("passed CI", r.stdout)
 
     def test_dry_run_prints_the_commands_and_not_the_token(self):
         r = self.run_script("--dry-run")
@@ -205,13 +205,16 @@ class DeployBrowserTests(unittest.TestCase):
     def test_public_project_refuses_a_deploy_without_ref(self):
         r = self.run_script("--dry-run", settings=dict(SETTINGS, CF_BROWSER_PROJECT="partitor-app"))
         self.assertEqual(r.returncode, 1)
-        self.assertIn("released tag only", r.stderr)
+        self.assertIn("takes a tag only", r.stderr)
 
-    def test_public_project_takes_a_released_tag(self):
+    def test_public_project_takes_a_tag_that_passed_ci(self):
         r = self.run_script("--ref", "1.0.0", settings=dict(SETTINGS, CF_BROWSER_PROJECT="partitor-app"),
                             extra={"TMPDIR": str(self.d)})
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("gh release view 1.0.0", self.calls_text())
+        commit = subprocess.run(self.git + ["rev-parse", "1.0.0^{commit}"], capture_output=True, text=True,
+                                check=True).stdout.strip()
+        self.assertIn(f"gh run list --workflow ci.yml --commit {commit}", self.calls_text())
+        self.assertNotIn("gh release", self.calls_text())
         self.assertIn("--project-name partitor-app", self.wrangler_line())
 
     def test_public_project_upload_says_no_log_in(self):
@@ -221,23 +224,25 @@ class DeployBrowserTests(unittest.TestCase):
         self.assertIn("no log-in", r.stdout)                     # the public project is open
         self.assertNotIn("Access must ask", r.stdout)
 
-    def test_public_project_refuses_a_draft_or_a_tag_without_release(self):
+    def test_public_project_refuses_a_tag_without_a_passed_ci_run(self):
         app = dict(SETTINGS, CF_BROWSER_PROJECT="partitor-app")
-        r = self.run_script("--dry-run", "--ref", "1.0.0", settings=app, extra={"GH_DRAFT": "true"})
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("no published release", r.stderr)
-        subprocess.run(self.git + ["tag", "-a", "2.0.0", "-m", "two"], check=True)
-        r = self.run_script("--dry-run", "--ref", "2.0.0", settings=app)
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("no published release", r.stderr)
+        for answer in ("0", "", "fail"):                    # none passed, no output, gh fails
+            r = self.run_script("--ref", "1.0.0", settings=app, extra={"GH_PASSED": answer or " "})
+            self.assertEqual(r.returncode, 1, answer)
+            self.assertIn("no successful CI run", r.stderr)
         self.assertNotIn("wrangler", self.calls_text())
+
+    def test_public_project_takes_a_commit_with_two_passed_runs(self):
+        r = self.run_script("--dry-run", "--ref", "1.0.0", extra={"GH_PASSED": "2"},    # main and the tag
+                            settings=dict(SETTINGS, CF_BROWSER_PROJECT="partitor-app"))
+        self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_public_project_name_can_be_set(self):
         r = self.run_script("--dry-run", settings=dict(SETTINGS, CF_BROWSER_PUBLIC="partitor-test"))
         self.assertEqual(r.returncode, 1)
         self.assertIn("partitor-test is the public project", r.stderr)
 
-    def test_test_project_takes_a_tag_without_release(self):
+    def test_test_project_takes_a_tag_without_a_ci_check(self):
         subprocess.run(self.git + ["tag", "-a", "2.0.0", "-m", "two"], check=True)
         r = self.run_script("--dry-run", "--ref", "2.0.0")
         self.assertEqual(r.returncode, 0, r.stderr)

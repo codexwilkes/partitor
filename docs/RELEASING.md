@@ -119,19 +119,19 @@ A serious fault in the released version: release the tested fix soon.
 
 ## Browser build
 
-The browser version is experimental (`platforms/browser/README.md`). It follows the same rule: a tag means
-"ready to test", a release "recommended".
+The browser version is experimental (`platforms/browser/README.md`). In the beta it needs no release: a tag
+on a commit that passed CI goes to both sites.
 
 - Two Cloudflare Pages projects. `partitor-test` (test site, <https://test.partitor.ca/>, behind Cloudflare
   Access) takes any commit or tag. The public project (`partitor-app`, <https://app.partitor.ca/>, open to
-  everyone) takes a released tag only.
+  everyone) takes only a tag whose commit passed CI.
 - `platforms/browser/deploy-browser.sh --ref TAG` builds the tag in a temporary git worktree and uploads it. For
-  the public project the script refuses a deploy without `--ref`, and a tag without a published release
-  (`gh release view`). There is no separate browser tag or release.
-- Order: tag, deploy the tag to the test project, test it there with a real score; then release; then deploy the
-  same tag to the public project.
-- A change of text or layout only (no new function) may skip the test project: tag, release, then deploy to the
-  public project (maintainer, 2026-12-04, while the maintainer is the only user).
+  the public project the script refuses a deploy without `--ref`, and a tag without a successful CI run
+  (`gh run list`). There is no separate browser tag.
+- Order: tag, then deploy the tag to the test project and the public project at the same time (maintainer,
+  2026-12-04: beta, one user).
+- A massive change goes to the test project first. With more users, a change that moves score output is tested
+  there first too.
 - The page shows the version; `SOURCE.txt` names the commit (AGPL section 13).
 - Roll back: Cloudflare Pages > the project > Deployments > an older deployment > Rollback. Then fix forward.
 

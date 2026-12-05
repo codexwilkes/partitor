@@ -285,21 +285,21 @@ address in this browser: another browser, or a new address, starts empty.
 ## Public project
 
 Two Pages projects (plan B5): `partitor-test` takes any commit, behind Access; the public project
-takes released tags only. Its name is `partitor-app`, or `CF_BROWSER_PUBLIC` in the environment or
+takes only a tag that passed CI. Its name is `partitor-app`, or `CF_BROWSER_PUBLIC` in the environment or
 the env file. It serves <https://app.partitor.ca/>, open to everyone, without Cloudflare Access
 (maintainer's decision, 2026-12-04).
 
 One-time set-up: make the project as in step 1 above (`... pages project create partitor-app
---production-branch main --force`), deploy a released tag (below), then add the custom domain `app`.
+--production-branch main --force`), deploy a tag (below), then add the custom domain `app`.
 Access works by hostname, not by project: no Access application may name `app.partitor.ca` or
-`partitor-app.pages.dev`. Check: `curl -sI https://app.partitor.ca/` must give 200. For that project the script needs `--ref TAG`, and `gh release view TAG` must show a
-published release (not a draft): a tag means "ready to test", a release "recommended"
-(`docs/RELEASING.md`). Without `--ref`, or for a tag without a published release, it stops before
-the build.
+`partitor-app.pages.dev`. Check: `curl -sI https://app.partitor.ca/` must give 200. For that project the script needs `--ref TAG`, and `gh` must find a
+successful CI run of the tag's commit. It needs no GitHub release. Without `--ref`, or without a
+passed run, it stops before the build. In the beta, a tag goes to both projects at the same time
+(`docs/RELEASING.md`, "Browser build").
 
 ```
 platforms/browser/deploy-browser.sh --ref 0.23.0                     # test project, a tag
-CF_BROWSER_PROJECT=partitor-app platforms/browser/deploy-browser.sh --ref 0.23.0  # public, released
+CF_BROWSER_PROJECT=partitor-app platforms/browser/deploy-browser.sh --ref 0.23.0  # public
 ```
 
 Lock down, if a problem shows: Zero Trust > Access controls > Applications > the `partitor-test`
