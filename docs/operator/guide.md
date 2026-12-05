@@ -87,7 +87,7 @@ A list such as `Canto, Alto, Basso` replaces all names. With a different number 
 
 ### Choices for the red systems
 
-For each uncertain system the wizard shows its position, its clefs and labels, and the suggestion as part numbers. Type one part number per staff, top staff first.
+For each uncertain system the wizard shows its position, its clefs and labels, and the suggestion as part numbers. The suggestion first follows the parts that still have notes at the end of the system before. Type one part number per staff, top staff first.
 
 <div class="screen">  [1/9] p8.s2: source page 8, system 2 of 4 from the top (proof page 8)
      3 staves, clefs top to bottom: F4 G2 F4

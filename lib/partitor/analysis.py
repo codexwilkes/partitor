@@ -99,6 +99,7 @@ def analyse_one(doc: "pymupdf.Document", pno: int, dpi: int, nsys: int, ocr: boo
                      "clefs": [s.clef for s in grp],
                      "braces": [s.brace for s in grp],
                      "steps": [list(s.steps) if s.steps else None for s in grp],
+                     "ending": [bool(s.ending) for s in grp],
                      "nbars": len(res.barlines.get(grp[0].system, [])),
                      "anchors": [(sum(1 for b in res.barlines.get(grp[0].system, []) if b < x), n, st)
                                  for x, n, st in res.anchors.get(grp[0].system, [])],

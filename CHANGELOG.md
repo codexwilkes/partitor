@@ -8,6 +8,11 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.26.1 — 2026-12-04
+
+### Fixed
+- The suggestion for an uncertain system follows the parts that play at the end of the system before: when as many parts have notes in its last bar as the new system has staves, those are suggested. Which systems are certain is judged as before.
+
 ## 0.26.0 — 2026-12-04
 
 ### Added

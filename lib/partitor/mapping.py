@@ -225,12 +225,17 @@ def clefs_compatible(a: list[str], b: list[str]) -> bool:
 
 def assign_maps(sysrecs: list[dict], parts: list[str]) -> tuple[list[str], list[dict]]:
     """assign_maps -> (part names in score order, system entries for the
-    layout). Uncertain systems get map '?' entries plus `suggest`."""
+    layout). Uncertain systems get map '?' entries plus `suggest`. The
+    strongest clue for a suggestion: when as many parts have notes in the
+    last bar of the system before as the system has staves, those parts go
+    on (`ending` of a record: one flag a staff; the others rest and drop
+    out). It changes no certain map."""
     slots, slot_clefs, ref = build_reference(sysrecs, parts)
     out = []
     prev = None
     prev_rec: dict | None = None
     prev_certain = False
+    going: list[int] | None = None          # slots with notes in the last bar of the system before
     for rec in sysrecs:
         n = len(rec["staves"])
         entry = {"id": rec["id"], "staves": n}
@@ -273,12 +278,18 @@ def assign_maps(sysrecs: list[dict], parts: list[str]) -> tuple[list[str], list[
                 else:
                     entry["map"] = ["?"] * n
                     fit = map_system(rec, slots, slot_clefs, prev, ref.get("braces"), near=SUGGEST_NEAR)[0]
+                    if going is not None and len(going) == n and all(
+                            not lb or label_match(lb, slots[j]) >= 0.7 for lb, j in zip(rec["labels"], going)):
+                        fit = going
                     entry["suggest"] = [slots[j] for j in fit]
                     entry["why"] = f"uncertain (cost {best:.1f} vs {second:.1f})"
         if rec["labels"] and any(rec["labels"]):
             entry["labels"] = rec["labels"]
         entry["clefs"] = rec["clefs"]
         out.append(entry)
+        at = idx if "?" not in entry["map"] else [slots.index(x) for x in entry.get("suggest") or []]
+        ending = rec.get("ending") or []
+        going = sorted({j for j, on in zip(at, ending) if on}) if at and len(ending) == len(at) else None
         prev = idx
         prev_rec = rec
         prev_certain = idx is not None and "?" not in entry["map"]

@@ -26,6 +26,7 @@ class Staff:
     thick: int = 0        # staff line thickness of this staff (0: the page's)
     loose_heads: int = 0  # noteheads read without the ledger-line rule (stemless notes; build.staff_is_empty)
     x0_found: int = -1    # start as found by detect_staves, before extend_starts (-1: not known)
+    ending: bool = False  # noteheads in the last bar of the system (the parts that go on; mapping)
 
     @property
     def top(self) -> float:

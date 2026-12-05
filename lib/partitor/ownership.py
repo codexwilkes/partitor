@@ -1249,9 +1249,12 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
                      int(st.bottom + 6 * sp)) for x in res.barlines.get(st.system, [])]
         bl_boxes.append((int(st.x1 - 1.5 * sp), int(st.top - 6 * sp), int(st.x1 + sp),
                          int(st.bottom + 6 * sp)))
+        heads_: list = []
         r_ = note_steps(owner, line_px, st, i, sp, thick,
                         blank=res.num_boxes.get(st.system, []) + bl_boxes,
-                        barxs=res.barlines.get(st.system, []))
+                        barxs=res.barlines.get(st.system, []), heads_out=heads_)
+        inner_ = [b for b in res.barlines.get(st.system, []) if b < st.x1 - 2 * sp]
+        st.ending = any(h[0] > max(inner_, default=st.x0) for h in heads_)
         if r_:
             bls_ = res.barlines.get(st.system, [])
             bix = lambda xx: sum(1 for b in bls_ if b < xx)      # bar index in the system

@@ -267,6 +267,19 @@ class TestMapping(unittest.TestCase):
         self.assertEqual(fit[0], [2, 6, 7])
         self.assertEqual(fit[1:], cheapest[1:])                       # certainty is judged as before
 
+    def test_a_suggestion_follows_the_parts_that_play_at_the_end_of_the_system_before(self):
+        """Parts that rest drop out of the next system: the ones with notes in the last bar go on."""
+        full = self.rec("p1.s1", ["Canto", "Alto", "Tenore", "Basso", "Organo"], ["?"] * 5)
+        short = self.rec("p1.s2", ["", ""], ["?", "?"])
+        full["ending"] = [False, True, False, False, True]
+        _, entries = pt.assign_maps([full, short], [])
+        self.assertEqual(entries[1]["map"], ["?", "?"])                  # still asked
+        self.assertEqual(entries[1]["suggest"], ["Alto", "Organo"])
+        full["ending"] = [True, True, False, False, True]                # three go on, two staves: no clue
+        _, other = pt.assign_maps([full, short], [])
+        self.assertNotEqual(other[1].get("suggest"), ["Canto", "Alto"])
+        self.assertNotIn("ending", entries[0])                           # not stored in the score file
+
     def test_more_staves_than_reference_impossible(self):
         full = self.rec("p1.s1", ["A", "B"], ["G", "F"])
         idx, best, _ = pt.map_system(self.rec("x", ["", "", ""], ["?"] * 3),

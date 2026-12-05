@@ -420,6 +420,9 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
    matched as an ordered subset of the full system, and (c) continuity with
    the previous system. Continuo names (continuo, b.c., organ, cembalo,
    harpsichord, theorbo, lute, basso generale) are one part; "Flute" is not one.
+  For a system that stays uncertain, the first clue of its suggestion is who plays at the end of the
+  system before: when as many parts have noteheads in its last bar as the system has staves, those
+  parts are suggested (the resting ones drop out), unless a printed label says otherwise.
    Each label is compared with each part name once. The CLI asks only about systems whose suggestion is
    uncertain. The label text is cleaned (`clean_label`): words of 2 or more
    letters and numerals stay, one letter repeated ("eee") is OCR debris, and
@@ -1601,7 +1604,7 @@ This map comes from function names and headings. Check it when a module exists.
 - **`global`.** `global NAME` is allowed only for a name that the same module assigns
   or defines at top level. For a name of another module write `owner.NAME = value`.
 - **Size.** At most 1 100 definition lines per module. One module is exempt
-  (`ownership`: `analyse_page` is one function of 865 lines).
+  (`ownership`: `analyse_page` is one function of 868 lines).
 - **Pickles.** Saved `.lines` files hold class paths. Files of 0.4.2 say `__main__.Strip`;
   files written since 0.5.0-dev.2 say `partitor.model.Strip`. The reader (`_LinesUnpickler`, in `lines`)
   accepts `__main__`, `partitor`, `pt` and every `partitor.*` path for `Strip` and `RestRun`
