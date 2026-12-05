@@ -489,6 +489,16 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
         self.assertIn('auto = [{key: "history.back", answer: "y"}]; answer("z");', html)
         self.assertIn('<div id="probwrap"></div>', html)
 
+    def test_musician_page_shows_the_steps_and_forms_for_names_groups_ambitus(self):
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        for text in ("function stepBar(q)", "Steps of the work", "Open: ", "Save names", "Make the group",
+                     "Type a command instead", '"parts.names": ["Part names", namesForm]',
+                     '"groups.change": ["Groups", groupsForm]', '"ambitus.part": ["Ambitus", ambitusForm]'):
+            self.assertIn(text, html)
+        self.assertIn("answer(o.length ? o.join(\";\") : \"\")", html)        # the typed command of the menu
+        self.assertIn('auto = [{key: "ambitus.value", answer: t.value.trim()}]; answer(String(p.number));', html)
+        self.assertIn('<div id="form"></div>', html)
+
     def test_musician_page_offers_the_bar_edits_as_forms(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         self.assertIn('const bars = q && q.key === "bars.menu" && q.data;', html)
@@ -496,7 +506,7 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
             self.assertIn(text, html)
         self.assertIn("answer(j.cmd)", html)
         self.assertIn('answer("x")', html)
-        self.assertIn('$("qrow").hidden = !!(bars || sys || yn || menu);', html)   # no bare command field
+        self.assertIn('$("qrow").hidden = !!(bars || sys || form || yn || menu);', html)   # no bare command field
 
     def test_musician_page_changes_bars_by_a_tap_on_the_proof(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")

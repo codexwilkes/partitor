@@ -1817,7 +1817,11 @@ Policy of the maintainer (keep it):
   (`cli_bars.menu_data`). Each bar has its place on the proof (`proof.proof_places`), so that a
   page can offer the edits on the picture; `bars.remove_barline` gives the place of its bar. `parts.staff_numbers` gives the staves with their clefs and suggested part
   numbers, the parts, whether a join is possible, whether an answer can be taken back (`b`) and the place of the system on the proof
-  (`cli_parts.system_data`).
+  (`cli_parts.system_data`). `parts.names` and `groups.change` give each part (number, name, clef,
+  extracted or not), the groups by part numbers and the error of the last answer
+  (`cli_parts.parts_data`); `ambitus.part` gives each part with its ambitus, its doubts and a
+  suggestion. `item.menu` gives `problems` and `steps` (`checks.job_steps`: id, label, menu key,
+  problem kinds, count of open problems; build: 1 while the parts are not built as set).
   `console.event(kind, **data)` sends progress and state to `event_handler`; on Linux it does
   nothing. The events: `progress` (text: every progress line), `analysis` (page, step, steps,
   saved: one source page of `detect` or `build`; saved is true when the stage cache has it), `stage`

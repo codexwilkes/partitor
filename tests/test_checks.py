@@ -171,6 +171,21 @@ class ProblemsTest(unittest.TestCase):
                 self.assertIn(basis, ("uncertain", "missing", "conflict"))
                 self.assertIn(sev, pt.PROBLEM_SEVERITY)
 
+    def test_the_steps_count_their_open_problems(self):
+        d = score(parts=["A", "Staff 2"])
+        ps = pt.problems(d)
+        steps = {s["id"]: s for s in pt.job_steps(d, ps)}
+        self.assertEqual(list(steps), ["parts", "bars", "clefs", "groups", "layout", "build"])
+        self.assertEqual((steps["parts"]["open"], steps["parts"]["key"]), (1, "p"))
+        self.assertEqual(steps["bars"]["open"], 2)
+        self.assertEqual(steps["build"]["open"], 1)                       # never built
+        d["built"] = {"parts": [{"part": "A", "bad_turns": 0}]}
+        self.assertEqual(pt.job_steps(d, ps)[-1]["open"], 0)
+        d["pending"] = ["title"]
+        self.assertEqual(pt.job_steps(d, ps)[-1]["open"], 1)
+        kinds = [k for s in steps.values() for k in s["kinds"]]
+        self.assertEqual(sorted(kinds), sorted(pt.PROBLEM_KINDS))       # every kind has a step
+
     def test_lines_and_count(self):
         self.assertEqual(pt.problem_lines([]), ["  no open problems"])
         ps = pt.problems(score())
@@ -179,6 +194,16 @@ class ProblemsTest(unittest.TestCase):
         self.assertIn("d 1:3 in the bars menu", "\n".join(lines))
         self.assertEqual(pt.problem_count(ps), "blocks 1, harm 1")
         self.assertEqual(pt.problem_count([]), "none")
+
+
+@needs_deps
+class FormDataTest(unittest.TestCase):
+    def test_the_names_and_groups_form_data(self):
+        d = score(groups={"Low": ["B"]}, skip=["A"])
+        f = pt.parts_data(d, "not understood: x")
+        self.assertEqual(f["parts"], [{"number": 1, "name": "A", "clef": "G2", "skip": True},
+                                      {"number": 2, "name": "B", "clef": "F4", "skip": False}])
+        self.assertEqual((f["groups"], f["error"]), ({"Low": [2]}, "not understood: x"))
 
 
 if __name__ == "__main__":

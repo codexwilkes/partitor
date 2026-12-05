@@ -228,6 +228,18 @@ def confirm_ambitus(item: Path) -> None:
                 pass
 
 
+def parts_data(data: dict, err: str = "") -> dict:
+    """parts_data -> what a page needs for a form of the part names or the groups (DESIGN.md
+    §12.6): each part with its number, name, clef and whether it is extracted; the groups by
+    part numbers; the error of the last answer."""
+    clefs, skip, parts = part_clefs(data), set(data.get(SKIP_KEY) or []), data.get("parts") or []
+    return {"parts": [{"number": i, "name": p, "clef": clefs.get(p, "?"), "skip": p in skip}
+                      for i, p in enumerate(parts, 1)],
+            "groups": {g: [parts.index(x) + 1 for x in ps if x in parts]
+                       for g, ps in (data.get("groups") or {}).items()},
+            "error": err}
+
+
 def show_parts(data: dict) -> None:
     clefs = part_clefs(data)
     skip = set(data.get(SKIP_KEY) or [])
@@ -571,9 +583,9 @@ def rename_parts(item: Path, again_pages: int = 0) -> list[str] | None:
                   "N/k keep only staff k of a two-staff part (N/last)   ; between several")
             if err:                     # after the list: a page shows the lines next to the question
                 print(f"     {YLW}{err}{RST}")
-                err = ""
+        form, err = parts_data(data, err), ""
         ans = ask("change (Enter = done)", "", key="parts.names", item=data.get("id"),
-                  context=screen.getvalue().strip("\n"))
+                  context=screen.getvalue().strip("\n"), data=form)
         if not ans:
             break
         if any(c in ans for c in "=+/"):
@@ -669,6 +681,7 @@ def cmd_groups(a: argparse.Namespace) -> int:
     item = _item_or_die(a.id)
     data = load_item(item)
     before = dict(data.get("groups") or {})
+    err = ""
     try:
         while True:
             _head(f"Groups: {data.get('id')}")
@@ -676,7 +689,7 @@ def cmd_groups(a: argparse.Namespace) -> int:
             for gname, ps in (data.get("groups") or {}).items():
                 print(f"     group {gname}: {', '.join(ps)}")
             print("     Name=4,5,6 set a group   Name= delete   Enter = done")
-            ans = ask("change", "", key="groups.change", item=data.get("id"))
+            ans = ask("change", "", key="groups.change", item=data.get("id"), data=parts_data(data, err))
             if not ans:
                 break
             err = apply_group_op(data, ans)
@@ -734,8 +747,15 @@ def ambitus_menu(data: dict) -> None:
         if rp.get("suggest"):
             print(f"       suggested: {rp['suggest']}  ({rp['why']})")
     while True:
+        form = []
+        for i, p_ in enumerate(names, 1):
+            a_ = amb.get(p_) or {}
+            rp = ambitus_report(data, p_) if a_.get("from", "auto") in ("auto", "on") else {}
+            form.append({"number": i, "name": p_, "range": a_.get("range") or "",
+                         "from": a_.get("from", "auto"), "doubts": rp.get("doubts") or [],
+                         "suggest": rp.get("suggest") or ""})
         v = ask("part (Enter = done)", "", key="ambitus.part", kind="part", item=data.get("id"),
-                choices=[(str(i), p_) for i, p_ in enumerate(names, 1)])
+                choices=[(str(i), p_) for i, p_ in enumerate(names, 1)], data={"parts": form})
         if not v:
             return
         part = names[int(v) - 1] if v.isdigit() and 1 <= int(v) <= len(names) else (

@@ -68,6 +68,12 @@
   #qch button.def { border: 3px solid var(--blue); font-weight: bold; }
   #qch details { flex-basis: 100%; margin: 6px 0 0; } #probwrap:empty, #qt:empty { display: none; }
   #probs h3 { margin: 0 0 4px; font-size: 1.1em; } #probs > p { margin: 0 0 8px; }
+  #form:empty { display: none; } #form label { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin: 8px 0; }
+  #form input[type=text] { font: inherit; min-height: 44px; padding: 4px 8px; max-width: 100%; }
+  #form input[type=checkbox] { width: 24px; height: 24px; } #form label.inline { margin: 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+  .steps .step { font-size: calc(var(--fs) - 2px); min-height: 40px; padding: 2px 10px; }
+  .steps .step.open { border-color: #c25e00; } .steps .step.on { outline: 3px solid var(--blue); }
   .prob { border-left: 6px solid #777; padding: 6px 0 6px 12px; margin: 8px 0; }
   .prob.blocks { border-color: #b00020; } .prob.harm { border-color: #c25e00; }
   .prob p { margin: 0 0 6px; } .prob b { display: block; margin: 0 0 6px; }
@@ -122,7 +128,7 @@
     <button class="primary" id="ok">OK</button>
     <button type="button" id="stop">Stop</button></div>
   <p id="qhint" hidden>To accept the grey value, leave the box empty and choose OK.</p>
-  <div id="probwrap"></div><div id="qch"></div><div id="sys"></div><div id="bars"></div></form>
+  <div id="probwrap"></div><div id="qch"></div><div id="form"></div><div id="sys"></div><div id="bars"></div></form>
 
 <details id="logbox"><summary>Log</summary><pre id="log"></pre></details>
 <a id="dl" hidden></a>
@@ -315,7 +321,9 @@ function problemPanel(q) {
   const probs = q.data.problems, box = el("div"); box.id = "probs";
   if (q.item !== probItem) { probItem = q.item; probAt = 0; probLater = new Set(); }
   const count = {}; probs.forEach(p => { count[p.severity] = (count[p.severity] || 0) + 1; });
-  const open = probs.filter(p => !probLater.has(p.id));
+  const step = (q.data.steps || []).find(s => s.id === probStep);
+  const open = probs.filter(p => !probLater.has(p.id) && (!step || step.kinds.includes(p.kind)));
+  box.append(...stepBar(q));
   box.append(el("h3", probs.length ? `Problems to check: ${probs.length}` : "No open problems"));
   if (probs.length) box.append(el("p", Object.entries(SEV).filter(([s]) => count[s])
     .map(([s, t]) => `${t}: ${count[s]}`).join(" · ")));
@@ -340,6 +348,71 @@ function problemPanel(q) {
   if (b && p.place.page !== null) { const m = {...b, page: p.place.page, cls: "mark",
       whole: p.kind === "system.parts" || p.kind === "clef.odd"}; setMarks([m]); showMark(m, true); }
   return box;
+}
+// The job as steps (data.steps of item.menu, checks.job_steps) and forms for the names, the
+// groups and the ambitus. Each form answers the engine's own question with its typed command
+// (1=Canto, Low=2,3, G3-E5), so the terminal and the page give the same parts.
+let probStep = "";
+function stepBar(q) {
+  const steps = q.data.steps || [], bar = el("div"); bar.className = "steps";
+  bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Steps of the work");
+  steps.forEach(s => {
+    const b = button(s.open ? `${s.label} (${s.open})` : `${s.label} ✓`, () => {
+      probStep = probStep === s.id ? "" : s.id; probAt = 0; showQuestion(q, ""); });
+    b.className = `step${s.open ? " open" : ""}${probStep === s.id ? " on" : ""}`;
+    b.setAttribute("aria-pressed", probStep === s.id ? "true" : "false");
+    bar.append(b);
+  });
+  const s = steps.find(x => x.id === probStep);
+  return s ? [bar, row(button(`Open: ${s.label}`, () => answer(s.key), !s.open))] : [bar];
+}
+function partRows(d, extra) {
+  return d.parts.map(p => { const lab = el("label"), span = el("span", `${p.number}. ${p.clef ? `(${p.clef}) ` : ""}`);
+    lab.append(span, ...extra(p)); return lab; });
+}
+function namesForm(d) {
+  const out = [el("p", "Give each part its name. A part that is not extracted gets no part file.")];
+  if (d.error) out.push(el("p", d.error));
+  const fields = [];
+  out.push(...partRows(d, p => {
+    const t = el("input"); t.type = "text"; t.value = p.name; t.setAttribute("aria-label", `Name of part ${p.number}`);
+    const c = el("input"); c.type = "checkbox"; c.checked = !p.skip;
+    const cl = el("label"); cl.className = "inline"; cl.append(c, " extract");
+    fields.push({p, t, c}); return [t, cl]; }));
+  const ops = () => fields.flatMap(({p, t, c}) => [
+    ...(t.value.trim() && t.value.trim() !== p.name ? [`${p.number}=${t.value.trim()}`] : []),
+    ...(c.checked === p.skip ? [`${p.number}=${c.checked ? "+" : "-"}`] : [])]);
+  out.push(row(button("Save names", () => { const o = ops(); answer(o.length ? o.join(";") : ""); }, true),
+               button("Done", () => answer(""))));
+  return out;
+}
+function groupsForm(d) {
+  const out = [el("p", "A group prints the staves of its parts together, as one part file.")];
+  if (d.error) out.push(el("p", d.error));
+  Object.entries(d.groups || {}).forEach(([g, nums]) => out.push(row(el("span",
+    `${g}: ${nums.map(n => d.parts[n - 1] ? d.parts[n - 1].name : n).join(", ")}`), button("Delete", () => answer(`${g}=`)))));
+  const name = el("input"); name.type = "text"; name.placeholder = "Trombones"; name.setAttribute("aria-label", "Name of the new group");
+  const boxes = [];
+  out.push(el("h4", "New group"), row(name), ...partRows(d, p => {
+    const c = el("input"); c.type = "checkbox"; boxes.push([p, c]); return [c, ` ${p.name}`]; }));
+  out.push(row(button("Make the group", () => { const nums = boxes.filter(([, c]) => c.checked).map(([p]) => p.number);
+    if (name.value.trim() && nums.length) answer(`${name.value.trim()}=${nums.join(",")}`); }, true),
+    button("Done", () => answer(""))));
+  return out;
+}
+function ambitusForm(d) {
+  const out = [el("p", "The lowest and the highest note of each part (C4-F5; # sharp, b flat), auto, or off.")];
+  out.push(...partRows(d, p => {
+    const t = el("input"); t.type = "text"; t.value = p.range || ""; t.setAttribute("aria-label", `Ambitus of ${p.name}`);
+    const set = button("Set", () => { if (t.value.trim() && t.value.trim() !== p.range) {
+      auto = [{key: "ambitus.value", answer: t.value.trim()}]; answer(String(p.number)); } });
+    const items = [el("span", ` ${p.name}`), t, set];
+    if (p.doubts && p.doubts.length) items.push(el("small", ` ? ${p.doubts.join("; ")}`));
+    if (p.suggest) items.push(button(`Use ${p.suggest}`, () => { auto = [{key: "ambitus.value", answer: p.suggest}];
+      answer(String(p.number)); }));
+    return items; }));
+  out.push(row(button("Done", () => answer(""), true)));
+  return out;
 }
 // Resume after a reload: the command that runs and the answers given to it stay in localStorage
 // until it ends. The worker puts its files back from the journal (journal.js); the page asks first.
@@ -399,7 +472,17 @@ function showQuestion(q, context) {
   if (yn || menu) $("qch").append(button("Stop", () => answer("q")));
   const bars = q && q.key === "bars.menu" && q.data;
   const sys = q && q.key === "parts.staff_numbers" && q.data;
-  $("qrow").hidden = !!(bars || sys || yn || menu);   // forms and choices have their own buttons; Stop after them
+  const FORMS = {"parts.names": ["Part names", namesForm], "groups.change": ["Groups", groupsForm],
+                 "ambitus.part": ["Ambitus", ambitusForm]};
+  const form = q && q.data && q.data.parts && FORMS[q.key];
+  $("qrow").hidden = !!(bars || sys || form || yn || menu);
+  $("form").replaceChildren(...(form ? form[1](q.data) : []));
+  if (form) { $("qt").textContent = form[0]; $("qnotes").replaceChildren(); $("qch").replaceChildren();
+    const all = el("details"); all.append(el("summary", "Type a command instead"), $("qc").cloneNode(true));
+    all.lastChild.removeAttribute("id"); all.lastChild.className = "cmds";
+    const cmd = el("input"); cmd.type = "text"; cmd.setAttribute("aria-label", "Command");
+    all.append(row(cmd, button("Run command", () => answer(cmd.value)))); $("form").append(all);
+    $("qc").textContent = ""; $("qhint").hidden = true; }   // forms and choices have their own buttons; Stop after them
   $("sys").replaceChildren(...(sys ? systemForm(q.data) : []));
   if (sys) { $("qt").textContent = `Which parts are these? (system ${q.data.number} of ${q.data.of})`;
     $("qnotes").replaceChildren(); $("qch").replaceChildren(); $("qc").textContent = ""; $("qhint").hidden = true; }

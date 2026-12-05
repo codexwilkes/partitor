@@ -15,7 +15,7 @@ import yaml
 from . import VERSION, cli_items, console, hooks, library, outfile, runlog
 from .cli_bars import cmd_bars
 from .cli_common import _lib_or_die, cmd_set
-from .checks import problems
+from .checks import job_steps, problems
 from .cli_review import cmd_check, cmd_help, cmd_history, cmd_show, show_problems, take_back_last
 from .cli_items import (
     cmd_analyse, cmd_contract, cmd_expand, cmd_list, cmd_meta, cmd_new, cmd_proof, cmd_reid,
@@ -124,7 +124,7 @@ def item_menu(item: Path) -> None:
         print(ITEM_MENU_HELP)
         try:
             raw = ask(">", key="item.menu", kind="menu", item=iid, choices=ITEM_MENU_CHOICES,
-                      data={"problems": probs}).strip()
+                      data={"problems": probs, "steps": job_steps(data, probs)}).strip()
         except Abort:
             return
         k, _, rest = raw.partition(" ")             # r Trombones: a key and its words

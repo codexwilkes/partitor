@@ -213,6 +213,27 @@ def problems(data: dict) -> list[dict]:
     return [out[t[-1] - 1] for t in sorted(order)]
 
 
+# the steps of the work (a page shows them as a bar): id, label, item menu key, problem kinds
+JOB_STEPS = (("parts", "Parts and names", "p", ("system.parts", "parts.name")),
+             ("bars", "Bar numbers", "b", ("bars.count", "bars.kept", "bars.doubtful", "bars.unchecked")),
+             ("clefs", "Clefs and ambitus", "k", ("clef.odd", "ambitus.doubt")),
+             ("groups", "Groups", "g", ()),
+             ("layout", "Page turns", "f", ("turn.playing",)),
+             ("build", "Build", "r", ()))
+
+
+def job_steps(data: dict, probs: list[dict]) -> list[dict]:
+    """job_steps -> the steps of the work: id, label, the item menu key, the problem kinds and the
+    count of open problems; for build, 1 while the parts are not built as the settings say."""
+    out = []
+    for sid, label, key, kinds in JOB_STEPS:
+        n = sum(1 for p in probs if p["kind"] in kinds)
+        if sid == "build":
+            n = int(not (data.get("built") or {}).get("parts") or bool(data.get("pending")))
+        out.append({"id": sid, "label": label, "key": key, "kinds": list(kinds), "open": n})
+    return out
+
+
 def problem_lines(probs: list[dict]) -> list[str]:
     """problem_lines -> the problems as numbered lines for a terminal, with the fixes."""
     if not probs:

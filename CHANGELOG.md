@@ -8,6 +8,13 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.36.0 — 2026-12-05
+
+### Added
+- Browser version: the steps of the work above the problems (Parts and names, Bar numbers, Clefs and ambitus, Groups, Page turns, Build), each with its count of open problems. A step shows only its problems; **Open:** goes to its menu.
+- Browser version: forms for the part names (a name field and **extract** for each part), the groups (**Delete**, and a new group from the part boxes) and the ambitus (**Set**, and the suggested range). Each form answers with the typed command of the menu; the commands stay under **Type a command instead**.
+- Question protocol: `parts.names` and `groups.change` give the parts, the groups and the error of the last answer; `ambitus.part` gives each part with its ambitus, doubts and suggestion; `item.menu` gives the steps.
+
 ## 0.35.0 — 2026-12-05
 
 ### Added

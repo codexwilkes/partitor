@@ -168,6 +168,13 @@ keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt
   terminal and the page give the same parts; a fix without an answer opens that menu. After a fix,
   **Undo** answers menu key **z** (the history) and Yes. The keys of the item menu wait under
   **All commands**; **r** (build) and **back** stay in view.
+- **Steps** above the problems: Parts and names, Bar numbers, Clefs and ambitus, Groups, Page turns,
+  Build, each with its count of open problems (`steps` of `item.menu`). A step shows only its
+  problems; **Open:** goes to its menu.
+- **Part names, groups and ambitus** show as forms: a name field and **extract** for each part
+  (**Save names** answers `1=Canto;3=-`), the groups with **Delete** and a new group from the part
+  boxes (`Low=2,3`), the ambitus of each part with **Set** and the suggested range. The typed
+  commands stay under **Type a command instead**.
 - **Bar numbers** (item menu, **b**) shows forms (**Validate the barlines**), not letter commands: a button for
   each barline that may be false (the orange "?" on the proof). It frames the barline and asks (**No, remove it**,
   **Yes, it is real**, **Later**), then goes to the next. **Confirmed barlines** has **Ask again**. Then lists to combine two bars or split one, a button
