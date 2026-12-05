@@ -8,6 +8,11 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.30.0 — 2026-12-05
+
+### Added
+- Browser version: resume after a reload. During a command the worker keeps a journal of the changed files of the library (the analysed pages, the saved answers) in the browser's private file system. After a reload, or when the page closed, partitor puts that work back and asks **Continue where you stopped?**. **Continue** runs the command again with the answers given before (they stop at the first question that differs); for a new score it opens the piece.
+
 ## 0.29.2 — 2026-12-05
 
 ### Fixed

@@ -12,13 +12,14 @@
 // `new` for it), {line} (a command line), {args} (one command), {importItem: {paths, datas},
 // replace}, {exportItem: folder}, {partsZip: folder} (the part PDFs as a zip), {focus: folder}
 // (show the proof of an item).
-// Messages to the page: {out}, {ask, context, question?}, {event: {kind, data}}, {ready, ocr, version},
+// Messages to the page: {out}, {ask, context, question?}, {event: {kind, data}}, {ready, ocr, version,
+// recovered (the label of a command that a reload stopped, its work put back from the journal)},
 // {proof: {title, pages, pdf}},
 // {done, items, info, zip?, parts?, folder?, importError?, exists?}, {error}. info: one dict a
 // piece (title, composer, status, parts) for the musician page (index.html).
 "use strict";
 const V = self.location.search;   // ?v=<build token> (dev.html): no old copy of the files of partitor
-importScripts("pyodide.js", "tesseract-core-simd.js", "ocr-bridge.js" + V, "ask.js" + V);
+importScripts("pyodide.js", "tesseract-core-simd.js", "ocr-bridge.js" + V, "ask.js" + V, "journal.js" + V);
 const out = s => postMessage({out: s});
 let sab = null;            // Int32 [0] = flag, [1] = length; bytes from 8: the answer (UTF-8)
 let pending = "";          // text after the last newline: the prompt of input()
@@ -29,11 +30,33 @@ const fetchBytes = async f => {
   if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`);
   return new Uint8Array(await r.arrayBuffer());
 };
+// The journal of the command that runs (journal.js): null when the browser has no sync access
+// handle (then a reload loses the work of the command, as before 0.30.0).
+let jh = null, jat = 0, known = null, jlabel = "", FSR = null;
+async function openJournal() {
+  try {
+    const dir = await navigator.storage.getDirectory();
+    jh = await (await dir.getFileHandle("partitor-journal", {create: true})).createSyncAccessHandle();
+  } catch (e) { jh = null; }
+}
+function jstart(FS, label) {                  // the library as IDBFS has it: the base of the journal
+  if (!jh) return;
+  jh.truncate(0); jat = 0; jlabel = label; known = scanTree(FS, "/partitor").files;
+}
+function jpoint() {                            // before each question and each page: keep the work
+  if (!jh || !known || !FSR) return;
+  try {
+    for (const r of journalPoint(FSR, "/partitor", known, jlabel)) { jh.write(r, {at: jat}); jat += r.length; }
+    jh.flush();
+  } catch (e) { out(`(journal off: ${e})\n`); jh = null; }
+}
+function jclear() { if (jh) { jh.truncate(0); jh.flush(); } jat = 0; known = null; }
 const sync = (py, populate) => new Promise((ok, no) => py.FS.syncfs(populate, e => e ? no(e) : ok()));
 
 // waitAnswer(msg) -> the answer of the page to the question in msg, or null without a page.
 function waitAnswer(msg) {
   if (sab === null) return null;                   // no page to ask: end of input
+  jpoint();
   const flag = new Int32Array(sab, 0, 2);
   Atomics.store(flag, 0, 0);
   postMessage(msg);
@@ -51,7 +74,10 @@ self.partitorAsk = json => {
   if (ans !== null) out(q.text + ans + "\n");
   return ans;
 };
-self.partitorEvent = (kind, json) => postMessage({event: {kind, data: JSON.parse(json)}});
+self.partitorEvent = (kind, json) => {
+  if (kind === "analysis" || kind === "stage") jpoint();      // the pages analysed so far are kept
+  postMessage({event: {kind, data: JSON.parse(json)}});
+};
 
 const ready = (async () => {
   const t0 = performance.now();
@@ -76,6 +102,20 @@ const ready = (async () => {
   py.FS.mkdirTree("/partitor");
   py.FS.mount(py.FS.filesystems.IDBFS, {}, "/partitor");
   await sync(py, true);
+  FSR = py.FS;
+  let recovered = null;
+  await openJournal();
+  if (jh && jh.getSize() > 0) {                   // a reload stopped a command: put its work back
+    const b = new Uint8Array(jh.getSize());
+    jh.read(b, {at: 0});
+    const j = readJournal(b);
+    if (j) {
+      const n = restoreJournal(py.FS, "/partitor", j);
+      recovered = j.manifest.label || "a command";
+      out(`Put back from the journal: ${n} file(s) of "${recovered}".\n`);
+    }
+    jclear();
+  }
   py.runPython(`
 import os, sys
 os.makedirs("/partitor/inbox", exist_ok=True)
@@ -90,7 +130,7 @@ sys.path[:0] = ["/engine/lib", "/engine/platforms/browser"]
   });
   const lib = JSON.parse(entry.after_command());
   postMessage({ready: ((performance.now() - t0) / 1000).toFixed(1), ocr, version: build.version,
-               items: lib.items, info: lib.info});
+               items: lib.items, info: lib.info, recovered});
   return {py, entry};
 })();
 ready.catch(e => postMessage({error: String(e)}));
@@ -102,6 +142,8 @@ onmessage = async ({data}) => {
     const t = performance.now();
     const res = {};
     let rc = 0, transfer = [];
+    if (data.pdf || data.line !== undefined || data.args)
+      jstart(py.FS, data.pdf ? `new score: ${data.name}` : data.line !== undefined ? data.line : data.args.join(" "));
     if (data.pdf) {
       const name = data.name.replace(/[\/\\]/g, "_");
       py.FS.writeFile("/partitor/inbox/" + name, new Uint8Array(data.pdf));
@@ -126,6 +168,7 @@ onmessage = async ({data}) => {
       entry.focus_item(data.focus);
     }
     await sync(py, false);
+    jclear();                                     // IndexedDB has the work now
     const lib = JSON.parse(entry.after_command());
     res.items = lib.items; res.info = lib.info;
     res.done = {rc, secs: ((performance.now() - t) / 1000).toFixed(1),

@@ -281,17 +281,42 @@ function barSpots(d) {
                   "Remove the barline", () => answer(j.cmd))}); });
   return spots;
 }
+// Resume after a reload: the command that runs and the answers given to it stay in localStorage
+// until it ends. The worker puts its files back from the journal (journal.js); the page asks first.
+const RESUME = "partitor-app-resume";
+let resume = null, lastQ = null;
+function remember(rec) { try { if (rec) localStorage.setItem(RESUME, JSON.stringify(rec)); else localStorage.removeItem(RESUME); }
+  catch (e) { /* storage off: no resume */ } }
+function stored() { try { return JSON.parse(localStorage.getItem(RESUME) || "null"); } catch (e) { return null; } }
+function offerResume(rec, recovered) {
+  ask2(`partitor stopped before the end of: ${rec.label}.` + (recovered ? " The work up to then is kept." : "")
+       + " Continue where you stopped?", [["Continue", () => {
+         remember(null);
+         if (rec.msg) { auto = rec.answers.map(a => ({key: a.key, prompt: a.prompt, answer: a.answer}));
+           if (rec.msg.line === "menu") auto.push({key: "library.menu", answer: "q"});   // as a piece card does
+           start(rec.msg, `${rec.label} (continued)…`); }
+         else if (info && info.length) openItem(info[0]);       // a new score: its piece is the newest
+       }], ["Not now", () => remember(null)]]);
+}
 function start(msg, label) {
+  resume = msg.line !== undefined || msg.args ? {label: label || "Working…", msg, answers: []}
+         : msg.pdf ? {label: `New score: ${msg.name}`, msg: null, answers: []} : null;
+  if (resume) remember({...resume, label: resume.label.replace(/…$/, "")});
   running = true; setBusy(true); $("dl").hidden = true; $("pg").hidden = true; t0 = Date.now(); working(true, label || "Working…");
   w.postMessage(msg);
 }
 function answer(text) {
+  if (resume && lastQ) { resume.answers.push({key: lastQ.key, prompt: lastQ.prompt, answer: text});
+    remember({...resume, label: resume.label.replace(/…$/, "")}); }
   const b = enc.encode(text).slice(0, 4096);
   new Uint8Array(sab, 8, b.length).set(b); Atomics.store(flag, 1, b.length); Atomics.store(flag, 0, 1);
   Atomics.notify(flag, 0); setMarks([]); $("q").hidden = true; t0 = Date.now(); working(true, "Working…");
 }
 function showQuestion(q, context) {
-  if (auto.length && q && auto[0].key === q.key) { answer(auto.shift().answer); return; }
+  lastQ = q;
+  if (auto.length && q && auto[0].key === q.key && (auto[0].prompt === undefined || auto[0].prompt === q.prompt)) {
+    answer(auto.shift().answer); return; }
+  if (auto.length && auto[0].prompt !== undefined) auto = [];   // resume: a question that differs stops the stored answers
   working(false, "partitor asks:"); $("pg").hidden = true;
   const yn = q && q.kind === "yesno", menu = q && q.kind === "menu" && q.choices.length;
   $("qc").textContent = menu ? "" : pageText(context);      // the buttons show the menu: no copy of its text
@@ -433,11 +458,12 @@ w.onmessage = ({data: d}) => {
                                       : `Analysing page ${data.step} of ${data.steps}…`; }
     if (kind === "stage") { $("pg").hidden = true; $("s").textContent = `${data.text}…`; }
   }
-  if (d.ready) { $("ver").textContent = d.version || "?"; setBusy(false); showList(d.info); working(false, "Ready. Start with a new score, or continue a piece."); }
+  if (d.ready) { $("ver").textContent = d.version || "?"; setBusy(false); showList(d.info); working(false, "Ready. Start with a new score, or continue a piece.");
+    const rec = stored(); if (rec) offerResume(rec, d.recovered); }
   if (d.ask !== undefined) showQuestion(d.question, d.context);
-  if (d.error) { running = false; setMarks([]); $("q").hidden = true; $("logbox").open = true; auto = []; setBusy(false); working(false, "Something went wrong: " + d.error); }
+  if (d.error) { resume = null; remember(null); running = false; setMarks([]); $("q").hidden = true; $("logbox").open = true; auto = []; setBusy(false); working(false, "Something went wrong: " + d.error); }
   if (d.done) {
-    running = false; $("q").hidden = true; $("pg").hidden = true; auto = []; setMarks([]);
+    resume = null; remember(null); running = false; $("q").hidden = true; $("pg").hidden = true; auto = []; setMarks([]);
     setBusy(false); showList(d.info);
     working(false, d.done.rc ? "Stopped. The Log below shows what partitor wrote." : "Done.");
     if (d.done.rc && !d.importError) $("logbox").open = true;

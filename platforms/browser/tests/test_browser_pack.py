@@ -343,7 +343,8 @@ class WebFileTests(unittest.TestCase):
     def test_worker_and_page_speak_the_question_protocol(self):
         js = (self.WEB / "worker.js").read_text(encoding="utf-8")
         self.assertIn("self.partitorAsk = json =>", js)
-        self.assertIn("self.partitorEvent = (kind, json) => postMessage({event: {kind, data: JSON.parse(json)}});", js)
+        self.assertIn("postMessage({event: {kind, data: JSON.parse(json)}});", js)
+        self.assertIn("self.partitorEvent = (kind, json) => {", js)
         self.assertIn('out(q.text + ans + "\\n")', js)                       # the log reads as a terminal
         html = (self.WEB / "dev.html").read_text(encoding="utf-8")
         self.assertIn("if (d.event) onEvent(d.event);", html)
@@ -366,7 +367,8 @@ class WebFileTests(unittest.TestCase):
         self.assertNotIn("innerHTML = `<h3>${it", html)                       # titles go through esc()
         self.assertIn("${esc(it.title || it.folder)}", html)
         self.assertIn('auto = [{key: "library.menu", answer: it.id}, {key: "library.menu", answer: "q"}];', html)
-        self.assertIn("if (auto.length && q && auto[0].key === q.key) { answer(auto.shift().answer); return; }", html)
+        self.assertIn("if (auto.length && q && auto[0].key === q.key && (auto[0].prompt === undefined || auto[0].prompt === q.prompt)) {", html)
+        self.assertIn("answer(auto.shift().answer); return; }", html)
         self.assertIn('$("stop").onclick = () => answer("q");', html)
         self.assertIn("start({partsZip: it.folder}", html)
         self.assertIn('if (kind === "analysis")', html)
@@ -425,6 +427,58 @@ class WebFileTests(unittest.TestCase):
         self.assertEqual([g["notes"] for g in got[1:]], [[], []])
         self.assertEqual(got[1]["head"], cases[1])
 
+    @unittest.skipIf(shutil.which("node") is None, "needs node")
+    def test_the_journal_puts_back_the_last_complete_point(self):
+        script = r"""
+const J = require(process.argv[1]);
+// a small file system with the calls of the Emscripten FS that journal.js uses
+const files = new Map(), dirs = new Set(["/r"]); let clock = 0;
+const FS = {
+  readdir: d => [".", "..", ...new Set([...files.keys(), ...dirs].filter(p => p.startsWith(d + "/"))
+    .map(p => p.slice(d.length + 1).split("/")[0]))],
+  stat: p => dirs.has(p) ? {mode: 1, mtime: 0, size: 0} : {mode: 0, mtime: files.get(p).t, size: files.get(p).b.length},
+  isDir: m => m === 1, readFile: p => files.get(p).b,
+  writeFile: (p, b) => files.set(p, {b: Uint8Array.from(b), t: ++clock}),
+  unlink: p => files.delete(p), mkdirTree: d => dirs.add(d),
+  rmdir: d => { if ([...files.keys()].some(p => p.startsWith(d + "/"))) throw new Error("not empty"); dirs.delete(d); },
+};
+const put = (p, s) => FS.writeFile(p, new TextEncoder().encode(s));
+const text = p => files.has(p) ? new TextDecoder().decode(files.get(p).b) : null;
+dirs.add("/r/old"); put("/r/old/a.yaml", "a0"); put("/r/keep.txt", "k");
+const known = J.scanTree(FS, "/r").files;            // the command starts here
+const parts = [];
+put("/r/old/a.yaml", "a1");
+parts.push(...J.journalPoint(FS, "/r", known, "new score: x.pdf"));
+dirs.add("/r/new"); put("/r/new/a.yaml", files.get("/r/old/a.yaml") && "a2"); put("/r/new/c.pcache", "page");
+files.delete("/r/old/a.yaml"); dirs.delete("/r/old");          // the folder is renamed
+parts.push(...J.journalPoint(FS, "/r", known, "new score: x.pdf"));
+const extra = J.journalRecord({t: "f", p: "/r/half"}, new Uint8Array(9));
+const bytes = Buffer.concat([...parts.map(Buffer.from), Buffer.from(extra).subarray(0, 7)]);
+const fileCount = J.journalPoint(FS, "/r", known, "x").length;  // nothing changed: only the manifest
+// the reload: the storage still has the state before the command
+files.clear(); dirs.clear(); dirs.add("/r"); dirs.add("/r/old"); put("/r/old/a.yaml", "a0"); put("/r/keep.txt", "k");
+const j = J.readJournal(new Uint8Array(bytes));
+const n = J.restoreJournal(FS, "/r", j);
+console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r/old/a.yaml"), oldDir: dirs.has("/r/old"),
+  a: text("/r/new/a.yaml"), c: text("/r/new/c.pcache"), keep: text("/r/keep.txt"),
+  empty: J.readJournal(new Uint8Array(0)), cut: J.readJournal(new Uint8Array(bytes).subarray(0, 10))}));
+"""
+        r = subprocess.run(["node", "-e", script, str(self.WEB / "journal.js")], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        got = json.loads(r.stdout)
+        self.assertEqual(got, {"n": 2, "label": "new score: x.pdf", "fileCount": 1, "old": None, "oldDir": False,
+                               "a": "a2", "c": "page", "keep": "k", "empty": None, "cut": None})
+
+    def test_worker_keeps_a_journal_and_the_page_offers_to_continue(self):
+        worker = (self.WEB / "worker.js").read_text(encoding="utf-8")
+        for text in ('"journal.js" + V', "createSyncAccessHandle()", "jpoint();", "jclear();", "restoreJournal(",
+                     'if (kind === "analysis" || kind === "stage") jpoint();', "recovered});"):
+            self.assertIn(text, worker)
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        for text in ("Continue where you stopped?", "Not now", "remember(null)", "auto[0].prompt === q.prompt",
+                     "if (rec) offerResume(rec, d.recovered);"):
+            self.assertIn(text, html)
+
     def test_musician_page_offers_the_bar_edits_as_forms(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         self.assertIn('const bars = q && q.key === "bars.menu" && q.data;', html)
@@ -480,7 +534,7 @@ class WebFileTests(unittest.TestCase):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         self.assertIn('addEventListener("beforeunload", e => { if (running) {', html)
         self.assertIn("running = true; setBusy(true);", html)
-        for key in ("if (d.error) { running = false;", "running = false; $(\"q\").hidden = true;"):
+        for key in ("if (d.error) { resume = null; remember(null); running = false;", "running = false; $(\"q\").hidden = true;"):
             self.assertIn(key, html)
         self.assertIn('$("logbox").open = true', html)                      # a failure opens the log
 

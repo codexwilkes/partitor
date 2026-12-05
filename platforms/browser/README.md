@@ -29,7 +29,8 @@ Targets: desktop browsers on Windows and macOS. Not iPad. A phone is not a targe
 - **Use a desktop computer.** A phone can work, but it is not tested for a whole piece.
 - **It is slow, and the speed depends on your processor.** For a 12-page scan: about 5 minutes on a
   recent phone, 12 to 15 minutes on an older laptop. Extra processor cores do not help.
-  Keep the tab open while partitor works: if you leave the page, the piece in work is lost.
+  Keep the tab open while partitor works. If the page closes or reloads, partitor keeps the pages
+  analysed and the answers saved so far, and asks **Continue where you stopped?** when you open it again.
 - **Check the staff names.** The text recognition can read a name differently from the Linux
   version. Correct it in the questions.
 - **Save a copy.** The browser keeps your pieces, but clearing the browser's data removes them, and
@@ -169,8 +170,17 @@ keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt
   parts" during a build. The proof column shows the score, then the proof of the piece the engine works on.
 - **Log** (closed; it opens when a command fails) holds what partitor writes, as a terminal shows
   it.
-- **Leaving the page** during a command asks first: the browser's storage gets the work only when
-  the command ends. Safari on an iPhone or iPad does not show this question.
+- **Leaving the page** during a command asks first (Safari on an iPhone or iPad does not show this
+  question).
+- **Resume after a reload.** IndexedDB gets the library only when a command ends: during a question the
+  worker waits, and IndexedDB writes are asynchronous. So the worker keeps a journal of the command
+  (`web/journal.js`) in the origin private file system, whose sync access handle writes at once: before each
+  question and each analysed page, the files that changed and a list of all paths. After a reload the worker
+  puts back the last complete point and the page asks **Continue where you stopped?** (**Continue**,
+  **Not now**). **Continue** runs a command again with the answers given to it (stored in `localStorage`);
+  they stop at the first question that differs. For a new score it opens the piece: its analysed pages are
+  in the page cache, and its answers saved so far are kept. A browser without sync access handles keeps
+  no journal; it still offers to run the command again.
 
 ## Use the test page
 
