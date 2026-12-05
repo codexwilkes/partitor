@@ -151,6 +151,9 @@ keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt
   says "blank" where the engine says "Enter"), a button for each
   known answer (Yes and No; the keys of the item menu; parts; the inbox PDFs), and **Stop**
   (the answer `q`).
+- **An uncertain system** shows as a form: the system cut from the proof, a list of the parts for
+  each staff with the suggestion chosen, **Accept the suggestion** (or **Use these parts**), **Join
+  with the system below**, **Leave the whole system out** (it asks first) and **Stop for now**.
 - **Bar numbers** (item menu, **b**) shows forms, not letter commands: a button for each barline
   that may be false (the orange "?" on the proof), lists to combine two bars or split one, a button
   to keep the printed numbers, the changes not saved with **Undo** (the latest of each system),

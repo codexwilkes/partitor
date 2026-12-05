@@ -1782,7 +1782,9 @@ Policy of the maintainer (keep it):
   `data` holds what a page needs to draw its own form: `bars.menu` gives every barline that can be
   removed and every bar that can be split, named by the bar numbers of the proof on the screen,
   the edits not saved, and the open differences, each with the menu command that does it
-  (`cli_bars.menu_data`).
+  (`cli_bars.menu_data`). `parts.staff_numbers` gives the staves with their clefs and suggested part
+  numbers, the parts, whether a join is possible and the place of the system on the proof
+  (`cli_parts.system_data`).
   `console.event(kind, **data)` sends progress and state to `event_handler`; on Linux it does
   nothing. The events: `progress` (text: every progress line), `analysis` (page, step, steps:
   one source page of `detect`), `proof` (folder: the proof was drawn), `built` (folder, rc: the

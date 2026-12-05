@@ -1267,6 +1267,34 @@ class TestLibrary(unittest.TestCase):
         self.assertNotIn("[", text)                                  # the terminal line is unchanged
         self.assertEqual(pt.load_item(item)["systems"][1]["map"], sug)
 
+    def test_a_system_question_gives_a_page_its_form(self):
+        item = self.item_with_choice()
+        seen = []
+        ui = dict(console._UI)
+        console._UI["ask"] = lambda q: seen.append(q) or ""
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                pt.choose_maps(item)
+        finally:
+            console._UI.update(ui)
+        d = next(q.data for q in seen if q.key == "parts.staff_numbers")
+        self.assertEqual((d["system"], d["number"]), (pt.load_item(item)["systems"][1]["id"], 1))
+        self.assertEqual([p["name"] for p in d["parts"]], pt.load_item(item)["parts"])
+        self.assertEqual(" ".join(s["suggest"] for s in d["staves"]), next(
+            q.default for q in seen if q.key == "parts.staff_numbers"))
+
+    def test_system_data_places_the_system_on_the_proof(self):
+        from partitor import cli_parts
+        data = {"pages": "8-9", "parts": ["A", "B"], "systems": [
+            {"id": "p9.s2", "staves": 2, "clefs": ["G2", "F4"], "suggest": ["B", "?"],
+             "geom": {"page": 9, "h": 1000, "staves": [[10, 500, 540], [10, 600, 640]]}}]}
+        d = cli_parts.system_data(data, data["systems"][0], 2, 5)
+        self.assertEqual(d["view"], {"page": 1, "top": 0.412, "bottom": 0.728})
+        self.assertEqual([s["suggest"] for s in d["staves"]], ["2", ""])
+        self.assertFalse(d["join"])
+        data["systems"][0].pop("geom")
+        self.assertIsNone(cli_parts.system_data(data, data["systems"][0], 1, 1)["view"])
+
     def test_rename_one_part(self):
         item = self.item_with_choice()
         res, _ = self.quiet_input(["2=Tenore", "9=X", "3=Alto", "3=Basso; 1=Altus", ""],

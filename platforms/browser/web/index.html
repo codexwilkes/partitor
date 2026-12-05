@@ -50,6 +50,13 @@
   #qnotes:empty { display: none; }
   #a { font: inherit; font-family: var(--mono); width: min(30rem, 100%); box-sizing: border-box; padding: 8px 10px;
        border: 2px solid var(--blue); border-radius: 6px; min-height: 44px; }
+  #sys canvas { width: 100%; min-width: 36rem; display: block; background: #fff; cursor: zoom-in; }
+  .crop { overflow-x: auto; border: 1px solid #999; border-radius: 6px; background: #fff; }
+  #sys select { font: inherit; font-size: calc(var(--fs) - 1px); min-height: 44px; max-width: 100%; }
+  #sys label { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin: 8px 0; }
+  #sys label span { min-width: 12rem; }
+  #sys .where { font-size: calc(var(--fs) - 3px); margin: 0 0 8px; }
+  #sys:empty { display: none; }
   #bars h4 { margin: 12px 0 4px; font-size: 1em; }
   #bars input { font: inherit; font-family: var(--mono); min-height: 44px; max-width: 100%; }
   #bars select { font: inherit; font-size: calc(var(--fs) - 2px); min-height: 44px; max-width: 100%; }
@@ -98,7 +105,7 @@
     <button class="primary" id="ok">OK</button>
     <button type="button" id="stop">Stop</button></div>
   <p id="qhint" hidden>To accept the grey value, leave the box empty and choose OK.</p>
-  <div id="qch"></div><div id="bars"></div></form>
+  <div id="qch"></div><div id="sys"></div><div id="bars"></div></form>
 
 <details id="logbox"><summary>Log</summary><pre id="log"></pre></details>
 <a id="dl" hidden></a>
@@ -123,6 +130,7 @@ const w = new Worker("worker.js?v=__BUILD__");       // build-browser.py puts it
 const sab = new SharedArrayBuffer(8 + 4096); w.postMessage({sab});
 const flag = new Int32Array(sab, 0, 2), enc = new TextEncoder();
 window.partitorLog = [];
+let proofPages = [], proofPdf = "";
 let urls = [], lastImport = null, running = false, busy = true, auto = [], t0 = Date.now(), tick = null, info = [];
 
 const setSize = px => { px = Math.min(30, Math.max(14, px));
@@ -179,8 +187,9 @@ function showProof({title, pages, pdf}) {
   urls = [pdfUrl];
   $("ph").textContent = title.replace(/^Proof: /, "Proof of ").replace(/^Score: /, "Your score: ");
   $("pinfo").textContent = `${pages.length} page(s). Click a page to open it larger.`;
+  proofPdf = pdfUrl; proofPages = [];
   $("proof").replaceChildren(...pages.map((png, i) => {
-    const u = URL.createObjectURL(new Blob([png], {type: "image/png"})); urls.push(u);
+    const u = URL.createObjectURL(new Blob([png], {type: "image/png"})); urls.push(u); proofPages[i] = u;
     const img = new Image(); img.src = u; img.alt = `proof page ${i + 1}`;
     img.onclick = () => window.open(`${pdfUrl}#page=${i + 1}`, "_blank");
     return img;
@@ -216,7 +225,11 @@ function showQuestion(q, context) {
     return b;
   }));
   const bars = q && q.key === "bars.menu" && q.data;
-  $("qrow").hidden = !!bars;                    // the forms have their own buttons
+  const sys = q && q.key === "parts.staff_numbers" && q.data;
+  $("qrow").hidden = !!(bars || sys);           // the forms have their own buttons
+  $("sys").replaceChildren(...(sys ? systemForm(q.data) : []));
+  if (sys) { $("qt").textContent = `Which parts are these? (system ${q.data.number} of ${q.data.of})`;
+    $("qnotes").replaceChildren(); $("qch").replaceChildren(); $("qc").textContent = ""; $("qhint").hidden = true; }
   $("bars").replaceChildren(...(bars ? barForms(q.data) : []));
   if (bars) {                                   // forms instead of letter commands; those stay under a fold
     $("qt").textContent = "Mend the bars"; $("qnotes").replaceChildren(); $("qch").replaceChildren();
@@ -228,7 +241,8 @@ function showQuestion(q, context) {
     $("qc").textContent = "";
   }
   $("q").hidden = false;
-  if (!bars) (yn || menu ? $("qch").querySelector("button") : $("a")).focus();
+  if (sys) $("sys").querySelector("select").focus({preventScroll: true});
+  else if (!bars) (yn || menu ? $("qch").querySelector("button") : $("a")).focus();
 }
 // The bar menu as forms (the question's data, cli_bars.menu_data). Bars are named as the proof on
 // the right shows them; each button answers the engine's own menu command.
@@ -238,6 +252,39 @@ function button(text, fn, primary) { const b = el("button", text); b.type = "but
 function picker(label, options) { const s = el("select"); s.setAttribute("aria-label", label);
   s.append(...options.map(([v, t]) => { const o = el("option", t); o.value = v; return o; })); return s; }
 function row(...parts) { const d = el("div"); d.className = "row"; d.append(...parts); return d; }
+function systemCrop(view) {                     // the system, cut from its page of the proof
+  const src = view && proofPages[view.page]; if (!src) return null;
+  const box = el("div"), c = el("canvas"), img = new Image(); box.className = "crop"; box.append(c);
+  c.setAttribute("role", "img"); c.setAttribute("aria-label", "This system on the proof");
+  img.onload = () => { const y = view.top * img.naturalHeight, h = (view.bottom - view.top) * img.naturalHeight;
+    c.width = img.naturalWidth; c.height = Math.max(1, Math.round(h));
+    c.getContext("2d").drawImage(img, 0, y, img.naturalWidth, h, 0, 0, c.width, c.height); };
+  c.onclick = () => window.open(`${proofPdf}#page=${view.page + 1}`, "_blank");
+  img.src = src; return box;
+}
+// The parts of one uncertain system (cli_parts.system_data): a list for each staff, the suggestion
+// chosen. The buttons answer the engine's question as typed numbers or letters would.
+function systemForm(d) {
+  const where = el("p", d.where); where.className = "where";
+  const names = ["Top staff", "Second staff", "Third staff"];
+  const picks = d.staves.map((st, i) => {
+    const s = picker(`Part of staff ${i + 1}`, [["", "choose a part…"],
+      ...d.parts.map(p => [p.number, `${p.number} · ${p.name} (${p.clef} clef)`]), ["0", "leave this staff out"]]);
+    s.value = st.suggest; return s;
+  });
+  const use = button("", () => answer(picks.map(s => s.value).join(" ")), true);
+  const check = () => { use.disabled = picks.some(s => !s.value);
+    use.textContent = picks.every((s, i) => s.value && s.value === d.staves[i].suggest) ? "Accept the suggestion" : "Use these parts"; };
+  picks.forEach(s => s.onchange = check); check();
+  const rows = picks.map((s, i) => { const l = el("label");
+    l.append(el("span", `${names[i] || `Staff ${i + 1}`} (${d.staves[i].clef} clef)`), s); return l; });
+  const other = [];
+  if (d.join) other.push(button("Join with the system below", () => answer("j")));
+  other.push(button("Leave the whole system out", () => {
+    if (confirm(`Leave ${d.system} out of every part?`)) answer("d"); }));
+  other.push(button("Stop for now", () => answer("q")));
+  return [where, systemCrop(d.view), ...rows, row(use), row(...other)].filter(Boolean);
+}
 function barForms(d) {
   const out = [el("p", "Bar numbers are those that the proof shows now. Collect your changes, then save.")];
   const joinText = j => `bar ${j.left} + bar ${j.right}  (${j.system})`;

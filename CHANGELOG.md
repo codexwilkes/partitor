@@ -8,6 +8,11 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.25.0 — 2026-12-04
+
+### Changed
+- Browser version, musician page: the question about an uncertain system shows that system, cut from the proof, with a list of the parts for each staff (the suggestion chosen) and buttons to accept, join with the system below, leave the system out or stop. No part numbers to type. The terminal is unchanged.
+
 ## 0.24.0 — 2026-12-04
 
 ### Added

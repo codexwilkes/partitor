@@ -431,7 +431,17 @@ class WebFileTests(unittest.TestCase):
         for text in ("Combine two bars", "Split a bar", "Changes not saved", "Save changes", "All bar commands"):
             self.assertIn(text, html)
         self.assertIn("answer(j.cmd)", html)
-        self.assertIn('$("qrow").hidden = !!bars;', html)           # no bare command field
+        self.assertIn('$("qrow").hidden = !!(bars || sys);', html)           # no bare command field
+
+    def test_musician_page_asks_about_a_system_with_lists(self):
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn('const sys = q && q.key === "parts.staff_numbers" && q.data;', html)
+        for text in ("Which parts are these?", "Accept the suggestion", "Join with the system below",
+                     "Leave the whole system out", "leave this staff out"):
+            self.assertIn(text, html)
+        self.assertIn("s.value = st.suggest", html)
+        self.assertIn("systemCrop(d.view)", html)
+        self.assertIn('$("qc").textContent = ""; $("qhint").hidden = true; }', html)   # no grey-value hint
 
     def test_musician_page_warns_before_it_is_left_during_a_command(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")

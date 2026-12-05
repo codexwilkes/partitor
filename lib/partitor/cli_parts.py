@@ -248,6 +248,31 @@ def system_where(data: dict, e: dict) -> str:
     return f"source page {pno}, system {sno} of {n_on} from the top{pp}"
 
 
+def system_data(data: dict, e: dict, k: int, of: int) -> dict:
+    """system_data -> what a page needs to ask about the parts of one system with its own form
+    (DESIGN.md §12.6): the staves and their clefs, the parts, the suggestion as one part number
+    per staff ('' unknown, '0' left out), whether a system below can be joined, and where the
+    system stands on the proof (page from 0; top and bottom as fractions of the page height;
+    None without positions)."""
+    parts = data.get("parts") or []
+    clefs, sug, pclefs = e.get("clefs") or [], e.get("suggest") or [], part_clefs(data)
+    n = int(e["staves"])
+    nums = [str(parts.index(x) + 1) if x in parts else ("0" if x == "-" else "") for x in sug] \
+        if len(sug) == n else [""] * n
+    view, g = None, e.get("geom") or {}
+    st = g.get("staves") or []
+    if st and g.get("h") and g.get("page"):
+        h, hgt = float(g["h"]), max(4.0, float(st[0][2]) - float(st[0][1]))
+        pages, pno = _proof_pages(data), int(g["page"])
+        view = {"page": pages.index(pno) if pno in pages else pno - 1,
+                "top": round(max(0.0, (float(st[0][1]) - 2.2 * hgt) / h), 4),
+                "bottom": round(min(1.0, (float(st[-1][2]) + 2.2 * hgt) / h), 4)}
+    return {"system": e["id"], "number": k, "of": of, "where": system_where(data, e),
+            "staves": [{"clef": clefs[j] if j < len(clefs) else "?", "suggest": nums[j]} for j in range(n)],
+            "parts": [{"number": str(i), "name": p, "clef": pclefs.get(p, "?")} for i, p in enumerate(parts, 1)],
+            "join": bool(system_cut(data, e["id"])), "view": view}
+
+
 def systems_above_title(data: dict) -> tuple[str, list[str]]:
     """systems_above_title -> (id of the system with a title, ids of the
     systems above it on its page) or ('', []). The title of a piece that
@@ -353,7 +378,7 @@ def _choose_maps(item: Path) -> bool | None:
                       "one part on two staves; j = join with the system below; "
                       "d = leave the whole system out; "
                       "q = stop, continue later with rebuild)", key="parts.staff_numbers",
-                      item=data.get("id"), _shown=offer)
+                      item=data.get("id"), data=system_data(data, s_, k, len(todo)), _shown=offer)
             words_ = ans.replace(",", " ").split()
             if ans.strip().lower() == "d" or (len(words_) == n and set(words_) == {"0"}):
                 drop_systems(data, [s_["id"]])      # no part reads it: dropped, kept by every analysis
