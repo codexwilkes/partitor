@@ -426,6 +426,13 @@ def staff_is_empty(res: "PageResult", idx: int) -> bool:
     return not bool((best >= REST_STEM_SP * sp).any())
 
 
+def why_no_part(items: list) -> str:
+    """why_no_part -> why a part without a strip of music gets no file: its staves only rest
+    on these pages, or no staff of any system is mapped to it."""
+    return "only rests on these pages: no part file" if any(isinstance(x, RestRun) for x in items) \
+        else "no staves mapped"
+
+
 def cmd_build(a: argparse.Namespace) -> int:
     start = time.monotonic()
     pdf = Path(a.pdf)
@@ -926,7 +933,7 @@ def cmd_build(a: argparse.Namespace) -> int:
         if part in skip:
             steps.append(("skip", f"part:  {part}  (not extracted)"))
         elif not any(isinstance(x, Strip) for x in strips):
-            steps.append(("warn", f"part:  {part}  (no staves mapped)"))
+            steps.append(("warn", f"part:  {part}  ({why_no_part(strips)})"))
         else:
             steps.append(("emit", part, strips, num, {"ambitus": ambitus_for(amb_data, part)},
                           False))

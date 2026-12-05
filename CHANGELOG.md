@@ -8,6 +8,11 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.28.1 — 2026-12-05
+
+### Fixed
+- Build: a part whose staves only rest on the pages that were read was reported as "no staves mapped". It now says "only rests on these pages: no part file".
+
 ## 0.28.0 — 2026-12-05
 
 ### Added

@@ -954,6 +954,12 @@ class TestLibrary(unittest.TestCase):
         self.assertEqual([x.data["back"] for x in asked], [False, True, False, True])
         self.assertEqual(["b = back" in x.prompt for x in asked], [False, True, False, True])
 
+    def test_a_part_that_only_rests_is_not_called_unmapped(self):
+        from partitor import build, model
+        rest = object.__new__(model.RestRun)
+        self.assertIn("only rests", build.why_no_part([rest]))
+        self.assertEqual(build.why_no_part([]), "no staves mapped")
+
     def title_item(self, n=8, **top):
         item = self.share / "library" / f"2026-{n:03d}-t"
         item.mkdir()
