@@ -434,6 +434,15 @@ class WebFileTests(unittest.TestCase):
         self.assertIn('answer("x")', html)
         self.assertIn('$("qrow").hidden = !!(bars || sys);', html)           # no bare command field
 
+    def test_musician_page_changes_bars_by_a_tap_on_the_proof(self):
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn("let marks = bars ? barSpots(q.data) : [];", html)
+        for text in ("Remove the barline", "Split the bar", "Cancel", "tap a barline to remove it"):
+            self.assertIn(text, html)
+        self.assertIn("answer(`${b.cmd} ${pct}`)", html)
+        self.assertIn('q.key === "bars.remove_barline"', html)
+        self.assertIn("setMarks([]); $(\"q\").hidden = true;", html)      # no stale tap places
+
     def test_musician_page_asks_about_a_system_with_lists(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         self.assertIn('const sys = q && q.key === "parts.staff_numbers" && q.data;', html)

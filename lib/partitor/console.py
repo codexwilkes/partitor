@@ -225,11 +225,11 @@ def ask(prompt: str, default: str = "", *, key: str | None = None, kind: str = "
 
 
 def yes(prompt: str, default: bool = True, *, key: str | None = None, item: str | None = None,
-        context: str | None = None) -> bool:
+        context: str | None = None, data: dict | None = None) -> bool:
     """yes -> True for an answer that starts with y, the default on Enter. q stops (Abort)."""
     d = "Y/n" if default else "y/N"
     ans = ask(f"{prompt} [{d}]", key=key, kind="yesno", choices=(("y", "yes"), ("n", "no")),
-              item=item, context=context, _shown="y" if default else "n").lower()
+              item=item, context=context, data=data, _shown="y" if default else "n").lower()
     return default if not ans else ans.startswith("y")
 
 

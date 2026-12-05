@@ -61,8 +61,12 @@ def confirm_bar_mismatches(item: Path) -> None:
             names = edited_labels(shown.get(sid, []), now[len(first.get(sid, [])):])
             if n >= len(names) or f"{sid}:{names[n - 1]}|{names[n]}" in declined:
                 continue
+            e_, ef_ = next((x, y) for x, y in zip(systems, effective_systems(systems, rules))
+                           if x["id"] == sid)
+            at = proof_places(e_, ef_, _proof_pages(data))
             if yes(f"{sid}: remove the doubtful barline between bar {names[n - 1]} and bar {names[n]}?",
-                   False, key="bars.remove_barline", item=data.get("id")):
+                   False, key="bars.remove_barline", item=data.get("id"),
+                   data={"system": sid, "at": at[n - 1] if n <= len(at) else None}):
                 raw = next(int(e.get("bars") or 0) for e in systems if e["id"] == sid)
                 rules["bar_edits"] = list(rules.get("bar_edits") or []) + \
                     [format_bar_edit(sid, "j", n, raw)]
@@ -284,8 +288,30 @@ def _at(word: str, systems: list[dict]) -> tuple[int, int]:
     return _line(n, systems), int(i)
 
 
+def proof_places(e: dict, ef: dict, pages: list[int]) -> list["dict | None"]:
+    """proof_places -> where each bar of an effective system stands on the proof: page (from 0),
+    left and right edge, top of the top staff and bottom of the lowest one. x and y are all
+    fractions of the page HEIGHT (the proof page keeps the shape of the source page). None per
+    bar without positions."""
+    g = e.get("geom") or {}
+    st, wd = g.get("staves") or [], [float(w) for w in ef.get("widths") or []]
+    count = int(ef.get("bars", ef.get("nbars", 0)) or 0)
+    if not (st and g.get("h") and g.get("page")) or len(wd) != count:
+        return [None] * count
+    h, pno = float(g["h"]), int(g["page"])
+    sp = (float(st[0][2]) - float(st[0][1])) / 4.0
+    edge = min(float(s[0]) for s in st)
+    page = pages.index(pno) if pno in pages else pno - 1
+    out: list["dict | None"] = []
+    for w in wd:
+        out.append({"page": page, "x0": round(edge / h, 4), "x1": round((edge + w * sp) / h, 4),
+                    "top": round(float(st[0][1]) / h, 4), "bottom": round(float(st[-1][2]) / h, 4)})
+        edge += w * sp
+    return out
+
+
 def menu_data(systems: list[dict], eff: list[dict], rules: dict, ms: list[dict],
-              base: dict, changed: bool) -> dict:
+              base: dict, changed: bool, pages: "list[int] | None" = None) -> dict:
     """menu_data -> what a page needs to offer the bar edits as forms (DESIGN.md §12.6): every
     barline that can be removed and every bar that can be split, named by the numbers of the
     proof on the screen, the edits made since then, and the open differences. Each entry holds
@@ -303,8 +329,10 @@ def menu_data(systems: list[dict], eff: list[dict], rules: dict, ms: list[dict],
         else:                                   # an edit that the proof shows was taken back
             labels = [str(x) for x in e.get("bar_nums") or []]
         weak = {int(i) for i in ef.get("weak") or []}
+        places = proof_places(e, ef, pages or [])
         for i, name in enumerate(labels, 1):
-            bars.append({"cmd": f"a {n}:{i}", "system": sid, "bar": name})
+            bars.append({"cmd": f"a {n}:{i}", "system": sid, "bar": name,
+                         "at": places[i - 1] if len(places) == len(labels) else None})
             if i < len(labels):
                 joins.append({"cmd": f"d {n}:{i}", "system": sid, "left": name, "right": labels[i],
                               "doubt": i - 1 in weak})
@@ -425,7 +453,8 @@ def cmd_bars(a: argparse.Namespace) -> int:
                 for t_ in last:
                     print(t_)
             cmd = ask(">", "", key="bars.menu", kind="menu", item=data.get("id"), context=screen.getvalue().rstrip(),
-                      data=menu_data(systems, eff, rules, ms, base, changed)).strip()
+                      data=menu_data(systems, eff, rules, ms, base, changed,
+                                     _proof_pages(data))).strip()
             if not cmd:
                 break
             if cmd == "x":

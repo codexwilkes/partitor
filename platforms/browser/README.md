@@ -159,6 +159,9 @@ keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt
   to keep the printed numbers, the changes not saved with **Undo** (the latest of each system),
   **Save changes**, **Show changes on the proof** and **Discard changes** (it asks first). Bars keep the numbers of the proof on the
   screen until it is drawn again. The letter commands are under **All bar commands**.
+- **On the proof**, in the bar menu: tap a barline to remove it, or tap inside a bar to split it at
+  that place. The page names the bars and asks before it answers. The question about a doubtful
+  barline frames it on the proof, and the question about a system frames the system.
 - **Progress:** a spinner with the seconds, and during the analysis "Reading page n of N" with a
   bar. The proof column shows the score, then the proof of the piece the engine works on.
 - **Log** (closed; it opens when a command fails) holds what partitor writes, as a terminal shows

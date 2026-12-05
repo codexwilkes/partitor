@@ -74,6 +74,18 @@
   #pinfo { font-size: 15px; margin: 0 0 8px; }
   #proof img { width: 100%; display: block; margin: 0 0 10px; border: 1px solid #ddd; cursor: zoom-in; }
   .note { font-size: 15px; color: #333; }
+  .pg { position: relative; }
+  .spot { position: absolute; min-height: 0; padding: 0; border: 0; border-radius: 3px; background: transparent; }
+  .spot.bar:hover { background: rgba(26,86,219,.10); }
+  .spot.line { background: rgba(26,86,219,.12); }
+  .spot.line.doubt { background: rgba(230,120,0,.32); }
+  .spot.line:hover { background: rgba(26,86,219,.45); }
+  .mark { position: absolute; border: 3px solid var(--blue); border-radius: 4px; pointer-events: none; }
+  #pick { position: fixed; left: 50%; transform: translateX(-50%); bottom: 12px; z-index: 5; background: #fff;
+          border: 2px solid var(--blue); border-radius: 8px; padding: 10px 14px; box-shadow: 0 4px 16px rgba(0,0,0,.3);
+          width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; }
+  #pick[hidden] { display: none; }
+  #pick p { margin: 0 0 8px; }
   footer { font-size: 15px; margin: 24px 0 12px; color: #333; }
 </style>
 <body>
@@ -109,6 +121,7 @@
 
 <details id="logbox"><summary>Log</summary><pre id="log"></pre></details>
 <a id="dl" hidden></a>
+<div id="pick" role="dialog" aria-label="Change on the proof" hidden></div>
 <footer>partitor <span id="ver">…</span> ·
   <a href="SOURCE.txt" title="Source code (AGPL-3.0-or-later)">source</a> ·
   <a href="THIRD-PARTY.txt" title="Licences of the parts">licences</a> ·
@@ -190,10 +203,57 @@ function showProof({title, pages, pdf}) {
   proofPdf = pdfUrl; proofPages = [];
   $("proof").replaceChildren(...pages.map((png, i) => {
     const u = URL.createObjectURL(new Blob([png], {type: "image/png"})); urls.push(u); proofPages[i] = u;
-    const img = new Image(); img.src = u; img.alt = `proof page ${i + 1}`;
+    const box = el("div"), img = new Image(); box.className = "pg"; box.append(img);
+    img.onload = () => drawMarks(i); img.src = u; img.alt = `proof page ${i + 1}`;
     img.onclick = () => window.open(`${pdfUrl}#page=${i + 1}`, "_blank");
-    return img;
+    return box;
   }));
+}
+// Marks and tap places on the proof, from the data of the question that waits. Positions are
+// fractions of the page height (cli_bars.proof_places), so x needs the shape of the page image.
+let onProof = [];               // [{page, x0, x1, top, bottom, cls, label, act}]; act: null = a frame
+function setMarks(list) { onProof = list; $("pick").hidden = true; [...$("proof").children].forEach((_, i) => drawMarks(i)); }
+function drawMarks(i) {
+  const box = $("proof").children[i], img = box && box.querySelector("img");
+  if (!img || !img.naturalWidth) return;
+  box.querySelectorAll(".spot, .mark").forEach(e => e.remove());
+  const k = img.naturalHeight / img.naturalWidth * 100;
+  for (const m of onProof.filter(m => m.page === i)) {
+    const e = el(m.act ? "button" : "div"); e.className = m.cls;
+    const pad = m.line ? 1.2 : 0;                     // a barline: a target wide enough for a finger
+    e.style.left = m.whole ? "0" : `${m.x0 * k - pad}%`;
+    e.style.width = m.whole ? "calc(100% - 6px)" : `${(m.x1 - m.x0) * k + 2 * pad}%`;
+    e.style.top = `${m.top * 100}%`; e.style.height = `${(m.bottom - m.top) * 100}%`;
+    if (m.act) { e.type = "button"; e.setAttribute("aria-label", m.label); e.title = m.label;
+      if (!m.line) e.tabIndex = -1;                   // the lists are the way for the keyboard
+      e.onclick = ev => { const r = e.getBoundingClientRect();
+        m.act(ev.detail ? (ev.clientX - r.left) / r.width : .5); }; }
+    box.append(e);
+  }
+}
+function propose(text, label, fn) {                   // a tap on the proof asks before it changes
+  const p = $("pick"), yes = button(label, () => { p.hidden = true; fn(); }, true);
+  p.replaceChildren(el("p", text), row(yes, button("Cancel", () => { p.hidden = true; }))); p.hidden = false;
+  yes.focus({preventScroll: true});
+}
+function showMark(m) { const box = $("proof").children[m.page];
+  if (box && matchMedia("(min-width: 901px)").matches)
+    $("proofcol").scrollTo({top: box.offsetTop + m.top * box.offsetHeight - 120, behavior: "smooth"}); }
+function barSpots(d) {
+  const spots = [];
+  d.bars.forEach(b => { if (!b.at) return;
+    spots.push({...b.at, cls: "spot bar", label: `Split bar ${b.bar} (${b.system})`, act: f => {
+      const pct = Math.round(Math.min(.95, Math.max(.05, f)) * 100);
+      propose(`Bar ${b.bar} (${b.system}): add a barline where you tapped, at ${pct} % of the bar?`,
+              "Split the bar", () => answer(`${b.cmd} ${pct}`)); }}); });
+  d.joins.forEach(j => {
+    const b = d.bars.find(b => b.system === j.system && b.bar === j.left);
+    if (!b || !b.at) return;
+    spots.push({...b.at, x0: b.at.x1, line: true, cls: `spot line${j.doubt ? " doubt" : ""}`,
+      label: `Remove the barline between bar ${j.left} and bar ${j.right} (${j.system})`,
+      act: () => propose(`Remove the barline between bar ${j.left} and bar ${j.right} (${j.system})?`,
+                         "Remove the barline", () => answer(j.cmd))}); });
+  return spots;
 }
 function start(msg, label) {
   running = true; setBusy(true); $("dl").hidden = true; $("pg").hidden = true; t0 = Date.now(); working(true, label || "Working…");
@@ -202,7 +262,7 @@ function start(msg, label) {
 function answer(text) {
   const b = enc.encode(text).slice(0, 4096);
   new Uint8Array(sab, 8, b.length).set(b); Atomics.store(flag, 1, b.length); Atomics.store(flag, 0, 1);
-  Atomics.notify(flag, 0); $("q").hidden = true; t0 = Date.now(); working(true, "Working…");
+  Atomics.notify(flag, 0); setMarks([]); $("q").hidden = true; t0 = Date.now(); working(true, "Working…");
 }
 function showQuestion(q, context) {
   if (auto.length && q && auto[0].key === q.key) { answer(auto.shift().answer); return; }
@@ -240,6 +300,15 @@ function showQuestion(q, context) {
     all.append(row(cmd, button("Run command", () => { if (cmd.value.trim()) answer(cmd.value); })));
     $("qc").textContent = "";
   }
+  const gap = q && q.key === "bars.remove_barline" && q.data && q.data.at;
+  let marks = bars ? barSpots(q.data) : [];
+  if (gap) marks = [{...gap, x0: gap.x1 - .01, x1: gap.x1 + .01, cls: "mark"}];
+  if (sys && q.data.view) marks = [{page: q.data.view.page, x0: 0, x1: 0, top: q.data.view.top,
+    bottom: q.data.view.bottom, cls: "mark", whole: true}];
+  setMarks(marks);
+  if (gap) { $("qhint").textContent = "The barline is framed on the proof."; $("qhint").hidden = false; showMark(gap); }
+  else $("qhint").textContent = "To accept the grey value, leave the box empty and choose OK.";
+  if (sys && q.data.view) showMark(marks[0]);
   $("q").hidden = false;
   if (sys) $("sys").querySelector("select").focus({preventScroll: true});
   else if (!bars) (yn || menu ? $("qch").querySelector("button") : $("a")).focus();
@@ -287,6 +356,7 @@ function systemForm(d) {
 }
 function barForms(d) {
   const out = [el("p", "Bar numbers are those that the proof shows now. Collect your changes, then save.")];
+  if (d.bars.some(b => b.at)) out.push(el("p", "On the proof: tap a barline to remove it, or tap inside a bar to split it there."));
   const joinText = j => `bar ${j.left} + bar ${j.right}  (${j.system})`;
   const doubts = d.joins.filter(j => j.doubt);
   if (doubts.length) out.push(el("h4", "Barlines that may be false (orange ? on the proof)"),
@@ -327,9 +397,9 @@ w.onmessage = ({data: d}) => {
   }
   if (d.ready) { $("ver").textContent = d.version || "?"; setBusy(false); showList(d.info); working(false, "Ready. Start with a new score, or continue a piece."); }
   if (d.ask !== undefined) showQuestion(d.question, d.context);
-  if (d.error) { running = false; $("q").hidden = true; $("logbox").open = true; auto = []; setBusy(false); working(false, "Something went wrong: " + d.error); }
+  if (d.error) { running = false; setMarks([]); $("q").hidden = true; $("logbox").open = true; auto = []; setBusy(false); working(false, "Something went wrong: " + d.error); }
   if (d.done) {
-    running = false; $("q").hidden = true; $("pg").hidden = true; auto = [];
+    running = false; $("q").hidden = true; $("pg").hidden = true; auto = []; setMarks([]);
     setBusy(false); showList(d.info);
     working(false, d.done.rc ? "Stopped. The Log below shows what partitor wrote." : "Done.");
     if (d.done.rc && !d.importError) $("logbox").open = true;

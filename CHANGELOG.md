@@ -8,6 +8,13 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.27.0 — 2026-12-05
+
+### Added
+- Browser version, bar menu: tap a barline on the proof to remove it, or tap inside a bar to split it at that place. The page names the bars and asks first. The lists work as before.
+- Browser version: the question about a doubtful barline frames it on the proof, and the question about an uncertain system frames the system.
+- Question protocol: the bar data gives the place of each bar on the proof.
+
 ## 0.26.1 — 2026-12-04
 
 ### Fixed

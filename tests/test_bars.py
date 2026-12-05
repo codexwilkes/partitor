@@ -1029,6 +1029,20 @@ class TestExtraBarlines(unittest.TestCase):
                 console._UI.update(ui)
             return asked, pt.load_item(item).get("bar_rules") or {}
 
+    def test_each_bar_has_its_place_on_the_proof(self):
+        e = {"id": "p5.s1", "bars": 2, "widths": [10.0, 30.0],
+             "geom": {"page": 5, "h": 1000, "staves": [[100, 200, 240], [100, 300, 340]]}}
+        places = cli_bars.proof_places(e, e, [4, 5])
+        self.assertEqual(places[0], {"page": 1, "x0": 0.1, "x1": 0.2, "top": 0.2, "bottom": 0.34})
+        self.assertEqual((places[1]["x0"], places[1]["x1"]), (0.2, 0.5))
+        self.assertEqual(cli_bars.proof_places({"id": "p1.s1"}, {"bars": 2}, []), [None, None])
+
+    def test_the_question_about_a_doubtful_barline_gives_its_place(self):
+        seen = []
+        self.ask_all(lambda q: seen.append(q) or "n")
+        first = next(q for q in seen if q.key == "bars.remove_barline")
+        self.assertEqual(first.data, {"system": "p1.s1", "at": None})       # no positions in this score
+
     def test_the_wizard_offers_to_remove_them_by_the_proof_numbers(self):
         asked, rules = self.ask_all(lambda q: "y" if q.key == "bars.remove_barline" else "")
         self.assertEqual([a.split(" [")[0] for a in asked],
