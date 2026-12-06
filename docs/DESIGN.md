@@ -1784,8 +1784,9 @@ Policy of the maintainer (keep it):
   numbers, the parts, whether a join is possible, whether an answer can be taken back (`b`) and the place of the system on the proof
   (`cli_parts.system_data`). `parts.names` and `groups.change` give each part (number, name, clef,
   extracted or not), the groups by part numbers and the error of the last answer
-  (`cli_parts.parts_data`); `ambitus.part` gives each part with its ambitus, its doubts and a
-  suggestion. `item.menu` gives `problems` and `steps` (`checks.job_steps`: id, label, menu key,
+  and the place of each part's first staff on the proof (`proof.staff_place`, also in the
+  `parts.name` problem) (`cli_parts.parts_data`); `ambitus.part` gives each part with its
+  ambitus, its doubts, a suggestion and the place of its first staff. `item.menu` gives `problems` and `steps` (`checks.job_steps`: id, label, menu key,
   problem kinds, count of open problems; build: 1 while the parts are not built as set) and
   `built` (`checks.built_parts`: each part file of the last build with pages, page turns, turns
   while the part plays and staff height; empty while changes are not built) and `change`

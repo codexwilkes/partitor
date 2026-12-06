@@ -203,7 +203,9 @@ keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt
   boxes (`Low=2,3`), the ambitus of each part with **Set** and the suggested range. **Done** saves
   what is typed and not saved yet (names, a new group, changed ranges), then closes the form; an
   answer the engine refuses keeps the form open with its error. A new group with only a name, or
-  only ticks, says what is missing. The typed commands stay under **Type a command instead**.
+  only ticks, says what is missing. A field of a part in focus frames the first staff of that part
+  on the proof (so does the problem "Staff N has no name"). The typed commands stay under **Type a
+  command instead**.
 - **Bar numbers** (item menu, **b**) shows forms (**Validate the barlines**), not letter commands: a button for
   each barline that may be false (the orange "?" on the proof). It frames the barline and asks (**No, remove it**,
   **Yes, it is real**, **Later**), then goes to the next. **Confirmed barlines** has **Ask again**. Then lists to combine two bars or split one, a button

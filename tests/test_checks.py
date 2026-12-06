@@ -126,6 +126,23 @@ class ProblemsTest(unittest.TestCase):
         self.assertEqual((p["id"], p["place"]["part"]), ("ambitus.doubt:A:high", "A"))
         self.assertIn("C4-C6 may be wrong", p["text"])
 
+    def test_a_part_without_a_name_frames_its_first_staff(self):
+        """UX diagnostic D2, D3: the problem "Staff 2 has no name" and the name form give the place
+        of the part's first staff on the proof (fractions of the page height)."""
+        d = score(parts=["A", "Staff 2"], pages="1-2")
+        for e in d["systems"]:
+            e["map"] = ["A", "Staff 2"]
+        d["systems"][0]["geom"] = {"page": 1, "h": 1000, "staves": [[100, 200, 240], [100, 300, 340]]}
+        want = {"system": "p1.s1", "page": 0, "x0": 0.1, "x1": 0.9, "top": 0.3, "bottom": 0.34}
+        self.assertEqual(pt.staff_place(d, "Staff 2"), want)           # 4 bars of 20 spaces, space 10 px
+        p = next(p for p in pt.problems(d) if p["kind"] == "parts.name")
+        self.assertEqual((p["place"]["system"], p["place"]["page"], p["place"]["box"]),
+                         ("p1.s1", 0, {k: want[k] for k in ("x0", "x1", "top", "bottom")}))
+        self.assertEqual(pt.parts_data(d)["parts"][1]["place"], want)
+        self.assertIsNone(pt.staff_place(d, "C"))                       # not in any system
+        d["systems"][0].pop("geom")
+        self.assertIsNone(pt.staff_place(d, "A"))                       # no positions
+
     def test_an_ambitus_by_hand_is_not_doubted(self):
         d = score(ambitus={"A": {"range": "C4-C6", "from": "operator"}})
         with mock.patch("partitor.checks.ambitus_report", return_value={"doubts": ["x"]}):
@@ -213,8 +230,8 @@ class FormDataTest(unittest.TestCase):
     def test_the_names_and_groups_form_data(self):
         d = score(groups={"Low": ["B"]}, skip=["A"])
         f = pt.parts_data(d, "not understood: x")
-        self.assertEqual(f["parts"], [{"number": 1, "name": "A", "clef": "G2", "skip": True},
-                                      {"number": 2, "name": "B", "clef": "F4", "skip": False}])
+        self.assertEqual(f["parts"], [{"number": 1, "name": "A", "clef": "G2", "skip": True, "place": None},
+                                      {"number": 2, "name": "B", "clef": "F4", "skip": False, "place": None}])
         self.assertEqual((f["groups"], f["error"]), ({"Low": [2]}, "not understood: x"))
 
 

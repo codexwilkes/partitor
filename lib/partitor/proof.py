@@ -68,6 +68,30 @@ def proof_places(e: dict, ef: dict, pages: list[int]) -> list["dict | None"]:
     return out
 
 
+def staff_place(data: dict, part: str, pages: "list[int] | None" = None) -> "dict | None":
+    """staff_place -> where the first staff of a part stands on the proof: the system id, page
+    (from 0), left and right edge, top and bottom of the staff, as proof_places gives them
+    (fractions of the page HEIGHT). From the first system that has the part; None without
+    positions. A page frames it while a problem or a form names the part (DESIGN.md §12.6)."""
+    pages = _proof_pages(data) if pages is None else pages
+    for e in data.get("systems") or []:
+        m = list(e.get("map") or [])
+        if part not in m:
+            continue
+        g = e.get("geom") or {}
+        st, k = g.get("staves") or [], m.index(part)
+        if k >= len(st) or not (g.get("h") and g.get("page")):
+            return None
+        h, pno = float(g["h"]), int(g["page"])
+        x0, top, bottom = (float(v) for v in st[k][:3])
+        sp = (float(st[0][2]) - float(st[0][1])) / 4.0
+        width = sum(float(w) for w in e.get("widths") or []) * sp
+        return {"system": e["id"], "page": pages.index(pno) if pno in pages else pno - 1,
+                "x0": round(x0 / h, 4), "x1": round((x0 + width) / h, 4),
+                "top": round(top / h, 4), "bottom": round(bottom / h, 4)}
+    return None
+
+
 PROOF_BAR = (0.62, 0.0, 0.62)       # bar numbers and barline ticks (magenta)
 PROOF_WEAK = (0.95, 0.5, 0.0)       # a barline without a stroke through the gaps between the staves (orange)
 PROOF_ALERT = (0.85, 0.0, 0.0)      # a bar number that differs from the number printed in the source (red)

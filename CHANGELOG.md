@@ -8,6 +8,20 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.39.7 — 2026-12-06
+
+### Fixed
+
+- Web browser: the forms of part names, groups and ambitus were not linked to the proof. A field of
+  a part in focus now frames the first staff of that part on the proof. The problem "Staff N has
+  no name" frames its staff too (before, it framed nothing).
+
+### Added
+
+- The part names, groups and ambitus questions give the place of each part's first staff on the
+  proof, and so does the problem "Staff N has no name" (`proof.staff_place`, `DESIGN.md` §12.6).
+- The test count rises from 1704 to 1706.
+
 ## 0.39.6 — 2026-12-06
 
 ### Fixed

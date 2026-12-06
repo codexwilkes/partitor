@@ -564,6 +564,13 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
         self.assertNotIn('${esc(it.id)}', html)
         self.assertIn("`Proof of ${it && it.title || folder", html)
 
+    def test_musician_page_frames_the_staff_of_a_part(self):
+        """UX diagnostic D2, D3: a name field (or a group or ambitus row) in focus frames the first
+        staff of its part on the proof (parts_data place); "Staff N has no name" frames its staff."""
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn('lab.addEventListener("focusin", () => frameStaff(p.place));', html)
+        self.assertIn('whole: ["system.parts", "clef.odd", "parts.name"].includes(p.kind)', html)
+
     def test_musician_page_shows_the_problems_before_the_first_build(self):
         """UX diagnostic C1: the wizard never showed the problems; a new score could be built with
         problems open. new.build data.problems shows them; a problem that blocks frames No."""

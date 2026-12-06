@@ -13,7 +13,7 @@ from .bars import (
     _movements, system_dropped, unchecked_after_split, unchecked_text, zero_first,
 )
 from .clef import ambitus_report, part_clefs
-from .proof import _proof_pages, proof_places, unstroked_score
+from .proof import _proof_pages, proof_places, staff_place, unstroked_score
 
 # kind -> (basis, severity). basis: uncertain (the analysis is not sure), missing (something is
 # not there), conflict (two readings disagree). severity: blocks (the parts are wrong until it
@@ -195,7 +195,9 @@ def problems(data: dict) -> list[dict]:
     skip = set(data.get("skip") or [])
     for p in data.get("parts") or []:                  # ambitus.doubt, parts.name
         if STAFF_NAME.fullmatch(str(p)):
-            add(_problem("parts.name", p, _place(""), f"{p} has no name.",
+            sp_ = staff_place(data, p, pages)                # the staff framed on the proof
+            at_ = _place(sp_["system"] if sp_ else "", box=sp_, part=p)
+            add(_problem("parts.name", p, at_, f"{p} has no name.",
                          [_fix("Give the part a name", "", "parts.names")]), "")
         a_ = (data.get("ambitus") or {}).get(p) or {}
         if p in skip or a_.get("from", "auto") not in ("auto", "on") or not a_.get("range"):

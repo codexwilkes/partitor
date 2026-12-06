@@ -420,7 +420,7 @@ function problemPanel(q) {
   box.append(card, ...builtList(q));
   const b = p.place && p.place.box;
   if (b && p.place.page !== null) { const m = {...b, page: p.place.page, cls: "mark",
-      whole: p.kind === "system.parts" || p.kind === "clef.odd"}; setMarks([m]); showMark(m, true); }
+      whole: ["system.parts", "clef.odd", "parts.name"].includes(p.kind)}; setMarks([m]); showMark(m, true); }
   return box;
 }
 // The job as steps (data.steps of item.menu, checks.job_steps) and forms for the names, the
@@ -441,9 +441,11 @@ function stepBar(q) {
   });
   return [bar];
 }
+// A field of a part in focus frames its first staff on the proof (parts_data place, D2).
+function frameStaff(place) { if (!place) return; const m = {...place, cls: "mark", whole: true}; setMarks([m]); showMark(m, true); }
 function partRows(d, extra) {
   return d.parts.map(p => { const lab = el("label"), span = el("span", `${p.number}. ${p.clef ? `(${clefName(p.clef)}) ` : ""}`);
-    lab.append(span, ...extra(p)); return lab; });
+    lab.append(span, ...extra(p)); lab.addEventListener("focusin", () => frameStaff(p.place)); return lab; });
 }
 function namesForm(d) {
   const out = [el("p", "Give each part its name. A part that is not extracted gets no part file.")];

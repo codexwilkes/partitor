@@ -18,7 +18,7 @@ from .library import (
     build_names, drop_systems, item_file, load_item, mark_pending, merge_item_keys, part_names, save_item,
 )
 from .mapping import clefs_compatible
-from .proof import _proof_pages, annotate_proof, proof_from_preview
+from .proof import _proof_pages, annotate_proof, proof_from_preview, staff_place
 
 
 def reference_names(data: dict) -> str:
@@ -230,10 +230,13 @@ def confirm_ambitus(item: Path) -> None:
 
 def parts_data(data: dict, err: str = "") -> dict:
     """parts_data -> what a page needs for a form of the part names or the groups (DESIGN.md
-    §12.6): each part with its number, name, clef and whether it is extracted; the groups by
-    part numbers; the error of the last answer."""
+    §12.6): each part with its number, name, clef, whether it is extracted and the place of
+    its first staff on the proof (staff_place, or None); the groups by part numbers; the error
+    of the last answer."""
     clefs, skip, parts = part_clefs(data), set(data.get(SKIP_KEY) or []), data.get("parts") or []
-    return {"parts": [{"number": i, "name": p, "clef": clefs.get(p, "?"), "skip": p in skip}
+    pages = _proof_pages(data)
+    return {"parts": [{"number": i, "name": p, "clef": clefs.get(p, "?"), "skip": p in skip,
+                       "place": staff_place(data, p, pages)}
                       for i, p in enumerate(parts, 1)],
             "groups": {g: [parts.index(x) + 1 for x in ps if x in parts]
                        for g, ps in (data.get("groups") or {}).items()},
@@ -753,7 +756,7 @@ def ambitus_menu(data: dict) -> None:
             rp = ambitus_report(data, p_) if a_.get("from", "auto") in ("auto", "on") else {}
             form.append({"number": i, "name": p_, "range": a_.get("range") or "",
                          "from": a_.get("from", "auto"), "doubts": rp.get("doubts") or [],
-                         "suggest": rp.get("suggest") or ""})
+                         "suggest": rp.get("suggest") or "", "place": staff_place(data, p_)})
         v = ask("part (Enter = done)", "", key="ambitus.part", kind="part", item=data.get("id"),
                 choices=[(str(i), p_) for i, p_ in enumerate(names, 1)], data={"parts": form})
         if not v:
