@@ -3,8 +3,8 @@
 # Copyright (C) 2026 Nathan Wilkes and partitor contributors
 """Build docs/operator-flow.html from docs/operator/*.md.
 
-Reads docs/operator/guide.md, docs/operator/problems.md, docs/operator/operator.css
-and VERSION. Writes docs/operator-flow.html (committed; one self-contained page, no
+Reads docs/operator/guide.md, docs/operator/help/problems.md (the help source of the common
+problems), docs/operator/operator.css and VERSION. Writes docs/operator-flow.html (committed; one self-contained page, no
 script, no external request). The rules of the sources are in docs/operator/README.md.
 
   tools/build-operator-doc.py            write docs/operator-flow.html
@@ -30,7 +30,7 @@ except ImportError as e:                      # pragma: no cover - message only
     sys.exit(f"build-operator-doc: missing {e.name}. Install: apt install "
              "python3-markdown-it python3-yaml")
 
-GUIDE, PROBLEMS, CSS, OUT = ("docs/operator/guide.md", "docs/operator/problems.md",
+GUIDE, PROBLEMS, CSS, OUT = ("docs/operator/guide.md", "docs/operator/help/problems.md",
                              "docs/operator/operator.css", "docs/operator-flow.html")
 SECTION_IDS = ["before", "drop", "analyse", "edit", "review", "build"]
 BANNER = "GENERATED from docs/operator/*.md by tools/build-operator-doc.py. Do not edit."
@@ -42,6 +42,9 @@ BLOCK_OK = re.compile(r'^(</p>|</div>|<p class="note( proof)?">|<div class="scre
 HEAD_RE = re.compile(r'^(?P<t>.+?)\s*\{#(?P<id>[a-z][a-z0-9-]*)\s+eyebrow="(?P<e>[^"]*)"\}$')
 SCHEME_RE = re.compile(r"^([a-z][a-z0-9+.-]*:|//)", re.I)
 URL_RE = re.compile(r"https?://", re.I)
+# The help source (tools/help-export.py): the id after a heading, the asked and screens lines.
+HELP_ID_RE = re.compile(r"\s*\{#[a-z]+\.[a-z0-9-]+\}$")
+HELP_META_RE = re.compile(r"^(asked|screens|action):")
 
 
 class Errors:
@@ -204,6 +207,11 @@ def build(root: Path) -> tuple[str, list[str]]:
     rows = []
     for h, inl, rest in psecs:
         line = pbase + h.map[0] + 1
+        if not HELP_ID_RE.search(inl.content):
+            err.add(PROBLEMS, line, "a problem heading ends with {#id} (docs/operator/README.md, help/)")
+        inl.content = HELP_ID_RE.sub("", inl.content)
+        if len(rest) >= 3 and rest[1].type == "inline" and HELP_META_RE.match(rest[1].content):
+            rest = rest[3:]                       # the search words are not shown
         if [t.type for t in rest] != ["paragraph_open", "inline", "paragraph_close"]:
             err.add(PROBLEMS, line, "the answer must be exactly one paragraph")
             continue

@@ -1467,7 +1467,7 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | 0 | `console` | Output primitives, colours, counters, prompts, `Abort` |
 | 0 | `config` | Tunables, `TUNE`, layout and score keys, defaults, paper sizes (`PAPER`), name helpers |
 | 0 | `model` | Data classes `Staff`, `PageResult`, `Strip`, `RestRun` |
-| 0 | `helptext` | The help of each problem kind, read from `help.json` (§12.8) |
+| 0 | `helptext` | The help entries, read from `help.json` (§12.8) |
 | 0 | `record` | The item record across versions: stamp, migrations, the known keys (§12.10) |
 | 0 | `hooks` | The platform seam: Linux defaults that a platform pack may replace (§12.6) |
 | 0 | `outfile` | Writes of output files with one clear error when permission is denied (§12.6) |
@@ -1862,20 +1862,26 @@ part that does not fit its page count, cues kept after a new analysis.
 
 ### 12.8 Help (`helptext`, `help.json`)
 
-One help source: `lib/partitor/help.json`, a data file beside the code (`format` 1). The website
-can read it without the engine, and `engine.zip` holds it. One entry per id; the ids are the
-problem kinds of §12.7 and stay the same. Each entry: `see` (what the user sees), `why` (the
-cause), `check` (what to look at) and `steps` (what to do), in a block of their own per user
-interface: `cli` (the terminal menus) and `web` (the browser page), because the screens change
-more often than the cause. The text never names a key of score.yaml: every fix is made in a menu
-or on the page.
+One help source: `docs/operator/help/*.md` (contract: `docs/operator/README.md`, "help/").
+`tools/help-export.py` builds `lib/partitor/help.json` from it (`format` 2, committed;
+`tools/check-repo.sh` fails when it is old). It is a data file beside the code: the website reads
+it without the engine, and `engine.zip` holds it. `sections` gives the groups in page order:
+`general` (questions, kind `faq`), `problems` (what goes wrong, kind `symptom`) and `kinds` (the
+problem kinds of §12.7, kind `problem`). One entry per id; the ids stay the same. Each entry:
+`section`, `kind`, `title`, `asked` (other words for the search) and `screens` (question keys
+where it applies). A question or a symptom has `answer` (Markdown). A problem kind has `see`
+(what the user sees, the title), `why` (the cause), `check` (what to look at) and `steps` (what
+to do), in a block of their own per user interface: `cli` (the terminal menus) and `web` (the
+browser page), because the screens change more often than the cause. The text never names a key
+of score.yaml: every fix is made in a menu or on the page.
 
 The engine sends ids, not text: a problem has `help` (its id); a page looks the text up.
-`partitor help` lists the ids with `see`; `partitor help KIND` prints the entry. `check` and menu
-key `o` print under the list what to do for each kind in it (`steps.cli`).
+`partitor help` lists the problem kinds with `see`; `partitor help ID` prints any entry. `check`
+and menu key `o` print under the list what to do for each kind in it (`steps.cli`).
 `docs/operator/advanced.md` ("The problem list") holds the same `see` and `steps.cli` in a table;
 `tests/test_helptext.py` fails when they differ, when a kind has no entry, or when an entry lacks
-a field.
+a field. The guide page (`docs/operator-flow.html`) and the FAQ of the website show the
+symptoms; the website shows the questions.
 
 ### 12.9 History of the saved choices (`history`)
 

@@ -13,6 +13,7 @@
 #   - a version that differs from VERSION: the package, the tag example in README.md and docs/INSTALL.md, the newest CHANGELOG release
 #   - a version in the user docs (README, INSTALL, OPERATING, guide, ...) that is not VERSION
 #   - a stale docs/COMMANDS.md or docs/cli.json (tools/build-cli-doc.py --check)
+#   - a stale lib/partitor/help.json or an error in its source docs/operator/help/ (tools/help-export.py --check)
 #   - a stale or wrong docs/ARCHITECTURE.md (tools/check-architecture.py)
 # A private token list is checked by the maintainer, not here (it is itself personal).
 # Usage: tools/check-repo.sh   (run from anywhere inside the repo)
@@ -58,7 +59,7 @@ logver="$(sed -n 's/^## \([0-9][0-9.]*[0-9a-z.-]*\) — .*/\1/p' CHANGELOG.md | 
 [ "$logver" = "$ver" ] || bad "the newest CHANGELOG release is ${logver:-none}, VERSION is ${ver}"
 # No other version in the user docs: "partitor X.Y.Z" or "release X.Y.Z" must be VERSION (history files are exempt).
 for doc in README.md docs/INSTALL.md docs/OPERATING.md docs/KNOWN-LIMITS.md docs/STORAGE-LOCAL.md docs/STORAGE-SMB.md docs/SANDBOX.md \
-           docs/operator/guide.md docs/operator/advanced.md docs/operator/problems.md platforms/windows/README.md; do
+           docs/operator/guide.md docs/operator/advanced.md docs/operator/help/*.md platforms/windows/README.md; do
   [ -f "$doc" ] || continue
   while IFS= read -r v; do
     [ "$v" = "$ver" ] || bad "${doc} names version ${v}, VERSION is ${ver}"
@@ -66,6 +67,8 @@ for doc in README.md docs/INSTALL.md docs/OPERATING.md docs/KNOWN-LIMITS.md docs
 done
 # The command reference and the machine source of the CLI are generated from the code.
 python3 tools/build-cli-doc.py --check || bad "docs/COMMANDS.md or docs/cli.json is old (run tools/build-cli-doc.py)"
+# The help of the terminal, the browser page and the website is generated from docs/operator/help/.
+python3 tools/help-export.py --check || bad "lib/partitor/help.json is old or its source has an error (run tools/help-export.py)"
 # The architecture page: the module block is generated; diagrams use the drawable subset; paths exist.
 python3 tools/check-architecture.py || bad "docs/ARCHITECTURE.md is stale or wrong (tools/check-architecture.py)"
 # A python with the two developer packages: the first python3 on PATH, else the system one

@@ -11,7 +11,7 @@ from .checks import problem_count, problem_lines, problems
 from .clef import ambitus_report, part_clefs
 from .cli_common import _item_or_die, bar_summary, locks_item
 from .history import history_line, read_history, take_back
-from .helptext import help_entries, help_lines
+from .helptext import help_lines, kind_entries
 from .config import PART_LAYOUT_KEY, SKIP_KEY, composer_surname
 from .console import BOLD, RST, YLW, _die, _head, _note, _ok, yes
 from .library import (
@@ -110,10 +110,10 @@ def cmd_check(a: argparse.Namespace) -> int:
 def problem_report(probs: list[dict]) -> list[str]:
     """problem_report -> the problem list for a terminal, then what to do for each kind in it."""
     out = problem_lines(probs)
-    kinds = [k for k in dict.fromkeys(p["kind"] for p in probs) if k in help_entries()]
+    kinds = [k for k in dict.fromkeys(p["kind"] for p in probs) if k in kind_entries()]
     if kinds:
         out += ["", "  What to do:"]
-        out += [f"  {k}: {help_entries()[k]['steps']['cli']}" for k in kinds]
+        out += [f"  {k}: {kind_entries()[k]['steps']['cli']}" for k in kinds]
         out.append("  More about one kind: partitor help KIND")
     return out
 
@@ -133,7 +133,7 @@ def cmd_help(a: argparse.Namespace) -> int:
     key = getattr(a, "kind", None)
     if not key:
         _head("Help: the kinds of problem (partitor help KIND)")
-        for k, e in help_entries().items():
+        for k, e in kind_entries().items():
             print(f"  {k:<15} {e['see']}")
         return 0
     lines = help_lines(key)

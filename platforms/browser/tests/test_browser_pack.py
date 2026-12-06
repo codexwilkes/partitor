@@ -8,6 +8,7 @@ tests/test_packs.py loads them.
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -502,6 +503,8 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         self.assertIn('const probs = q && q.key === "item.menu" && q.data && Array.isArray(q.data.problems);', html)
         self.assertIn('fetch("help.json?v=__BUILD__")', html)
+        fmt = re.search(r"^HELP_FORMAT = (\d+)$", (ROOT / "lib" / "partitor" / "helptext.py").read_text(encoding="utf-8"), re.M)
+        self.assertIn(f"d.format === {fmt[1]}) HELP = d.help;", html)   # the page reads the format of the export
         for text in ("Problems to check", "Next problem", "Later", "All commands", "Undo", "Why: ", "Check: "):
             self.assertIn(text, html)
         self.assertIn('then({key: "bars.menu", answer: f.answer}, {key: "bars.menu", answer: ""});', html)

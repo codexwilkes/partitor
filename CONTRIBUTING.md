@@ -93,8 +93,11 @@ numbers only balance the load). It needs about 2 GB more memory than a serial ru
 processes was slower on 8 cores. CI stays serial (`unittest discover -s tests`).
 
 The operator guide `docs/operator-flow.html` is generated. Edit `docs/operator/guide.md`,
-`docs/operator/problems.md` or `docs/operator/operator.css` (rules: `docs/operator/README.md`), then run
+`docs/operator/help/problems.md` or `docs/operator/operator.css` (rules: `docs/operator/README.md`), then run
 `tools/build-operator-doc.py` and commit the result with the sources. Run it again when `VERSION` changes.
+The help (`lib/partitor/help.json`: the general questions, the common problems and the problem kinds)
+is generated too. Edit `docs/operator/help/*.md`, then run `tools/help-export.py` (standard library only)
+and commit both. `tools/check-repo.sh` fails when the export is old.
 The tool needs `markdown-it-py` and `PyYAML` on the developer machine only
 (`sudo apt install python3-markdown-it python3-yaml`); users need nothing new.
 A new key in `item_menu` (`lib/partitor/cli_main.py`) needs a row in the item-menu table of `guide.md`:
@@ -124,7 +127,7 @@ name. The 29 modules and their import levels:
 | 0 | `console` | Output, colours, prompts |
 | 0 | `config` | Tunables, defaults, paper sizes, name helpers |
 | 0 | `model` | Data classes |
-| 0 | `helptext` | Help of each problem kind (`help.json`) |
+| 0 | `helptext` | The help entries (`help.json`, built from `docs/operator/help/`) |
 | 0 | `record` | The item record across versions: stamp, migrations, known keys |
 | 0 | `hooks` | Platform seam (Linux defaults) |
 | 0 | `outfile` | Output writes, clear error |

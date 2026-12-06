@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Nathan Wilkes and partitor contributors
-"""The operator guide: sources in docs/operator/*.md, built by tools/build-operator-doc.py.
+"""The operator guide: sources in docs/operator/*.md and docs/operator/help/problems.md, built by
+tools/build-operator-doc.py.
 
 The generator needs markdown-it-py and PyYAML (developer packages). The tests that run
 it use the first python that has them (this one, or the system python3) and skip when
@@ -103,7 +104,7 @@ class TestGenerator(unittest.TestCase):
         text = slurp(self.out())
         self.assertEqual(text.count("partitor 9.8.7"), 2)
         self.assertNotRegex(text.replace("partitor 9.8.7", ""), r"partitor \d+\.\d+\.\d+")
-        for name in ("guide.md", "problems.md"):
+        for name in ("guide.md", "help/problems.md"):
             self.assertNotRegex(read("docs", "operator", name), r"partitor \d+\.\d+\.\d+")
 
     def test_contract_violations(self):
@@ -120,9 +121,10 @@ class TestGenerator(unittest.TestCase):
             ("no attrs", "guide.md", ' {#build eyebrow="Stage 5 · takes minutes"}', "", "guide.md:", "must end with"),
             ("order", "guide.md", "{#drop", "{#zzz", "guide.md:", "section ids"),
             ("stage key", "guide.md", "long: false}", "long: maybe}", "guide.md:1:", "each stage"),
-            ("no front matter", "problems.md", "---\n", "", "problems.md:1:", "front matter"),
-            ("two paragraphs", "problems.md", "run `partitor` again.", "run `partitor` again.\n\nA second paragraph.", "problems.md:", "one paragraph"),
-            ("problem list", "problems.md", "Normal: those bars", "- Normal: those bars", "problems.md:", "one paragraph"),
+            ("no front matter", "help/problems.md", "---\n", "", "problems.md:1:", "front matter"),
+            ("two paragraphs", "help/problems.md", "run `partitor` again.", "run `partitor` again.\n\nA second paragraph.", "problems.md:", "one paragraph"),
+            ("problem list", "help/problems.md", "Normal: those bars", "- Normal: those bars", "problems.md:", "one paragraph"),
+            ("no help id", "help/problems.md", " {#part.rests}", "", "problems.md:", "{#id}"),
         ]
         for label, name, old, new, where, msg in cases:
             with self.subTest(label):
@@ -140,18 +142,20 @@ class TestGenerator(unittest.TestCase):
     def test_problems_become_the_faq_rows(self):
         run_tool(self.root)
         text = slurp(self.out())
-        n = len(re.findall(r"^## ", read("docs", "operator", "problems.md"), re.M))
+        n = len(re.findall(r"^## ", read("docs", "operator", "help", "problems.md"), re.M))
         help_html = text.split('<section id="help">')[1]
         self.assertEqual(help_html.count("<tr><td>"), n)
+        self.assertNotIn("{#", help_html)              # the help id is not shown
+        self.assertNotIn("asked:", help_html)          # nor the search words
 
 
 class TestSourcesRules(unittest.TestCase):
     def sources(self):
-        return [os.path.join(SRC, n) for n in sorted(os.listdir(SRC))]
+        return sorted(os.path.join(d, n) for d, _, names in os.walk(SRC) for n in names)
 
     def test_no_images_in_operator_sources(self):
         files = self.sources()
-        self.assertGreaterEqual(len(files), 4)
+        self.assertGreaterEqual(len(files), 7)
         for p in files:
             with self.subTest(file=os.path.basename(p)):
                 with open(p, encoding="utf-8") as f:

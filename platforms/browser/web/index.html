@@ -339,7 +339,7 @@ function barSpots(d) {
 // page says "Changed" only when the engine confirms it: data.change (the number of the last saved
 // change, cli_review.last_change) is higher when the item menu comes back.
 let HELP = {};
-fetch("help.json?v=__BUILD__").then(r => r.ok ? r.json() : null).then(d => { if (d && d.format === 1) HELP = d.help; })
+fetch("help.json?v=__BUILD__").then(r => r.ok ? r.json() : null).then(d => { if (d && d.format === 2) HELP = d.help; })
   .catch(() => { /* no help text: the problems still show */ });
 const MENU_FOR = {"bars.menu": "b", "parts.staff_numbers": "p", "parts.names": "p", "ambitus.check": "k",
                   "layout.pages": "f"};

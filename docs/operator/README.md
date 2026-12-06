@@ -2,12 +2,17 @@
 <!-- Copyright (C) 2026 Nathan Wilkes and partitor contributors -->
 # Operator guide: sources
 
-`guide.md`, `advanced.md` and `problems.md` are the sources of the operator guide. The tool
+`guide.md`, `advanced.md` and `help/problems.md` are the sources of the operator guide. The tool
 `tools/build-operator-doc.py` builds `docs/operator-flow.html` from them and from
 `operator.css` and `VERSION`. Do not edit the HTML. The website reads these
 files. This file is the contract. `guide.md` is the first-time flow only.
 `advanced.md` holds the features a new user does not need. The tool does not
 put `advanced.md` in the HTML file; the website shows it as its own page.
+
+`help/` is the one help source: the general questions, the common problems and
+the problem kinds. `tools/help-export.py` builds `lib/partitor/help.json` from
+it. The terminal (`partitor help`), the browser page and the website read that
+file.
 
 ## Build and check
 
@@ -71,13 +76,47 @@ this file with `[Advanced](advanced.md)`.
 Every command and option of `partitor` that a user needs is named in
 `guide.md` or `advanced.md`.
 
-## problems.md
+## help/
 
-Front matter: `title`, `eyebrow`, `columns` (two column names). Each `##`
-heading is one problem: the text is what the player sees. The body is exactly
-one paragraph: what to do. The website uses the pairs as its FAQ.
+One file per section, in this order: `general.md` (questions), `problems.md`
+(what goes wrong), `kinds.md` (the problem kinds of `partitor check`). A new
+file needs a name in `SECTIONS` of `tools/help-export.py`.
 
-## Rules for both files
+Front matter: `title`, `eyebrow`, `kind` (`faq`, `symptom` or `problem`);
+`problems.md` also `columns` (two column names for the guide page). Only
+`key: value` lines and `# ` comments; a list is `[a, b]`.
+
+One entry:
+
+```
+## The text of the question or of what the user sees {#area.name}
+
+asked: other words; for the same question; separated by semicolons
+screens: bars.menu, bars.add
+
+The answer (faq, symptom): one or more paragraphs.
+```
+
+- The id is lower case with one dot. It never changes: the engine, the
+  pages and the links use it.
+- `asked` (required): the words a user types in the search. `screens`
+  (optional): the question keys where the entry applies. `action`
+  (optional): the command that starts the fix.
+- `faq` and `symptom`: the paragraphs after the meta lines are the answer.
+  A symptom is one paragraph: the guide page shows it in a table cell.
+- `problem`: the heading is what the user sees (`see`). Then one paragraph
+  each: `why:` (the cause), `check:` (what to look at), `do.cli:` (the
+  steps in the terminal menus), `do.web:` (the steps on the browser page).
+  Each ends with a full stop.
+- Links: `#anchors`, a doc of this repo by its file name, and pages of `https://partitor.ca/`,
+  `https://app.partitor.ca/` and the partitor repository on GitHub. The
+  terminal shows the address; the website makes a partitor.ca link local.
+- Raw HTML: `<kbd>`, `<b>` and `<i>` only. A `<!-- comment -->` is left out
+  of the export.
+- No help text names a key of `score.yaml`: every fix is made in a menu or
+  on the page.
+
+## Rules for all files
 
 - No image, no image link, no screenshot of a score or part. Screenshots
   belong in the website repo, which keeps a rights ledger. A test fails on an

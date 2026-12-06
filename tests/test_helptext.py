@@ -30,15 +30,25 @@ class RegistryTest(unittest.TestCase):
         self.data = json.loads(HELP_JSON.read_text(encoding="utf-8"))
 
     def test_the_file_has_a_format_and_every_entry_every_field(self):
-        self.assertEqual(self.data["format"], 1)
+        self.assertEqual(self.data["format"], 2)
         self.assertIn("SPDX-License-Identifier", self.data["spdx"])
+        self.assertEqual([s["id"] for s in self.data["sections"]], ["general", "problems", "kinds"])
+        common = {"section", "kind", "title", "asked", "screens"}
         for k, e in self.data["help"].items():
             with self.subTest(id=k):
-                self.assertRegex(k, r"^[a-z]+\.[a-z]+$")
-                self.assertEqual(set(e), {"see", "why", "check", "steps"})
-                self.assertEqual(set(e["steps"]), {"cli", "web"})
-                for t in (e["see"], e["why"], e["check"], *e["steps"].values()):
-                    self.assertTrue(t.strip() and t.rstrip().endswith("."), t)
+                self.assertRegex(k, r"^[a-z]+\.[a-z0-9-]+$")
+                self.assertTrue(e["asked"], "every entry has other words for the search")
+                if e["kind"] == "problem":
+                    self.assertEqual(set(e), common | {"see", "why", "check", "steps"})
+                    self.assertEqual(set(e["steps"]), {"cli", "web"})
+                    self.assertEqual(e["see"], e["title"])
+                    for t in (e["see"], e["why"], e["check"], *e["steps"].values()):
+                        self.assertTrue(t.strip() and t.rstrip().endswith("."), t)
+                else:
+                    self.assertIn(e["kind"], ("faq", "symptom"))
+                    self.assertEqual(set(e), common | {"answer"})
+                    self.assertTrue(e["answer"].strip())
+                    self.assertNotIn("<!--", e["answer"])
 
     def test_the_help_names_no_key_of_score_yaml(self):
         text = json.dumps(self.data["help"]).lower()
@@ -54,14 +64,25 @@ class RegistryTest(unittest.TestCase):
             m = re.match(r"^\| `([a-z.]+)` \| (.+) \| (.+) \|$", ln)
             if m:
                 rows[m.group(1)] = (m.group(2), m.group(3))
-        want = {k: (e["see"], e["steps"]["cli"]) for k, e in self.data["help"].items()}
+        want = {k: (e["see"], e["steps"]["cli"]) for k, e in self.data["help"].items() if e["kind"] == "problem"}
         self.assertEqual(rows, want)
 
 
 @needs_deps
 class HelpTest(unittest.TestCase):
     def test_every_problem_kind_has_help_and_nothing_else(self):
-        self.assertEqual(set(pt.help_entries()), set(pt.PROBLEM_KINDS))
+        self.assertEqual(set(pt.kind_entries()), set(pt.PROBLEM_KINDS))
+        self.assertGreater(len(pt.help_entries()), len(pt.PROBLEM_KINDS))   # the questions too
+
+    def test_help_lines_of_a_question(self):
+        lines = pt.help_lines("general.licence")
+        self.assertEqual(lines[0], "What licence does partitor use?")
+        self.assertEqual(len(lines), 4)                     # the title and three paragraphs
+        self.assertTrue(lines[1].startswith("partitor is licensed under the AGPL"))
+
+    def test_partitor_help_lists_only_the_kinds(self):
+        rc, out = self.run_help()
+        self.assertNotIn("general.licence", out)
 
     def test_help_lines(self):
         lines = pt.help_lines("bars.kept")

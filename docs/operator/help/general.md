@@ -1,0 +1,68 @@
+---
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+title: General
+eyebrow: Questions
+kind: faq
+---
+
+<!-- General questions. Source facts: README.md and KNOWN-LIMITS.md. One place per fact: link, do not repeat. -->
+
+## Which systems does partitor run on? {#general.systems}
+
+asked: which operating system; does it run on Linux; Ubuntu; macOS; what do I need to install
+
+Ubuntu LTS with systemd is the supported system. The [Download page](https://partitor.ca/download/#platforms) lists the state of each platform.
+
+## Is there a Windows version? {#general.windows}
+
+asked: Windows; run on my PC; installer for Windows; exe
+
+Yes, as an experimental console build with an installer. It is not supported. The [Download page](https://partitor.ca/download/#windows) shows the exact state and the limits.
+
+## Can I use partitor in a web browser? {#general.browser}
+
+asked: web version; online; without installing; browser app; app.partitor.ca; use it on a Mac
+
+Yes, as an experimental public beta at [app.partitor.ca](https://app.partitor.ca/). It runs partitor inside the browser: no install, no account, and the score stays on your computer. A desktop computer works best. The [Download page](https://partitor.ca/download/#web) shows the limits.
+
+## What licence does partitor use? {#general.licence}
+
+asked: license; is it free; AGPL; can I use it for my ensemble; open source; commercial use
+
+partitor is licensed under the AGPL-3.0-or-later. That licence applies to partitor only. It lets you run, copy, study, and change partitor at no cost, on your own computer or NAS. Using it for yourself or your ensemble needs nothing else.
+
+If you change partitor and give the changed copy to others, or let others use the changed copy over a network, you must offer them the source of your changes under the same licence.
+
+The programs and fonts that partitor uses have their own licences. `NOTICE` in the repository lists them (for example PyMuPDF: AGPL-3.0 or a commercial licence from Artifex). You must follow each licence yourself. The licence does not change the copyright of your scores or of the parts made from them. This is not legal advice. Read `LICENSE` for the full text.
+
+## Does partitor read scanned scores? Which languages does the OCR know? {#general.scans}
+
+asked: scan; scanned PDF; phone photo; OCR; Tesseract; language of staff names; image PDF
+
+partitor works on vector PDFs and on scans. Clean scans work best. Scans need Tesseract. partitor uses it only to read staff names and bar numbers, and it uses the English data. On Ubuntu the package `tesseract-ocr` is enough. The Windows installer bundles it. A name in another language can be misread: correct it by hand in the item menu (`p`).
+<!-- Source: KNOWN-LIMITS.md (OCR) and INSTALL.md. -->
+
+## What happens to my scores? Does this site collect data? {#general.privacy}
+
+asked: privacy; upload; cookies; tracking; analytics; are my scores sent anywhere; data
+
+partitor runs on your own computer or your own NAS. It uses no network and sends nothing anywhere (see the overview). This site sets no cookie, runs no analytics, and loads nothing from other hosts.
+
+## Which scores work best? {#general.scores}
+
+asked: what kind of score; best results; which PDF; does it work with my score; limits
+
+Music with one staff per part on clean vector PDFs works best. Phone scans work, but fail more often. `KNOWN-LIMITS.md` lists what partitor does not do and where it fails.
+
+## How do I report a bug? {#general.bugs}
+
+asked: bug report; issue; something is broken; contact; support; security problem
+
+Open an issue in the [partitor repository](https://github.com/codexwilkes/partitor/issues). Support is best effort. For a security problem, read `SECURITY.md` first.
+
+## How do I get updates? {#general.updates}
+
+asked: update; upgrade; new version; latest release
+
+New versions appear on the [Download page](https://partitor.ca/download/) and on GitHub Releases. The upgrade steps are in `INSTALL.md`.

@@ -8,6 +8,30 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.40.0 — 2026-12-06
+
+### Added
+
+- One help source: `docs/operator/help/` holds the general questions (before in the website
+  repo), the common problems (before `docs/operator/problems.md`) and the problem kinds (before
+  only in `lib/partitor/help.json`). Each entry has a stable id and `asked`, the other words a
+  user types for the same question. The format is in `docs/operator/README.md` ("help/").
+- `tools/help-export.py` builds `lib/partitor/help.json` from the source (`--check`: exit 1 when
+  the file is old). `tools/check-repo.sh` runs the check; `tools/doc-gate.sh` runs its tests. The
+  terminal, the browser page and the website read this one file.
+- `partitor help ID` also prints a general question or a common problem; `partitor help` still
+  lists the problem kinds.
+- The test count rises from 1708 to 1719.
+
+### Changed
+
+- `help.json` is format 2: `sections` in page order, and per entry `section`, `kind`, `title`,
+  `asked` and `screens`; a general question or a common problem has `answer`. The browser page
+  reads format 2.
+  The fields of a problem kind (`see`, `why`, `check`, `steps`) stay the same.
+- The operator guide (`docs/operator-flow.html`) reads the common problems from
+  `docs/operator/help/problems.md`. The page is the same.
+
 ## 0.39.8 — 2026-12-06
 
 ### Fixed
