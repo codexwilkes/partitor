@@ -8,6 +8,20 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.39.3 — 2026-12-06
+
+### Fixed
+
+- Web browser: a browser too old for partitor (Safari before 16.4, for example on an iPad that
+  stops at iPadOS 15) showed "Something went wrong: SyntaxError: Unexpected token '{'". The page
+  now says "This browser is too old for partitor" and names the minimum: Safari 16.4 (iOS 16.4),
+  or a recent Chrome, Edge or Firefox. The developer test page says the same.
+
+### Changed
+
+- Docs: the browser README names the minimum browser (Safari 16.4; Chrome 94, Firefox 93, Edge 94)
+  and why (Pyodide 0.29.5 uses class static blocks).
+
 ## 0.39.2 — 2026-12-06
 
 ### Fixed

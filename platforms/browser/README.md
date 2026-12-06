@@ -19,6 +19,9 @@ Targets: desktop browsers on Windows and macOS. Not iPad. A phone is not a targe
   scores stay on your computer: the page runs partitor in the browser and uploads nothing.
 - A desktop computer with a recent Chrome, Edge, Firefox or Safari, and about 1 GB of free memory.
   The first visit downloads about 52 MiB.
+- Safari must be 16.4 or later (on an iPhone or iPad: iOS or iPadOS 16.4). An older browser shows
+  "This browser is too old for partitor" and does not start. An iPad that cannot update past
+  iPadOS 15 (for example the iPad Air 2) cannot run partitor.
 - Click **New score from a PDF**, then answer the questions. The proof shows beside them. Then
   **Build parts** and **Download parts**.
 - The browser keeps your pieces, but it can clear them. **Save zip** keeps a copy of a piece;
@@ -104,6 +107,10 @@ opened the test site, analysed an 8-page score in about 5 minutes and asked its 
   leaves the cache out, and an opened zip brings none.
 - **Download.** About 52 MiB (about 40 MB with gzip) at the first visit; the browser caches it. The largest
   file is the PyMuPDF wheel (18 MB). The build checks that no file is above 25 MiB.
+- **Minimum browser.** Pyodide 0.29.5 uses class static blocks, a JavaScript syntax that Safari
+  reads from 16.4 (Chrome 94, Firefox 93, Edge 94). An older Safari stops at
+  `SyntaxError: Unexpected token '{'` in `pyodide.asm.js`. Before the engine starts, both pages run a
+  one-line script with that syntax; when it does not run, the page says the browser is too old.
 - **No item lock.** WebAssembly has no `fcntl`. Do not run two pages with the same library.
 
 ## How it works

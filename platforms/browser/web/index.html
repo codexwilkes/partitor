@@ -143,10 +143,15 @@
 <aside id="proofcol"><h2 id="ph">Proof</h2><p id="pinfo">The proof shows here: your score with the
 systems, parts and bar numbers that partitor found.</p><div id="proof"></div></aside>
 </div>
+<script data-probe>self.partitorSyntaxOk = class { static { } };  // Safari before 16.4 cannot read this line (class static block); Pyodide needs it</script>
 <script src="ask.js?v=__BUILD__"></script>
 <script>
 "use strict";
 const $ = i => document.getElementById(i);
+if (!self.partitorSyntaxOk) {                 // the probe script above did not run: the engine (Pyodide) would fail
+  $("s").textContent = "This browser is too old for partitor. It needs Safari 16.4 or later (on an iPhone or iPad: iOS 16.4), or a recent Chrome, Edge or Firefox.";
+  throw new Error("browser too old");
+}
 if (!self.crossOriginIsolated) {
   $("s").textContent = "This page cannot start here (it needs the COOP and COEP headers).";
   throw new Error("not cross-origin isolated");

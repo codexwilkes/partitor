@@ -285,6 +285,23 @@ class WebFileTests(unittest.TestCase):
         self.assertIn('"0123456789"', js)
         self.assertIn("SetImage(p, w, h, 1, w)", js)
 
+    def test_a_browser_too_old_for_pyodide_gets_a_plain_message(self):
+        probe = "<script data-probe>self.partitorSyntaxOk = class { static { } };"
+        for name in ("index.html", "dev.html"):
+            html = (self.WEB / name).read_text(encoding="utf-8")
+            self.assertIn(probe, html, name)
+            check = html.index("if (!self.partitorSyntaxOk) {")
+            self.assertLess(html.index(probe), html.index('<script src="ask.js'), name)   # the probe runs first
+            self.assertLess(check, html.index("if (!self.crossOriginIsolated)"), name)
+            self.assertLess(check, html.index("new Worker("), name)                         # no engine start
+            block = html[check:html.index("}", check)]
+            self.assertIn("too old for partitor", block, name)
+            self.assertIn("Safari 16.4", block, name)
+            self.assertIn("throw new Error(", block, name)
+        asm = ROOT / "platforms" / "browser" / "dist" / "pyodide.asm.js"
+        if asm.exists():                         # the reason: Pyodide's own code has class static blocks
+            self.assertRegex(asm.read_text(encoding="utf-8", errors="replace"), r"class extends Error\{static\{")
+
     def test_worker_mounts_the_library_at_partitor_and_runs_the_entry(self):
         js = (self.WEB / "worker.js").read_text(encoding="utf-8")
         self.assertIn('py.FS.mount(py.FS.filesystems.IDBFS, {}, "/partitor")', js)
