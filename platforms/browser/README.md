@@ -148,7 +148,10 @@ upload, the browser cannot keep using an old worker with a new page.
 The site root. First version, a public beta; large type (A− and A+ change it). **?** in the header
 and **help** at the bottom open the Web browser part of the partitor website in a new tab (the page
 keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt`), **licences**
-(`THIRD-PARTY.txt`) and **help**. The page does not link to the developer test page.
+(`THIRD-PARTY.txt`) and **help**. The page does not link to the developer test page. The status
+line names the piece of the question ("Title: partitor asks") and what finished ("Finished:
+building the parts of …"). On a narrow screen (one column) the proof comes after the questions,
+and the bottom line comes last. **Stop**, **Later** and **Next problem** say in a tooltip what they do.
 
 - **Plain words:** the page names the menu keys in words (**Build the parts**, **Back to your
   pieces**; no letter before them, and no **o**: the problems show already), the clefs by name
@@ -156,7 +159,7 @@ keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt
   a new score in full sentences, and the proof by the title of the piece. The engine's own text stays
   in the Log.
 - **Your pieces:** one card a piece, newest first: title, composer, status (the id only as a tooltip) (as the item menu
-  says it) and the number of part files; when a build must analyse pages first, a line says how
+  says it) and the number of part files (large-print copies counted apart); when a build must analyse pages first, a line says how
   many and how long on this computer (`page.item_info` `analyse`, from the times of the analyses
   before). Buttons: **Continue** (the item menu; the page answers
   the library menu with the piece's id, and `q` when the item menu ends), **Build parts**
@@ -202,16 +205,18 @@ keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt
   (**Save names** answers `1=Canto;3=-`), the groups with **Delete** and a new group from the part
   boxes (`Low=2,3`), the ambitus of each part with **Set** and the suggested range. **Done** saves
   what is typed and not saved yet (names, a new group, changed ranges), then closes the form; an
-  answer the engine refuses keeps the form open with its error. A new group with only a name, or
+  answer the engine refuses keeps the form open with its error. **Save names** and **Make the
+  group** say "Names saved." or "Group saved." when the form comes back. A new group with only a name, or
   only ticks, says what is missing. A field of a part in focus frames the first staff of that part
-  on the proof (so does the problem "Staff N has no name"). The typed commands stay under **Type a
-  command instead**.
-- **Bar numbers** (item menu, **b**) shows forms (**Validate the barlines**), not letter commands: a button for
+  on the proof (so does the problem "Staff N has no name"). The typed commands stay under **For
+  experts: type a partitor command**.
+- **Bar numbers** (item menu, **b**) shows forms (**Validate the barlines** while a barline is doubtful,
+  else **Bar numbers**), not letter commands: a button for
   each barline that may be false (the orange "?" on the proof). It frames the barline and asks (**No, remove it**,
   **Yes, it is real**, **Later**), then goes to the next. **Confirmed barlines** has **Ask again**. Then lists to combine two bars or split one, a button
   to keep the printed numbers, the changes not saved with **Undo** (the latest of each system),
   **Save changes**, **Show changes on the proof** and **Discard changes** (it asks first). Bars keep the numbers of the proof on the
-  screen until it is drawn again. The letter commands are under **All bar commands**.
+  screen until it is drawn again. The letter commands are under **For experts: the bar commands as text**.
 - **On the proof**, in the bar menu: tap a barline to remove it (an orange one asks as above), or tap inside a bar to split it at
   that place. The page names the bars and asks before it answers. The question about a doubtful
   barline frames it on the proof, and the question about a system frames the system. The proof

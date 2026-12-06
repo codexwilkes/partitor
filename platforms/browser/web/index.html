@@ -11,8 +11,6 @@
   body { font-family: system-ui, "Segoe UI", Roboto, Arial, sans-serif; font-size: var(--fs); line-height: 1.45;
          color: #111; background: #fff; margin: 0; padding: 0 16px; }
   .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
-  @media (max-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr); }
-    #proofcol { position: static; height: auto; border-left: 0; padding-left: 0; } }
   header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 0; }
   header h1 { font-size: 1.4em; margin: 0 8px 0 0; }
   .beta { background: #fff3cd; border: 1px solid #b08800; padding: 1px 8px; font-size: 15px; }
@@ -67,6 +65,7 @@
   #qch { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
   #qch button.def { border: 3px solid var(--blue); font-weight: bold; }
   #qch details { flex-basis: 100%; margin: 6px 0 0; } #probwrap:empty, #qt:empty { display: none; }
+  p.saved { font-weight: 600; color: #18794e; }
   .said { border: 1px solid #999; border-radius: 6px; background: #fff; padding: 6px 10px; margin: 8px 0; }
   .said pre, details pre.said { margin: 4px 0 0; max-height: 30vh; }
   #probs h3 { margin: 0 0 4px; font-size: 1.1em; } #probs > p { margin: 0 0 8px; }
@@ -85,6 +84,11 @@
          border: 1px solid #999; border-radius: 6px; padding: 8px; }
   #proofcol { position: sticky; top: 0; height: 100vh; overflow: auto; border-left: 1px solid #ccc; padding-left: 16px; }
   #proofcol h2 { font-size: 1.1em; margin: 12px 0 2px; }
+  /* One column (after #proofcol, so that it wins): the proof under the questions, the footer
+     last (main's children join the column; D4 of the UX diagnostic). */
+  @media (max-width: 900px) { .cols { display: flex; flex-direction: column; gap: 0; } main { display: contents; }
+    #proofcol { position: static; height: auto; overflow: visible; border-left: 0; padding-left: 0; order: 1; }
+    footer { order: 2; } }
   #pinfo { font-size: 15px; margin: 0 0 8px; }
   #proof img { width: 100%; display: block; margin: 0 0 10px; border: 1px solid #ddd; cursor: zoom-in; }
   .note { font-size: 15px; color: #333; }
@@ -129,7 +133,7 @@
 <form id="q" hidden><pre id="qc"></pre><b id="qt"></b><ul id="qnotes"></ul>
   <div class="row" id="qrow"><input type="text" id="a" autocomplete="off" aria-label="Answer">
     <button class="primary" id="ok">OK</button>
-    <button type="button" id="stop">Stop</button></div>
+    <button type="button" id="stop" title="Stop this step. What partitor saved stays.">Stop</button></div>
   <p id="qhint" hidden>To accept the grey value, leave the box empty and choose OK.</p>
   <div id="probwrap"></div><div id="qch"></div><div id="form"></div><div id="sys"></div><div id="bars"></div></form>
 
@@ -213,7 +217,8 @@ function showList(items) {                      // one card a piece, newest firs
     c.title = `Piece ${it.id}`;                   // the id stays out of the text (B3), for a tooltip only
     c.innerHTML = `<h3>${esc(it.title || it.folder)}</h3><p class="who">${it.composer ? esc(it.composer) + " · " : ""}
       <span class="state ${STATE[it.status] || ""}">${esc(it.status)}</span>` +
-      (it.parts ? ` · ${it.parts} part file(s)` : "") + "</p>" +
+      (it.parts ? ` · ${it.parts - (it.large || 0)} part file(s)` + (it.large ? `, and ${it.large} large-print copies` : "") : "")
+      + "</p>" +
       (it.analyse && it.status !== "built" ? `<p class="note">Build parts: ${esc(it.analyse)}.</p>` : "");
     const row = document.createElement("div"); row.className = "row";
     const add = (label, fn, primary) => { const b = document.createElement("button"); b.type = "button";
@@ -413,8 +418,10 @@ function problemPanel(q) {
   if (h.check) card.append(el("p", `Check: ${h.check}`));
   const fixes = p.fixes.filter(f => MENU_FOR[f.in]);
   const acts = fixes.map(f => button(f.answer ? f.label : `${f.label}…`, () => fixProblem(f, q), !f.keep && f === fixes[0]));
-  acts.push(button("Later", () => { c.list.forEach(x => probLater.add(x.id)); showQuestion(q, ""); }));
-  if (open.length > 1) acts.push(button("Next problem", () => { probAt += 1; showQuestion(q, ""); }));
+  const later = button("Later", () => { c.list.forEach(x => probLater.add(x.id)); showQuestion(q, ""); });
+  later.title = "Put this aside until you open the piece again"; acts.push(later);
+  if (open.length > 1) { const nx = button("Next problem", () => { probAt += 1; showQuestion(q, ""); });
+    nx.title = "Show the next problem; this one stays in the list"; acts.push(nx); }
   card.append(row(...acts));
   if (h.steps && !fixes.length) card.append(el("p", h.steps.web));
   box.append(card, ...builtList(q));
@@ -443,6 +450,7 @@ function stepBar(q) {
 }
 // A field of a part in focus frames its first staff on the proof (parts_data place, D2).
 function frameStaff(place) { if (!place) return; const m = {...place, cls: "mark", whole: true}; setMarks([m]); showMark(m, true); }
+const savedNote = text => { const p = el("p", text); p.setAttribute("role", "status"); p.className = "saved"; return p; };
 function partRows(d, extra) {
   return d.parts.map(p => { const lab = el("label"), span = el("span", `${p.number}. ${p.clef ? `(${clefName(p.clef)}) ` : ""}`);
     lab.append(span, ...extra(p)); lab.addEventListener("focusin", () => frameStaff(p.place)); return lab; });
@@ -459,7 +467,8 @@ function namesForm(d) {
   const ops = () => fields.flatMap(({p, t, c}) => [
     ...(t.value.trim() && t.value.trim() !== p.name ? [`${p.number}=${t.value.trim()}`] : []),
     ...(c.checked === p.skip ? [`${p.number}=${c.checked ? "+" : "-"}`] : [])]);
-  out.push(row(button("Save names", () => { const o = ops(); answer(o.length ? o.join(";") : ""); }, true),
+  if (formSaved === "parts.names" && !d.error) out.push(savedNote("Names saved."));
+  out.push(row(button("Save names", () => { const o = ops(); if (o.length) formSaved = "parts.names"; answer(o.length ? o.join(";") : ""); }, true),
                button("Done", () => { const o = ops(); if (o.length) saveThenLeave("parts.names", o.join(";"));
                  else answer(""); })));
   return out;
@@ -479,7 +488,8 @@ function groupsForm(d) {
     if (!n || !nums.length) { say.textContent = n ? `Tick the parts of the group ${n}.` : "Give the new group a name.";
       return null; }
     return `${n}=${nums.join(",")}`; };
-  out.push(say, row(button("Make the group", () => { const op = newGroup(); if (op) answer(op); }, true),
+  if (formSaved === "groups.change" && !d.error) out.push(savedNote("Group saved."));
+  out.push(say, row(button("Make the group", () => { const op = newGroup(); if (op) { formSaved = "groups.change"; answer(op); } }, true),
     button("Done", () => { const op = newGroup(); if (op) saveThenLeave("groups.change", op);
       else if (op === "") answer(""); })));
   return out;
@@ -541,13 +551,13 @@ function start(msg, label) {
   resume = msg.line !== undefined || msg.args ? {label: label || "Working…", msg, answers: []}
          : msg.pdf ? {label: `New score: ${msg.name}`, msg: null, answers: []} : null;
   if (resume) remember({...resume, label: resume.label.replace(/…$/, "")});
-  menuKey = ""; running = true; setBusy(true); $("dl").hidden = true; $("pg").hidden = true; t0 = Date.now(); working(true, label || "Working…");
+  lastLabel = label || ""; menuKey = ""; running = true; setBusy(true); $("dl").hidden = true; $("pg").hidden = true; t0 = Date.now(); working(true, label || "Working…");
   w.postMessage(msg);
 }
 // What the page does after an answer, for the next screen: menuKey is the key sent to the item
 // menu (r: a build, so the next menu says it and offers the download); afterDone runs when the
 // command ends ({open: id}: the item menu of that piece; {msg, label}: one more command).
-let menuKey = "", itemFolder = "", afterDone = null;
+let menuKey = "", itemFolder = "", afterDone = null, lastLabel = "", formSaved = "";
 function answer(text) {
   if (lastQ && lastQ.key === "item.menu") menuKey = text.trim().split(" ")[0].toLowerCase();
   if (lastQ && lastQ.key === "new.build" && /^n/i.test(text.trim())) afterDone = {open: lastQ.item};
@@ -570,7 +580,8 @@ function showQuestion(q, context) {
   if (auto.length && q && auto[0].key === q.key && (auto[0].prompt === undefined || auto[0].prompt === q.prompt)) {
     answer(auto.shift().answer); return; }
   if (auto.length && auto[0].prompt !== undefined) auto = [];   // resume: a question that differs stops the stored answers
-  working(false, "partitor asks:"); $("pg").hidden = true;
+  const piece = q && q.item && (info || []).find(x => x.id === q.item);     // the status names the piece (B5)
+  working(false, piece && piece.title ? `${piece.title}: partitor asks` : "partitor asks"); $("pg").hidden = true;
   const yn = q && q.kind === "yesno", menu = q && q.kind === "menu" && q.choices.length;
   $("qc").textContent = menu ? "" : words(context);         // the buttons show the menu: no copy of its text
   const said = q ? pageText(q.prompt) : "answer";      // Yes and No are buttons: no [y/N] after the text
@@ -592,16 +603,17 @@ function showQuestion(q, context) {
     b.dataset.v = v; b.onclick = () => answer(v);
     return b;
   }));
-  if (yn || menu) $("qch").append(button("Stop", () => answer("q")));
+  if (yn || menu) { const s = button("Stop", () => answer("q")); s.title = "Stop this step. What partitor saved stays.";
+    $("qch").append(s); }
   const bars = q && q.key === "bars.menu" && q.data;
   const sys = q && q.key === "parts.staff_numbers" && q.data;
   const FORMS = {"parts.names": ["Part names", namesForm], "groups.change": ["Groups", groupsForm],
                  "ambitus.part": ["Ambitus", ambitusForm]};
   const form = q && q.data && q.data.parts && FORMS[q.key];
   $("qrow").hidden = !!(bars || sys || form || yn || menu);
-  $("form").replaceChildren(...(form ? form[1](q.data) : []));
+  $("form").replaceChildren(...(form ? form[1](q.data) : [])); formSaved = "";
   if (form) { $("qt").textContent = form[0]; $("qnotes").replaceChildren(); $("qch").replaceChildren();
-    const all = el("details"); all.append(el("summary", "Type a command instead"), $("qc").cloneNode(true));
+    const all = el("details"); all.append(el("summary", "For experts: type a partitor command"), $("qc").cloneNode(true));
     all.lastChild.removeAttribute("id"); all.lastChild.className = "cmds";
     const cmd = el("input"); cmd.type = "text"; cmd.setAttribute("aria-label", "Command");
     all.append(row(cmd, button("Run command", () => answer(cmd.value)))); $("form").append(all);
@@ -611,8 +623,8 @@ function showQuestion(q, context) {
     $("qnotes").replaceChildren(); $("qch").replaceChildren(); $("qc").textContent = ""; $("qhint").hidden = true; }
   $("bars").replaceChildren(...(bars ? barForms(q.data) : []));
   if (bars) {                                   // forms instead of letter commands; those stay under a fold
-    $("qt").textContent = "Validate the barlines"; $("qnotes").replaceChildren(); $("qch").replaceChildren();
-    const all = el("details"); all.append(el("summary", "All bar commands"), $("qc").cloneNode(true));
+    $("qt").textContent = q.data.joins.some(j => j.doubt) ? "Validate the barlines" : "Bar numbers"; $("qnotes").replaceChildren(); $("qch").replaceChildren();
+    const all = el("details"); all.append(el("summary", "For experts: the bar commands as text"), $("qc").cloneNode(true));
     all.lastChild.removeAttribute("id"); all.lastChild.className = "cmds"; $("bars").append(all);
     const cmd = el("input"); cmd.type = "text"; cmd.setAttribute("aria-label", "Bar command");
     cmd.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); if (cmd.value.trim()) answer(cmd.value); } };
@@ -697,7 +709,8 @@ function systemForm(d) {
   return [where, systemCrop(d.view), ...rows, row(use), row(...other)].filter(Boolean);
 }
 function barForms(d) {
-  const out = [el("p", "Bar numbers are those that the proof shows now. Collect your changes, then save.")];
+  const out = [el("p", "Bar numbers are those that the proof shows now. A change waits in the list "
+    + "\"Changes not saved\" until you choose Save changes.")];
   if (d.bars.some(b => b.at)) out.push(el("p", "On the proof: tap a barline to remove it, or tap inside a bar to split it there."));
   const joinText = j => `bar ${j.left} + bar ${j.right}  (${j.system})`;
   const doubts = d.joins.filter(j => j.doubt);
@@ -751,7 +764,8 @@ w.onmessage = ({data: d}) => {
   if (d.done) {
     resume = null; remember(null); running = false; $("q").hidden = true; $("pg").hidden = true; auto = []; setMarks([]);
     setBusy(false); showList(d.info);
-    working(false, d.done.rc ? "Stopped. The Log below shows what partitor wrote." : "Done.");
+    working(false, d.done.rc ? "Stopped. The Log below shows what partitor wrote."
+      : lastLabel ? `Finished: ${lastLabel[0].toLowerCase()}${lastLabel.slice(1).replace(/…$/, "")}.` : "Finished.");
     if (d.done.rc && !d.importError) $("logbox").open = true;
     if (d.importError) {
       if (d.exists && lastImport && confirm(d.importError + "\n\nReplace the piece in this browser?")) {

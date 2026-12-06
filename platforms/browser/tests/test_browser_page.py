@@ -321,7 +321,7 @@ class PiecesTests(Tmp):
         self.assertEqual([i["folder"] for i in got], ["2026-12-0002-b", "2026-11-0001-a"])
         self.assertEqual(got[1], {"folder": "2026-11-0001-a", "id": "2026-11-0001", "title": "Canzon",
                                   "composer": "G. B. Grillo", "status": "not analysed", "parts": 1,
-                                  "analyse": ""})
+                                  "large": 0, "analyse": ""})
         self.assertEqual(got[0]["status"], "unreadable")                     # the list still shows it
         self.assertEqual(page.item_info(self.lib / "none"), [])
 
@@ -335,6 +335,15 @@ class PiecesTests(Tmp):
         (a / "cache" / "timing.json").write_text('{"1": 90.0}', encoding="utf-8")
         self.assertIn("2 of 2 page(s) to analyse", page.item_info(self.lib)[0]["analyse"])
         self.assertIn("minute(s) on this computer", page.item_info(self.lib)[0]["analyse"])
+
+    def test_item_info_counts_the_large_print_copies_apart(self):
+        """UX diagnostic C7: 8 parts with large copies showed as "16 part file(s)"."""
+        from partitor.render import LARGE, large_path
+        a = self.item("2026-12-0001-a")
+        for paper in LARGE:                                   # the names that render gives them
+            large_path(a / "parts" / "Alto.pdf", paper).write_bytes(b"%PDF-large")
+        got = page.item_info(self.lib)[0]
+        self.assertEqual((got["parts"], got["large"]), (1 + len(LARGE), len(LARGE)))
 
     def test_parts_zip_holds_the_part_pdfs_flat(self):
         import zipfile

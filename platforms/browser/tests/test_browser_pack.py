@@ -511,7 +511,7 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
     def test_musician_page_shows_the_steps_and_forms_for_names_groups_ambitus(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         for text in ("function stepBar(q)", "Steps of the work", "Save names", "Make the group",
-                     "Type a command instead", '"parts.names": ["Part names", namesForm]',
+                     "For experts: type a partitor command", '"parts.names": ["Part names", namesForm]',
                      '"groups.change": ["Groups", groupsForm]', '"ambitus.part": ["Ambitus", ambitusForm]'):
             self.assertIn(text, html)
         self.assertIn("answer(o.length ? o.join(\";\") : \"\")", html)        # the typed command of the menu
@@ -563,6 +563,24 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
         self.assertIn("c.title = `Piece ${it.id}`;", html)
         self.assertNotIn('${esc(it.id)}', html)
         self.assertIn("`Proof of ${it && it.title || folder", html)
+
+    def test_musician_page_small_fixes_of_the_ux_diagnostic(self):
+        """B4 expert folds named so; B5 the status names the piece and what finished; C7 large-print
+        copies counted apart; C8 Stop, Later and Next problem say what they do; C9 "Names saved.";
+        C11 "Bar numbers" when nothing is doubtful; D4 the one-column rule comes after #proofcol."""
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        for text in ("For experts: type a partitor command", "For experts: the bar commands as text",
+                     "`${piece.title}: partitor asks`", "`Finished: ${lastLabel[0].toLowerCase()}",
+                     "`, and ${it.large} large-print copies`", "What partitor saved stays.",
+                     "Put this aside until you open the piece again", "this one stays in the list",
+                     'savedNote("Names saved.")', 'savedNote("Group saved.")',
+                     'q.data.joins.some(j => j.doubt) ? "Validate the barlines" : "Bar numbers"'):
+            self.assertIn(text, html)
+        self.assertNotIn("Collect your changes, then save", html)
+        css = html[:html.index("</style>")]
+        self.assertGreater(css.index("@media (max-width: 900px)"), css.index("#proofcol {"))
+        self.assertIn("main { display: contents; }", css)
+        self.assertIn("footer { order: 2; }", css)
 
     def test_musician_page_frames_the_staff_of_a_part(self):
         """UX diagnostic D2, D3: a name field (or a group or ambitus row) in focus frames the first
@@ -626,7 +644,7 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
     def test_musician_page_offers_the_bar_edits_as_forms(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         self.assertIn('const bars = q && q.key === "bars.menu" && q.data;', html)
-        for text in ("Combine two bars", "Split a bar", "Changes not saved", "Save changes", "All bar commands"):
+        for text in ("Combine two bars", "Split a bar", "Changes not saved", "Save changes", "For experts: the bar commands as text"):
             self.assertIn(text, html)
         self.assertIn("answer(j.cmd)", html)
         self.assertIn('answer("x")', html)
@@ -653,7 +671,8 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
     def test_musician_page_yes_no_has_no_letters_and_stop_comes_last(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         self.assertIn('said.replace(/\\s*\\[[yn]\\/[yn]\\]\\s*$/i, "")', html)
-        self.assertIn('if (yn || menu) $("qch").append(button("Stop", () => answer("q")));', html)
+        self.assertIn('if (yn || menu) { const s = button("Stop", () => answer("q"));', html)
+        self.assertIn('    $("qch").append(s); }', html)                          # after the choices
 
     def test_musician_page_says_when_a_page_comes_from_the_saved_analysis(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")

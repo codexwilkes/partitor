@@ -29,6 +29,7 @@ PROOF_DPI = 96
 MAX_IMPORT = 200 << 20            # bytes of one imported item
 CACHE_DIR = "cache"               # as partitor.stagecache.CACHE_DIR: the analysed pages of an item
 CACHE_LIMIT = 150 << 20           # bytes of all page caches in the browser (about 250 pages)
+LARGE_RE = re.compile(r"-(11x17|A3)\.pdf$")   # as partitor.render.large_path: a large-print copy
 
 
 class ItemImportError(ValueError):
@@ -284,7 +285,8 @@ def split_line(line: str) -> list[str]:
 
 def item_info(lib: Path) -> list[dict]:
     """item_info -> one dict a piece, newest first: folder, id, title, composer, status (as the
-    menu says it), parts (the number of part PDFs) and analyse: the time of the analysis a build
+    menu says it), parts (the number of part PDFs), large (how many of them are large-print
+    copies) and analyse: the time of the analysis a build
     needs first, in words, or "" when every page is in the saved analysis (0.31.0). A folder whose
     score file cannot be read has the status 'unreadable'."""
     from partitor.cli_common import analysis_estimate, time_text
@@ -304,6 +306,7 @@ def item_info(lib: Path) -> list[dict]:
         out.append({"folder": name, "id": item_id(name), "title": str(data.get("title") or ""),
                     "composer": str(data.get("composer") or ""), "status": status,
                     "parts": len(list((d / "parts").glob("*.pdf"))),
+                    "large": sum(1 for f in (d / "parts").glob("*.pdf") if LARGE_RE.search(f.name)),
                     "analyse": time_text(todo, total, secs).split(": ", 1)[1] if todo else ""})
     return out
 

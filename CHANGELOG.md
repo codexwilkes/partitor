@@ -8,6 +8,30 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.39.8 — 2026-12-06
+
+### Fixed
+
+- Web browser, on a phone or a narrow window: the proof came after the bottom line of the page, it
+  was cut at the right, and a tall empty area followed it. The proof now comes after the questions,
+  fits the width, and the bottom line comes last.
+- Web browser: the card of a piece counted the large-print copies as parts ("16 part file(s)" for 8
+  parts). It now says "8 part file(s), and 8 large-print copies".
+- Web browser: **Save names** and **Make the group** gave no sign that they saved. The form now says
+  "Names saved." or "Group saved.".
+- Web browser: the status line said "partitor asks:" and "Done." for everything. It now names the
+  piece, and what finished.
+- Web browser: the bar form was called "Validate the barlines" also with no doubtful barline, and
+  its text said "Collect your changes, then save" above a **Done** button. It is now "Bar numbers"
+  when nothing is doubtful, and the text names the list and the button.
+- Web browser: smaller wording fixes: the typed-command folds say "For experts"; **Stop**, **Later**
+  and **Next problem** say in a tooltip what they do.
+
+### Added
+
+- The list of pieces of the browser version gives the number of large-print copies (`large`).
+- The test count rises from 1706 to 1708.
+
 ## 0.39.7 — 2026-12-06
 
 ### Fixed
