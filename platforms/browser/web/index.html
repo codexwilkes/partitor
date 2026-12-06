@@ -104,6 +104,9 @@
           width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; }
   #pick[hidden] { display: none; }
   #pick p { margin: 0 0 8px; }
+  #qhelp { margin-top: 12px; } #qhelp summary { cursor: pointer; font-weight: 700; }
+  #qhelp input { font: inherit; padding: 6px 8px; width: 100%; max-width: 30em; box-sizing: border-box; margin-top: 6px; }
+  #hhits button { display: block; margin: 4px 0; text-align: left; } .hentry p { margin: 4px 0; }
   footer { font-size: 15px; margin: 24px 0 12px; color: #333; }
 </style>
 <body>
@@ -135,7 +138,10 @@
     <button class="primary" id="ok">OK</button>
     <button type="button" id="stop" title="Stop this step. What partitor saved stays.">Stop</button></div>
   <p id="qhint" hidden>To accept the grey value, leave the box empty and choose OK.</p>
-  <div id="probwrap"></div><div id="qch"></div><div id="form"></div><div id="sys"></div><div id="bars"></div></form>
+  <div id="probwrap"></div><div id="qch"></div><div id="form"></div><div id="sys"></div><div id="bars"></div>
+  <details id="qhelp" hidden><summary>Help for this screen</summary><div id="qhelpbody"></div>
+    <input type="search" id="hq" autocomplete="off" placeholder="Ask: for example, bar numbers are wrong"
+      aria-label="Search the help"><div id="hhits"></div></details></form>
 
 <details id="logbox"><summary>Log</summary><pre id="log"></pre></details>
 <a id="dl" hidden></a>
@@ -151,6 +157,8 @@ systems, parts and bar numbers that partitor found.</p><div id="proof"></div></a
 </div>
 <script data-probe>self.partitorSyntaxOk = class { static { } };  // Safari before 16.4 cannot read this line (class static block); Pyodide needs it</script>
 <script src="ask.js?v=__BUILD__"></script>
+<script src="minisearch.js?v=__BUILD__"></script>
+<script src="help-search.js?v=__BUILD__"></script>
 <script>
 "use strict";
 const $ = i => document.getElementById(i);
@@ -338,9 +346,36 @@ function barSpots(d) {
 // so the browser and the terminal give the same parts. Undo is menu key z (the history). The
 // page says "Changed" only when the engine confirms it: data.change (the number of the last saved
 // change, cli_review.last_change) is higher when the item menu comes back.
-let HELP = {};
-fetch("help.json?v=__BUILD__").then(r => r.ok ? r.json() : null).then(d => { if (d && d.format === 2) HELP = d.help; })
+let HELP = {}, HELPIX = null;
+fetch("help.json?v=__BUILD__").then(r => r.ok ? r.json() : null).then(d => { if (d && d.format === 2) {
+  HELP = d.help;
+  if (typeof helpIndex === "function" && typeof MiniSearch === "function") HELPIX = helpIndex(d, MiniSearch);
+  if (lastQ) helpPanel(lastQ); } })
   .catch(() => { /* no help text: the problems still show */ });
+// "Help for this screen" (E1): the entries that the engine names for the question (Question.help:
+// the same ids as `?` in the terminal, helptext.help_pick), and a search of the help (help-search.js,
+// the search of partitor.ca). An entry shows what you see, why, what to check and the steps of
+// this page, or the answer of a question.
+function helpEntry(id) {
+  const e = HELP[id], d = el("div");
+  if (!e) return d;
+  d.className = "hentry"; d.append(el("b", helpPlain(e.title)));
+  const lines = e.kind === "problem" ? [`Why: ${e.why}`, `Check: ${e.check}`, e.steps.web] : e.answer.split("\n\n");
+  for (const t of lines) d.append(el("p", helpPlain(t)));
+  return d;
+}
+function helpPanel(q) {
+  const ids = (q && q.help || []).filter(id => HELP[id]);
+  $("qhelp").hidden = !q || !Object.keys(HELP).length;
+  $("qhelpbody").replaceChildren(...(ids.length ? ids.map(helpEntry)
+    : [el("p", "No help for this screen. Search the help below, or see partitor.ca/faq.")]));
+  $("hq").hidden = !HELPIX; $("hq").value = ""; $("hhits").replaceChildren();
+}
+$("hq").oninput = () => {
+  $("hhits").replaceChildren(...(HELPIX ? helpSearch(HELPIX, $("hq").value) : []).map(h =>
+    button(helpPlain(h.title), () => { $("qhelpbody").replaceChildren(helpEntry(h.id)); $("hhits").replaceChildren(); })));
+};
+$("hq").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); const b = $("hhits").querySelector("button"); if (b) b.click(); } };
 const MENU_FOR = {"bars.menu": "b", "parts.staff_numbers": "p", "parts.names": "p", "ambitus.check": "k",
                   "layout.pages": "f"};
 const SEV = {blocks: "Must be fixed", harm: "May make the parts wrong", look: "Look at it once"};
@@ -658,6 +693,7 @@ function showQuestion(q, context) {
   if (gap) { $("qhint").textContent = "The barline is framed on the proof."; $("qhint").hidden = false; showMark(gap); }
   else $("qhint").textContent = "To accept the grey value, leave the box empty and choose OK.";
   if (sys && q.data.view) showMark(marks[0]);
+  helpPanel(q);
   $("q").hidden = false;
   if (sys) $("sys").querySelector("select").focus({preventScroll: true});
   else if (!bars) (yn || menu ? $("qch").querySelector("button.def") || $("qch").querySelector("button") : $("a"))

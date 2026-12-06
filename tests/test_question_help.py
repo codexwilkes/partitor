@@ -24,6 +24,7 @@ HELP = json.loads((PKG / "help.json").read_text(encoding="utf-8"))["help"]
 # Question keys with no help entry: plain values (titles, names), or a choice that the screen
 # itself explains. Keep it short: a key with a real problem behind it gets an entry.
 NO_HELP = {
+    "new.pages": "the page range of the score (the question says how)",
     "new.title": "the title of the piece",
     "new.composer": "the composer",
     "new.composer_short": "the short composer name",
@@ -142,6 +143,59 @@ class ProtocolTest(unittest.TestCase):
             support.console._warn("y")
         self.assertEqual(got, [("warning", {"text": "bars:  x", "help": "bars.count"}),
                                ("warning", {"text": "y", "help": None})])
+
+    def run_answers(self, answers, **kw):
+        import contextlib
+        import io
+        out, logged = io.StringIO(), []
+        support.console._ANSWER_LOG.append(lambda prompt, ans: logged.append(ans))
+        try:
+            with mock.patch("builtins.input", side_effect=answers), contextlib.redirect_stdout(out):
+                got = support.console.ask("names", **kw)
+        finally:
+            support.console._ANSWER_LOG.pop()
+        return got, out.getvalue(), logged
+
+    def test_a_question_mark_prints_the_help_and_asks_again(self):
+        got, out, logged = self.run_answers(["?", "Flute"], key="parts.names")
+        self.assertEqual(got, "Flute")
+        self.assertIn("parts.name: A part has no name.", out)
+        self.assertIn("Do: Press `p` and give the name.", out)
+        self.assertEqual(logged, ["Flute"])                       # ? is not an answer of the run log
+
+    def test_question_mark_words_searches_the_help(self):
+        got, out, _ = self.run_answers(["? page turn while playing", ""], key="new.title", default="x")
+        self.assertEqual(got, "x")
+        self.assertIn("for 'page turn while playing'", out)
+        self.assertIn("turn.playing: A page turn of a part comes while the part plays.", out)
+
+    def test_no_help_names_the_faq(self):
+        _, out, _ = self.run_answers(["?", "a"], key="new.title")
+        self.assertIn("no help for this question. Questions and answers: https://partitor.ca/faq/", out)
+
+    def test_a_page_gets_the_question_again_after_a_question_mark(self):
+        import contextlib
+        import io
+        seen = []
+        answers = iter(["?", "ok"])
+        with mock.patch.dict(support.console._UI, {"ask": lambda q: seen.append(q) or next(answers)}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(support.console.ask("names", key="parts.names"), "ok")
+        self.assertEqual(len(seen), 2)
+        self.assertEqual(seen[0], seen[1])
+
+    def test_a_question_with_its_own_question_mark_gets_it(self):
+        got, out, _ = self.run_answers(["?"], key="bars.menu", qhelp=False)
+        self.assertEqual((got, out), ("?", ""))
+
+    def test_the_bar_menu_prints_its_notes_and_the_same_help(self):
+        src = (PKG / "cli_bars.py").read_text(encoding="utf-8")
+        self.assertIn('show_help("bars.menu", (), arg.strip())', src)
+        self.assertIn("qhelp=False", src)
+
+    def test_help_pick_is_the_choice_of_both(self):
+        self.assertEqual(pt.help_pick("bars.menu", ["parts.name"]), [*pt.screen_help("bars.menu"), "parts.name"])
+        self.assertEqual(pt.help_pick("bars.menu", (), "multi-bar rest")[0], "part.rests")
 
     def test_linux_prints_the_same_line(self):
         import contextlib

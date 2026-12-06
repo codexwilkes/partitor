@@ -499,12 +499,23 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
                      "if (rec) offerResume(rec, d.recovered);"):
             self.assertIn(text, html)
 
+    def test_musician_page_has_help_for_the_screen(self):
+        """E1: the entries of Question.help (the ids of `?` in the terminal) and the help search."""
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn('<details id="qhelp" hidden><summary>Help for this screen</summary>', html)
+        self.assertLess(html.index('<script src="minisearch.js?v=__BUILD__">'), html.index('<script src="help-search.js?v=__BUILD__">'))
+        self.assertIn("const ids = (q && q.help || []).filter(id => HELP[id]);", html)
+        self.assertIn("HELPIX = helpIndex(d, MiniSearch)", html)
+        self.assertIn("helpSearch(HELPIX, $(\"hq\").value)", html)
+        self.assertIn("  helpPanel(q);\n", html)
+
     def test_musician_page_shows_the_problems_beside_the_proof(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         self.assertIn('const probs = q && q.key === "item.menu" && q.data && Array.isArray(q.data.problems);', html)
         self.assertIn('fetch("help.json?v=__BUILD__")', html)
         fmt = re.search(r"^HELP_FORMAT = (\d+)$", (ROOT / "lib" / "partitor" / "helptext.py").read_text(encoding="utf-8"), re.M)
-        self.assertIn(f"d.format === {fmt[1]}) HELP = d.help;", html)   # the page reads the format of the export
+        self.assertIn(f"d.format === {fmt[1]}) {{", html)                 # the page reads the format of the export
+        self.assertIn("HELP = d.help;", html)
         for text in ("Problems to check", "Next problem", "Later", "All commands", "Undo", "Why: ", "Check: "):
             self.assertIn(text, html)
         self.assertIn('then({key: "bars.menu", answer: f.answer}, {key: "bars.menu", answer: ""});', html)

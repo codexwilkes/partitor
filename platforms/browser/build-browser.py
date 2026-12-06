@@ -8,7 +8,8 @@
 Steps: read manifest.json (URL, version, sha256 and licence of each download), fetch each file
 into the cache (once), check its sha256 and stop on a mismatch, copy or unpack it into dist/,
 build engine.zip from lib/ and share/ of the working tree and the pack package
-partitor_browser, copy web/ (worker.js, ocr-bridge.js, ask.js, journal.js, index.html, dev.html), and write
+partitor_browser, copy web/ (worker.js, ocr-bridge.js, ask.js, journal.js, help-search.js, index.html, dev.html,
+and MiniSearch from web/vendor/), and write
 _headers (the cross-origin isolation headers), _redirects (/dev opens dev.html), build.json,
 SOURCE.txt and THIRD-PARTY.txt.
 Only the standard library is used. Exit codes: 0 ok; 1 a step failed."""
@@ -34,7 +35,9 @@ MAX_FILE = 25 * 1024 * 1024                        # Cloudflare Pages: 25 MiB a 
 # SharedArrayBuffer (the engine's questions, worker.js) needs cross-origin isolation.
 HEADERS = {"Cross-Origin-Opener-Policy": "same-origin",
            "Cross-Origin-Embedder-Policy": "require-corp"}
-WEB_FILES = ("worker.js", "ocr-bridge.js", "ask.js", "journal.js", "index.html", "dev.html")
+WEB_FILES = ("worker.js", "ocr-bridge.js", "ask.js", "journal.js", "help-search.js", "index.html", "dev.html")
+# MiniSearch, unchanged in web/vendor/ (NOTICE): the help search of the page (help-search.js).
+VENDOR_FILES = ("minisearch.js", "LICENSE-minisearch.txt")
 PAGES = ("index.html", "dev.html")    # the musician page (the site root) and the developer page
 NO_CACHE = ("/", "/index.html", "/dev.html", "/dev")   # the pages: the browser asks for them each time
 BUILD_MARK = "__BUILD__"              # in the pages: replaced by build_token (the worker's address)
@@ -219,9 +222,11 @@ def git_commit(root: Path) -> tuple[str, bool]:
 
 def third_party_text(items: list[dict]) -> str:
     lines = ["Files in this folder that partitor did not write (platforms/browser/manifest.json).",
-             "partitor itself (engine.zip, worker.js, ocr-bridge.js, ask.js, journal.js, index.html, dev.html):",
-             "AGPL-3.0-or-later,",
-             "see LICENSE and NOTICE. The fonts in engine.zip (share/fonts): SIL Open Font License 1.1.", ""]
+             "partitor itself (engine.zip, worker.js, ocr-bridge.js, ask.js, journal.js, help-search.js, index.html,",
+             "dev.html): AGPL-3.0-or-later,",
+             "see LICENSE and NOTICE. The fonts in engine.zip (share/fonts): SIL Open Font License 1.1.",
+             "minisearch.js: MiniSearch 7.2.0, MIT (LICENSE-minisearch.txt; https://github.com/lucaong/minisearch),",
+             "  from the partitor repository (platforms/browser/web/vendor/), unchanged.", ""]
     for it in items:
         names = [it["file"]] if "file" in it else list(it["extract"].values())
         lines += [f"{it['id']} {it['version']}: {it['licence']}", f"  project: {it['project']}",
@@ -252,6 +257,9 @@ def build(root: Path, cache: Path, out: Path, manifest: Path) -> list[str]:
     for name in WEB_FILES:
         shutil.copyfile(HERE / "web" / name, out / name)
     names += list(WEB_FILES)
+    for name in VENDOR_FILES:
+        shutil.copyfile(HERE / "web" / "vendor" / name, out / name)
+    names += list(VENDOR_FILES)
     shutil.copyfile(root / "lib" / "partitor" / "help.json", out / "help.json")   # the page reads the help by id
     names.append("help.json")
     n = write_engine_zip(root, out / "engine.zip")

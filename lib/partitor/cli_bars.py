@@ -15,7 +15,7 @@ from .bars import (
     mismatch_text, parse_bar_edit, renumber, toggle_mark,
 )
 from .cli_common import _item_or_die, bar_summary, locks_item, saved
-from .console import Abort, DIM, RST, YLW, _head, _note, _ok, _warn, ask, block, columns, yes
+from .console import Abort, DIM, RST, YLW, _head, _note, _ok, _warn, ask, block, columns, show_help, yes
 from .library import item_file, load_item, mark_pending, save_item
 from .proof import _proof_pages, annotate_proof, proof_places, unstroked_score
 
@@ -463,7 +463,7 @@ def cmd_bars(a: argparse.Namespace) -> int:
                     print(t_)
             cmd = ask(">", "", key="bars.menu", kind="menu", item=data.get("id"), context=screen.getvalue().rstrip(),
                       data=menu_data(systems, eff, rules, ms, base, changed,
-                                     _proof_pages(data))).strip()
+                                     _proof_pages(data)), qhelp=False).strip()
             if not cmd:
                 break
             if cmd == "x":
@@ -474,8 +474,10 @@ def cmd_bars(a: argparse.Namespace) -> int:
             op, _, arg = cmd.partition(" ")
             out.enter_context(contextlib.redirect_stdout(buf))
             try:
-                if op == "?":
-                    print(BARS_NOTES + "\n" + BARS_EXAMPLE, end="")
+                if op == "?":                       # the notes of this menu, then its help (console.show_help)
+                    if not arg.strip():
+                        print(BARS_NOTES + "\n" + BARS_EXAMPLE, end="")
+                    show_help("bars.menu", (), arg.strip())
                     continue
                 if op == "v":
                     ln_ = _line(arg, systems) if arg.strip() else None

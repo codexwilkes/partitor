@@ -305,8 +305,11 @@ class BuildTests(unittest.TestCase):
             names = bb.build(ROOT, self.d / "cache", out, self.manifest)
         self.assertEqual(sorted(names), sorted(p.name for p in out.iterdir()))
         for f in ("index.html", "dev.html", "worker.js", "ocr-bridge.js", "engine.zip", "_headers", "_redirects",
-                  "build.json", "SOURCE.txt", "THIRD-PARTY.txt", "LICENSE", "NOTICE", "eng.traineddata", "help.json"):
+                  "build.json", "SOURCE.txt", "THIRD-PARTY.txt", "LICENSE", "NOTICE", "eng.traineddata", "help.json",
+                  "help-search.js", "minisearch.js", "LICENSE-minisearch.txt"):
             self.assertTrue((out / f).is_file(), f)
+        self.assertEqual((out / "minisearch.js").read_bytes(), (ROOT / "platforms" / "browser" / "web" / "vendor" / "minisearch.js").read_bytes())
+        self.assertIn("MiniSearch 7.2.0, MIT", (out / "THIRD-PARTY.txt").read_text(encoding="utf-8"))
         info = json.loads((out / "build.json").read_text(encoding="utf-8"))
         self.assertEqual(info["pymupdf"], "pymupdf-1-wasm32.whl")
         for name in bb.PAGES:

@@ -175,6 +175,10 @@ and the bottom line comes last. **Stop**, **Later** and **Next problem** say in 
   each staff with the suggestion chosen, **Accept the suggestion** (or **Use these parts**), **Back
   to the system before** (from the second one on), **Join
   with the system below**, **Leave the whole system out** (it asks first) and **Stop for now**.
+- **Help for this screen** (a fold under each question): the help entries that the engine names
+  for the question (`Question.help`, the same entries as `?` in the terminal; DESIGN.md §12.8), and
+  a box that searches the help (`help-search.js` with MiniSearch, the search of partitor.ca;
+  `build-browser.py` puts both and `help.json` beside the page). Nothing is sent anywhere.
 - **Problems** (the item menu): the open problems of the piece lead (`data.problems` of `item.menu`,
   DESIGN.md §12.7), one at a time: how bad it is, its text, **Why** and **Check** from `help.json` (by
   the problem's help id; `build-browser.py` puts the file beside the page), and its fixes as buttons,

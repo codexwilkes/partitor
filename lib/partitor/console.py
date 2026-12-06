@@ -223,27 +223,36 @@ def said():
 
 def ask(prompt: str, default: str = "", *, key: str | None = None, kind: str = "text",
         choices=(), item: str | None = None, context: str | None = None, data: dict | None = None,
-        help=(), _shown: str | None = None) -> str:
+        help=(), qhelp: bool = True, _shown: str | None = None) -> str:
     """ask -> the answer, or default on Enter. q stops (Abort).
 
     The keywords describe the question for a platform pack's handler (Question); the console
     line does not change with them. _shown: the default that the handler sees when it differs
     from the default that ask returns (yes: "y" or "n", while Enter gives ""; a suggestion
     that the caller applies to an empty answer). help: ids of help.json for this situation,
-    after the ids of the key."""
+    after the ids of the key.
+
+    `?` prints the help of the question (helptext.help_screen: the entries of help_pick) and
+    asks again; `? words` searches the help. Neither reaches the caller or the run log. qhelp
+    False: the question has its own `?` (bars.menu), which then prints the same entries."""
     if kind not in KINDS:
         raise ValueError(f"ask: unknown kind {kind!r}")
     shown = f" [{default}]" if default else ""
     line = f"  {prompt}{shown}: "
+    ids = None
     try:
-        handler = _UI["ask"]
-        if handler is None:
-            ans = input(line).strip()
-        else:
-            ids = tuple(dict.fromkeys([*helptext.screen_help(key), *help]))
-            q = Question(prompt, line, default if _shown is None else _shown, key, kind,
-                         tuple((str(v), str(lbl)) for v, lbl in choices), item, context, data, ids)
-            ans = str(handler(q)).strip()
+        while True:
+            handler = _UI["ask"]
+            if handler is None:
+                ans = input(line).strip()
+            else:
+                ids = ids or tuple(helptext.help_pick(key, help))
+                q = Question(prompt, line, default if _shown is None else _shown, key, kind,
+                             tuple((str(v), str(lbl)) for v, lbl in choices), item, context, data, ids)
+                ans = str(handler(q)).strip()
+            if not (qhelp and (ans == "?" or ans.startswith("? "))):
+                break
+            show_help(key, help, ans[1:].strip())
     except (EOFError, KeyboardInterrupt):
         print()
         raise Abort()
@@ -252,6 +261,12 @@ def ask(prompt: str, default: str = "", *, key: str | None = None, kind: str = "
     if ans.lower() == "q":
         raise Abort()
     return ans or default
+
+
+def show_help(key: str | None, ids=(), query: str = "") -> None:
+    """show_help: print the help of a question (`?`) or the matches of a search (`? words`)."""
+    for ln in helptext.help_screen(helptext.help_pick(key, ids, query), "cli", query):
+        print(f"  {ln}")
 
 
 def yes(prompt: str, default: bool = True, *, key: str | None = None, item: str | None = None,

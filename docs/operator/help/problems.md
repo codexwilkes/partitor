@@ -33,7 +33,7 @@ A newer partitor saved this piece, for example the web app, which is always the 
 
 ## The wizard stopped (<kbd>q</kbd>, lost connection) {#wizard.stopped}
 
-asked: wizard quit; connection lost; continue later; resume a piece
+asked: wizard quit; pressed q; connection lost; continue later; resume a piece
 screens: library.menu, item.menu
 
 The item is kept. Open it from the menu and continue; <kbd>r</kbd> asks what is still open.
@@ -48,7 +48,7 @@ Check the red systems on the proof; correct with <kbd>p</kbd> or analyse again w
 ## A page shows two systems (for example 4 and 13 staves) where the score has one {#page.join}
 
 asked: two systems on one page; system split in two; join systems
-screens: parts.staff_numbers, new.pages
+screens: parts.staff_numbers
 
 Answer <kbd>j</kbd> in the choices, or `partitor analyse ID --join p5:4`. The bar numbers of that page are then counted once.
 

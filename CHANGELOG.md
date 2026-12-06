@@ -8,6 +8,28 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.43.0 — 2026-12-06
+
+### Added
+
+- Terminal: type `?` as the answer to any question for the help of that question; partitor then
+  asks it again. `? words` searches the help (for example `? page turn while playing`). The answer
+  `?` is not saved. In the bar menu, `?` prints the notes of the menu and then the same help.
+- Web browser: **Help for this screen** under each question: the same entries as `?` in the
+  terminal, and a box that searches the help (the search of partitor.ca). It runs in the page.
+- One engine function chooses the entries for both (`helptext.help_pick`); the terminal search
+  (`helptext.search_help`) finds the entry of every phrasing in `tests/help-queries.yaml` in its
+  top 3, as the search of the website does.
+- Operator guide, Advanced: "Help at a question".
+- The test count rises from 1738 to 1747.
+
+### Changed
+
+- In the bar menu, `? words` searches the help; `?` alone prints the notes, then the help of the
+  menu. The menu text stays the same.
+- Help, "The wizard stopped": also found with "pressed q". The question "Which pages of the PDF are
+  the score?" no longer shows the entry about two systems on one page.
+
 ## 0.42.0 — 2026-12-06
 
 ### Added

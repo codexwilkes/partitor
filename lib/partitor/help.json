@@ -262,6 +262,7 @@
    "title": "The wizard stopped (<kbd>q</kbd>, lost connection)",
    "asked": [
     "wizard quit",
+    "pressed q",
     "connection lost",
     "continue later",
     "resume a piece"
@@ -300,8 +301,7 @@
     "join systems"
    ],
    "screens": [
-    "parts.staff_numbers",
-    "new.pages"
+    "parts.staff_numbers"
    ],
    "answer": "Answer <kbd>j</kbd> in the choices, or `partitor analyse ID --join p5:4`. The bar numbers of that page are then counted once."
   },

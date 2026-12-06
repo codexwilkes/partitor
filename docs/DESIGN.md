@@ -1890,6 +1890,19 @@ and menu key `o` print under the list what to do for each kind in it (`steps.cli
 a field. The guide page (`docs/operator-flow.html`) and the FAQ of the website show the
 symptoms; the website shows the questions.
 
+Help at a question: `helptext.help_pick(key, ids, query)` chooses the entries, the one choice for
+the terminal and a page. Without a query: the entries of the key (`screen_help`), then the ids of
+the situation; that is `Question.help`. With a query: `search_help`. In the terminal the answer
+`?` prints them (`helptext.help_screen`, `console.show_help`) and asks the same question again;
+`? words` searches. `console.ask` takes both before the caller and the run log see an answer, on
+Linux and with a pack's handler. `bars.menu` keeps its own `?` (`qhelp=False`): it prints the notes
+of the menu, then the same entries. The browser page shows `Question.help` under "Help for this
+screen" (the `why`, `check` and `steps.web` of a kind, the answer of a question) with a search
+box (`help-search.js`). No entry: the terminal names `https://partitor.ca/faq/`.
+`search_help` is a small Python match (BM25 per field, the fields, boosts and synonyms of
+`help-search.js`, prefix, fuzzy 0.2 as an edit distance) held to `tests/help-queries.yaml` with
+MiniSearch: the same phrasings find their entry in the top 3 with both; the order may differ.
+
 Search: `platforms/browser/web/help-search.js` is the one search of the help, for the website and
 the browser version. It uses MiniSearch (MIT, pinned and unchanged in `web/vendor/`, no network)
 over `title` (boost 2), `asked` (boost 3) and the text (`see`, `why`, `answer`; boost 1), with

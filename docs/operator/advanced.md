@@ -176,6 +176,10 @@ Press <kbd>o</kbd> in the item menu, or run `partitor check ID`. partitor lists 
 | `bars.unchecked` | After a split bar, the printed numbers are not compared with the count. | Press `b` to correct a number. |
 | `parts.name` | A part has no name. | Press `p` and give the name. The name is printed on the part and in its file name. |
 
+## Help at a question {#ask-help eyebrow="Command line"}
+
+Type `?` as the answer to any question: partitor prints the help for that question, then asks it again. Type `?` and some words to search the help, for example `? page turn while playing`. The answer `?` is not saved. In the bar menu, `?` also prints the notes of the menu. The web version shows the same help under **Help for this screen**.
+
 ## Take a choice back {#history eyebrow="Command line"}
 
 Every saved choice (names, groups, bar numbers, settings, the parts of a system) is kept in the history of the piece.

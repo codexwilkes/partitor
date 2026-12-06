@@ -9,6 +9,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -72,6 +73,17 @@ class SearchTest(unittest.TestCase):
         got = node_search([c["q"] for c in cases])
         missed = [(c["q"], c["id"], g) for c, g in zip(cases, got) if c["id"] not in g]
         self.assertEqual(missed, [])
+
+    def test_the_python_match_finds_the_same_entries(self):
+        """`? words` of the terminal (helptext.search_help): every phrasing in its top 3, as MiniSearch."""
+        sys.path.insert(0, str(ROOT / "lib"))
+        from partitor import helptext
+        cases = yaml.safe_load(QUERIES.read_text(encoding="utf-8"))
+        mini = node_search([c["q"] for c in cases])
+        py = [helptext.search_help(c["q"], 3) for c in cases]
+        self.assertEqual([c["q"] for c, g in zip(cases, py) if c["id"] not in g], [])
+        self.assertEqual([c["id"] in g for c, g in zip(cases, mini)], [c["id"] in g for c, g in zip(cases, py)])
+        self.assertEqual(helptext.search_help(""), [])
 
     def test_a_synonym_widens_the_query(self):
         data = json.loads(HELP.read_text(encoding="utf-8"))
