@@ -245,7 +245,9 @@ developers. When the item menu opens an item, the proof column shows that item.
 - **Open folder… / Open zip…**: an item folder, or the zip that "Save zip" made. The item comes
   into the library of this browser. If the library has an item with the same id, the page asks
   before it replaces it. This also takes an item folder of a Linux library (copy it to this
-  computer first): the browser cannot open a network share.
+  computer first): the browser cannot open a network share. An item that a newer partitor saved
+  gives the engine's warning in the output ("record: … was saved by partitor …"); the piece
+  opens, and the settings this version does not know stay in the file (`docs/SCORE-YAML.md`).
 
 The work cycle, then: new item, answers, build, save the zip. Later: open the zip, change
 (`menu`), build, save the zip again. The part PDFs are in `parts/` of the zip.

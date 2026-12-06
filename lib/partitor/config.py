@@ -85,7 +85,8 @@ LAYOUT_HELP = """\
 # partitor layout file. Edit, then run: partitor build <score.pdf>
 # page_header_sp: text above a page's first staff farther than this (staff
 #   spaces) is discarded (page title, running header); nearer text (movement
-#   title) is copied to every part. Change it, then run detect --force.
+#   title) is copied to every part. The analysis writes it; the build uses it.
+# format, written_by, analysed_by: the stamp of the file (docs/SCORE-YAML.md).
 # systems[].map: part per staff, top first. A part name twice = a two-staff
 #   part. '-' drops a staff. '?' must be replaced before build; `suggest`
 #   holds the best guess (copy it to `map` if it is right).

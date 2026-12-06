@@ -881,8 +881,11 @@ class TestBarRules(unittest.TestCase):
                                capture_output=True, text=True, env=env, timeout=120)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             data = pt.load_item(item)
+            # answered (0.38.0): the places the operator answered, kept by an analysis again
             self.assertEqual(data["bar_rules"], {"pickup": ["p1.s1"], "split": ["p1.s2:2"],
-                                                 "fix": {"p2.s1": 30}})
+                                                 "fix": {"p2.s1": 30},
+                                                 "answered": ["p1.s1", "p1.s2:2"]})
+            self.assertEqual(data["format"], pt.FORMAT)
             self.assertEqual([e["bar"] for e in data["systems"]], [0, 7, 14, 30])
 
     def half_bar_item(self, d):

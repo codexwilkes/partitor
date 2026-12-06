@@ -210,6 +210,20 @@ class ExportImportTests(Tmp):
             if f.is_file():
                 self.assertEqual((other / "2026-12-0001-maria" / f.relative_to(src)).read_bytes(), f.read_bytes())
 
+    def test_import_gives_the_warning_for_an_item_of_a_later_partitor(self):
+        files = [("2026-12-0005-x/2026-12-0005-score.yaml", b"format: 99\nwritten_by: 99.0.0\ntitle: T\n")]
+        self.assertEqual(page.import_files(self.lib, files), "2026-12-0005-x")
+        note = page.import_notice(self.lib, "2026-12-0005-x")
+        self.assertIn("2026-12-0005 was saved by partitor 99.0.0", note)
+        self.assertEqual(note, library.record_notice(self.lib / "2026-12-0005-x"))   # the engine's text
+        with mock.patch.object(entry.pack, "LIBRARY", str(self.d)):
+            r = json.loads(entry.import_item(
+                ["2026-12-0006-y/2026-12-0006-score.yaml"], [b"title: T\n"]))
+        self.assertEqual(r["notice"], "")                     # no stamp: an item before 0.38.0
+        bad = [("2026-12-0007-z/2026-12-0007-score.yaml", b"title: [\n")]
+        self.assertEqual(page.import_files(self.lib, bad), "2026-12-0007-z")
+        self.assertEqual(page.import_notice(self.lib, "2026-12-0007-z"), "")     # never a stop
+
     def test_folder_choice_with_windows_side_files(self):
         files = [("2026-11-0011/2026-11-0011-score.yaml", b"y"),
                  ("2026-11-0011/2026-11-0011-score.yaml:Zone.Identifier", b"z"),
@@ -431,13 +445,13 @@ class EntryPageTests(Tmp):
         data = entry.export_item("2026-12-0001-a")
         shutil.rmtree(self.lib / "2026-12-0001-a")
         r = json.loads(entry.import_item(["2026-12-0001-a.zip"], [data]))
-        self.assertEqual(r, {"folder": "2026-12-0001-a"})
+        self.assertEqual(r, {"folder": "2026-12-0001-a", "notice": ""})
         r = json.loads(entry.import_item(["2026-12-0001-a.zip"], [data]))
         self.assertTrue(r["exists"])
         r = json.loads(entry.import_item(["2026-12-0001-a.zip"], [data], True))
-        self.assertEqual(r, {"folder": "2026-12-0001-a"})
+        self.assertEqual(r, {"folder": "2026-12-0001-a", "notice": ""})
         r = json.loads(entry.import_item(["x/2026-12-0002-score.yaml"], [b"y"]))
-        self.assertEqual(r, {"folder": "2026-12-0002-item"})
+        self.assertEqual(r, {"folder": "2026-12-0002-item", "notice": ""})
 
     def test_focus_item(self):
         a = self.item("2026-12-0001-a")

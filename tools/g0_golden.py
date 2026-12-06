@@ -521,14 +521,21 @@ def describe(k, x, y):
     return f"{k}: changed"
 
 
+# the stamp of score.yaml and layout.yaml (0.38.0): format, the version that wrote the file and
+# the version of its analysis. It changes at each release, and goldens recorded before it lack
+# it; the unit tests check it (tests/test_record.py).
+STAMP_LINE = re.compile(r"^(format|written_by|analysed_by): ")
+
+
 def comparable(name, art):
     """comparable -> the artifact as compared. In layout.yaml and score.yaml the comment
-    lines (a "#" in the first column) are left out: they are the help text that the program
-    writes into the file. A change there is no change of the layout; the data lines and
+    lines (a "#" in the first column) and the stamp lines (STAMP_LINE) are left out: the
+    comments are the help text that the program writes into the file. A change there is no change of the layout; the data lines and
     every other artifact are compared whole. Done at compare time, for the golden and the
     run, so goldens keep the full text."""
     if art and "text" in art and name.endswith(".yaml"):
-        return {**art, "text": "".join(l for l in art["text"].splitlines(True) if not l.startswith("#"))}
+        return {**art, "text": "".join(l for l in art["text"].splitlines(True)
+                                       if not l.startswith("#") and not STAMP_LINE.match(l))}
     return art
 
 

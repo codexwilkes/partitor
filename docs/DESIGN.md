@@ -76,7 +76,8 @@ Rules:
 - The PDF moves from `inbox/` into the library item when `new` starts.
   `inbox/` holds only work not started.
 - `score.yaml` stays readable for diagnosis. The operator changes it through
-  the CLI only (§6). Manual edits are not a supported workflow.
+  the CLI only (§6). Manual edits are not a supported workflow. It is the
+  master record of the item; every partitor version opens it (§12.10).
 - The folder is set by `PARTITOR_LIBRARY` (default
   `/var/lib/partitor/library`). See `STORAGE-LOCAL.md`, `STORAGE-SMB.md`.
 
@@ -133,7 +134,8 @@ text format does not change).
 | `turns` | `rest` | `any` (default) or `rest`: page turns only beside a multi-bar rest (§5.4). `repage` sets `rest`. |
 | `breaks` | `[45, 60]` | Per part: bar numbers after which a page ends (§5.4). |
 | `ambitus` | `{part: {range: C4-F5, from: auto}}` | Lowest and highest note of each part (§4.3 item 13). |
-| `page_header_sp` | `6.0` | Analysis tunable. |
+| `page_header_sp` | `6.0` | Analysis tunable. The analysis writes the built-in value; the build uses the value of its analysis. |
+| `format`, `written_by`, `analysed_by` | `1`, `0.38.0`, `0.38.0` | The stamp of the file (§12.10). Written at each save; not a setting. |
 
 `partitor set` rejects unknown keys and changes nothing (§6.2 lists them). A number key has a range,
 wide on purpose, and a value outside it, or not finite, is refused with the range (0.8.82):
@@ -1506,6 +1508,7 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | 0 | `config` | Tunables, `TUNE`, layout and score keys, defaults, paper sizes (`PAPER`), name helpers |
 | 0 | `model` | Data classes `Staff`, `PageResult`, `Strip`, `RestRun` |
 | 0 | `helptext` | The help of each problem kind, read from `help.json` (§12.8) |
+| 0 | `record` | The item record across versions: stamp, migrations, the known keys (§12.10) |
 | 0 | `hooks` | The platform seam: Linux defaults that a platform pack may replace (§12.6) |
 | 0 | `outfile` | Writes of output files with one clear error when permission is denied (§12.6) |
 | 0 | `typography` | Fonts and text measure; cut and fold guides; fold-out assembly text |
@@ -1561,6 +1564,7 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | §12.7 problem list | `checks`, `cli_review` |
 | §12.8 help | `helptext`, `help.json`, `cli_review` |
 | §12.9 history | `history`, `library`, `cli_review` |
+| §12.10 item record | `record`, `library`, `build`, `cli_common` |
 | §5.1 to 5.4, 5.6 layout | `render` |
 | §5.7 page-turn planner | `turnplan`; print of fold-outs: `render`, assembly text `typography` |
 | §5.8 part planning | `partplan` |
@@ -1922,6 +1926,65 @@ draws the proof again. Menu key `z` takes back the last change that is not an an
 "Take it back?" (`history.back`). It refuses when a key changed again after entry N (it names the later
 entry), when N is an analysis, when a system of the entry is not in the score now, and when the
 number of part names would change (that needs an analysis).
+
+### 12.10 The item record across versions (`record`)
+
+`<id>-score.yaml` is the master record of an item. The CLI and the browser app read and write it
+with the same code. An item saved by one partitor version opens in every other version, on
+Linux and in the browser: a newer version reads an older item fully; an older version reads a
+newer item with a warning and does its best; no version loses what another version wrote. The
+keys stay internal (`LIBRARY-LAYOUT.md`); `SCORE-YAML.md` lists each one.
+
+**Stamp.** `library.save_item` writes `format` (the schema number, 1), `written_by` (the
+version) and `analysed_by` (the version of the last analysis; detect writes it) at the top of
+every save. No stamp means format 1, written and analysed before 0.38.0. A save never writes a
+lower `format` than the data had.
+
+**Rules for a change of score.yaml.**
+1. Add keys only. Never rename or remove a key, and never change its type or meaning.
+2. A new key is optional. Missing means the behaviour of the version before.
+3. A key no longer used is still read (ignored or converted) and never used again for another
+   meaning.
+4. A break that cannot be avoided raises `format` and adds `record.MIGRATIONS[n]` (format n to
+   n + 1). It runs on load, in memory, gives the same result when it runs again, and is written
+   at the next save. Before that save the old file is kept as `<id>-score.format<n>.yaml`,
+   never overwritten (a zip of the item keeps it).
+5. Every key is in `SCORE-YAML.md` with its type, its default when missing, the version that
+   added it and its kind (input, derived, mixed, state). `tests/data/score-yaml-contract.txt`
+   holds the released keys and their types; a key there never leaves the reference.
+
+**Load.** `load_item` runs the migrations of a lower format. A higher format, or a later
+`written_by`, gives one warning per command when the command opens the item (`_item_or_die`,
+the item menu; the browser also on Open folder and Open zip), through the normal warning path:
+"record: ID was saved by partitor X; this is Y. Settings it does not know are kept but not
+used. Update partitor for the same result." Then the command goes on.
+
+**Keys a version does not know** stay at every save: the whole data is written back, an
+analysis again keeps every top-level key that is not in `record.KNOWN_KEYS` and every key of
+`bar_rules` not in `record.BAR_RULES_KEYS`, and the ambitus refresh keeps the other keys of an
+entry. The systems are new after an analysis again: an unknown key in a system goes with it
+(operator decision, 2026-12-05: a little work again is the accepted price). An unknown value
+of a known key is not kept in every case (an unknown `ambitus.from` becomes `auto`).
+
+**Analysis again.** The operator's decisions stay. The answers to the bar questions (pickup,
+incipit, split, the first number of a system: `fix`) stay for each system that has the same id
+and number of detected bars (`bars.carry_bar_answers`); `bar_rules.answered` holds every place
+answered, "neither" and "no" too. `bar_rules_status` follows: `confirmed` when every new proposal
+has an answer, else `proposed`, and only the new questions are asked. A system map that the
+operator answered comes back as the suggestion of a system still uncertain (as before).
+
+**Derived keys.** `record.DERIVED_SINCE` names a derived key and the version whose analysis
+first writes it. When `analysed_by` is older, the item menu says once per command that an
+analysis again gives it. The list is empty: the derived keys of before 0.38.0 cannot be told
+apart from an empty result.
+
+**Tests.** `tests/test_record.py`: the corpus in `tests/data/items/` (the oldest shape and one
+file per release that adds keys) is loaded, checked, built and saved with every key kept; a
+file of format 99 with unknown keys warns once, builds, and keeps the keys through a save and
+an analysis again; every key of a full run is in the reference; the contract file; the
+migration frame. `platforms/browser/tests/test_browser_node.py`: the warning on import, and
+the hybrid cycle (analyse on Linux, edit in the browser, build on Linux equals all on Linux).
+G0 leaves the stamp lines out when it compares.
 
 ## 13. Cues
 

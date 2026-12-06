@@ -56,6 +56,18 @@ The gate `tools/check-repo.sh` fails when one of these is wrong:
 
 The tag has no `v`. It is annotated. The tag points to the commit that passed CI.
 
+## A release that changes score.yaml
+
+`<id>-score.yaml` is internal, but it must open in every partitor version
+(`DESIGN.md` §12.10). A release that adds a key:
+
+- adds the key to `docs/SCORE-YAML.md` (type, default when missing, version, kind);
+- adds its line to `tests/data/score-yaml-contract.txt` (never remove or change a line there);
+- adds a corpus file `tests/data/items/<version>.yaml` that holds the key (synthetic data);
+- lists the key in `CHANGELOG.md` under "Item record", with its default when missing.
+
+A change that cannot add keys only raises `record.FORMAT` and adds a migration (§12.10, rule 4).
+
 ## Commit, tag, release
 
 These are three separate steps. **A tag means "ready to test". A release means "recommended to others".**

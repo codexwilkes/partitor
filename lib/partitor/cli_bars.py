@@ -109,6 +109,13 @@ def confirm_bar_mismatches(item: Path) -> None:
         save_item(item, data)
 
 
+def _answered(rules: dict, place: str) -> None:
+    """_answered: the operator answered the bar question of a place (a system id for a pickup or
+    an incipit, '<id>:<bar index>' for a split): an analysis again keeps the answer (0.38.0)."""
+    if place not in rules["answered"]:
+        rules["answered"].append(place)
+
+
 def confirm_bar_rules(item: Path) -> None:
     """Ask about each proposed pickup (a pickup, an incipit or neither) and
     split bar (detect proposes them from bar widths), then renumber and save."""
@@ -117,11 +124,16 @@ def confirm_bar_rules(item: Path) -> None:
     rules = data.get("bar_rules") or {"pickup": [], "split": [], "fix": {}}
     if data.get("bar_rules_status") == "confirmed":
         return
-    keep_p, keep_s = [], []
     keep_i = list(rules.get("incipit") or [])
-    if rules.get("pickup") or rules.get("split"):
+    answered = list(rules.get("answered") or [])   # kept from an earlier analysis (0.38.0)
+    ask_p = [s for s in rules.get("pickup") or [] if s not in answered]
+    ask_s = [k for k in rules.get("split") or [] if k not in answered]
+    keep_p = [s for s in rules.get("pickup") or [] if s in answered]
+    keep_s = [k for k in rules.get("split") or [] if k in answered]
+    if ask_p or ask_s:
         _head("Bar numbers (see proof.pdf)")
-        for sid in rules.get("pickup") or []:
+        for sid in ask_p:
+            answered.append(sid)
             ans = ask(f"{sid}: the first bar is short. p = a pickup (bar 0, the next bar is 1); "
                       "i = an incipit (the original notation: kept in the part, no number, "
                       "the next bar is 1); n = neither  [P/i/n]", "p", key="bars.pickup", kind="choice",
@@ -131,7 +143,8 @@ def confirm_bar_rules(item: Path) -> None:
                 keep_i.append(sid)
             elif not ans.startswith("n"):
                 keep_p.append(sid)
-        for key in rules.get("split") or []:
+        for key in ask_s:
+            answered.append(key)
             sid, i = key.split(":")
             if yes(f"{sid}, bar {int(i) + 1}: after a repeat, completes the short bar "
                    "before it. Count the two as one bar?", key="bars.split", item=data.get("id")):
@@ -140,6 +153,8 @@ def confirm_bar_rules(item: Path) -> None:
                          "fix": rules.get("fix") or {}}
     if keep_i:
         data["bar_rules"]["incipit"] = keep_i
+    if answered:
+        data["bar_rules"]["answered"] = answered
     data["bar_rules_status"] = "confirmed"
     renumber(data)
     save_item(item, data)
@@ -364,7 +379,8 @@ def cmd_bars(a: argparse.Namespace) -> int:
              "split": list(rules.get("split") or []), "fix": dict(rules.get("fix") or {}),
              "bar_edits": list(rules.get("bar_edits") or []),
              "bars_ack": list(rules.get("bars_ack") or []),
-             "bars_real": list(rules.get("bars_real") or [])}
+             "bars_real": list(rules.get("bars_real") or []),
+             "answered": list(rules.get("answered") or [])}
     movement_first = [e["id"] for k, e in enumerate(systems) if k == 0 or e.get("restart")]
     line_of = {e["id"]: n_ for n_, e in enumerate(systems, 1)}
     changed = False
@@ -485,6 +501,7 @@ def cmd_bars(a: argparse.Namespace) -> int:
                         rules["pickup"].remove(sid)
                     else:
                         rules["pickup"].append(sid)
+                    _answered(rules, sid)
                 elif op == "i":
                     sid = systems[_line(arg, systems) - 1]["id"]
                     if sid not in movement_first:
@@ -496,6 +513,7 @@ def cmd_bars(a: argparse.Namespace) -> int:
                         rules["incipit"].remove(sid)
                     else:
                         rules["incipit"].append(sid)
+                    _answered(rules, sid)
                 elif op == "s":
                     word_, = arg.split()                   # s N:I: bar I of system N
                     ln, i = _at(word_, systems)
@@ -503,6 +521,7 @@ def cmd_bars(a: argparse.Namespace) -> int:
                     key = f"{sy['id']}:{i - 1}"
                     if key in rules["split"]:              # off needs no check: a bar edit may
                         rules["split"].remove(key)         # have made the place wrong
+                        _answered(rules, key)
                         print(f"     split off: {ln}:{i}")
                     else:
                         cur = int(ef.get("bars") or 0)
@@ -517,6 +536,7 @@ def cmd_bars(a: argparse.Namespace) -> int:
                                   f"first (d {ln}:1), then s {ln}:1{RST}")
                             continue
                         rules["split"].append(key)
+                        _answered(rules, key)
                         print(f"     split on: {ln}:{i} completes the bar before it")
                 elif op == "m":
                     words_ = arg.replace(",", " ").split()
@@ -628,7 +648,7 @@ def cmd_bars(a: argparse.Namespace) -> int:
     if not changed:
         return 0
     rules["bars_found"] = [t for t in rules.get("bars_found") or [] if t in rules["bar_edits"]]
-    for k_ in ("bar_edits", "bars_ack", "bars_found", "bars_real", "incipit"):
+    for k_ in ("bar_edits", "bars_ack", "bars_found", "bars_real", "incipit", "answered"):
         if not rules.get(k_):
             rules.pop(k_, None)
     data["bar_rules"] = rules

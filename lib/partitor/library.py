@@ -14,7 +14,7 @@ from pathlib import Path
 
 import yaml
 
-from . import config, history, outfile
+from . import config, history, outfile, record
 
 try:
     import fcntl
@@ -302,30 +302,47 @@ def load_item(item: Path) -> dict:
     data = config.yaml_load(item_file(item, SCORE_FILE).read_text(encoding="utf-8")) or {}
     if not data.get("id") and ITEM_RE.match(item.name):
         data["id"] = item_id(item)
-    return data
+    return record.upgrade(data)        # an older format: the migrations, in memory (0.38.0)
+
+
+def record_notice(item: Path, data: dict | None = None) -> str:
+    """record_notice -> the warning for an item that a newer partitor saved, '' when there is
+    none (record.newer_notice)."""
+    return record.newer_notice(load_item(item) if data is None else data, item_id(item))
 
 
 HISTORY_NAME = "history.jsonl"      # <id>-history.jsonl: the saved choices (history.py)
 
 
-def save_item(item: Path, data: dict, what: str = "", before: dict | None = None) -> None:
-    """Write <id>-score.yaml atomically (temp file + rename on the share).
+def save_item(item: Path, data: dict, what: str = "", before: dict | None = None,
+              analysed: bool = False) -> None:
+    """Write <id>-score.yaml atomically (temp file + rename on the share), with the stamp at
+    the top (record.stamped: `format`, `written_by`, and `analysed_by`, this version when
+    analysed). A file of an older format is first kept as <id>-score.format<n>.yaml (once).
     The ambitus of every part follows the maps (refresh_ambitus). A change of a
     choice of the operator adds an entry to <id>-history.jsonl (what: its label),
     against the saved file, or against `before` (the score before an analysis)."""
     if data.get("systems"):
         refresh_ambitus(data)
     dst = item_file(item, SCORE_FILE)
+    try:
+        text = dst.read_text(encoding="utf-8")
+    except OSError:
+        text = None
     old = before
-    if old is None:
+    if old is None and text is not None:
         try:
-            old = config.yaml_load(dst.read_text(encoding="utf-8")) or {}
-        except (OSError, yaml.YAMLError):
+            old = config.yaml_load(text) or {}
+        except yaml.YAMLError:
             old = None
+    if text is not None and (fmt := record.format_in_text(text)) < record.FORMAT:
+        keep = dst.with_name(record.copy_name(dst.name, fmt))
+        if not keep.exists():                     # the only way back: never overwritten
+            keep.write_text(text, encoding="utf-8", newline="\n")
     tmp = dst.with_name(dst.name + ".tmp")
     tmp.write_text(ITEM_HELP + LAYOUT_HELP + yaml.safe_dump(
-        data, sort_keys=False, allow_unicode=True, default_flow_style=None, width=100),
-        encoding="utf-8", newline="\n")
+        record.stamped(data, analysed), sort_keys=False, allow_unicode=True,
+        default_flow_style=None, width=100), encoding="utf-8", newline="\n")
     os.replace(tmp, dst)
     if old is not None:
         history.record(item_file(item, HISTORY_NAME), old, data, what)
@@ -715,7 +732,11 @@ def merge_item_keys(item: Path, keep: dict, again: bool = False,
         for k in ("groups", SKIP_KEY, "cues"):         # (cues: by bar number; the build checks them)
             if keep.get(k):
                 data[k] = keep[k]
-    save_item(item, data, "analysis", before=keep)
+    # a key this version does not know (a later partitor wrote it) stays as it is (0.38.0)
+    for k, v in keep.items():
+        if k not in record.KNOWN_KEYS and k not in data:
+            data[k] = v
+    save_item(item, data, "analysis", before=keep, analysed=True)
     return data
 
 
@@ -765,13 +786,13 @@ def apply_set(data: dict, pairs: list[str]) -> list[str]:
                 was = amb.get(part) or {}
                 vl = v.strip()
                 if vl.lower() in ("auto", "on", "off"):
-                    amb[part] = {"range": "", "from": vl.lower()}
+                    amb[part] = {**was, "range": "", "from": vl.lower()}
                 else:
                     lo_, sep, hi_ = vl.partition("-")
                     if not sep:
                         raise ValueError("ambitus: LOW-HIGH (e.g. C4-F5, F#3-Bb4; # sharp, b flat), auto, on or off")
                     a_, b_ = order_pitches(parse_pitch(lo_), parse_pitch(hi_))
-                    amb[part] = {"range": f"{pitch_str(*a_)}-{pitch_str(*b_)}",
+                    amb[part] = {**was, "range": f"{pitch_str(*a_)}-{pitch_str(*b_)}",
                                  "from": "operator"}
                 done.append(f"{part}:ambitus: {was.get('range') or was.get('from') or 'auto'}"
                             f" -> {amb[part]['range'] or amb[part]['from']}")

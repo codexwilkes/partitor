@@ -725,6 +725,60 @@ def recover_barlines(systems: list[dict], rules: dict | None
     return out
 
 
+def _sid_of(key: object) -> str:
+    return str(key).split(":")[0]
+
+
+def _place_order(key: object) -> tuple[int, ...]:
+    return tuple(int(x) for x in re.findall(r"\d+", str(key)))
+
+
+def carry_bar_answers(old: dict, systems: list[dict]) -> tuple[dict, list[str]]:
+    """carry_bar_answers -> (answers, dropped) for an analysis again (0.38.0). answers: the
+    operator's answers to the bar questions of the earlier analysis (old: the score data before
+    it) for each system that has the same id and number of detected bars now: `pickup`,
+    `incipit`, `split` (the places answered yes), `fix`, and `answered` (every place answered,
+    "neither" and "no" too). dropped: the system ids whose answers no longer fit. Only a file
+    with bar_rules_status confirmed holds answers. systems: as detected."""
+    rules = old.get("bar_rules") or {}
+    if old.get("bar_rules_status") != "confirmed":
+        return {}, []
+    was = {e["id"]: int(e.get("bars", e.get("nbars", 0)) or 0)
+           for e in old.get("systems") or [] if e.get("id")}
+    now = {e["id"]: int(e.get("bars", e.get("nbars", 0)) or 0) for e in systems}
+
+    def fits(key: object) -> bool:
+        sid = _sid_of(key)
+        return sid in now and was.get(sid) == now[sid]
+    yes = {k: list(rules.get(k) or []) for k in ("pickup", "incipit", "split")}
+    answered = list(dict.fromkeys([*(rules.get("answered") or []), *yes["pickup"],
+                                   *yes["incipit"], *yes["split"]]))
+    fix = dict(rules.get("fix") or {})
+    out = {k: [x for x in v if fits(x)] for k, v in yes.items()}
+    out["fix"] = {s: v for s, v in fix.items() if fits(s)}
+    out["answered"] = [x for x in answered if fits(x)]
+    dropped = sorted({_sid_of(x) for x in [*answered, *fix] if not fits(x)}, key=_place_order)
+    return out, dropped
+
+
+def merge_bar_answers(proposed: dict, answers: dict) -> tuple[dict, list[str]]:
+    """merge_bar_answers -> (bar_rules, open): the proposed rules of an analysis with the kept
+    answers (carry_bar_answers) in; open: the proposed places that have no answer (their
+    questions are asked)."""
+    ans = set(answers.get("answered") or [])
+    rules = dict(proposed)
+    open_ = [x for x in [*(proposed.get("pickup") or []), *(proposed.get("split") or [])]
+             if x not in ans]
+    for k in ("pickup", "split", "incipit"):
+        new = [x for x in proposed.get(k) or [] if x not in ans] + list(answers.get(k) or [])
+        if new or k != "incipit":
+            rules[k] = sorted(dict.fromkeys(new), key=_place_order)
+    rules["fix"] = {**(proposed.get("fix") or {}), **(answers.get("fix") or {})}
+    if ans:
+        rules["answered"] = sorted(ans, key=_place_order)
+    return rules, open_
+
+
 def stale_edits(systems: list[dict], rules: dict | None) -> list[str]:
     """stale_edits -> the bar edits that no longer fit: their line has another
     number of detected bars than when the edit was made (or is gone). Such an

@@ -9,12 +9,14 @@ import os
 import time
 from pathlib import Path
 
-from . import hooks
+import yaml
+
+from . import hooks, record
 from .config import LAYOUT_DEFAULTS, PART_LAYOUT_KEY
 from .console import _die, _head, _note, _ok, _summary, _warn
 from .library import (
     SET_KEYS, SET_RANGES, ItemBusy, apply_set, find_item, folder_name, item_id, item_lock, item_status,
-    library_root, load_item, mark_pending, save_item, step_size,
+    library_root, load_item, mark_pending, record_notice, save_item, step_size,
 )
 from .proof import annotate_proof
 
@@ -64,10 +66,22 @@ def _lib_or_die() -> tuple[Path, Path]:
 def _item_or_die(ref: str) -> Path:
     _, lib = _lib_or_die()
     try:
-        return find_item(lib, ref)
+        item = find_item(lib, ref)
     except ValueError as e:
         _die(str(e))
-    raise AssertionError
+    record_warning(item)
+    return item
+
+
+def record_warning(item: Path, data: dict | None = None) -> None:
+    """record_warning: one warning per command when a newer partitor saved the item (0.38.0;
+    library.record_notice). The CLI, the web app and the run log show the same line."""
+    try:
+        note = record_notice(item, data)
+    except (OSError, ValueError, yaml.YAMLError):
+        return                       # no score.yaml or one that does not parse: the command says so
+    if note and record.first_time(item_id(item), "newer"):
+        _warn(note)
 
 
 def locks_item(fn):

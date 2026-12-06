@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# A synthetic item in the oldest shape partitor still reads: no stamp, no key added after
+# 0.4.0 (tests/test_record.py; docs/SCORE-YAML.md). No real score.
+id: 2026-01-0001
+slug: composer-test
+created: '2026-01-01'
+source: 2026-01-0001-source.pdf
+sha256: '0000000000000000000000000000000000000000000000000000000000000000'
+dpi: 400
+pages: 1-1
+title: Test Piece
+subtitle: ''
+composer: A. Composer
+parts: [A, T, B]
+page_header_sp: 6.0
+bar_rules:
+  pickup: []
+  split: []
+  fix: {}
+bar_rules_status: confirmed
+systems:
+- id: p1.s1
+  staves: 3
+  map: [A, T, B]
+  why: reference
+  labels: [Alto, Tenor, Bass]
+  clefs: ['?', '?', '?']
+  bar: 1
+  bars: 3
+  widths: [28.7, 23.58, 23.58]
+  steps:
+  - [0, 10, 855, 1760, 0, 1]
+  - [0, 8, 855, 1049, 0, 0]
+  - [0, 8, 855, 1049, 0, 0]
+  restart: true
+  geom:
+    page: 1
+    h: 4400
+    staves:
+    - [609, 943, 1077]
+    - [609, 1377, 1510]
+    - [609, 1810, 1943]
+  bar_nums: [1, 2, 3]
+- id: p1.s2
+  staves: 3
+  map: [A, T, B]
+  why: same as previous system
+  clefs: ['?', '?', '?']
+  bar: 4
+  bars: 3
+  widths: [28.7, 23.58, 23.58]
+  steps:
+  - [0, 8, 855, 1049, 0, 0]
+  - [0, 8, 855, 1049, 0, 0]
+  - [0, 8, 855, 1049, 0, 0]
+  geom:
+    page: 1
+    h: 4400
+    staves:
+    - [609, 2510, 2643]
+    - [609, 2943, 3077]
+    - [609, 3377, 3510]
+  bar_nums: [4, 5, 6]
+layout: {}

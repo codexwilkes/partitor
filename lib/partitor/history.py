@@ -16,7 +16,8 @@ from . import VERSION
 HISTORY_FORMAT = 1
 # keys that the analysis or the build set, not the operator: not in the history
 NOT_CHOICES = frozenset({"id", "slug", "created", "source", "sha256", "dpi", "systems", "built",
-                         "pending", "bar_rules_status", "page_header_sp", "join_undo"})
+                         "pending", "bar_rules_status", "page_header_sp", "join_undo",
+                         "format", "written_by", "analysed_by"})
 MAP_KEY = "map:"                     # map:p3.s2 = the parts of the staves of that system
 # the words of `history` for a key (the list never shows a key of score.yaml)
 KEY_WORDS = {"title": "title", "subtitle": "subtitle", "composer": "composer",

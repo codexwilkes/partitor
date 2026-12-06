@@ -56,3 +56,4 @@ of those files is missing from `parts/`, the rebuild builds every part.
 
 `<id>-score.yaml`, `<id>-source.pdf`, `<id>-proof.pdf`, `lines/`,
 `parts.new/`, `parts.prev/`, `work/`, and every key in `score.yaml`.
+`score.yaml` stays internal; its own rules across partitor versions are in `SCORE-YAML.md`.

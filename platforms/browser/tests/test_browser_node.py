@@ -3,8 +3,9 @@
 """Integration test of the browser pack: `detect` on a small synthetic score, run with Pyodide in
 Node (node-run.mjs), gives the same layout.yaml as the native engine: once on the vector score
 (text layer), once on a raster copy (OCR through web/ocr-bridge.js). A second test makes the calls
-of the test page (node-page.mjs): import, proof, export. A third runs some engine unit tests in
-Pyodide (node-unittest.mjs). tests/test_packs.py loads it.
+of the test page (node-page.mjs): import (with the warning for an item of a later partitor),
+proof, export. A third runs some engine unit tests in Pyodide (node-unittest.mjs). A fourth runs
+the hybrid cycle: analyse on Linux, edit in the browser, build on Linux (0.38.0). tests/test_packs.py loads it.
 
 It needs a built platforms/browser/dist/ (build-browser.py) and `node` on PATH; without them it
 skips. CI does not download the browser files, so it skips there. The engine comes from the
@@ -160,7 +161,9 @@ class NodePageTests(unittest.TestCase):
         src = work / "src"
         item = src / "2026-12-0001-test"
         (item / "parts").mkdir(parents=True)
-        (item / "2026-12-0001-score.yaml").write_text("title: T\n", encoding="utf-8")
+        # saved by a later partitor (0.38.0): the import gives the engine's warning
+        (item / "2026-12-0001-score.yaml").write_text("written_by: 99.0.0\ntitle: T\n",
+                                                      encoding="utf-8")
         (item / "parts" / "Alto.pdf").write_bytes(b"%PDF-alto")
         doc = pymupdf.open()
         for _ in range(2):
@@ -175,7 +178,9 @@ class NodePageTests(unittest.TestCase):
                             str(libdir), str(work / "item.zip")], capture_output=True, text=True, timeout=600)
         self.assertEqual(r.returncode, 0, r.stdout[-2000:] + r.stderr[-2000:])
         got = json.loads(r.stdout.strip().splitlines()[-1])
-        self.assertEqual(got["imported"], {"folder": "2026-12-0001-test"})
+        self.assertEqual(got["imported"]["folder"], "2026-12-0001-test")
+        self.assertIn("2026-12-0001 was saved by partitor 99.0.0; this is",
+                      got["imported"]["notice"])
         self.assertEqual(got["items"], ["2026-12-0001-test"])
         self.assertTrue(got["again"]["exists"])
         self.assertEqual(got["proofs"], [{"title": "Proof: 2026-12-0001-test", "pages": 2, "typed": True,
@@ -185,6 +190,75 @@ class NodePageTests(unittest.TestCase):
             self.assertEqual(sorted(z.namelist()), sorted(y.namelist()))
             for n in y.namelist():
                 self.assertEqual(z.read(n), y.read(n), n)
+
+
+@unittest.skipIf(_skip_reason(), _skip_reason())
+class NodeHybridTests(unittest.TestCase):
+    """The hybrid cycle (0.38.0, docs/SCORE-YAML.md): analyse on Linux, edit in the browser,
+    build on Linux gives the same parts and the same item record as all on Linux. The browser
+    copy has no page cache (an export leaves it out), so its Linux build analyses again."""
+
+    def test_linux_analyse_browser_edit_linux_build_equals_all_linux(self):
+        import pymupdf
+        import yaml
+        sys.path.insert(0, str(ROOT / "tests"))
+        try:
+            import support
+        finally:
+            sys.path.remove(str(ROOT / "tests"))
+        bb = sys.modules.get("partitor_build_browser")
+        if bb is None:
+            spec = importlib.util.spec_from_file_location("partitor_build_browser", PACK / "build-browser.py")
+            bb = importlib.util.module_from_spec(spec)
+            sys.modules["partitor_build_browser"] = bb
+            spec.loader.exec_module(bb)
+        work = Path(tempfile.mkdtemp(prefix="browser-hybrid-"))
+        self.addCleanup(shutil.rmtree, work, True)
+        bb.write_engine_zip(ROOT, work / "engine.zip")
+
+        def linux(lib, *args, stdin=""):
+            env = dict(os.environ, PARTITOR_ALLOW_ROOT="1", PARTITOR_LIBRARY=str(lib), PARTITOR_JOBS="1")
+            r = subprocess.run([sys.executable, support.SRC, *args], input=stdin, capture_output=True,
+                               text=True, env=env, cwd=work, timeout=600)
+            self.assertEqual(r.returncode, 0, r.stdout[-3000:] + r.stderr[-3000:])
+        a = work / "linux"
+        (a / "inbox").mkdir(parents=True)
+        (a / "library").mkdir()
+        support.make_score_pdf(str(a / "inbox" / "piece.pdf"))
+        linux(a, "new", stdin="1\n\nTest Piece\nA. Composer\n\nA,T,B\n\nn\n")
+        item = next((a / "library").iterdir())
+        for lib in ("hybrid", "all"):                    # the copy an export gives: no page cache
+            shutil.copytree(item, work / lib / "library" / item.name, ignore=shutil.ignore_patterns("cache"))
+            (work / lib / "inbox").mkdir()
+        edit = ["set", "1", "title=Edited", "gap=12", "T:ambitus=C3-G4"]
+        web = subprocess.run([NODE, str(PACK / "tests" / "node-run.mjs"), str(DIST), str(work / "engine.zip"),
+                              str(work), *edit], capture_output=True, text=True, timeout=900,
+                             env=dict(os.environ, PARTITOR_LIBRARY="/work/hybrid"))
+        self.assertEqual(web.returncode, 0, web.stdout[-3000:] + web.stderr[-3000:])
+        self.assertEqual(web.stdout.splitlines()[-1], "RC 0", web.stdout[-3000:])
+        linux(work / "all", *edit)
+        for lib in ("hybrid", "all"):
+            linux(work / lib, "rebuild", "1", stdin="\n\n")
+
+        def record(lib):
+            d = yaml.safe_load(next((work / lib / "library").glob("*/*-score.yaml")).read_text(encoding="utf-8"))
+            (d.get("built") or {}).pop("date", None)
+            return d
+
+        def pages(lib):
+            out = {}
+            for f in sorted((work / lib / "library").glob("*/parts/*.pdf")):
+                with pymupdf.open(f) as doc:
+                    out[f.name] = [p.get_pixmap(dpi=50).samples for p in doc]
+            return out
+        h, n = record("hybrid"), record("all")
+        self.assertEqual(h["title"], "Edited")
+        self.assertEqual(h, n)                       # the same record, the stamp included
+        ph, pn = pages("hybrid"), pages("all")
+        self.assertTrue(ph)
+        self.assertEqual(sorted(ph), sorted(pn))
+        for name in ph:
+            self.assertEqual(ph[name], pn[name], name)
 
 
 @unittest.skipIf(_skip_reason(), _skip_reason())

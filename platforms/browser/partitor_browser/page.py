@@ -8,7 +8,8 @@ browser's storage, and a command line. Browser code only; the engine does not im
   question of the engine (console.ask uses input()), so the page shows the proof that the
   question is about.
 - export_item: one item folder as a zip, with the folder name at the top.
-- import_files / import_zip: an item folder (chosen as a folder or as a zip) into the library.
+- import_files / import_zip: an item folder (chosen as a folder or as a zip) into the library;
+  import_notice: the warning for an item that a newer partitor saved.
   The files of an item: <id>-score.yaml, <id>-source.pdf, <id>-proof.pdf, parts/ and others.
 - split_line: a command line as the arguments of entry.run.
 - item_info / parts_zip: the list of pieces and the part PDFs for the musician page (index.html)."""
@@ -244,6 +245,17 @@ def import_files(lib: Path, files: Iterable[tuple[str, bytes]], replace: bool = 
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_bytes(d)
     return folder
+
+
+def import_notice(lib: Path, folder: str) -> str:
+    """import_notice -> the warning of the engine (library.record_notice) for an item opened from
+    a folder or a zip that a newer partitor saved; '' when there is none or the score file
+    cannot be read (the item menu then says why)."""
+    from partitor.library import record_notice
+    try:
+        return record_notice(Path(lib) / folder)
+    except Exception:                          # noqa: BLE001 - a notice never stops the import
+        return ""
 
 
 def import_zip(lib: Path, data: bytes, replace: bool = False) -> str:

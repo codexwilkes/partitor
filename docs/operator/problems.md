@@ -18,6 +18,10 @@ The folder exists, but your user may not enter it (folder mode or group). Give y
 
 The folder exists but has no `inbox` and `library` inside. Run the set-up again (see `INSTALL.md`), or point partitor at the right folder.
 
+## “record: … was saved by partitor …; this is …”
+
+A newer partitor saved this piece, for example the web app, which is always the latest release. This partitor keeps every setting it does not know and goes on, but the parts can differ. Update partitor (see `INSTALL.md`) for the same result.
+
 ## The wizard stopped (<kbd>q</kbd>, lost connection)
 
 The item is kept. Open it from the menu and continue; <kbd>r</kbd> asks what is still open.

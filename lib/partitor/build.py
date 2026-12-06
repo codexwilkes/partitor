@@ -15,13 +15,13 @@ import numpy as np
 import pymupdf
 import yaml
 
-from . import VERSION, analysis, config, cueplace, cues, lines, parallel, reflow, render, stagecache, vision
+from . import VERSION, analysis, config, cueplace, cues, lines, parallel, record, reflow, render, stagecache, vision
 from .analysis import (
     check_page, iter_pages, parse_joins, parse_pages, preview_page, write_preview_index,
 )
 from .bars import (
-    assign_bars, bar_edits_by_system, bar_mismatches, effective_systems, mismatch_text,
-    recover_barlines, stale_edits, stale_reals, unchecked_after_split, unchecked_text,
+    assign_bars, bar_edits_by_system, bar_mismatches, carry_bar_answers, effective_systems,
+    merge_bar_answers, mismatch_text, recover_barlines, stale_edits, stale_reals, unchecked_after_split, unchecked_text,
     propose_bar_rules, renumber,
 )
 from .clef import ambitus_for, refresh_ambitus
@@ -253,14 +253,14 @@ def cmd_detect(a: argparse.Namespace) -> int:
             e["geom"] = {"page": int(r["page"]) + 1, **r["geom"]}
     # the operator's bar edits and answers of an earlier analysis stay (each
     # edit only where the line has the bars it had then)
-    old_rules: dict = {}
+    old_data: dict = {}
     old_lay = out / getattr(a, "layout_name", "layout.yaml")
     if old_lay.is_file():
         try:
-            old_rules = (config.yaml_load(old_lay.read_text(encoding="utf-8")) or {}
-                         ).get("bar_rules") or {}
+            old_data = config.yaml_load(old_lay.read_text(encoding="utf-8")) or {}
         except yaml.YAMLError:
-            old_rules = {}
+            old_data = {}
+    old_rules = old_data.get("bar_rules") or {}
     keep_rules = {k: list(old_rules[k]) for k in ("bar_edits", "bars_ack", "bars_found", "bars_real")
                   if old_rules.get(k)}
     # an edit whose line was detected with another number of bars is dropped
@@ -293,6 +293,18 @@ def cmd_detect(a: argparse.Namespace) -> int:
         _warn(f"bars:  {t}")
     bar_rules = propose_bar_rules(eff_entries)
     bar_rules.update(keep_rules)
+    # the answers to the bar questions stay where the system still fits (0.38.0); the
+    # questions are asked only for new proposals
+    answers, dropped = carry_bar_answers(old_data, entries)
+    bar_rules, open_places = merge_bar_answers(bar_rules, answers)
+    for sid_ in dropped:
+        _note(f"bars:  earlier answer for {sid_} dropped: that system is detected with another "
+              "number of bars now")
+    for k_, v_ in old_rules.items():           # a key of a later partitor stays as it is
+        if k_ not in record.BAR_RULES_KEYS:
+            bar_rules.setdefault(k_, v_)
+    rules_status = ("confirmed" if old_data.get("bar_rules_status") == "confirmed"
+                    and not open_places else "proposed")
     scheme = renumber({"systems": entries, "bar_rules": bar_rules})
     _head("Bar numbers")
     if used:
@@ -347,12 +359,14 @@ def cmd_detect(a: argparse.Namespace) -> int:
             "parts": names,
             "page_header_sp": config.TUNE["page_header_sp"],
             "bar_rules": bar_rules,
-            "bar_rules_status": "proposed",
+            "bar_rules_status": rules_status,
             "systems": entries,
             "layout": {},
         }
         if sys_joins:
             lay["system_joins"] = sys_joins
+        # the stamp: this analysis; the format never lower than the file had (record.stamped)
+        lay = record.stamped({**lay, "format": record.format_of(old_data)}, analysed=True)
         lay_path.write_text(LAYOUT_HELP + yaml.safe_dump(
             lay, sort_keys=False, allow_unicode=True, default_flow_style=None,
             width=100), encoding="utf-8", newline="\n")

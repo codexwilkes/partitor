@@ -150,7 +150,8 @@ def export_item(folder: str) -> bytes:
 
 
 def import_item(paths, datas, replace: bool = False) -> str:
-    """import_item(paths, datas) -> JSON {folder} or {error, exists}. paths and datas: one entry a
+    """import_item(paths, datas) -> JSON {folder, notice} or {error, exists}. notice: the warning
+    of the engine for an item that a newer partitor saved, '' when none. paths and datas: one entry a
     file (a folder choice), or one zip in datas[0] when paths is ['<name>.zip']."""
     paths = [str(p) for p in paths]
     try:
@@ -161,4 +162,4 @@ def import_item(paths, datas, replace: bool = False) -> str:
                                        bool(replace))
     except page.ItemImportError as e:
         return json.dumps({"error": str(e), "exists": e.exists})
-    return json.dumps({"folder": folder})
+    return json.dumps({"folder": folder, "notice": page.import_notice(_library(), folder)})

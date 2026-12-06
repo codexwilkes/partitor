@@ -13,7 +13,7 @@ cd "$(dirname "$0")/.."
 PY="${PYTHON:-venv/bin/python}"
 
 # Every test module that reads docs/ is here. tests/test_ci.py checks this list.
-DOC_TESTS=(test_ci test_docs test_cli_doc test_operator_doc test_operator_prose test_architecture test_choices test_hooks test_helptext)
+DOC_TESTS=(test_ci test_docs test_cli_doc test_operator_doc test_operator_prose test_architecture test_choices test_hooks test_helptext test_record)
 
 changed=$({ git diff --name-only HEAD; git ls-files --others --exclude-standard; } | sort -u)
 other=$(printf '%s\n' "$changed" | grep -vE '^(README\.md|CHANGELOG\.md|VERSION|docs/.*|lib/partitor/__init__\.py)$' || true)

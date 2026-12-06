@@ -12,9 +12,9 @@ from pathlib import Path
 
 import yaml
 
-from . import VERSION, cli_items, console, hooks, library, outfile, runlog
+from . import VERSION, cli_items, console, hooks, library, outfile, record, runlog
 from .cli_bars import cmd_bars
-from .cli_common import _lib_or_die, cmd_set
+from .cli_common import _lib_or_die, cmd_set, record_warning
 from .checks import built_parts, job_steps, problems
 from .cli_review import cmd_check, cmd_help, cmd_history, cmd_show, show_problems, take_back_last
 from .cli_items import (
@@ -116,6 +116,9 @@ def item_menu(item: Path) -> None:
                 return
         data = load_item(item)
         console.event("item", folder=item.name, id=iid)     # the page shows this item's proof
+        record_warning(item, data)                          # saved by a newer partitor (0.38.0)
+        if (an_ := record.analyse_note(data)) and record.first_time(iid, "analyse"):
+            _note(an_)
         probs = problems(data)
         console.event("problems", id=iid, problems=probs)
         print(f"\n {BOLD}{item_line(item, data)}{RST}")
@@ -381,6 +384,7 @@ def main() -> int:
     """main -> exit code of the command. Ctrl-C prints one line, not a traceback (0.8.45): a
     build that stops leaves parts/ as it was (it builds into parts.new/). With PARTITOR_LOG_DIR
     set, the run is also written to a log file (runlog.py, 0.8.66)."""
+    record.new_command()                      # each notice once per command (0.38.0)
     if sys.argv[1:2] != ["log"]:               # reading a log adds no log
         runlog.start(sys.argv[1:])
     status: object = "exception"

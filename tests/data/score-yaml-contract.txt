@@ -1,0 +1,130 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# The released keys of score.yaml and their types, as docs/SCORE-YAML.md names them (key path,
+# a tab, the type). A release adds the lines of its new keys; a line is never removed or changed
+# (tests/test_record.py, docs/RELEASING.md). Keys up to 0.38.0:
+format	int
+written_by	str version
+analysed_by	str version
+id	str `YYYY-MM-NNNN`
+slug	str
+created	str `YYYY-MM-DD`
+source	str
+sha256	str
+dpi	int
+pages	str `a-b`
+title	str
+subtitle	str
+composer	str
+composer_short	str
+parts	list of str
+page_header_sp	float
+bar_rules	map
+bar_rules_status	`proposed` \| `confirmed`
+systems	list of map
+layout	map
+system_joins	list of str `pN:K`
+built	map
+pending	list of str
+groups	map name -> list of part
+skip	list of part
+ambitus	map part -> map
+cues	map part or group -> list
+systems_drop	list of sid
+title_asked	list of sid
+join_undo	list of map
+join_restore	map
+bar_rules.pickup	list of sid
+bar_rules.split	list of `sid:i`
+bar_rules.fix	map sid -> int
+bar_rules.incipit	list of sid
+bar_rules.marks_add	list of int
+bar_rules.marks_drop	list of int
+bar_rules.bar_edits	list of str
+bar_rules.bars_ack	list of str
+bar_rules.bars_found	list of str
+bar_rules.bars_real	list of str
+bar_rules.answered	list of sid or `sid:i`
+systems[].id	sid
+systems[].staves	int
+systems[].map	list of part, `-` or `?`
+systems[].suggest	list of part
+systems[].why	str
+systems[].labels	list of str
+systems[].clefs	list of str
+systems[].bar	int
+systems[].bars	int
+systems[].widths	list of float
+systems[].bar_nums	list of int
+systems[].marks	list
+systems[].repeats	list of list
+systems[].anchors	list of `[int, int]`
+systems[].steps	list
+systems[].restart	bool
+systems[].geom	map `page, h, staves`
+systems[].weak	list of int
+systems[].maybe	list of `[bar, percent]`
+systems[].tail	float
+systems[].title_above	bool
+layout.paper	`letter` \| `a4` \| `ledger`
+layout.scale	float or null
+layout.gap	float
+layout.gap_min	float
+layout.clearance	float
+layout.page_count	int or null (`set pages=`)
+layout.min_staff_mm	float
+layout.max_staff_mm	float
+layout.small_mm	float
+layout.ink	`normal` \| `darker`
+layout.bar_numbers	`start` \| `none`
+layout.margin_top	float
+layout.margin_bottom	float
+layout.margin_side	float
+layout.gutter	float
+layout.binding	float
+layout.duplex	`auto` \| `on` \| `off`
+layout.bar_raise	float
+layout.bar_size	float
+layout.large	`on` \| `off`
+layout.logo	`on` \| `off`
+layout.cutline	`dotted` \| `marks` \| `off`
+layout.title_page	`auto` \| `off`
+layout.reflow	`on` \| `off`
+layout.reflow_offer	`on` \| `off`
+layout.rests	`compress` \| `keep`
+layout.rest_bar	`engraved` \| `bold` \| `heavy`
+layout.group_gap	float or null
+layout.turns	`any` \| `rest`
+layout.breaks	list of int or null
+layout.foldouts	`off` \| `on`
+layout.foldside	`right` \| `left` \| `auto`
+layout.parts	map part or group -> map
+layout.parts.*.page_count	as in `layout`
+layout.parts.*.gap	as in `layout`
+layout.parts.*.gap_min	as in `layout`
+layout.parts.*.scale	as in `layout`
+layout.parts.*.min_staff_mm	as in `layout`
+layout.parts.*.max_staff_mm	as in `layout`
+layout.parts.*.group_gap	as in `layout`
+layout.parts.*.reflow	as in `layout`
+layout.parts.*.title_page	as in `layout`
+layout.parts.*.bar_raise	as in `layout`
+layout.parts.*.bar_size	as in `layout`
+layout.parts.*.ink	as in `layout`
+layout.parts.*.turns	as in `layout`
+layout.parts.*.breaks	as in `layout`
+layout.parts.*.paper	as in `layout`
+layout.parts.*.margin_top	as in `layout`
+layout.parts.*.margin_bottom	as in `layout`
+layout.parts.*.margin_side	as in `layout`
+layout.parts.*.gutter	as in `layout`
+layout.parts.*.binding	as in `layout`
+layout.parts.*.duplex	as in `layout`
+layout.parts.*.foldouts	as in `layout`
+layout.parts.*.foldside	as in `layout`
+layout.parts.*.short	str, at most `SHORT_MAX`
+layout.parts.*.pins	map `{bars: [int], lines: str}`
+ambitus.*.from	`auto` \| `on` \| `off` \| `operator`
+ambitus.*.range	str `C4-F5`
+built.date	str `YYYY-MM-DD HH:MM`
+built.parts	list of map, one per part file

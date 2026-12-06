@@ -348,7 +348,8 @@ def refresh_ambitus(data: dict) -> dict:
     """refresh_ambitus -> data['ambitus']: {part: {range, from}} for every
     extracted part. from: auto (computed from the noteheads), on (computed
     for a continuo-like part), operator (set by hand: kept), off (none; the
-    default for continuo-like names: figures and realisations mislead)."""
+    default for continuo-like names: figures and realisations mislead). Other keys of an
+    entry (a later partitor wrote them) stay (0.38.0)."""
     old = data.get("ambitus") or {}
     skip = set(data.get(SKIP_KEY) or [])
     out = {}
@@ -359,11 +360,11 @@ def refresh_ambitus(data: dict) -> dict:
         frm = o.get("from") if o.get("from") in AMBITUS_FROM else (
             "off" if CONTINUO_RE.search(part) else "auto")
         if frm in ("operator", "off"):
-            out[part] = {"range": o.get("range", "") if frm == "operator" else "", "from": frm}
+            out[part] = {**o, "range": o.get("range", "") if frm == "operator" else "", "from": frm}
             continue
         _, nums = part_clef_steps(data, part)
         rng = f"{pitch_name(min(nums))}-{pitch_name(max(nums))}" if nums else ""
-        out[part] = {"range": rng, "from": frm}
+        out[part] = {**o, "range": rng, "from": frm}
     data["ambitus"] = out
     return out
 

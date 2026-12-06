@@ -8,6 +8,42 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.38.0 — 2026-12-05
+
+### Added
+
+- An item saved by any partitor version opens in any other version, on Linux and in the
+  browser (`DESIGN.md` §12.10). `<id>-score.yaml` now carries a stamp: the schema format, the
+  version that saved it and the version of its last analysis.
+- An item saved by a newer partitor gives one warning per command (menu, `show`, `rebuild`,
+  every command with an id; in the web app also on Open folder and Open zip): "record: ID was
+  saved by partitor X; this is Y. Settings it does not know are kept but not used. Update
+  partitor for the same result." The command then goes on.
+- A key that this version does not know stays in the file at every save, also through an
+  analysis again (top level, `bar_rules`, the settings of a part, an ambitus entry).
+- The frame for a future change of format: a migration on load, and a copy of the old file
+  (`<id>-score.format<n>.yaml`, kept, in the zip too). No migration exists yet.
+- `docs/SCORE-YAML.md`: every key of `score.yaml` with its type, its default when missing, the
+  version that added it, and whether it is a decision of the operator or an analysis result.
+  `tests/data/items/` (old items) and `tests/data/score-yaml-contract.txt` (the released keys)
+  are checked by the tests.
+
+### Changed
+
+- An analysis again keeps the answers to the bar questions (pickup, incipit, split bar, and the
+  number set for a system with `f`) for each system that has the same bars; only the questions
+  of new proposals are asked. Before, every answer was dropped and asked again, and a number set
+  with `f` was lost with no message. An answer that no longer fits is named in a note.
+- The help text at the top of `score.yaml` no longer says to change `page_header_sp` by hand.
+
+### Item record
+
+The keys of `<id>-score.yaml` (internal, `docs/SCORE-YAML.md`) that this release adds:
+
+- `format` (default when missing: 1), `written_by` (missing: saved before 0.38.0),
+  `analysed_by` (missing: analysed before 0.38.0).
+- `bar_rules.answered` (missing: no answer kept; the bar questions are asked again).
+
 ## 0.37.0 — 2026-12-05
 
 ### Added

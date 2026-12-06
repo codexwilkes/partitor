@@ -155,7 +155,10 @@ onmessage = async ({data}) => {
     } else if (data.importItem) {
       const r = JSON.parse(entry.import_item(data.importItem.paths, data.importItem.datas, !!data.replace));
       if (r.error) { res.importError = r.error; res.exists = r.exists; rc = 1; }
-      else { res.folder = r.folder; entry.focus_item(r.folder); }
+      else {
+        res.folder = r.folder; entry.focus_item(r.folder);
+        if (r.notice) out(`  \u26a0  ${r.notice}\n`);   // saved by a newer partitor: the engine's text
+      }
     } else if (data.exportItem) {
       const z = entry.export_item(data.exportItem);
       res.zip = z.toJs(); z.destroy(); res.folder = data.exportItem; transfer = [res.zip.buffer];

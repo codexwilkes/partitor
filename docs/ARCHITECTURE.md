@@ -136,6 +136,7 @@ flowchart TB
     model["model"]
     hooks["hooks"]
     helptext["helptext"]
+    record["record"]
     outfile["outfile"]
     typography["typography"]
   end

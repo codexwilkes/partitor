@@ -229,6 +229,16 @@ class TestG0YamlComments(unittest.TestCase):
         for a, b in (("key: 'a # b'\n", "key: 'a # c'\n"), ("t: |\n  # one\n", "t: |\n  # two\n")):
             self.assertEqual(len(self.g0.compare(self.case(a), self.case(b))), 1, a)
 
+    def test_the_stamp_is_no_difference_and_a_nested_format_is_data(self):
+        """0.38.0: format, written_by and analysed_by change at each release; a golden recorded
+        before them has no stamp lines."""
+        old = self.case("# help\nbars: 4\n", "lib:new:text:<ID>-score.yaml")
+        new = self.case("# help\nformat: 1\nwritten_by: 0.38.0\nanalysed_by: 0.38.0\nbars: 4\n",
+                        "lib:new:text:<ID>-score.yaml")
+        self.assertEqual(self.g0.compare(old, new), [])
+        a, b = (self.case(t) for t in ("x:\n  format: 1\n", "x:\n  format: 2\n"))
+        self.assertEqual(len(self.g0.compare(a, b)), 1)
+
     def test_other_text_keeps_its_comment_lines(self):
         a, b = (self.case(t, "text:build-stdout") for t in ("# one\n", "# two\n"))
         self.assertEqual(len(self.g0.compare(a, b)), 1)
