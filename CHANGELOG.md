@@ -8,6 +8,18 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.39.6 — 2026-12-06
+
+### Fixed
+
+- Web browser: the page showed the codes and keys of the terminal. The item menu buttons now say
+  what they do (**Build the parts**, **Back to your pieces**, and so on), without a key letter; the
+  key that lists the problems, which the page shows already, is gone. Clefs have their names
+  ("French violin clef", not "G1"), places read "page 1, system 1" (not "p1.s1"), the first
+  questions of a new score are full sentences, and the proof has the title of the piece, not its
+  folder name. A piece card no longer shows the piece number (it is in the tooltip).
+- The test count rises from 1703 to 1704.
+
 ## 0.39.5 — 2026-12-06
 
 ### Fixed

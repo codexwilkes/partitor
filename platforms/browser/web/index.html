@@ -185,6 +185,22 @@ function setBusy(b) {
   $("home").hidden = b;
   for (const el of document.querySelectorAll("#home input, #list button")) el.disabled = b;
 }
+// Plain words for the codes of the engine (UX diagnostic B1-B3): places (p1.s1), clefs (G2), the
+// menu keys and the first questions of a new score. The engine's text stays in the Log.
+const places = t => String(t).replace(/\bp(\d+)\.s(\d+)\b/g, "page $1, system $2");
+const words = t => places(pageText(t)).replace(/^[ \t]*══[ \t]*/gm, "");
+const CLEF = {G2: "treble", G8: "treble, an octave lower", G1: "French violin", C1: "soprano", C2: "mezzo-soprano",
+              C3: "alto", C4: "tenor", C5: "baritone (C)", F3: "baritone", F4: "bass", F5: "sub-bass"};
+const clefName = c => CLEF[c] ? `${CLEF[c]} clef` : c && c !== "?" ? `clef ${c}` : "clef not read";
+const MENU_WORDS = {t: "Title and composer", p: "Part names", b: "Bar numbers", g: "Groups", k: "Ambitus (lowest and highest note)",
+  h: "Short names of group staves", l: "Paper and pages", e: "Larger staff", c: "Smaller staff",
+  s: "Type a setting (key=value)", a: "Analyse the score again", v: "Review the settings", z: "Take back the last change",
+  r: "Build the parts", u: "Cues: another voice above a rest", f: "Fit: paper, staff size, page turns",
+  m: "Move page turns", x: "Page turns where the part rests", "": "Back to your pieces"};
+const MENU_HIDE = new Set(["o"]);               // "open problems": the page shows them already
+const QWORDS = {"new.pages": "Which pages of the PDF are the score? Leave the box empty for all pages, or give a range, such as 8-9.",
+  "new.title": "Title of the piece", "new.composer": "Composer, full name (as on the first page)",
+  "new.composer_short": "Composer, short form (printed on the inner pages)"};
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const STATE = {"built": "built", "ready to build": "ready", "changes not built": "ready"};
 
@@ -194,7 +210,8 @@ function showList(items) {                      // one card a piece, newest firs
   if (!items.length) { $("list").innerHTML = '<p class="note">No piece yet.</p>'; return; }
   $("list").replaceChildren(...items.map(it => {
     const c = document.createElement("div"); c.className = "card";
-    c.innerHTML = `<h3>${esc(it.title || it.folder)}</h3><p class="who">${it.composer ? esc(it.composer) + " · " : ""}${esc(it.id)}
+    c.title = `Piece ${it.id}`;                   // the id stays out of the text (B3), for a tooltip only
+    c.innerHTML = `<h3>${esc(it.title || it.folder)}</h3><p class="who">${it.composer ? esc(it.composer) + " · " : ""}
       <span class="state ${STATE[it.status] || ""}">${esc(it.status)}</span>` +
       (it.parts ? ` · ${it.parts} part file(s)` : "") + "</p>" +
       (it.analyse && it.status !== "built" ? `<p class="note">Build parts: ${esc(it.analyse)}.</p>` : "");
@@ -218,7 +235,9 @@ function showProof({title, pages, pdf}) {
   urls.forEach(URL.revokeObjectURL);
   const pdfUrl = URL.createObjectURL(new Blob([pdf], {type: "application/pdf"}));
   urls = [pdfUrl];
-  $("ph").textContent = title.replace(/^Proof: /, "Proof of ").replace(/^Score: /, "Your score: ");
+  const folder = title.startsWith("Proof: ") ? title.slice(7) : "", it = folder && (info || []).find(x => x.folder === folder);
+  $("ph").textContent = folder ? `Proof of ${it && it.title || folder.replace(/^\d{4}-\d{2}-\d{4}-/, "").replace(/-/g, " ")}`
+    : title.replace(/^Score: /, "Your score: ");          // the title of the piece, not its folder name (B3)
   $("pinfo").textContent = `${pages.length} page(s). Click a page to open it larger.`;
   proofPdf = pdfUrl; proofPages = [];
   $("proof").replaceChildren(...pages.map((png, i) => {
@@ -423,7 +442,7 @@ function stepBar(q) {
   return [bar];
 }
 function partRows(d, extra) {
-  return d.parts.map(p => { const lab = el("label"), span = el("span", `${p.number}. ${p.clef ? `(${p.clef}) ` : ""}`);
+  return d.parts.map(p => { const lab = el("label"), span = el("span", `${p.number}. ${p.clef ? `(${clefName(p.clef)}) ` : ""}`);
     lab.append(span, ...extra(p)); return lab; });
 }
 function namesForm(d) {
@@ -551,19 +570,22 @@ function showQuestion(q, context) {
   if (auto.length && auto[0].prompt !== undefined) auto = [];   // resume: a question that differs stops the stored answers
   working(false, "partitor asks:"); $("pg").hidden = true;
   const yn = q && q.kind === "yesno", menu = q && q.kind === "menu" && q.choices.length;
-  $("qc").textContent = menu ? "" : pageText(context);      // the buttons show the menu: no copy of its text
+  $("qc").textContent = menu ? "" : words(context);         // the buttons show the menu: no copy of its text
   const said = q ? pageText(q.prompt) : "answer";      // Yes and No are buttons: no [y/N] after the text
   const ask = splitQuestion(yn ? said.replace(/\s*\[[yn]\/[yn]\]\s*$/i, "") : said);
-  $("qt").textContent = menu ? "Choose what to do next:" : ask.head;
-  $("qnotes").replaceChildren(...(menu ? [] : ask.notes).map(t => {
+  const plain = q && QWORDS[q.key];
+  $("qt").textContent = menu ? "Choose what to do next:" : plain || places(ask.head);
+  $("qnotes").replaceChildren(...(menu || plain ? [] : ask.notes).map(t => {
     const li = document.createElement("li"); li.textContent = t; return li; }));
   $("ok").hidden = !!(yn || menu);
   $("a").value = ""; $("a").hidden = !!(yn || menu);
   const def = q && q.default && !yn && !menu ? q.default : "";      // empty box + OK: the default
-  $("a").placeholder = def; $("qhint").hidden = !def;
-  $("qch").replaceChildren(...(q ? q.choices : []).map(([v, label]) => {
+  $("a").placeholder = def && q.key === "new.pages" ? `${def} (all pages)` : def; $("qhint").hidden = !def;
+  const im = q && q.key === "item.menu";
+  $("qch").replaceChildren(...(q ? q.choices : []).filter(([v]) => !(im && MENU_HIDE.has(v))).map(([v, label]) => {
     const b = document.createElement("button"); b.type = "button";
-    b.textContent = yn ? label[0].toUpperCase() + label.slice(1) : (v && label !== v ? `${v}: ${pageText(label)}` : pageText(label));
+    b.textContent = yn ? label[0].toUpperCase() + label.slice(1) : im && MENU_WORDS[v] !== undefined ? MENU_WORDS[v]
+      : (v && label !== v ? `${v}: ${pageText(label)}` : pageText(label));
     if (v === q.default) b.className = "def";
     b.dataset.v = v; b.onclick = () => answer(v);
     return b;
@@ -632,7 +654,7 @@ function showQuestion(q, context) {
 }
 // The bar menu as forms (the question's data, cli_bars.menu_data). Bars are named as the proof on
 // the right shows them; each button answers the engine's own menu command.
-function el(tag, text) { const e = document.createElement(tag); if (text) e.textContent = text; return e; }
+function el(tag, text) { const e = document.createElement(tag); if (text) e.textContent = places(text); return e; }
 function button(text, fn, primary) { const b = el("button", text); b.type = "button"; b.onclick = fn;
   if (primary) b.className = "primary"; return b; }
 function picker(label, options) { const s = el("select"); s.setAttribute("aria-label", label);
@@ -655,7 +677,7 @@ function systemForm(d) {
   const names = ["Top staff", "Second staff", "Third staff"];
   const picks = d.staves.map((st, i) => {
     const s = picker(`Part of staff ${i + 1}`, [["", "choose a part…"],
-      ...d.parts.map(p => [p.number, `${p.number} · ${p.name} (${p.clef} clef)`]), ["0", "leave this staff out"]]);
+      ...d.parts.map(p => [p.number, `${p.number} · ${p.name} (${clefName(p.clef)})`]), ["0", "leave this staff out"]]);
     s.value = st.suggest; return s;
   });
   const use = button("", () => answer(picks.map(s => s.value).join(" ")), true);
@@ -663,7 +685,7 @@ function systemForm(d) {
     use.textContent = picks.every((s, i) => s.value && s.value === d.staves[i].suggest) ? "Accept the suggestion" : "Use these parts"; };
   picks.forEach(s => s.onchange = check); check();
   const rows = picks.map((s, i) => { const l = el("label");
-    l.append(el("span", `${names[i] || `Staff ${i + 1}`} (${d.staves[i].clef} clef)`), s); return l; });
+    l.append(el("span", `${names[i] || `Staff ${i + 1}`} (${clefName(d.staves[i].clef)})`), s); return l; });
   const other = [];
   if (d.back) other.push(button("Back to the system before", () => answer("b")));
   if (d.join) other.push(button("Join with the system below", () => answer("j")));

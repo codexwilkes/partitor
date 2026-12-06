@@ -404,11 +404,13 @@ class WebFileTests(unittest.TestCase):
 
     def test_musician_page_shows_the_default_in_the_box(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
-        self.assertIn('$("a").placeholder = def; $("qhint").hidden = !def;', html)
+        self.assertIn('$("a").placeholder = def && q.key === "new.pages" ? `${def} (all pages)` : def; $("qhint").hidden = !def;',
+                      html)
         self.assertIn("#a::placeholder { font-style: italic;", html)
         self.assertNotIn("qdef", html)
         self.assertIn('<script src="ask.js?v=__BUILD__"></script>', html)
-        self.assertIn('$("qc").textContent = menu ? "" : pageText(context);', html)
+        self.assertIn('$("qc").textContent = menu ? "" : words(context);', html)
+        self.assertIn("const words = t => places(pageText(t))", html)
         self.assertIn("pageText(q.prompt)", html)
         self.assertIn("const ask = splitQuestion(", html)
         self.assertIn('<ul id="qnotes"></ul>', html)
@@ -540,6 +542,27 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
         self.assertIn("Number.isInteger(q.data.change) && q.data.change > f.change", html)
         self.assertIn("No change was saved.", html)
         self.assertNotIn("lastFix", html)
+
+    def test_musician_page_says_keys_codes_and_first_questions_in_plain_words(self):
+        """UX diagnostic B1-B3: menu keys ("r: build"), clef codes (G1), places (p1.s1), the id on
+        the card and the folder name as proof title. Every key of the item menu has words."""
+        import re
+        from partitor.cli_main import ITEM_MENU_CHOICES
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        block = html[html.index("const MENU_WORDS = {"):html.index("const MENU_HIDE")]
+        named = set(re.findall(r'(?:^|[{,\s])"?([a-z]?)"?: "', block))
+        hidden = set(re.findall(r'"([a-z])"', html[html.index("const MENU_HIDE"):html.index("const QWORDS")]))
+        self.assertEqual({k for k, _ in ITEM_MENU_CHOICES} - named - hidden, set())
+        self.assertIn('const places = t => String(t).replace(/\\bp(\\d+)\\.s(\\d+)\\b/g, "page $1, system $2");', html)
+        self.assertIn("if (text) e.textContent = places(text);", html)
+        for code in ("G1", "G2", "G8", "C1", "C2", "C3", "C4", "C5", "F3", "F4", "F5"):
+            self.assertIn(f"{code}: ", html[html.index("const CLEF = {"):html.index("const clefName")])
+        self.assertIn("(${clefName(p.clef)})", html)
+        for key in ("new.pages", "new.title", "new.composer", "new.composer_short"):
+            self.assertIn(f'"{key}": "', html)
+        self.assertIn("c.title = `Piece ${it.id}`;", html)
+        self.assertNotIn('${esc(it.id)}', html)
+        self.assertIn("`Proof of ${it && it.title || folder", html)
 
     def test_musician_page_shows_the_problems_before_the_first_build(self):
         """UX diagnostic C1: the wizard never showed the problems; a new score could be built with

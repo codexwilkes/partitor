@@ -150,7 +150,12 @@ and **help** at the bottom open the Web browser part of the partitor website in 
 keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt`), **licences**
 (`THIRD-PARTY.txt`) and **help**. The page does not link to the developer test page.
 
-- **Your pieces:** one card a piece, newest first: title, composer, id, status (as the item menu
+- **Plain words:** the page names the menu keys in words (**Build the parts**, **Back to your
+  pieces**; no letter before them, and no **o**: the problems show already), the clefs by name
+  (French violin clef for G1), the places as "page 1, system 1" (not p1.s1), the first questions of
+  a new score in full sentences, and the proof by the title of the piece. The engine's own text stays
+  in the Log.
+- **Your pieces:** one card a piece, newest first: title, composer, status (the id only as a tooltip) (as the item menu
   says it) and the number of part files; when a build must analyse pages first, a line says how
   many and how long on this computer (`page.item_info` `analyse`, from the times of the analyses
   before). Buttons: **Continue** (the item menu; the page answers
