@@ -147,6 +147,8 @@ class TestGenerator(unittest.TestCase):
         self.assertEqual(help_html.count("<tr><td>"), n)
         self.assertNotIn("{#", help_html)              # the help id is not shown
         self.assertNotIn("asked:", help_html)          # nor the search words
+        self.assertNotIn("do.web", help_html)          # nor the steps of the browser page
+        self.assertIn("Choose Cues", read("docs", "operator", "help", "problems.md"))
 
 
 class TestSourcesRules(unittest.TestCase):

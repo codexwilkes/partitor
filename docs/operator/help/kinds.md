@@ -19,7 +19,7 @@ check: The system on the proof, framed in red.
 
 do.cli: Press `p` and give the part of each staff of that system. `0` leaves a staff out.
 
-do.web: Give the part of each staff in the form beside the proof.
+do.web: In the form “Which parts are these?” beside the proof, give the part of each staff.
 
 ## The barlines give another bar number than the number printed in the score. {#bars.count}
 
@@ -32,7 +32,7 @@ check: The barlines before that system on the proof. Orange barlines have no str
 
 do.cli: Press `b`. `d N:I` removes a false barline after bar I of system N. `a N:I` adds a missing one. `k N` keeps the printed number when the score is correct as it is.
 
-do.web: Open Validate the barlines. Remove a false barline, add a missing one, or keep the printed number.
+do.web: Choose Bar numbers. On the proof, tap a false barline to remove it, or tap inside a bar to split it where a barline is missing. Choose Keep the printed numbers when the score is correct as it is.
 
 ## The printed numbers were kept, but barlines before them may be false. {#bars.kept}
 
@@ -45,7 +45,7 @@ check: Each orange barline before that system on the proof.
 
 do.cli: Press `b`. Remove a false barline with `d N:I`. Confirm a real one with `r N:I`.
 
-do.web: Open Validate the barlines. Remove each false barline, confirm each real one.
+do.web: Choose Bar numbers. On the proof, tap a false barline to remove it. A barline with an orange ? has a Check button: Yes, it is real, or No, remove it.
 
 ## A barline has no stroke between the staves. {#bars.doubtful}
 
@@ -58,7 +58,7 @@ check: The orange barline on the proof.
 
 do.cli: Press `b`. Remove it with `d N:I`. Confirm a real barline with `r N:I`.
 
-do.web: Open Validate the barlines. Remove it, or confirm it.
+do.web: Choose Bar numbers, then Check the barline (orange ? on the proof): Yes, it is real, or No, remove it.
 
 ## A staff has another clef than the usual clef of its part. {#clef.odd}
 
@@ -71,7 +71,7 @@ check: The clef of that staff in the score.
 
 do.cli: If the score changes the clef there, nothing is wrong. If not, check the ambitus of the part with `k`.
 
-do.web: If the score changes the clef there, nothing is wrong. If not, check the ambitus of the part.
+do.web: If the score changes the clef there, nothing is wrong. If not, check the range in Ambitus (lowest and highest note).
 
 ## The lowest or the highest note of a part may be a misread note. {#ambitus.doubt}
 
@@ -84,7 +84,7 @@ check: The note that the proof rings in green.
 
 do.cli: If the note is wrong, give the ambitus with `k`.
 
-do.web: If the note is wrong, give the ambitus of the part.
+do.web: If the note is wrong, choose Ambitus (lowest and highest note) and give the range of the part.
 
 ## A page turn of a part comes while the part plays. {#turn.playing}
 
@@ -97,7 +97,7 @@ check: The page turns of the part.
 
 do.cli: Press `f` to compare paper, staff size and fold-outs, or `m` to move a system to the next page.
 
-do.web: Change the layout of the part.
+do.web: Choose Fit: paper, staff size, page turns, or Move page turns. Then choose Build the parts.
 
 ## After a split bar, the printed numbers are not compared with the count. {#bars.unchecked}
 
@@ -110,7 +110,7 @@ check: The bar numbers of those systems on the proof against the score.
 
 do.cli: Press `b` to correct a number.
 
-do.web: Open Validate the barlines to correct a number.
+do.web: Choose Bar numbers to correct a number.
 
 ## A part has no name. {#parts.name}
 
@@ -123,4 +123,4 @@ check: The name in the score.
 
 do.cli: Press `p` and give the name. The name is printed on the part and in its file name.
 
-do.web: Give the name of the part.
+do.web: Choose Part names, give the name, then Save names.

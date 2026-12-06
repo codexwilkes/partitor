@@ -7,6 +7,7 @@ from __future__ import annotations
 import ast
 import json
 import os
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -36,8 +37,6 @@ NO_HELP = {
     "short.part": "which part gets a short name",
     "short.value": "the short name",
     "groups.change": "the groups, from a list",
-    "cues.cue": "the cue, in the syntax that the screen shows",
-    "cues.part": "the part of the cue, from a list",
     "history.back": "yes or no to take a change back",
 }
 
@@ -101,6 +100,25 @@ class SourceTest(unittest.TestCase):
         self.assertEqual(set(calls), {"item.menu", "new.build"})
         for key, kw in calls.items():
             self.assertIn("pr['help']", ast.unparse(kw["help"]), key)
+
+    def test_the_web_steps_name_the_buttons_of_the_page(self):
+        """Each "Choose X" of a web step names a button of the page: an item menu label (MENU_WORDS
+        of index.html) or a button of a form. The words after "then" in the steps (Save names,
+        Yes, it is real, No, remove it) are buttons of a form too."""
+        html = (ROOT / "platforms" / "browser" / "web" / "index.html").read_text(encoding="utf-8")
+        menu = re.search(r"const MENU_WORDS = \{(.*?)\};", html, re.S)[1]
+        labels = [x for x in re.findall(r'"([^"]+)"', menu) if len(x) > 2]
+        self.assertIn("Bar numbers", labels)
+        forms = ("Keep the printed numbers", "Save names", "Yes, it is real", "No, remove it")
+        for b in forms:
+            self.assertIn(f'"{b}"', html)
+        labels += forms
+        for k, e in HELP.items():
+            web = e.get("web") or e.get("steps", {}).get("web", "")
+            for at in re.finditer(r"\bChoose ", web):
+                with self.subTest(id=k, at=web[at.end():at.end() + 30]):
+                    self.assertTrue(any(web.startswith(lb, at.end()) for lb in labels))
+            self.assertNotIn("Validate the barlines", web, k)   # a title only when a barline is in doubt
 
     def test_every_action_is_a_command(self):
         cmds = {c["name"] for c in json.loads((ROOT / "docs" / "cli.json").read_text(encoding="utf-8"))["commands"]}

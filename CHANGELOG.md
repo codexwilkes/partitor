@@ -8,6 +8,29 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.44.0 — 2026-12-06
+
+### Added
+
+- Help: common problems for perfect parts: a wrong part name, a staff too small to read, a player
+  lost after a long rest (cues), a wrong range before the first system, and a change that is not
+  in the part file yet. Each gives the steps for the terminal and for the web version.
+- Help: two questions on moving a piece between Linux and the web version: analyse on Linux and
+  open the zip in the web version, and take a piece back with **Save zip**.
+- A common problem may have its own steps for the web version (`do.web:`). The web version shows
+  them under **Help for this screen**; partitor.ca shows both. A common problem without them
+  shows its terminal answer, marked "In the terminal:".
+- The cue questions have help (`?` in the terminal, the panel in the web version).
+- The test count rises from 1747 to 1750.
+
+### Changed
+
+- Web version: **?** in the header and **help** at the bottom open the questions and answers of
+  partitor.ca (with the help search), not the Download page.
+- Help: the steps for the web version of each problem kind name the buttons of the page (for
+  example "Choose Bar numbers", "Yes, it is real"), not "Validate the barlines", a title that the
+  page shows only when a barline is in doubt.
+
 ## 0.43.0 — 2026-12-06
 
 ### Added

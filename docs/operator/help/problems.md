@@ -64,3 +64,48 @@ Press <kbd>b</kbd>. If the printed number is ahead of the count, barlines are mi
 asked: multi-bar rest; part has nothing to play; empty systems; long rest
 
 Normal: those bars become one multi-bar rest with the count (for example 14), so the numbers continue.
+
+## The name on a part is wrong {#part.name-wrong}
+
+asked: wrong part name; misread staff name; rename a part; part has the name of another instrument; join two parts
+screens: parts.names
+
+Press <kbd>p</kbd> and type `7=Organ` to rename part 7. `7+8` joins part 7 into part 8: one part on two staves. `7=-` makes no file for part 7. Then build with <kbd>r</kbd>.
+
+do.web: Choose Part names, correct the name, then Save names. Clear “extract” for a part that needs no file. To join two parts, type `7+8` under “For experts: type a partitor command”.
+
+## The staff of a part is too small to read {#part.small}
+
+asked: staff too small; notes too small; bigger print; larger staff; large print; hard to read
+screens: layout.paper
+
+Press <kbd>e</kbd> and the part (`e Trombones`) for a larger staff, <kbd>c</kbd> for a smaller one. Letter and A4 parts also have a large-print copy (`-11x17`, or `-A3`). For a much larger staff, choose Ledger paper with <kbd>l</kbd>. Then build with <kbd>r</kbd>.
+
+do.web: Choose Larger staff, or Paper and pages for Ledger paper. Then choose Build the parts.
+
+## A player cannot find the entry after a long rest {#part.cue}
+
+asked: add a cue; cue notes; entry after a long rest; lost after a rest; small notes of another voice
+screens: cues.part, cues.cue
+
+Add a cue: press <kbd>u</kbd>, pick the part, then type `3=97-98` for the music of part 3 in bars 97 to 98, or `"Canto"=97` for a word. Build with <kbd>r</kbd> and look at the part. The advanced guide lists the options (size, fit, sync).
+
+do.web: Choose Cues: another voice above a rest, pick the part, and type the entry. Then choose Build the parts.
+
+## The range printed before the first system is wrong {#part.range}
+
+asked: wrong ambitus; wrong range; lowest note wrong; highest note wrong; no ambitus; remove the ambitus
+screens: ambitus.part, ambitus.value
+
+Press <kbd>k</kbd>, pick the part, and type its range (`F3-A4`), `auto` to read it again from the notes, or `off` for none. Then build with <kbd>r</kbd>.
+
+do.web: Choose Ambitus (lowest and highest note), and give the range of the part. Then choose Build the parts.
+
+## A part file does not show my change {#part.not-built}
+
+asked: change not in the PDF; old part; parts not updated; changes not built; rebuild
+screens: item.menu
+
+A change is saved, not built. Build with <kbd>r</kbd> (`r Trombones` for one part). Until then the status says “changes not built”.
+
+do.web: Choose Build the parts. Until then the card of the piece says “changes not built”.

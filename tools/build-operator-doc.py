@@ -44,7 +44,7 @@ SCHEME_RE = re.compile(r"^([a-z][a-z0-9+.-]*:|//)", re.I)
 URL_RE = re.compile(r"https?://", re.I)
 # The help source (tools/help-export.py): the id after a heading, the asked and screens lines.
 HELP_ID_RE = re.compile(r"\s*\{#[a-z]+\.[a-z0-9-]+\}$")
-HELP_META_RE = re.compile(r"^(asked|screens|action):")
+HELP_META_RE = re.compile(r"^(asked|screens|action):")  # do.web: see the problems loop
 
 
 class Errors:
@@ -212,6 +212,8 @@ def build(root: Path) -> tuple[str, list[str]]:
         inl.content = HELP_ID_RE.sub("", inl.content)
         if len(rest) >= 3 and rest[1].type == "inline" and HELP_META_RE.match(rest[1].content):
             rest = rest[3:]                       # the search words are not shown
+        if len(rest) == 6 and rest[4].type == "inline" and rest[4].content.startswith("do.web:"):
+            rest = rest[:3]                       # the steps on the browser page: not in the terminal guide
         if [t.type for t in rest] != ["paragraph_open", "inline", "paragraph_close"]:
             err.add(PROBLEMS, line, "the answer must be exactly one paragraph")
             continue

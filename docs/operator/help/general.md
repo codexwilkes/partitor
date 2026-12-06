@@ -68,3 +68,21 @@ Open an issue in the [partitor repository](https://github.com/codexwilkes/partit
 asked: update; upgrade; new version; latest release
 
 New versions appear on the [Download page](https://partitor.ca/download/) and on GitHub Releases. The upgrade steps are in `INSTALL.md`.
+
+## Can I analyse a piece on Linux and edit it in the web app? {#general.to-web}
+
+asked: Linux to web; open a Linux piece in the browser; move a piece to the web app; analyse on Linux; item folder in the browser; hand-off
+screens: library.menu
+
+Yes. A piece is one folder, and both read and write it the same way. Zip the folder of the piece (in `library/` of the library, its name starts with the id of the piece), with the folder at the top of the zip. Copy the zip to the computer with the browser, then choose **Open a saved zip…** in the [web app](https://app.partitor.ca/). The browser cannot open a network share.
+
+The web app does not take the analysed pages (`cache/`) of the folder. The first build in the browser analyses the pages again; the card of the piece says how long.
+
+## How do I take a piece from the web app back to Linux? {#general.to-linux}
+
+asked: web to Linux; save from the browser; back to the NAS; copy a piece into the library; unzip a piece
+screens: library.menu
+
+Choose **Save zip** on the card of the piece. The zip holds the folder of the piece. On Linux, move the old folder of that piece out of `library/`, then unzip the zip in `library/`. Run `partitor`: the piece is in the list. The zip has no analysed pages, so the first build analyses the pages again.
+
+The web app is always the latest release. An older partitor warns (“record: … was saved by partitor …”), keeps every setting it does not know, and goes on. Update partitor for the same parts.

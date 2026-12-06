@@ -49,12 +49,15 @@ def screen_help(key: str | None) -> list[str]:
 
 def help_lines(key: str, ui: str = "cli") -> list[str]:
     """help_lines -> the help of one id for a terminal. A problem kind: what you see, why, what
-    to check, what to do. A question or a symptom: the title, then each paragraph of the answer.
-    [] for an unknown id."""
+    to check, what to do. A question or a symptom: the title, then each paragraph of the answer;
+    for ui "web", a symptom with web steps gives them in place of the answer (which names the
+    terminal keys). [] for an unknown id."""
     e = help_entries().get(key)
     if not e:
         return []
     if e["kind"] != "problem":
+        if ui == "web" and e.get("web"):
+            return [e["title"], e["web"]]
         return [e["title"], *e["answer"].split("\n\n")]
     return [e["see"], f"Why: {e['why']}", f"Check: {e['check']}", f"Do: {e['steps'][ui]}"]
 

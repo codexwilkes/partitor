@@ -55,6 +55,14 @@ class ExportTest(unittest.TestCase):
                     self.assertNotIn("\n\n", e["answer"])
 
 
+    def test_a_symptom_may_have_web_steps(self):
+        h = json.loads(help_export.build()[0])["help"]
+        self.assertTrue(h["part.cue"]["web"].startswith("Choose Cues: another voice above a rest"))
+        self.assertNotIn("do.web", h["part.cue"]["answer"])
+        self.assertNotIn("web", h["part.rests"])
+        self.assertNotIn("web", h["general.to-web"])
+
+
 class ContractTest(unittest.TestCase):
     def setUp(self):
         self._td = tempfile.TemporaryDirectory()
@@ -79,8 +87,10 @@ class ContractTest(unittest.TestCase):
             ("raw tag", "general.md", "Yes, as an experimental console", "<img src=a> Yes, as an experimental console", "general.md:", "raw HTML"),
             ("no answer", "general.md", "New versions appear", "asked: x\n\n## New versions appear {#general.x}\n\nNew", "general.md:", "no answer"),
             ("field in a question", "general.md", "New versions appear", "why: x.\n\nNew versions appear", "general.md:", "belong to a problem"),
-            ("missing field", "kinds.md", "do.web: Give the name of the part.", "", "kinds.md:", "missing do.web"),
-            ("answer in a problem", "kinds.md", "do.web: Give the name of the part.", "do.web: Give the name of the part.\n\nMore text.", "kinds.md:", "only why"),
+            ("web in a question", "general.md", "New versions appear", "do.web: x.\n\nNew versions appear", "general.md:", "do.web to a problem or a symptom"),
+            ("cli in a symptom", "problems.md", "Normal: those bars", "do.cli: x.\n\nNormal: those bars", "problems.md:", "belong to a problem"),
+            ("missing field", "kinds.md", "do.web: Choose Part names, give the name, then Save names.", "", "kinds.md:", "missing do.web"),
+            ("answer in a problem", "kinds.md", "do.web: Choose Part names, give the name, then Save names.", "do.web: Choose Part names, give the name, then Save names.\n\nMore text.", "kinds.md:", "only why"),
             ("text before", "kinds.md", "<!-- One entry", "Loose text.\n\n<!-- One entry", "kinds.md:", "text before the first entry"),
             ("front key", "problems.md", "kind: symptom", "kind: symptom\ncolour: red", "problems.md:", "unknown line"),
             ("no kind", "problems.md", "kind: symptom\n", "", "problems.md:1:", "'kind' is missing"),

@@ -380,7 +380,7 @@ class WebFileTests(unittest.TestCase):
     def test_musician_page_uses_the_question_protocol(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         self.assertIn('new Worker("worker.js?v=__BUILD__")', html)
-        rest = html.replace('href="https://partitor.ca/download/#web"', "")  # the help link loads nothing
+        rest = html.replace('href="https://partitor.ca/faq/"', "")  # the help link loads nothing
         self.assertNotRegex(rest, r"https?://")                              # every file from the same origin
         self.assertNotIn("innerHTML = `<h3>${it", html)                       # titles go through esc()
         self.assertIn("${esc(it.title || it.folder)}", html)
@@ -730,7 +730,7 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
         header = html[html.index("<header>"):html.index("</header>")]
         footer = html[html.index("<footer>"):html.index("</footer>")]
         for part in (header, footer):                   # a new tab: the page keeps the running engine
-            self.assertIn('href="https://partitor.ca/download/#web" target="_blank" rel="noopener"', part)
+            self.assertIn('href="https://partitor.ca/faq/" target="_blank" rel="noopener"', part)
         self.assertIn(">?</a>", header)
         self.assertNotIn("dev.html", footer)            # the developer page is not linked; /dev still works
         self.assertIn("<summary>Log</summary>", html)

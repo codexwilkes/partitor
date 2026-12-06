@@ -1873,7 +1873,8 @@ it without the engine, and `engine.zip` holds it. `sections` gives the groups in
 `general` (questions, kind `faq`), `problems` (what goes wrong, kind `symptom`) and `kinds` (the
 problem kinds of §12.7, kind `problem`). One entry per id; the ids stay the same. Each entry:
 `section`, `kind`, `title`, `asked` (other words for the search) and `screens` (question keys
-where it applies). A question or a symptom has `answer` (Markdown). A problem kind has `see`
+where it applies). A question or a symptom has `answer` (Markdown); a symptom whose answer names
+terminal keys may also have `web` (the steps on the browser page). A problem kind has `see`
 (what the user sees, the title), `why` (the cause), `check` (what to look at) and `steps` (what
 to do), in a block of their own per user interface: `cli` (the terminal menus) and `web` (the
 browser page), because the screens change more often than the cause. The text never names a key

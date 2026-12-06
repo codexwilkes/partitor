@@ -117,6 +117,11 @@ The answer (faq, symptom): one or more paragraphs.
   (optional): the command that starts the fix.
 - `faq` and `symptom`: the paragraphs after the meta lines are the answer.
   A symptom is one paragraph: the guide page shows it in a table cell.
+  A symptom whose answer names terminal keys may end with a `do.web:`
+  paragraph: the steps on the browser page. The app panel shows it in
+  place of the answer, partitor.ca shows both, and the terminal guide
+  page leaves it out. A symptom without `do.web:` shows its answer in the
+  app with the words "In the terminal:".
 - `problem`: the heading is what the user sees (`see`). Then one paragraph
   each: `why:` (the cause), `check:` (what to look at), `do.cli:` (the
   steps in the terminal menus), `do.web:` (the steps on the browser page).

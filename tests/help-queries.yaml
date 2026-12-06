@@ -50,3 +50,17 @@
 - {q: bar numbers after a split bar, id: bars.unchecked}
 - {q: part has no name, id: parts.name}
 - {q: Staff 2 instead of the name, id: parts.name}
+- {q: the part is called Violin but it is a viola, id: part.name-wrong}
+- {q: rename a part, id: part.name-wrong}
+- {q: the notes are too small to read, id: part.small}
+- {q: bigger staff for an old player, id: part.small}
+- {q: player gets lost after a long rest, id: part.cue}
+- {q: add a cue, id: part.cue}
+- {q: the range at the top of the part is wrong, id: part.range}
+- {q: remove the ambitus, id: part.range}
+- {q: my change is not in the PDF, id: part.not-built}
+- {q: the part still shows the old name, id: part.not-built}
+- {q: analyse on Linux then edit in the browser, id: general.to-web}
+- {q: open a piece from the NAS in the web app, id: general.to-web}
+- {q: take a piece from the web app back to Linux, id: general.to-linux}
+- {q: unzip the saved zip into the library, id: general.to-linux}

@@ -146,8 +146,8 @@ upload, the browser cannot keep using an old worker with a new page.
 ## The musician page
 
 The site root. First version, a public beta; large type (A− and A+ change it). **?** in the header
-and **help** at the bottom open the Web browser part of the partitor website in a new tab (the page
-keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt`), **licences**
+and **help** at the bottom open the questions and answers of the partitor website (`/faq/`, with
+the help search) in a new tab (the page keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt`), **licences**
 (`THIRD-PARTY.txt`) and **help**. The page does not link to the developer test page. The status
 line names the piece of the question ("Title: partitor asks") and what finished ("Finished:
 building the parts of …"). On a narrow screen (one column) the proof comes after the questions,
@@ -178,7 +178,8 @@ and the bottom line comes last. **Stop**, **Later** and **Next problem** say in 
 - **Help for this screen** (a fold under each question): the help entries that the engine names
   for the question (`Question.help`, the same entries as `?` in the terminal; DESIGN.md §12.8), and
   a box that searches the help (`help-search.js` with MiniSearch, the search of partitor.ca;
-  `build-browser.py` puts both and `help.json` beside the page). Nothing is sent anywhere.
+  `build-browser.py` puts both and `help.json` beside the page). Nothing is sent anywhere. A
+  common problem shows its steps for this page (`web`), or its terminal answer, marked so.
 - **Problems** (the item menu): the open problems of the piece lead (`data.problems` of `item.menu`,
   DESIGN.md §12.7), one at a time: how bad it is, its text, **Why** and **Check** from `help.json` (by
   the problem's help id; `build-browser.py` puts the file beside the page), and its fixes as buttons,

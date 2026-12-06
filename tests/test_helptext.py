@@ -46,7 +46,10 @@ class RegistryTest(unittest.TestCase):
                         self.assertTrue(t.strip() and t.rstrip().endswith("."), t)
                 else:
                     self.assertIn(e["kind"], ("faq", "symptom"))
-                    self.assertEqual(set(e), common | {"answer"})
+                    web = {"web"} if e["kind"] == "symptom" and "web" in e else set()
+                    self.assertEqual(set(e), common | {"answer"} | web)
+                    if web:
+                        self.assertTrue(e["web"].rstrip().endswith("."), e["web"])
                     self.assertTrue(e["answer"].strip())
                     self.assertNotIn("<!--", e["answer"])
 
@@ -88,8 +91,16 @@ class HelpTest(unittest.TestCase):
         lines = pt.help_lines("bars.kept")
         self.assertEqual(len(lines), 4)
         self.assertTrue(lines[1].startswith("Why: ") and lines[3].startswith("Do: Press `b`."))
-        self.assertIn("Open Validate the barlines", pt.help_lines("bars.kept", "web")[3])
+        self.assertIn("Choose Bar numbers.", pt.help_lines("bars.kept", "web")[3])
         self.assertEqual(pt.help_lines("no.such"), [])
+
+    def test_help_lines_of_a_symptom_for_each_ui(self):
+        """A symptom with web steps: the terminal gets the answer (its keys), a page the web steps."""
+        cli, web = pt.help_lines("part.cue"), pt.help_lines("part.cue", "web")
+        self.assertEqual(cli[0], web[0])
+        self.assertIn("press <kbd>u</kbd>", cli[1])
+        self.assertEqual(web[1:], [pt.help_entries()["part.cue"]["web"]])
+        self.assertEqual(pt.help_lines("part.rests", "web"), pt.help_lines("part.rests"))   # no web steps
 
     def run_help(self, kind=None):
         out = io.StringIO()

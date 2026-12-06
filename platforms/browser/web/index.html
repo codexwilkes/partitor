@@ -115,8 +115,8 @@
 <header><h1>partitor</h1><span class="beta">Beta</span>
   <span class="fsz"><button type="button" id="smaller" aria-label="Smaller text">A−</button>
   <button type="button" id="bigger" aria-label="Larger text">A+</button>
-  <a class="btn help" href="https://partitor.ca/download/#web" target="_blank" rel="noopener" title="Help"
-     aria-label="Help (the partitor website, in a new tab)">?</a></span></header>
+  <a class="btn help" href="https://partitor.ca/faq/" target="_blank" rel="noopener" title="Help"
+     aria-label="Help (questions and answers on the partitor website, in a new tab)">?</a></span></header>
 <div id="status" role="status"><span id="spin" aria-hidden="true" hidden></span><p id="s">Loading partitor…</p>
   <span id="el"></span><progress id="pg" hidden aria-label="Pages analysed"></progress></div>
 
@@ -149,7 +149,7 @@
 <footer>partitor <span id="ver">…</span> ·
   <a href="SOURCE.txt" title="Source code (AGPL-3.0-or-later)">source</a> ·
   <a href="THIRD-PARTY.txt" title="Licences of the parts">licences</a> ·
-  <a href="https://partitor.ca/download/#web" target="_blank" rel="noopener">help</a></footer>
+  <a href="https://partitor.ca/faq/" target="_blank" rel="noopener">help</a></footer>
 </main>
 
 <aside id="proofcol"><h2 id="ph">Proof</h2><p id="pinfo">The proof shows here: your score with the
@@ -355,12 +355,15 @@ fetch("help.json?v=__BUILD__").then(r => r.ok ? r.json() : null).then(d => { if 
 // "Help for this screen" (E1): the entries that the engine names for the question (Question.help:
 // the same ids as `?` in the terminal, helptext.help_pick), and a search of the help (help-search.js,
 // the search of partitor.ca). An entry shows what you see, why, what to check and the steps of
-// this page, or the answer of a question.
+// this page, or the answer of a question. A symptom shows its steps for this page (web), else its
+// answer, which names the keys of the terminal, with a note that says so.
 function helpEntry(id) {
   const e = HELP[id], d = el("div");
   if (!e) return d;
   d.className = "hentry"; d.append(el("b", helpPlain(e.title)));
-  const lines = e.kind === "problem" ? [`Why: ${e.why}`, `Check: ${e.check}`, e.steps.web] : e.answer.split("\n\n");
+  const lines = e.kind === "problem" ? [`Why: ${e.why}`, `Check: ${e.check}`, e.steps.web]
+    : e.web ? [e.web]
+    : e.kind === "symptom" ? [`In the terminal: ${e.answer}`] : e.answer.split("\n\n");
   for (const t of lines) d.append(el("p", helpPlain(t)));
   return d;
 }
