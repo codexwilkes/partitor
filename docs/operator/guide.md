@@ -109,7 +109,9 @@ A corrected answer becomes the suggestion for the next systems with the same cle
 
 ### Bar numbers
 
-In the bar menu, <kbd>x</kbd> leaves without saving. The wizard asks only when it needs to. Where there are more barlines than the printed numbers allow, it offers to remove each doubtful one (orange “?” on the proof), the latest first, with the bar numbers of the proof (default: no). After a short first bar: <kbd>p</kbd> pickup (<kbd>Enter</kbd>), <kbd>i</kbd> incipit, <kbd>n</kbd> neither. When a repeat splits a bar: <kbd>Y</kbd> or <kbd>n</kbd>. Check a few numbers against the proof. Corrections: [Advanced](advanced.md).
+In the bar menu, <kbd>x</kbd> leaves without saving. The wizard asks only when it needs to. Where there are more barlines than the printed numbers allow, it offers to remove each doubtful one (orange “?” on the proof), the latest first, with the bar numbers of the proof. Then it may ask to keep the printed numbers.
+
+These two questions have a default (<kbd>Y</kbd>) only where the count proves it: as many doubtful barlines as bars too many, or no doubtful barline before the printed number. Otherwise the prompt ends `[y/n]`: <kbd>Enter</kbd> asks again and says why; type <kbd>y</kbd> or <kbd>n</kbd> after you look at the proof. After a short first bar: <kbd>p</kbd> pickup (<kbd>Enter</kbd>), <kbd>i</kbd> incipit, <kbd>n</kbd> neither. When a repeat splits a bar: <kbd>Y</kbd> or <kbd>n</kbd>. Check a few numbers against the proof. Corrections: [Advanced](advanced.md).
 
 ### The item menu
 

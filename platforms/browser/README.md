@@ -170,7 +170,8 @@ and the bottom line comes last. **Stop**, **Later** and **Next problem** say in 
   question (a long explanation in brackets shows as a short list under it), a field with the default in grey italic (an empty field and **OK** takes it; the page
   says "blank" where the engine says "Enter"), a button for each
   known answer (Yes and No, without the engine's `[y/N]`; the keys of the item menu, the default one
-  framed and focused; parts; the inbox PDFs), and **Stop** (the answer `q`), after those buttons.
+  framed and focused; a yes/no without a default (the two bar questions where the count proves
+  nothing, 0.45.0) frames and focuses none, and a note says what the count shows; parts; the inbox PDFs), and **Stop** (the answer `q`), after those buttons.
 - **An uncertain system** shows as a form: the system cut from the proof, a list of the parts for
   each staff with the suggestion chosen, **Accept the suggestion** (or **Use these parts**), **Back
   to the system before** (from the second one on), **Join

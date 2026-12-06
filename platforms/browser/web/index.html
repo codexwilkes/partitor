@@ -628,6 +628,9 @@ function showQuestion(q, context) {
   $("qt").textContent = menu ? "Choose what to do next:" : plain || places(ask.head);
   $("qnotes").replaceChildren(...(menu || plain ? [] : ask.notes).map(t => {
     const li = document.createElement("li"); li.textContent = t; return li; }));
+  const count = q && q.data && q.data.count;     // the bar questions: what the count proves (0.45.0)
+  if (count && count.why) $("qnotes").append(el("li", (count.proves ? "The count proves it: "
+      : "No default: choose Yes or No. ") + count.why[0].toUpperCase() + count.why.slice(1) + "."));
   $("ok").hidden = !!(yn || menu);
   $("a").value = ""; $("a").hidden = !!(yn || menu);
   const def = q && q.default && !yn && !menu ? q.default : "";      // empty box + OK: the default
@@ -699,8 +702,11 @@ function showQuestion(q, context) {
   helpPanel(q);
   $("q").hidden = false;
   if (sys) $("sys").querySelector("select").focus({preventScroll: true});
-  else if (!bars) (yn || menu ? $("qch").querySelector("button.def") || $("qch").querySelector("button") : $("a"))
-    .focus({preventScroll: !!probs});              // the problems stay in view above the menu keys
+  else if (!bars) {                             // a yes/no without a default focuses no answer (Enter takes none)
+    const f = yn || menu ? $("qch").querySelector("button.def") || (yn && !q.default ? null : $("qch").querySelector("button"))
+      : $("a");
+    if (f) f.focus({preventScroll: !!probs});      // the problems stay in view above the menu keys
+  }
   const next = bars && nextCheck; nextCheck = null;     // the next doubtful barline after an answer
   if (next) { const left = q.data.joins.filter(j => j.doubt && !next.later.has(doubtKey(j)));
     if (left.length) checkBarline(q.data, left[next.at % left.length], next.later); }

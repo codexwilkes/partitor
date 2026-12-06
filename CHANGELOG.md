@@ -8,6 +8,27 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.45.0 — 2026-12-06
+
+### Changed
+
+- Bar numbers: the questions "remove the doubtful barline?" and "keep the printed numbers?" have
+  a default only where the count proves it. Remove: yes when the doubtful barlines between two
+  printed numbers are as many as the bars too many. Keep: yes when no doubtful barline stands
+  before the printed number. In every other case there is no default: the prompt ends `[y/n]`,
+  Enter asks again and says why, and the web version frames no answer and shows what the count
+  says. Before, the defaults were no (remove) and yes (keep): accepted together, they left false
+  barlines hidden behind a kept number.
+- The count runs between the two printed numbers, bar by bar: a false barline before a printed
+  number in the middle of a line counts. A short bar after a repeat that is not joined to the bar
+  before it makes the count prove nothing there.
+- Schein test scan (12 pages, web version), every default accepted, 0.39.8 (bar code as 0.44.0)
+  against 0.45.0: false barlines removed 0 → 5 of 8, real barlines removed 0 → 0, questions
+  without a default 0, questions 27 → 24, systems with a wrong first bar 12 → 6 of 42, last bar of
+  the continuo part 113 → 110 (source 108). The continuo numbers equal the source up to bar 85;
+  after it the bar after the repeat (p10.s3) still counts wrong (open item).
+- The test count rises from 1750 to 1767.
+
 ## 0.44.0 — 2026-12-06
 
 ### Added

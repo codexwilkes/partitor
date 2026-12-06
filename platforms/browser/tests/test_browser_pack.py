@@ -673,6 +673,14 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
         self.assertIn('q.key === "bars.remove_barline"', html)
         self.assertIn("setMarks([]); $(\"q\").hidden = true;", html)      # no stale tap places
 
+    def test_a_bar_question_without_a_default_frames_and_focuses_no_answer(self):
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn('if (v === q.default) b.className = "def";', html)      # "" frames no button
+        self.assertIn("(yn && !q.default ? null : $(\"qch\").querySelector(\"button\"))", html)
+        for text in ("const count = q && q.data && q.data.count;", '"The count proves it: "',
+                     '"No default: choose Yes or No. "'):
+            self.assertIn(text, html)
+
     def test_musician_page_validates_the_barlines_one_by_one(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         for text in ('"Validate the barlines"', "Is there a barline between bar", "No, remove it",
@@ -704,8 +712,8 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
 
     def test_musician_page_focuses_the_default_choice(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
-        self.assertIn('$("qch").querySelector("button.def") || $("qch").querySelector("button")', html)
-        self.assertIn(".focus({preventScroll: !!probs});", html)
+        self.assertIn('$("qch").querySelector("button.def") || (yn && !q.default ? null : $("qch").querySelector("button"))', html)
+        self.assertIn("if (f) f.focus({preventScroll: !!probs});", html)
 
     def test_musician_page_asks_about_a_system_with_lists(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")

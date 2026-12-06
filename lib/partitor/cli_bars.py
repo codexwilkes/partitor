@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 
 from .bars import (
-    _boundaries, _flat_bars, _movements, bar_edits_by_system, bar_mismatches, barline_edits, barline_now, confirmed_barlines, doubtful_barlines, edited_labels, format_bar_real,
+    _boundaries, _flat_bars, _movements, bar_edits_by_system, bar_evidence, bar_mismatches, barline_edits, barline_now, confirmed_barlines, doubtful_barlines, edited_labels, format_bar_real,
     effective_systems, format_bar_edit, possible_barlines, unchecked_after_split, unchecked_text,
     mismatch_text, parse_bar_edit, renumber, toggle_mark,
 )
@@ -24,12 +24,14 @@ def confirm_bar_mismatches(item: Path) -> None:
     """Where the printed bar numbers of the source disagree with the count
     of barlines, ask the operator, one place at a time. The parts should
     follow the source score. Where bars are too many, each doubtful
-    barline is offered first, the latest first (default no: remove it?),
-    named by the bar numbers of the proof. Where bars are missing, each
-    possible barline is offered first (default no); then the question to keep the printed
-    numbers, which adds no barline (default no there, yes elsewhere). Y
-    keeps them (recorded, not asked again); n leaves the place open (the
-    build stops until it is settled: partitor bars)."""
+    barline is offered first, the latest first (remove it?), named by the
+    bar numbers of the proof. Where bars are missing, each possible
+    barline is offered first (default no); then the question to keep the
+    printed numbers, which adds no barline. Y keeps them (recorded, not
+    asked again); n leaves the place open (the build stops until it is
+    settled: partitor bars). The two questions have a default only where
+    the count proves it (bars.bar_evidence; default yes); else none:
+    Enter asks again and the reason is printed (0.45.0)."""
     data = load_item(item)
     systems = data.get("systems") or []
     rules = dict(data.get("bar_rules") or {})
@@ -54,19 +56,31 @@ def confirm_bar_mismatches(item: Path) -> None:
         _warn(f"bars:  {mismatch_text(m)}")
         short = m.get("short", 0)
         removed = 0
-        for sid, n in doubtful_barlines(systems, rules, m):
+        cands = doubtful_barlines(systems, rules, m)
+
+        def kept(sid: str, n: int) -> bool:         # the operator kept it (a no), here or before
+            names = edited_labels(shown.get(sid, []),
+                                  bar_edits_by_system(rules).get(sid, [])[len(first.get(sid, [])):])
+            return n >= len(names) or f"{sid}:{names[n - 1]}|{names[n]}" in declined
+
+        for sid, n in cands:
             if removed >= -short:
                 break
             now = bar_edits_by_system(rules).get(sid, [])
             names = edited_labels(shown.get(sid, []), now[len(first.get(sid, [])):])
-            if n >= len(names) or f"{sid}:{names[n - 1]}|{names[n]}" in declined:
+            if kept(sid, n):
                 continue
+            ev = bar_evidence(systems, rules, m,
+                              {p for p in doubtful_barlines(systems, rules, m) if kept(*p)}, (sid, n))
             e_, ef_ = next((x, y) for x, y in zip(systems, effective_systems(systems, rules))
                            if x["id"] == sid)
             at = proof_places(e_, ef_, _proof_pages(data))
             if yes(f"{sid}: remove the doubtful barline between bar {names[n - 1]} and bar {names[n]}?",
-                   False, key="bars.remove_barline", item=data.get("id"),
-                   data={"system": sid, "at": at[n - 1] if n <= len(at) else None}):
+                   True if ev["remove"] else None, key="bars.remove_barline", item=data.get("id"),
+                   why=ev["why"],
+                   data={"system": sid, "at": at[n - 1] if n <= len(at) else None,
+                         "count": {k: ev[k] for k in ("excess", "doubtful", "open", "why")}
+                         | {"proves": "remove" if ev["remove"] else ""}}):
                 raw = next(int(e.get("bars") or 0) for e in systems if e["id"] == sid)
                 rules["bar_edits"] = list(rules.get("bar_edits") or []) + \
                     [format_bar_edit(sid, "j", n, raw)]
@@ -95,8 +109,11 @@ def confirm_bar_mismatches(item: Path) -> None:
                     continue
             _note("Keeping the printed numbers adds no barline: where one is missed, "
                   "two bars stay one. See the proof; add it with partitor bars (a)")
-        if yes(f"{m['id']}: keep the printed numbers (the source's own numbering)?", short <= 0,
-               key="bars.keep_printed", item=data.get("id")):
+        ev = bar_evidence(systems, rules, m)
+        if yes(f"{m['id']}: keep the printed numbers (the source's own numbering)?",
+               True if ev["keep"] else None, key="bars.keep_printed", item=data.get("id"), why=ev["why"],
+               data={"count": {k: ev[k] for k in ("excess", "missing", "doubtful", "why")}
+                     | {"proves": "keep" if ev["keep"] else ""}}):
             ack.append(m["key"])
             rules["bars_ack"] = ack
             changed = True

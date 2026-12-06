@@ -1044,7 +1044,10 @@ class TestExtraBarlines(unittest.TestCase):
         seen = []
         self.ask_all(lambda q: seen.append(q) or "n")
         first = next(q for q in seen if q.key == "bars.remove_barline")
-        self.assertEqual(first.data, {"system": "p1.s1", "at": None})       # no positions in this score
+        self.assertEqual({k: first.data[k] for k in ("system", "at")},
+                         {"system": "p1.s1", "at": None})                   # no positions in this score
+        self.assertEqual(first.data["count"]["proves"], "remove")
+        self.assertEqual(first.default, "y")
 
     def test_the_wizard_offers_to_remove_them_by_the_proof_numbers(self):
         asked, rules = self.ask_all(lambda q: "y" if q.key == "bars.remove_barline" else "")
@@ -1190,6 +1193,143 @@ class TestConfirmedBarlines(unittest.TestCase):
         pt.renumber({"systems": sy})
         data = cli_bars.menu_data(sy, sy, {}, [], cli_bars._proof_base({"systems": sy}, {}), False)
         self.assertEqual([j for j in data["joins"] if j["doubt"]], [])
+
+
+class TestBarEvidence(unittest.TestCase):
+    """Option D (0.45.0): the bar questions have a default only where the count proves it."""
+
+    def systems(self, weak=(0, 2), printed=3, bars_real=None):
+        return [{"id": "p1.s1", "bars": 4, "widths": [20.0] * 4, "restart": True, "weak": list(weak),
+                 "anchors": [[0, 1]]},
+                {"id": "p1.s2", "bars": 4, "widths": [20.0] * 4, "anchors": [[0, printed]], "weak": []}]
+
+    def ev(self, sy, rules=None, skip=frozenset()):
+        rules = rules or {}
+        m = pt.bar_mismatches(bars.effective_systems(sy, rules), rules)[0]
+        return bars.bar_evidence(sy, rules, m, skip)
+
+    def test_a_remove_is_proven_when_the_doubtful_barlines_match_the_bars_too_many(self):
+        ev = self.ev(self.systems())                      # 2 too many, 2 doubtful
+        self.assertEqual((ev["excess"], ev["doubtful"], ev["remove"], ev["keep"]), (2, 2, True, False))
+        self.assertIn("without them the count equals the printed number", ev["why"])
+
+    def test_more_doubtful_barlines_than_bars_too_many_prove_nothing(self):
+        ev = self.ev(self.systems(printed=4))             # 1 too many, 2 doubtful: one is real
+        self.assertEqual((ev["excess"], ev["open"], ev["remove"], ev["keep"]), (1, 2, False, False))
+        self.assertIn("does not tell which is false", ev["why"])
+
+    def test_a_kept_barline_leaves_the_other_one_proven(self):
+        ev = self.ev(self.systems(printed=4), skip={("p1.s1", 3)})
+        self.assertEqual((ev["open"], ev["remove"], ev["keep"]), (1, True, False))
+
+    def test_fewer_doubtful_barlines_than_bars_too_many_prove_nothing(self):
+        ev = self.ev(self.systems(weak=(0,), printed=2))  # 3 too many, 1 doubtful
+        self.assertEqual((ev["excess"], ev["open"], ev["remove"]), (3, 1, False))
+        self.assertIn("does not prove this one false", ev["why"])
+
+    def test_a_printed_number_without_a_doubtful_barline_before_it_is_kept(self):
+        ev = self.ev(self.systems(weak=()))
+        self.assertEqual((ev["doubtful"], ev["remove"], ev["keep"]), (0, False, True))
+
+    def test_a_printed_number_with_a_kept_doubtful_barline_before_it_is_not(self):
+        sy = self.systems()
+        ev = self.ev(sy, skip={("p1.s1", 3), ("p1.s1", 1)})
+        self.assertEqual((ev["doubtful"], ev["open"], ev["remove"], ev["keep"]), (2, 0, False, False))
+        self.assertIn("would hide a false barline", ev["why"])
+
+    def test_a_confirmed_barline_is_no_doubt(self):
+        ev = self.ev(self.systems(weak=(2,)), {"bars_real": ["p1.s1:3/4"]})
+        self.assertEqual((ev["doubtful"], ev["keep"]), (0, True))
+
+    def test_missing_bars_prove_neither(self):
+        sy = self.systems(weak=(), printed=7)
+        ev = self.ev(sy)
+        self.assertEqual((ev["missing"], ev["remove"], ev["keep"]), (2, False, False))
+
+    def test_a_settled_place_needs_no_answer(self):
+        sy = self.systems()
+        m = pt.bar_mismatches(sy, {})[0]
+        ev = bars.bar_evidence(sy, {"bar_edits": ["p1.s1:j3/4", "p1.s1:j1/4"]}, m)
+        self.assertEqual((ev["excess"], ev["remove"], ev["keep"]), (0, False, False))
+
+    def test_a_false_barline_before_a_printed_number_in_its_line_counts(self):
+        sy = self.systems()                               # 2 too many: weak 0 and 2 of p1.s1 ...
+        sy[1]["anchors"], sy[1]["weak"] = [[2, 5]], [0]   # ... and weak 0 of p1.s2, before its "5"
+        m = pt.bar_mismatches(sy, {})[0]
+        self.assertEqual(m["id"], "p1.s2")
+        ev = bars.bar_evidence(sy, {}, m, at=("p1.s1", 3))
+        self.assertEqual((ev["excess"], ev["doubtful"], ev["remove"]), (2, 3, False))
+
+    def test_a_barline_before_the_first_printed_number_is_outside(self):
+        sy = self.systems()
+        sy[0]["anchors"] = [[2, 3]]                       # p1.s1 prints 3 at its bar 3
+        sy[1]["anchors"] = [[0, 4]]                       # 1 too many after it
+        rules = {}
+        m = pt.bar_mismatches(sy, rules)[0]
+        ev = bars.bar_evidence(sy, rules, m, at=("p1.s1", 1))
+        self.assertEqual((ev["excess"], ev["doubtful"], ev["remove"]), (1, 1, False))
+        self.assertIn("outside the bars", ev["why"])
+        self.assertTrue(bars.bar_evidence(sy, rules, m, at=("p1.s1", 3))["remove"])
+
+    def test_a_short_bar_after_a_repeat_left_as_a_bar_proves_nothing(self):
+        rules = {"answered": ["p1.s1:2"], "split": []}
+        ev = self.ev(self.systems(), rules)
+        self.assertEqual((ev["remove"], ev["keep"]), (False, False))
+        self.assertIn("short bar after a repeat", ev["why"])
+        self.assertTrue(self.ev(self.systems(), {"answered": ["p1.s1"]})["remove"])    # a pickup answer
+
+    def ask_all(self, sy, answer):
+        seen = []
+        with tempfile.TemporaryDirectory() as d:
+            item = Path(d, "2026-009-x")
+            item.mkdir()
+            pt.save_item(item, {"id": "2026-009", "slug": "x", "parts": ["A"], "systems": sy})
+            ui = dict(console._UI)
+            console._UI["ask"] = lambda q: seen.append(q) or answer(q)
+            out = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(out):
+                    cli_bars.confirm_bar_mismatches(item)
+            finally:
+                console._UI.update(ui)
+            return seen, pt.load_item(item).get("bar_rules") or {}, out.getvalue()
+
+    def test_accepting_every_default_removes_the_proven_barlines(self):
+        seen, rules, _ = self.ask_all(self.systems(), lambda q: "")
+        self.assertEqual([q.default for q in seen], ["y", "y"])
+        self.assertEqual(rules["bar_edits"], ["p1.s1:j3/4", "p1.s1:j1/4"])
+
+    def test_an_unproven_remove_has_no_default_and_enter_asks_again(self):
+        answers = iter(["", "n", ""])                     # Enter, then no; the other one is proven
+        seen, rules, out = self.ask_all(self.systems(printed=4), lambda q: next(answers))
+        self.assertEqual([(q.key, q.default) for q in seen],
+                         [("bars.remove_barline", ""), ("bars.remove_barline", ""),
+                          ("bars.remove_barline", "y")])
+        self.assertTrue(seen[0].prompt.endswith("[y/n]"))
+        self.assertEqual(seen[0].data["count"]["proves"], "")
+        self.assertIn("No default here: type y or n.", out)
+        self.assertEqual(rules["bar_edits"], ["p1.s1:j1/4"])
+
+    def test_a_no_to_each_doubtful_barline_leaves_the_keep_question_without_default(self):
+        answers = iter(["n", "n", ""])                     # both kept: the keep question has no default
+        seen, rules, _ = self.ask_all(self.systems(), lambda q: next(answers, "y"))
+        keep = [q for q in seen if q.key == "bars.keep_printed"]
+        self.assertEqual([q.default for q in keep], ["", ""])          # Enter asked again
+        self.assertEqual(keep[0].data["count"]["doubtful"], 2)
+        self.assertEqual(rules["bars_ack"], ["p1.s2:5:3"])
+
+    def test_yes_without_a_default(self):
+        seen = []
+        replies = iter(["", "maybe", "N"])
+        ui = dict(console._UI)
+        console._UI["ask"] = lambda q: seen.append(q) or next(replies)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertFalse(console.yes("go?", None, why="the reason"))
+        finally:
+            console._UI.update(ui)
+        self.assertEqual([q.default for q in seen], ["", "", ""])
+        self.assertEqual(out.getvalue().count("type y or n. The reason."), 2)
 
 
 @needs_deps
@@ -1361,6 +1501,7 @@ class TestMissedBarlines(unittest.TestCase):
         self.assertIn("uncertain barline", prompts[0])
 
     def test_prompt_does_not_keep_by_default_when_bars_are_missing(self):
-        rules, prompts = self.ask_item([""], self.systems(maybe_a=()))
+        rules, prompts = self.ask_item(["", "n"], self.systems(maybe_a=()))   # Enter asks again
         self.assertNotIn("bars_ack", rules)
-        self.assertIn("[y/N]", prompts[0])
+        self.assertIn("[y/n]", prompts[0])
+        self.assertEqual(len(prompts), 2)

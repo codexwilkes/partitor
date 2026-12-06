@@ -269,9 +269,19 @@ def show_help(key: str | None, ids=(), query: str = "") -> None:
         print(f"  {ln}")
 
 
-def yes(prompt: str, default: bool = True, *, key: str | None = None, item: str | None = None,
-        context: str | None = None, data: dict | None = None, help=()) -> bool:
-    """yes -> True for an answer that starts with y, the default on Enter. q stops (Abort)."""
+def yes(prompt: str, default: bool | None = True, *, key: str | None = None, item: str | None = None,
+        context: str | None = None, data: dict | None = None, help=(), why: str = "") -> bool:
+    """yes -> True for an answer that starts with y, the default on Enter. q stops (Abort).
+
+    default None: no default (0.45.0). The prompt ends [y/n], the handler sees the default "",
+    and Enter or another answer than y or n prints why (the reason) and asks again."""
+    if default is None:
+        while True:
+            ans = ask(f"{prompt} [y/n]", key=key, kind="yesno", choices=(("y", "yes"), ("n", "no")),
+                      item=item, context=context, data=data, help=help, _shown="").lower()
+            if ans.startswith(("y", "n")):
+                return ans.startswith("y")
+            _note(f"No default here: type y or n.{' ' + why[0].upper() + why[1:] + '.' if why else ''}")
     d = "Y/n" if default else "y/N"
     ans = ask(f"{prompt} [{d}]", key=key, kind="yesno", choices=(("y", "yes"), ("n", "no")),
               item=item, context=context, data=data, help=help, _shown="y" if default else "n").lower()

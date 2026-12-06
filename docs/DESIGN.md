@@ -283,6 +283,14 @@ notehead, slur or word goes whole to one owner.
      (`i`) or neither (`n`), and Y/n for a split bar. `partitor bars ID`
      corrects by hand: pickup on/off (`p N`), incipit on/off (`i N`), split on/off (`s N:I`), line start fixed
      (`f 3=16`); the lines after it follow. Barlines: `a N:I [P]` adds, `d N:I` deletes, `u N` undoes; `r N:I` confirms a doubtful barline.
+   - Defaults from evidence (0.45.0): where the count runs ahead of a printed number, the questions
+     "remove the doubtful barline?" and "keep the printed numbers?" have a default only where the count
+     proves it (`bars.bar_evidence`). The stretch is the bars between the two printed numbers (a number in
+     the middle of a line counts from its bar). Remove: yes when its doubtful barlines, less those the
+     operator kept, are as many as the bars too many, and this one is among them. Keep: yes when no doubtful
+     barline stands in the stretch. Missing bars, or a short bar after a repeat that the operator did not
+     join (`answered`, not `split`) in the stretch: no default. Without a default Enter asks again with the
+     reason. Accepting both old defaults (no, then yes) left false barlines hidden behind a kept number.
    - Weak barlines: `ownership.detect_barlines(weak_out=...)` reports the barlines kept without a stroke
      through a gap (evidence C): stems, digits or a clef edge at one x on several staves pass the other
      tests. They are stored as `weak` (indexes of the barlines) per system, follow the bar edits
@@ -1783,7 +1791,7 @@ Policy of the maintainer (keep it):
   removed and every bar that can be split, named by the bar numbers of the proof on the screen,
   the edits not saved, and the open differences, each with the menu command that does it
   (`cli_bars.menu_data`). Each bar has its place on the proof (`proof.proof_places`), so that a
-  page can offer the edits on the picture; `bars.remove_barline` gives the place of its bar. `parts.staff_numbers` gives the staves with their clefs and suggested part
+  page can offer the edits on the picture; `bars.remove_barline` gives the place of its bar. `bars.remove_barline` and `bars.keep_printed` give `count` (`excess`, `doubtful`, `why`; `proves`: `remove`, `keep` or empty). A `yes` without a default (`console.yes(prompt, None, why=...)`, 0.45.0) sends the default `""`: the page frames and focuses no button; Enter or any answer other than y or n asks again. `parts.staff_numbers` gives the staves with their clefs and suggested part
   numbers, the parts, whether a join is possible, whether an answer can be taken back (`b`) and the place of the system on the proof
   (`cli_parts.system_data`). `parts.names` and `groups.change` give each part (number, name, clef,
   extracted or not), the groups by part numbers and the error of the last answer

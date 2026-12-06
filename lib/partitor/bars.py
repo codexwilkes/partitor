@@ -677,6 +677,92 @@ def doubtful_barlines(systems: list[dict], rules: dict | None, m: dict) -> list[
     return out[::-1]
 
 
+def _stretch_doubtful(eff: list[dict], m: dict) -> list[tuple[str, int]]:
+    """_stretch_doubtful -> [(system id, bar)] of the doubtful barlines that move the count of
+    mismatch m: those between the printed number of the first line of its span and the printed
+    number of its own line (a printed number in the middle of a line counts from its bar: a
+    false barline before it in the line of m lowers the start that it gives). Empty for a score
+    without any stroked barline. eff: effective systems."""
+    inner = sum(max(0, int(e.get("bars", e.get("nbars", 0)) or 0) - 1) for e in eff)
+    if inner and sum(len(e.get("weak") or []) for e in eff) >= inner:
+        return []
+    by = {e["id"]: e for e in eff}
+    span = list(m.get("span") or [])
+
+    def first_anchor(e: dict) -> int:
+        return min((int(a[0]) for a in e.get("anchors") or []), default=0)
+
+    out = []
+    for sid in span + [m["id"]]:
+        e = by.get(sid)
+        if e is None:
+            continue
+        nb = int(e.get("bars", e.get("nbars", 0)) or 0)
+        lo = first_anchor(e) if sid == span[0] and sid != m["id"] else 0
+        hi = first_anchor(e) if sid == m["id"] else nb - 1
+        out += [(sid, i + 1) for i in sorted({int(x) for x in e.get("weak") or []})
+                if lo <= i < min(hi, nb - 1)]
+    return out
+
+
+def bar_evidence(systems: list[dict], rules: dict | None, m: dict,
+                 skip: frozenset | set = frozenset(), at: tuple[str, int] | None = None) -> dict:
+    """bar_evidence -> what the count proves at mismatch m now (rules with the edits made so far):
+    {excess, missing, doubtful, open, remove, keep, why}. A default is offered only where the
+    count proves it (option D, 0.45.0); else the question has no default.
+
+    excess / missing: bars too many / too few between the printed number before m and the
+    printed number of m. doubtful: the doubtful barlines in that stretch (_stretch_doubtful; a
+    confirmed one is not doubtful); open: those of them not in skip (the operator kept them:
+    (system id, bar) as doubtful_barlines). remove: each open doubtful barline is false by the
+    count: as many of them as bars too many, and the barline asked about (at) is one of them.
+    keep: the printed number is the only evidence: the count runs ahead and no doubtful barline
+    stands in the stretch. Where bars are missing the count does not support the printed number.
+    A short bar after a repeat that the operator chose not to join to the bar before it
+    (bar_rules.answered, not in split) in the stretch proves neither: the count may be off by it.
+    why: one short line for the operator (the reason, or why there is no default).
+    systems: as detected."""
+    eff = effective_systems(systems, rules)
+    now = next((x for x in bar_mismatches(eff, rules) if x["id"] == m["id"]), None)
+    short = int(now["short"]) if now else 0
+    left = _stretch_doubtful(eff, now) if now and short < 0 else []
+    n_open = sum(1 for p in left if p not in skip)
+    excess, missing = max(0, -short), max(0, short)
+    inside = at is None or at in left
+    lines = set((now or {}).get("span") or []) | ({now["id"]} if now else set())
+    split = {str(k) for k in (rules or {}).get("split") or []}
+    short_bar = any(str(k).split(":")[0] in lines and str(k) not in split
+                    for k in (rules or {}).get("answered") or [] if ":" in str(k))
+    remove = bool(excess) and n_open == excess and inside and not short_bar
+    keep = bool(excess) and not left and not short_bar
+    if not now:
+        why = "the count now equals the printed number"
+    elif excess and short_bar:
+        why = ("a short bar after a repeat stands in these bars, counted as a bar of its own: "
+               "the count proves nothing; see the proof")
+    elif remove:
+        why = (f"{excess} bar(s) too many and {n_open} doubtful barline(s) before bar "
+               f"{now['printed']}: without them the count equals the printed number")
+    elif keep:
+        why = "no doubtful barline stands before it: the printed number is the evidence"
+    elif excess and not inside:
+        why = "this barline is outside the bars that the count checks; see the proof"
+    elif excess and n_open > excess:
+        why = (f"{n_open} doubtful barlines and {excess} bar(s) too many: "
+               "the count does not tell which is false; see the proof")
+    elif excess and n_open:
+        why = (f"{excess} bar(s) too many and only {n_open} doubtful barline(s): "
+               "the count does not prove this one false; see the proof")
+    elif excess:
+        why = (f"{len(left)} doubtful barline(s) kept before it: the printed number "
+               "would hide a false barline; see the proof")
+    else:
+        why = (f"{missing} bar(s) missing: keeping the numbers adds no barline; "
+               "see the proof")
+    return {"excess": excess, "missing": missing, "doubtful": len(left), "open": n_open,
+            "remove": remove, "keep": keep, "why": why}
+
+
 def edited_labels(labels: list[str], edits: list[dict]) -> list[str]:
     """edited_labels -> the names of the bars of one system after these edits, in the numbers of
     the proof that was drawn before them: a joined bar is '74+75', the halves of a split one

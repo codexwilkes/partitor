@@ -30,9 +30,9 @@ why: A barline was read where the score has none (a stem, a letter), or a barlin
 
 check: The barlines before that system on the proof. Orange barlines have no stroke between the staves.
 
-do.cli: Press `b`. `d N:I` removes a false barline after bar I of system N. `a N:I` adds a missing one. `k N` keeps the printed number when the score is correct as it is.
+do.cli: Press `b`. `d N:I` removes a false barline after bar I of system N. `a N:I` adds a missing one. `k N` keeps the printed number when the score is correct as it is. A question about it without a default (`[y/n]`) means the count proves neither answer: look at the proof, then type `y` or `n`.
 
-do.web: Choose Bar numbers. On the proof, tap a false barline to remove it, or tap inside a bar to split it where a barline is missing. Choose Keep the printed numbers when the score is correct as it is.
+do.web: Choose Bar numbers. On the proof, tap a false barline to remove it, or tap inside a bar to split it where a barline is missing. Choose Keep the printed numbers when the score is correct as it is. A question with no framed answer means the count proves neither: look at the proof, then choose Yes or No.
 
 ## The printed numbers were kept, but barlines before them may be false. {#bars.kept}
 
