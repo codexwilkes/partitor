@@ -81,7 +81,7 @@ def record_warning(item: Path, data: dict | None = None) -> None:
     except (OSError, ValueError, yaml.YAMLError):
         return                       # no score.yaml or one that does not parse: the command says so
     if note and record.first_time(item_id(item), "newer"):
-        _warn(note)
+        _warn(note, help="record.newer")
 
 
 def locks_item(fn):

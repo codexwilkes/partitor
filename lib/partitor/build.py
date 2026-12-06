@@ -144,7 +144,7 @@ def cmd_detect(a: argparse.Namespace) -> int:
     pdir.mkdir(exist_ok=True)
     print(f"{BOLD}partitor {VERSION} — detect{RST}\n{time.strftime('%Y-%m-%d %H:%M:%S %Z')}")
     if vision._TESS["path"] is None and vision._TESS.get("runner") is None:
-        _warn("ocr:  tesseract not found; staff labels are not read")
+        _warn("ocr:  tesseract not found; staff labels are not read", help="general.scans")
         _note("Fix: apt install tesseract-ocr")
     _font_warning("the clefs are read by shape rules: fewer clefs, less sure")
     config.TUNE["page_header_sp"] = a.page_header_sp
@@ -308,7 +308,7 @@ def cmd_detect(a: argparse.Namespace) -> int:
     if used:
         _ok(f"bars:  counted from barlines, checked against {used} printed number(s)")
     else:
-        _warn("bars:  no printed bar numbers found to check the count")
+        _warn("bars:  no printed bar numbers found to check the count", help="bars.off")
     kept = [t for t in keep_rules.get("bar_edits", []) if t not in new_edits]
     if kept:
         _note(f"bars:  {len(kept)} bar edit(s) kept from the earlier analysis")
@@ -316,14 +316,14 @@ def cmd_detect(a: argparse.Namespace) -> int:
         _warn(f"bars:  {m['short']} missed barline(s) added, as the printed number at "
               f"{m['id']} requires: "
               + ", ".join(f"{sid} bar {n} at {p} %" for sid, n, p in sorted(places))
-              + " — check the proof (partitor bars <id>: u takes one back)")
+              + " — check the proof (partitor bars <id>: u takes one back)", help="bars.off")
     for m in bar_mismatches(effective_systems(entries, bar_rules), bar_rules):
-        _warn(f"bars:  {mismatch_text(m)}")
+        _warn(f"bars:  {mismatch_text(m)}", help="bars.count")
         _note("Check the proof. The parts follow the source score unless you say "
               "otherwise: partitor bars <id> (k keeps the printed numbers; a / d mend "
               "a misread barline; f N=B sets the number of system N)")
     for sid_, ids_ in unchecked_after_split(effective_systems(entries, bar_rules), bar_rules):
-        _warn(f"bars:  {unchecked_text(sid_, ids_)}")
+        _warn(f"bars:  {unchecked_text(sid_, ids_)}", help="bars.unchecked")
     nrep = sum(len(e.get("repeats") or []) for e in entries)
     if nrep:
         _ok(f"repeats:  {nrep} repeat sign(s); rehearsal letters "
@@ -371,7 +371,7 @@ def cmd_detect(a: argparse.Namespace) -> int:
         _ok(f"layout:   {lay_path}")
         if unresolved:
             _warn(f"map:  {len(unresolved)} system(s) uncertain: "
-                  f"{', '.join(unresolved[:6])}{' …' if len(unresolved) > 6 else ''}")
+                  f"{', '.join(unresolved[:6])}{' …' if len(unresolved) > 6 else ''}", help="system.parts")
             _note(f"Fix: check `suggest` and set `map` in {lay_path}")
     idx = write_preview_index(pdir, items, pdf.name)
     _ok(f"preview:  {idx}")
@@ -891,7 +891,7 @@ def cmd_build(a: argparse.Namespace) -> int:
             _warn(f"turn-while-playing:  {name}  " + "; ".join(
                 turn_where(t) for t in tl
                 if not t["resting"] and not t.get("movement"))
-                  + "  (no rest to turn in; set breaks or accept)")
+                  + "  (no rest to turn in; set breaks or accept)", help="turn.playing")
         if lines_dir is not None:
             save_lines(lines_path(lines_dir, name), name, dpi, {**meta, **extra}, o, strips, plan_src)
         big = large_copies(fn, opts)

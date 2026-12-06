@@ -162,7 +162,7 @@ Quick checks come first, so that a small fault does not cost a long run. Fix a f
 Change no file while a long step runs; after a change, run the gate on the final tree.
 
 1. Seconds: `tools/check-repo.sh`; `bash -n` and `shellcheck -S warning` for Bash; the tests that read documents:
-   `python -m unittest tests.test_docs tests.test_cli_doc tests.test_operator_prose tests.test_operator_doc tests.test_ci tests.test_architecture tests.test_modules tests.test_helptext tests.test_help_export`.
+   `python -m unittest tests.test_docs tests.test_cli_doc tests.test_operator_prose tests.test_operator_doc tests.test_ci tests.test_architecture tests.test_modules tests.test_helptext tests.test_help_export tests.test_question_help`.
 2. About 2 minutes: the G0 check on real pages, when the change can move pixels, text or output.
 3. The full suite with `tools/test-parallel.py` (same tests as CI, 4 processes; it fails when the number that ran
    differs from the number found).

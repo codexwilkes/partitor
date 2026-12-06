@@ -31,6 +31,14 @@ def kind_entries() -> dict:
     return {k: e for k, e in help_entries().items() if e["kind"] == "problem"}
 
 
+def screen_help(key: str | None) -> list[str]:
+    """screen_help -> the ids of the entries whose `screens` name this question key, in page order
+    (DESIGN.md §12.8). [] for None or a key without help."""
+    if not key:
+        return []
+    return [k for k, e in help_entries().items() if key in e.get("screens", ())]
+
+
 def help_lines(key: str, ui: str = "cli") -> list[str]:
     """help_lines -> the help of one id for a terminal. A problem kind: what you see, why, what
     to check, what to do. A question or a symptom: the title, then each paragraph of the answer.

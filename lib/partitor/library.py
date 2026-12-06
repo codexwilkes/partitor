@@ -199,7 +199,7 @@ def library_logo(root: Path) -> Path | None:
     try:
         return p if p.is_file() else None
     except PermissionError:
-        _warn(f"library folder not readable: {root}; the logo.png in it is not used")
+        _warn(f"library folder not readable: {root}; the logo.png in it is not used", help="library.unreadable")
         return None
 
 

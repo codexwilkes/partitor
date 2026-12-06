@@ -39,6 +39,7 @@ The programs and fonts that partitor uses have their own licences. `NOTICE` in t
 ## Does partitor read scanned scores? Which languages does the OCR know? {#general.scans}
 
 asked: scan; scanned PDF; phone photo; OCR; Tesseract; language of staff names; image PDF
+screens: new.pdf
 
 partitor works on vector PDFs and on scans. Clean scans work best. Scans need Tesseract. partitor uses it only to read staff names and bar numbers, and it uses the English data. On Ubuntu the package `tesseract-ocr` is enough. The Windows installer bundles it. A name in another language can be misread: correct it by hand in the item menu (`p`).
 <!-- Source: KNOWN-LIMITS.md (OCR) and INSTALL.md. -->
@@ -52,6 +53,7 @@ partitor runs on your own computer or your own NAS. It uses no network and sends
 ## Which scores work best? {#general.scores}
 
 asked: what kind of score; best results; which PDF; does it work with my score; limits
+screens: new.pdf
 
 Music with one staff per part on clean vector PDFs works best. Phone scans work, but fail more often. `KNOWN-LIMITS.md` lists what partitor does not do and where it fails.
 

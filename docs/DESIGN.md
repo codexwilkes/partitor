@@ -1464,7 +1464,6 @@ machine-readable list; `tools/check-modules.py` enforces it.
 
 | Lvl | Module | Owns |
 |---|---|---|
-| 0 | `console` | Output primitives, colours, counters, prompts, `Abort` |
 | 0 | `config` | Tunables, `TUNE`, layout and score keys, defaults, paper sizes (`PAPER`), name helpers |
 | 0 | `model` | Data classes `Staff`, `PageResult`, `Strip`, `RestRun` |
 | 0 | `helptext` | The help entries, read from `help.json` (§12.8) |
@@ -1475,14 +1474,15 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | 0 | `hbars` | The H-bar of a multi-bar rest: its look (`rest_bar`), its drawing, the merged measure |
 | 0 | `mapping` | Staff label to part map, accent folding (`fold_accents`) |
 | 0 | `bars` | Bar numbers, bar marks, barline edits |
+| 1 | `console` | Output primitives, colours, counters, prompts, `Abort`; the help ids of a question (`helptext`) |
 | 1 | `vision` | Page render, tracking, dewarp, staff and system detect, OCR |
 | 1 | `clef` | Clef signature, notehead steps, ambitus |
-| 1 | `parallel` | `fork_map`, job and memory sizing |
 | 1 | `prefixes` | The clef and key prefix of each line (`find_prefixes`, `prefix_session`) |
 | 1 | `strips` | Strip build, group strips, bar marks, rehearsal boxes |
 | 1 | `turnplan` | Page-turn planner: spreads, fold-outs, turn classes (§5.7) |
 | 1 | `history` | History of the saved choices (§12.9) |
-| 1 | `runlog` | Run log of one CLI run, off by default (§12.5) |
+| 2 | `parallel` | `fork_map`, job and memory sizing |
+| 2 | `runlog` | Run log of one CLI run, off by default (§12.5) |
 | 2 | `ownership` | Ink ownership, safety gate, barline detect |
 | 2 | `lines` | Line fitting, labels, multi-bar rests, saved lines |
 | 2 | `cues` | Cues: the cue syntax, `split_rest`, the crop of a cue, the table of long rests (§13) |
@@ -1767,8 +1767,11 @@ Policy of the maintainer (keep it):
 - **Question protocol (the engine API for screens).** Every question of the engine goes through
   `console.ask` (and `console.yes`). Its keywords describe the question: `key` (a stable id such
   as `new.pages`), `kind` (`console.KINDS`: text, yesno, choice, menu, range, part), `choices`
-  ((value, label) pairs), `item` (the item the question is about) and `context` (the lines it is
-  about). On Linux they change nothing: `ask` prints the same line and reads `input()`. When a
+  ((value, label) pairs), `item` (the item the question is about), `context` (the lines it is
+  about) and `help` (ids of `help.json` for the situation). The `Question` carries `help`: the
+  ids of the entries whose `screens` name its key (`helptext.screen_help`, page order), then the
+  ids of the call, each once. `item.menu` and `new.build` add the kinds of the open problems. A key
+  without help is on the short "no help" list of `tests/test_question_help.py`. On Linux they change nothing: `ask` prints the same line and reads `input()`. When a
   pack gives `ask_handler`, `cli_main.apply_pack` puts it into `console._UI`, and `ask` sends the
   handler a `console.Question` (frozen; `to_json()`) instead of calling `input()`. The handler's
   return value is the typed answer: the same path follows on every system (`q` stops, Enter takes
@@ -1802,7 +1805,8 @@ Policy of the maintainer (keep it):
   (text: a build writes the parts), `proof` (folder: the proof was drawn), `built` (folder, rc: the
   end of a build), `item` (folder, id: the item menu shows this item) and `problems` (id,
   problems: the open problems of that item, §12.7; the item menu sends them before each
-  answer, and `item.menu` has them as `data.problems`). So the order and the
+  answer, and `item.menu` has them as `data.problems`) and `warning` (text, help: every warning
+  line, with the id of its help entry or none; `console._warn(msg, help=ID)`). So the order and the
   checks of every wizard stay in one place for Linux and the browser; a page draws forms from the
   questions, it does not copy the flow.
 - **Stage cache.** No module of the stage-cache hash (`stagecache.analysis_modules`, §12.4)
@@ -1875,7 +1879,10 @@ to do), in a block of their own per user interface: `cli` (the terminal menus) a
 browser page), because the screens change more often than the cause. The text never names a key
 of score.yaml: every fix is made in a menu or on the page.
 
-The engine sends ids, not text: a problem has `help` (its id); a page looks the text up.
+The engine sends ids, not text (A2): a problem has `help` (its id), a question has `help` (the
+entries of its key and of the situation), and a warning event has `help`; a page looks the text up.
+`tests/test_question_help.py` fails when an id does not exist, when a question key has no help and
+is not on its "no help" list, or when a `screens` key is not a question key.
 `partitor help` lists the problem kinds with `see`; `partitor help ID` prints any entry. `check`
 and menu key `o` print under the list what to do for each kind in it (`steps.cli`).
 `docs/operator/advanced.md` ("The problem list") holds the same `see` and `steps.cli` in a table;

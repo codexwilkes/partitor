@@ -34,24 +34,28 @@ A newer partitor saved this piece, for example the web app, which is always the 
 ## The wizard stopped (<kbd>q</kbd>, lost connection) {#wizard.stopped}
 
 asked: wizard quit; connection lost; continue later; resume a piece
+screens: library.menu, item.menu
 
 The item is kept. Open it from the menu and continue; <kbd>r</kbd> asks what is still open.
 
 ## A part is missing on some systems {#part.missing}
 
 asked: part missing; staff without part; red system; part not on every system
+screens: parts.staff_numbers, parts.redetect, parts.drop_above, analyse.again
 
 Check the red systems on the proof; correct with <kbd>p</kbd> or analyse again with <kbd>a</kbd>.
 
 ## A page shows two systems (for example 4 and 13 staves) where the score has one {#page.join}
 
 asked: two systems on one page; system split in two; join systems
+screens: parts.staff_numbers, new.pages
 
 Answer <kbd>j</kbd> in the choices, or `partitor analyse ID --join p5:4`. The bar numbers of that page are then counted once.
 
 ## Bar numbers are off from some system on {#bars.off}
 
 asked: wrong bar numbers; bar count wrong; missing barline; extra barline; numbers drift
+screens: bars.menu, bars.add_barline, bars.remove_barline, bars.keep_printed, bars.pickup
 
 Press <kbd>b</kbd>. If the printed number is ahead of the count, barlines are missing. The analysis adds them when its uncertain barlines (a time or mensuration sign close beside them) fit that number, and names them: check the proof, `u N` takes one back. If they do not fit, the choices ask about each one. `a N:I` adds a barline in bar I, `d N:I` deletes the misread one after bar I. `k N` keeps the printed number of system N but adds no barline. `f N=B` sets system N to bar B; the later systems count on.
 

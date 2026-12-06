@@ -134,7 +134,7 @@ def item_menu(item: Path) -> None:
             raw = ask(">", key="item.menu", kind="menu", item=iid, choices=ITEM_MENU_CHOICES,
                       data={"problems": probs, "steps": job_steps(data, probs),
                             "built": built_parts(data), "change": last_change(item),
-                            "said": said}).strip()
+                            "said": said}, help=[pr["help"] for pr in probs]).strip()
         except Abort:
             return
         k, _, rest = raw.partition(" ")             # r Trombones: a key and its words

@@ -113,16 +113,17 @@ flowchart TB
     render["render"]
   end
   subgraph L2["Level 2"]
+    parallel["parallel"]
+    runlog["runlog"]
     lines["lines"]
     ownership["ownership"]
     cues["cues"]
     stagecache["stagecache"]
   end
   subgraph L1["Level 1"]
+    console["console"]
     clef["clef"]
-    parallel["parallel"]
     prefixes["prefixes"]
-    runlog["runlog"]
     history["history"]
     strips["strips"]
     turnplan["turnplan"]
@@ -131,7 +132,6 @@ flowchart TB
   subgraph L0["Level 0"]
     bars["bars"]
     config["config"]
-    console["console"]
     mapping["mapping"]
     model["model"]
     hooks["hooks"]
@@ -147,9 +147,9 @@ flowchart TB
   checks ~~~ build
   build ~~~ partplan
   partplan ~~~ cueplace
-  cueplace ~~~ lines
-  lines ~~~ clef
-  clef ~~~ bars
+  cueplace ~~~ parallel
+  parallel ~~~ console
+  console ~~~ bars
 ```
 <!-- END GENERATED -->
 

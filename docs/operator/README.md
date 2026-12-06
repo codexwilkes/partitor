@@ -111,7 +111,9 @@ The answer (faq, symptom): one or more paragraphs.
 - The id is lower case with one dot. It never changes: the engine, the
   pages and the links use it.
 - `asked` (required): the words a user types in the search. `screens`
-  (optional): the question keys where the entry applies. `action`
+  (optional): the question keys where the entry applies; the engine sends
+  the entry with each of those questions. Every question key has an entry,
+  or is on the "no help" list of `tests/test_question_help.py`. `action`
   (optional): the command that starts the fix.
 - `faq` and `symptom`: the paragraphs after the meta lines are the answer.
   A symptom is one paragraph: the guide page shows it in a table cell.

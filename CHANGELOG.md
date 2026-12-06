@@ -8,6 +8,27 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.42.0 — 2026-12-06
+
+### Added
+
+- Each question of the engine carries the ids of its help (`Question.help`): the entries whose
+  `screens` name its key, then the kinds of the open problems (item menu, "Build now?"). A page
+  gets them with the question; the terminal looks the same.
+- A warning goes to a page as the event `warning`, with the id of its help entry when one fits:
+  a bar count that differs, numbers not checked after a split bar, barlines added, no printed
+  bar numbers, an uncertain part map, a turn while a part plays, no Tesseract, a library folder
+  that cannot be read, and a piece saved by a newer partitor.
+- The help entries name their questions (`screens:` in `docs/operator/help/`).
+- `tests/test_question_help.py`: every id exists, every question key has help or is on a short
+  "no help" list, and every `screens` key is a question key.
+- The test count rises from 1727 to 1738.
+
+### Changed
+
+- Modules: `console` is level 1 (it reads the help ids from `helptext`); `parallel` and `runlog`
+  are level 2.
+
 ## 0.41.0 — 2026-12-06
 
 ### Added

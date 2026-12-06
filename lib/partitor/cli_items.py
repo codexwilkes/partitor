@@ -153,8 +153,9 @@ def cmd_new(a: argparse.Namespace) -> int:
             for line in review_lines(item, load_item(item))[1:]:
                 print(line)
             note_time(item, load_item(item), quiet_if_saved=True)
+            probs = problems(load_item(item))
             go = yes("Build now? (n: edit first — groups, settings — then menu r)", True, key="new.build",
-                     item=iid, data={"problems": problems(load_item(item))})
+                     item=iid, data={"problems": probs}, help=[pr["help"] for pr in probs])
         except Abort:
             _reset_counts()
             _warn(f"new:  stopped; item {iid} kept (status: {item_status(load_item(item))})")
