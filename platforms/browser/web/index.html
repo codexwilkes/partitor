@@ -67,6 +67,8 @@
   #qch { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
   #qch button.def { border: 3px solid var(--blue); font-weight: bold; }
   #qch details { flex-basis: 100%; margin: 6px 0 0; } #probwrap:empty, #qt:empty { display: none; }
+  .said { border: 1px solid #999; border-radius: 6px; background: #fff; padding: 6px 10px; margin: 8px 0; }
+  .said pre, details pre.said { margin: 4px 0 0; max-height: 30vh; }
   #probs h3 { margin: 0 0 4px; font-size: 1.1em; } #probs > p { margin: 0 0 8px; }
   #form:empty { display: none; } #form label { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin: 8px 0; }
   #form input[type=text] { font: inherit; min-height: 44px; padding: 4px 8px; max-width: 100%; }
@@ -335,6 +337,14 @@ function problemPanel(q) {
   box.append(el("h3", probs.length ? `Problems to check: ${probs.length}` : "No open problems"));
   if (probs.length) box.append(el("p", Object.entries(SEV).filter(([s]) => count[s])
     .map(([s, t]) => `${t}: ${count[s]}`).join(" · ")));
+  const built = (q.data.built || []).length, afterBuild = menuKey === "r";
+  if (afterBuild && built) box.append(row(el("b", `Parts built: ${built}.`),
+    button("Download parts", () => { afterDone = {msg: {partsZip: itemFolder}, label: "Making the zip of the parts…"};
+      then({key: "library.menu", answer: "q"}); answer(""); }, true)));
+  if (q.data.said) {                            // what the last command printed (item.menu data.said)
+    const pre = el("pre", q.data.said); pre.className = "cmds said";
+    if (afterBuild && built) { const fold = el("details"); fold.append(el("summary", "What partitor wrote"), pre); box.append(fold); }
+    else { const said = el("div"); said.className = "said"; said.append(el("b", "partitor wrote:"), pre); box.append(said); } }
   if (fixFrom) { const f = fixFrom; fixFrom = null;
     if (f.item === q.item && Number.isInteger(q.data.change) && q.data.change > f.change) {
       const u = row(el("span", `Changed: ${f.label}.`),
@@ -449,7 +459,8 @@ function builtList(q) {
       + (p.bad_turns ? `, ${p.bad_turns} while the part plays ` : " "));
     if (p.bad_turns) li.append(button("Fix page turns", () => answer(`f ${p.part}`)));
     return li; }));
-  const fold = el("details"); fold.open = !(q.data.problems || []).length && parts.some(p => p.bad_turns);
+  const fold = el("details");
+  fold.open = menuKey === "r" || (!(q.data.problems || []).length && parts.some(p => p.bad_turns));
   fold.append(el("summary", `Your parts (${parts.length})`), list);
   return [fold];
 }
@@ -474,10 +485,16 @@ function start(msg, label) {
   resume = msg.line !== undefined || msg.args ? {label: label || "Working…", msg, answers: []}
          : msg.pdf ? {label: `New score: ${msg.name}`, msg: null, answers: []} : null;
   if (resume) remember({...resume, label: resume.label.replace(/…$/, "")});
-  running = true; setBusy(true); $("dl").hidden = true; $("pg").hidden = true; t0 = Date.now(); working(true, label || "Working…");
+  menuKey = ""; running = true; setBusy(true); $("dl").hidden = true; $("pg").hidden = true; t0 = Date.now(); working(true, label || "Working…");
   w.postMessage(msg);
 }
+// What the page does after an answer, for the next screen: menuKey is the key sent to the item
+// menu (r: a build, so the next menu says it and offers the download); afterDone runs when the
+// command ends ({open: id}: the item menu of that piece; {msg, label}: one more command).
+let menuKey = "", itemFolder = "", afterDone = null;
 function answer(text) {
+  if (lastQ && lastQ.key === "item.menu") menuKey = text.trim().split(" ")[0].toLowerCase();
+  if (lastQ && lastQ.key === "new.build" && /^n/i.test(text.trim())) afterDone = {open: lastQ.item};
   if (resume && lastQ) { resume.answers.push({key: lastQ.key, prompt: lastQ.prompt, answer: text});
     remember({...resume, label: resume.label.replace(/…$/, "")}); }
   const b = enc.encode(text).slice(0, 4096);
@@ -657,11 +674,12 @@ w.onmessage = ({data: d}) => {
       $("s").textContent = data.saved ? `Page ${data.step} of ${data.steps}: from the saved analysis…`
                                       : `Analysing page ${data.step} of ${data.steps}…`; }
     if (kind === "stage") { $("pg").hidden = true; $("s").textContent = `${data.text}…`; }
+    if (kind === "item") itemFolder = data.folder;
   }
   if (d.ready) { $("ver").textContent = d.version || "?"; setBusy(false); showList(d.info); working(false, "Ready. Start with a new score, or continue a piece.");
     const rec = stored(); if (rec) offerResume(rec, d.recovered); }
   if (d.ask !== undefined) showQuestion(d.question, d.context);
-  if (d.error) { resume = null; remember(null); running = false; setMarks([]); $("q").hidden = true; $("logbox").open = true; auto = []; setBusy(false); working(false, "Something went wrong: " + d.error); }
+  if (d.error) { resume = null; remember(null); running = false; afterDone = null; setMarks([]); $("q").hidden = true; $("logbox").open = true; auto = []; setBusy(false); working(false, "Something went wrong: " + d.error); }
   if (d.done) {
     resume = null; remember(null); running = false; $("q").hidden = true; $("pg").hidden = true; auto = []; setMarks([]);
     setBusy(false); showList(d.info);
@@ -676,6 +694,10 @@ w.onmessage = ({data: d}) => {
     if (d.zip) { const a = $("dl"); a.href = URL.createObjectURL(new Blob([d.zip], {type: "application/zip"}));
       a.download = d.folder + (d.parts ? "-parts" : "") + ".zip"; a.click();
       $("s").textContent = "Downloaded " + a.download + "."; }
+    const next = afterDone; afterDone = null;      // No at "Build now?": the piece's menu; a download
+    if (next && !d.done.rc) {
+      if (next.msg) start(next.msg, next.label);
+      else { const it = (d.info || []).find(x => x.id === next.open); if (it) openItem(it); } }
   }
 };
 // The browser keeps a piece only when its command ends: leaving the page during one loses its work.

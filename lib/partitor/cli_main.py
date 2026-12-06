@@ -106,9 +106,13 @@ def layout_menu(data: dict, part: str | None) -> None:
         cmd_set(argparse.Namespace(id=data["id"], pairs=pairs, build=False))
 
 
+SAID_LINES = 30       # item.menu data.said: the last lines a menu command printed
+
+
 def item_menu(item: Path) -> None:
     """Menu for one item (DESIGN.md §6.2 sketch). Letters act at once."""
     iid = item_id(item)
+    said = ""
     while True:
         if not item.is_dir():                 # renamed (t, rename): find it by its id
             try:
@@ -129,71 +133,74 @@ def item_menu(item: Path) -> None:
         try:
             raw = ask(">", key="item.menu", kind="menu", item=iid, choices=ITEM_MENU_CHOICES,
                       data={"problems": probs, "steps": job_steps(data, probs),
-                            "built": built_parts(data), "change": last_change(item)}).strip()
+                            "built": built_parts(data), "change": last_change(item),
+                            "said": said}).strip()
         except Abort:
             return
         k, _, rest = raw.partition(" ")             # r Trombones: a key and its words
         k = k.lower()
         ns = argparse.Namespace(id=data["id"], build=False)
-        try:
-            if not k:                              # Enter: back
-                return
-            if k in ("e", "c", "l"):
-                ok, part = menu_part(data, rest.strip())
-                if not ok:
-                    continue
-                if k == "l":
-                    layout_menu(data, part)
+        with console.said() as out_:           # what the command prints: data.said of the next menu
+            try:
+                if not k:                              # Enter: back
+                    return
+                if k in ("e", "c", "l"):
+                    ok, part = menu_part(data, rest.strip())
+                    if not ok:                     # its warning is the said text
+                        pass
+                    elif k == "l":
+                        layout_menu(data, part)
+                    else:
+                        step = cmd_expand if k == "e" else cmd_contract
+                        step(argparse.Namespace(id=data["id"], build=False, part=part))
+                elif k == "k":
+                    ambitus_menu(data)
+                elif k == "h":
+                    short_menu(data)
+                elif k == "s":
+                    v = ask("key=value (e.g. gap=11 title=\"…\")", "", key="item.set", item=iid)
+                    if v:
+                        cmd_set(argparse.Namespace(id=data["id"], pairs=shlex.split(v), build=False))
+                elif k == "b":
+                    cmd_bars(ns)
+                elif k == "p":
+                    cmd_parts(ns)
+                elif k == "g":
+                    cmd_groups(ns)
+                elif k == "u":
+                    cmd_cues(argparse.Namespace(id=data["id"], build=False, part=rest.strip() or None))
+                elif k == "t":
+                    cmd_meta(ns)
+                elif k == "a":
+                    cmd_analyse(ns)
+                elif k == "r":
+                    cli_items.cmd_rebuild(argparse.Namespace(id=data["id"], build=False, parts=rest.split(),
+                                                   jobs=None))
+                elif k == "x":
+                    cmd_repage(argparse.Namespace(id=data["id"], parts=rest.split()))
+                elif k == "f":
+                    cmd_plan(plan_args([str(data["id"]), *rest.split()]))
+                elif k == "m":
+                    part = rest.strip() or ask_part(data)
+                    if part:
+                        cmd_pages(argparse.Namespace(id=data["id"], part=part, move=[], clear=False, dry_run=False))
+                        mv = ask("move (PAGE=N, e.g. 26=1; Enter = no)", "", key="pages.move", item=iid).strip()
+                        if mv:
+                            cmd_pages(argparse.Namespace(id=data["id"], part=part, move=[mv], clear=False,
+                                                         dry_run=False))
+                elif k == "v":
+                    cmd_show(ns)
+                elif k == "o":
+                    show_problems(item, data, probs)
+                elif k == "z":
+                    take_back_last(item)
                 else:
-                    step = cmd_expand if k == "e" else cmd_contract
-                    step(argparse.Namespace(id=data["id"], build=False, part=part))
-            elif k == "k":
-                ambitus_menu(data)
-            elif k == "h":
-                short_menu(data)
-            elif k == "s":
-                v = ask("key=value (e.g. gap=11 title=\"…\")", "", key="item.set", item=iid)
-                if v:
-                    cmd_set(argparse.Namespace(id=data["id"], pairs=shlex.split(v), build=False))
-            elif k == "b":
-                cmd_bars(ns)
-            elif k == "p":
-                cmd_parts(ns)
-            elif k == "g":
-                cmd_groups(ns)
-            elif k == "u":
-                cmd_cues(argparse.Namespace(id=data["id"], build=False, part=rest.strip() or None))
-            elif k == "t":
-                cmd_meta(ns)
-            elif k == "a":
-                cmd_analyse(ns)
-            elif k == "r":
-                cli_items.cmd_rebuild(argparse.Namespace(id=data["id"], build=False, parts=rest.split(),
-                                               jobs=None))
-            elif k == "x":
-                cmd_repage(argparse.Namespace(id=data["id"], parts=rest.split()))
-            elif k == "f":
-                cmd_plan(plan_args([str(data["id"]), *rest.split()]))
-            elif k == "m":
-                part = rest.strip() or ask_part(data)
-                if part:
-                    cmd_pages(argparse.Namespace(id=data["id"], part=part, move=[], clear=False, dry_run=False))
-                    mv = ask("move (PAGE=N, e.g. 26=1; Enter = no)", "", key="pages.move", item=iid).strip()
-                    if mv:
-                        cmd_pages(argparse.Namespace(id=data["id"], part=part, move=[mv], clear=False,
-                                                     dry_run=False))
-            elif k == "v":
-                cmd_show(ns)
-            elif k == "o":
-                show_problems(item, data, probs)
-            elif k == "z":
-                take_back_last(item)
-            else:
-                _warn(f"menu:  no key {k}")
-        except SystemExit:            # _die inside a command: stay in the menu
-            pass
-        except Abort:
-            pass
+                    _warn(f"menu:  no key {k}")
+            except SystemExit:            # _die inside a command: stay in the menu
+                pass
+            except Abort:
+                pass
+        said = "\n".join(out_.getvalue().strip("\n").splitlines()[-SAID_LINES:])
 
 
 DOCS_URL = "https://partitor.ca"

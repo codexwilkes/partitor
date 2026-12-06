@@ -1790,7 +1790,10 @@ Policy of the maintainer (keep it):
   `built` (`checks.built_parts`: each part file of the last build with pages, page turns, turns
   while the part plays and staff height; empty while changes are not built) and `change`
   (`cli_review.last_change`: the number of the saved change that menu key `z` takes back, 0 when
-  none; a page compares it before and after a fix, and says "changed" only when it rose).
+  none; a page compares it before and after a fix, and says "changed" only when it rose) and
+  `said` (the last 30 lines that the menu command before printed after its last answer, its
+  `ERROR:` lines too, from `console.said()`; empty before the first key). So a key that only
+  prints (`f`, `v`, `o`) or stops with an error shows its result on a page.
   `console.event(kind, **data)` sends progress and state to `event_handler`; on Linux it does
   nothing. The events: `progress` (text: every progress line), `analysis` (page, step, steps,
   saved: one source page of `detect` or `build`; saved is true when the stage cache has it), `stage`

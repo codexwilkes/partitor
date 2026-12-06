@@ -345,6 +345,28 @@ class TestPartialBuild(unittest.TestCase):
             cli_items.cmd_rebuild = real
         self.assertEqual(calls, [(["Trombones", "2-3"], None), ([], None)])
 
+    def test_the_item_menu_sends_what_the_last_command_printed(self):
+        """data.said (UX diagnostic A4): a page shows the result of a key that only prints (o, v,
+        f), and the error of a command that stops with ERROR."""
+        def fails(ns):
+            print("building")
+            pt._die("no paper for B")
+        real = cli_items.cmd_rebuild
+        cli_items.cmd_rebuild = fails
+        said, keys = [], iter(["o", "r", "zz", ""])
+        ui = dict(console._UI)
+        console._UI["ask"] = lambda q: said.append(q.data["said"]) or next(keys)
+        try:
+            with open(os.devnull, "w") as dn, contextlib.redirect_stdout(dn), contextlib.redirect_stderr(dn):
+                pt.item_menu(self.item)
+        finally:
+            console._UI.update(ui)
+            cli_items.cmd_rebuild = real
+        self.assertEqual(said[0], "")                                   # nothing before the first key
+        self.assertIn("problem", said[1].lower())                       # o: the problem list
+        self.assertTrue(said[2].startswith("building") and "ERROR: no paper for B" in said[2], said[2])
+        self.assertIn("no key zz", said[3])
+
 
 @needs_deps
 class TestPartialBuildReal(unittest.TestCase):
@@ -1790,7 +1812,8 @@ class TestLibrary(unittest.TestCase):
         probs = pt.problems(data)                                       # the page's problem list
         self.assertEqual(events[-1], ("problems", {"id": iid, "problems": probs}))
         self.assertEqual(menu_data, [{"problems": probs, "steps": pt.job_steps(data, probs),
-                                      "built": pt.built_parts(data), "change": pt.last_change(item)}])
+                                      "built": pt.built_parts(data), "change": pt.last_change(item),
+                                      "said": ""}])
 
     def test_the_item_lock_survives_the_rename_of_the_folder(self):
         """`new` renames the folder (slug) while it holds the lock: the lock is on the folder itself."""

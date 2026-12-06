@@ -193,6 +193,25 @@ def block():
         yield copy
 
 
+@contextlib.contextmanager
+def said():
+    """said -> a StringIO with what a menu command prints after its last answer, its errors
+    (stderr: an ERROR line of _die) too. The item menu sends it to a page as data.said, so a
+    command that only prints shows its result there. The output itself does not change."""
+    copy = io.StringIO()
+
+    def restart(_prompt: str, _answer: str) -> None:
+        copy.seek(0)
+        copy.truncate()
+    _ANSWER_LOG.append(restart)
+    try:
+        with contextlib.redirect_stdout(_BlockCopy(sys.stdout, copy)), \
+                contextlib.redirect_stderr(_BlockCopy(sys.stderr, copy)):
+            yield copy
+    finally:
+        _ANSWER_LOG.remove(restart)
+
+
 def ask(prompt: str, default: str = "", *, key: str | None = None, kind: str = "text",
         choices=(), item: str | None = None, context: str | None = None, data: dict | None = None,
         _shown: str | None = None) -> str:

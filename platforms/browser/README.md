@@ -180,7 +180,14 @@ keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt
 - **Steps** above the problems: Parts and names, Bar numbers, Clefs and ambitus, Groups, Page turns,
   Build, each with its count of open problems (`steps` of `item.menu`). A step shows only its
   problems; **Open:** goes to its menu.
-- **Your parts** (after a build, under the problems): each part file with its pages and page turns;
+- **partitor wrote:** above the problems, what the last menu command printed after its last
+  answer (`said` of `item.menu`): the result of a key that only prints, such as **v** or **f**, or
+  the `ERROR:` line of a command that stopped. After a build it waits under **What partitor wrote**.
+- **After a build** from the item menu (**r**): "Parts built: N" and **Download parts**. That button
+  leaves the item menu (Enter, then `q` for the library menu) and makes the zip of the parts.
+- **New score:** **No** at "Build now?" opens the item menu of the new piece when the wizard ends,
+  for the edits before the build.
+- **Your parts** (after a build, under the problems; open after a build): each part file with its pages and page turns;
   a part that turns while it plays has **Fix page turns** (menu key **f** with the part: the
   page-turn planner).
 - **Part names, groups and ambitus** show as forms: a name field and **extract** for each part

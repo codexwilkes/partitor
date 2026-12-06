@@ -182,6 +182,20 @@ class QuestionTests(unittest.TestCase):
         console.ask("pages", "1-3")
         self.assertEqual(log, [("pages", "8-9")])
 
+    def test_said_keeps_what_is_printed_after_the_last_answer_and_the_errors(self):
+        """item.menu data.said (UX diagnostic A4): a command that only prints shows its result."""
+        self.handler("x")
+        out, err, n = io.StringIO(), io.StringIO(), len(console._ANSWER_LOG)
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            with console.said() as copy:
+                print("the form")
+                console.ask("change", key="parts.names")
+                print("saved")
+                print("ERROR: bad range", file=sys.stderr)
+        self.assertEqual(copy.getvalue(), "saved\nERROR: bad range\n")
+        self.assertEqual((out.getvalue(), err.getvalue()), ("the form\nsaved\n", "ERROR: bad range\n"))
+        self.assertEqual(len(console._ANSWER_LOG), n)              # its callback is gone
+
     def test_yes_is_a_yesno_question_with_its_default(self):
         self.handler("")
         self.assertTrue(console.yes("Build now?", True, key="new.build"))

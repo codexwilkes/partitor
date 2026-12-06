@@ -8,6 +8,25 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.39.4 — 2026-12-06
+
+### Fixed
+
+- Web browser: **No** at "Build now?" in a new score ended on the list of pieces. It now opens the
+  item menu of the new piece, for the edits that the question names.
+- Web browser: a menu key that only prints (for example **f**, page turns, or **v**, review)
+  showed the same screen again, and its text was only in the closed Log. The page now shows what
+  the command wrote above the problems, also the `ERROR:` line of a command that stopped (for
+  example a range that partitor refuses in the ambitus form).
+- Web browser: after a build from the item menu the page said nothing and had no download. It now
+  says "Parts built: N", opens the list of the parts and offers **Download parts**.
+
+### Added
+
+- The item menu question gives `said` in its data: the last lines that the command before printed
+  after its last answer (`DESIGN.md` §12.6). On Linux the output does not change.
+- The test count rises from 1697 to 1701.
+
 ## 0.39.3 — 2026-12-06
 
 ### Fixed

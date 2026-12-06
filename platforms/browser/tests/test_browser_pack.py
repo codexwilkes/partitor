@@ -541,6 +541,27 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
         self.assertIn("No change was saved.", html)
         self.assertNotIn("lastFix", html)
 
+    def test_musician_page_shows_what_a_menu_command_printed(self):
+        """UX diagnostic A4: a key that only prints (f, v, o) or stops with ERROR showed the same
+        screen again; its text was only in the closed Log. item.menu data.said shows it."""
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn("if (q.data.said) {", html)
+        self.assertIn('el("b", "partitor wrote:")', html)
+        self.assertIn('const pre = el("pre", q.data.said);', html)    # text, not HTML
+
+    def test_musician_page_opens_the_piece_after_no_and_offers_the_parts_after_a_build(self):
+        """UX diagnostic A3: No at "Build now?" ended on the list of pieces, not at the edits it
+        promises. C6: a build from the item menu said nothing and had no download there."""
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn('if (lastQ && lastQ.key === "new.build" && /^n/i.test(text.trim())) afterDone = {open: lastQ.item};',
+                      html)
+        self.assertIn("const it = (d.info || []).find(x => x.id === next.open); if (it) openItem(it);", html)
+        self.assertIn("Parts built: ${built}.", html)
+        self.assertIn('afterDone = {msg: {partsZip: itemFolder}, label: "Making the zip of the parts…"};', html)
+        self.assertIn('then({key: "library.menu", answer: "q"}); answer("");', html)   # leave the menu, then zip
+        self.assertIn('if (kind === "item") itemFolder = data.folder;', html)
+        self.assertIn("if (d.error) { resume = null; remember(null); running = false; afterDone = null;", html)
+
     def test_musician_page_lists_the_built_parts_with_a_way_to_fix_a_turn(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         self.assertIn("const parts = q.data.built || [];", html)
