@@ -14,7 +14,8 @@ import math
 from dataclasses import dataclass, field
 
 from .config import PAPER
-from .reflow import _break_lines, find_prefixes, forced_starts
+from .prefixes import find_prefixes
+from .reflow import _break_lines, forced_starts
 from .render import (LARGE, RUN_HEAD, TITLE_BAND, flat_ok, fold_sides, line_spans, page_box, section_start, turns,
                      usable_width)
 from .strips import BAR_END_SP, pitch_at, pitch_terms

@@ -113,6 +113,7 @@ flowchart TB
     render["render"]
   end
   subgraph L2["Level 2"]
+    reflow["reflow"]
     lines["lines"]
     ownership["ownership"]
     cues["cues"]
@@ -121,7 +122,7 @@ flowchart TB
   subgraph L1["Level 1"]
     clef["clef"]
     parallel["parallel"]
-    reflow["reflow"]
+    prefixes["prefixes"]
     runlog["runlog"]
     history["history"]
     strips["strips"]
@@ -139,6 +140,7 @@ flowchart TB
     record["record"]
     outfile["outfile"]
     typography["typography"]
+    hbars["hbars"]
   end
   cli_main ~~~ cli_items
   cli_items ~~~ cli_bars
@@ -146,8 +148,8 @@ flowchart TB
   checks ~~~ build
   build ~~~ partplan
   partplan ~~~ cueplace
-  cueplace ~~~ lines
-  lines ~~~ clef
+  cueplace ~~~ reflow
+  reflow ~~~ clef
   clef ~~~ bars
 ```
 <!-- END GENERATED -->

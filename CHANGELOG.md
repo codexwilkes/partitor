@@ -8,6 +8,16 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.38.1 — 2026-12-05
+
+### Changed
+
+- Internal: the code that every build uses left the re-flow module. `hbars` draws the H-bar of
+  a multi-bar rest and makes the merged measure; `prefixes` finds the clef and key at the start
+  of each line (the rest merge and the cues use it). The re-flow constants of the prefix search
+  are now `PREFIX_*`. No change in output. This prepares the removal of re-flow (`DESIGN.md`
+  §4.2 item 2).
+
 ## 0.38.0 — 2026-12-05
 
 ### Added

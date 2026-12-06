@@ -13,7 +13,7 @@ import numpy as np
 from .cues import CueError, CueImg, CueSpec, crop_cue, cue_size, join_cues, split_rest
 from .lines import rest_only_bars, staff_end, staff_lines
 from .model import Strip
-from .reflow import REST_BAR_SP, draw_hbar
+from .hbars import REST_BAR_SP, draw_hbar
 from .strips import bar_mark, bar_x, reh_boxes, rest_box
 
 CUE_BAR_MIN_SP = 4.0              # least width of the bar under a cue, sp (a narrow cue still meets the barline)

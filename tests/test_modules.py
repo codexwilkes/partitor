@@ -236,14 +236,14 @@ class TestRealRepo(unittest.TestCase):
         r = subprocess.run([sys.executable, "-I", TOOL, "--static"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
-    def test_repo_modules_table_has_37_modules_with_known_levels(self):
+    def test_repo_modules_table_has_39_modules_with_known_levels(self):
         r = subprocess.run([sys.executable, "-I", TOOL, "--affected", "console"],
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("tests: *", r.stdout)
         with open(os.path.join(ROOT, "tools", "modules.txt"), encoding="utf-8") as fh:
             rows = [ln.split() for ln in fh if ln.strip() and not ln.startswith("#")]
-        self.assertEqual(len(rows), 37)
+        self.assertEqual(len(rows), 39)
         self.assertEqual(sorted({int(r[0]) for r in rows}), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
 
     def test_every_existing_module_imports_alone(self):
@@ -272,7 +272,7 @@ class TestRealRepo(unittest.TestCase):
         self.assertIn("cli_main", present)         # moved in step M8
         self.assertIn("turnplan", present)         # added in 0.8.3
         self.assertIn("partplan", present)         # added in 0.8.6
-        self.assertEqual(len(present), len(listed))    # all 32 modules exist (23 of the plan, stagecache 0.7.0, turnplan 0.8.3, partplan 0.8.6, runlog 0.8.66, hooks, outfile, cues, cueplace, cli_cues 0.11.0)
+        self.assertEqual(len(present), len(listed))    # every listed module exists (hbars and prefixes left reflow in 0.38.1)
         for m in present:
             with self.subTest(module=m):
                 code = f"import sys; sys.path.insert(0, {lib!r}); import partitor.{m}"
@@ -309,10 +309,10 @@ class TestRealRepo(unittest.TestCase):
                     self.assertFalse({a.name for a in node.names} & patched, m)
 
     def test_m3_modules_sit_on_their_levels_and_import_only_lower_ones(self):
-        """reflow (1), ownership (2) and analysis (3): imports go to strictly lower levels (plan 3)."""
+        """reflow (2), ownership (2) and analysis (3): imports go to strictly lower levels (plan 3)."""
         import ast
         level = {"console": 0, "config": 0, "model": 0, "typography": 0, "mapping": 0, "bars": 0, "hooks": 0, "outfile": 0, "helptext": 0, "record": 0,
-                 "parallel": 1, "reflow": 1, "strips": 1, "vision": 1, "clef": 1, "history": 1,
+                 "parallel": 1, "reflow": 2, "prefixes": 1, "hbars": 0, "strips": 1, "vision": 1, "clef": 1, "history": 1,
                  "ownership": 2, "stagecache": 2, "cues": 2, "cueplace": 3, "cli_cues": 7, "analysis": 3}
         for m in ("reflow", "ownership", "analysis"):
             with open(os.path.join(ROOT, "lib", "partitor", m + ".py"), encoding="utf-8") as fh:
@@ -340,7 +340,7 @@ class TestRealRepo(unittest.TestCase):
         """lines (2) and render (3): imports go to strictly lower levels (plan 3)."""
         import ast
         level = {"console": 0, "config": 0, "model": 0, "typography": 0, "mapping": 0, "bars": 0, "hooks": 0, "outfile": 0, "helptext": 0, "record": 0,
-                 "parallel": 1, "reflow": 1, "strips": 1, "vision": 1, "clef": 1, "history": 1,
+                 "parallel": 1, "reflow": 2, "prefixes": 1, "hbars": 0, "strips": 1, "vision": 1, "clef": 1, "history": 1,
                  "lines": 2, "ownership": 2, "stagecache": 2, "cues": 2, "cueplace": 3, "cli_cues": 7, "render": 3, "turnplan": 1}
         for m in ("lines", "render"):
             with open(os.path.join(ROOT, "lib", "partitor", m + ".py"), encoding="utf-8") as fh:
@@ -405,7 +405,7 @@ class TestRealRepo(unittest.TestCase):
         """build and proof (both 5): lower imports only, none between them, no `global`."""
         import ast
         level = {"console": 0, "config": 0, "model": 0, "typography": 0, "mapping": 0, "bars": 0, "hooks": 0, "outfile": 0, "helptext": 0, "record": 0,
-                 "parallel": 1, "reflow": 1, "strips": 1, "vision": 1, "clef": 1, "history": 1,
+                 "parallel": 1, "reflow": 2, "prefixes": 1, "hbars": 0, "strips": 1, "vision": 1, "clef": 1, "history": 1,
                  "lines": 2, "ownership": 2, "stagecache": 2, "cues": 2, "cueplace": 3, "cli_cues": 7, "analysis": 3, "render": 3, "partplan": 4, "library": 4,
                  "build": 5, "proof": 5}
         for m in ("build", "proof"):
@@ -455,7 +455,7 @@ class TestRealRepo(unittest.TestCase):
         cli_bars and cli_parts do not import each other; no `global`."""
         import ast
         level = {"console": 0, "config": 0, "model": 0, "typography": 0, "mapping": 0, "bars": 0, "hooks": 0, "outfile": 0, "helptext": 0, "record": 0,
-                 "parallel": 1, "reflow": 1, "strips": 1, "vision": 1, "clef": 1, "history": 1,
+                 "parallel": 1, "reflow": 2, "prefixes": 1, "hbars": 0, "strips": 1, "vision": 1, "clef": 1, "history": 1,
                  "lines": 2, "ownership": 2, "stagecache": 2, "cues": 2, "cueplace": 3, "cli_cues": 7, "analysis": 3, "render": 3, "partplan": 4, "library": 4,
                  "build": 5, "proof": 5, "checks": 6, "cli_common": 6, "cli_bars": 7, "cli_parts": 7, "cli_review": 7,
                  "cli_items": 8}
@@ -502,7 +502,7 @@ class TestRealRepo(unittest.TestCase):
         per call and reads build.cmd_build and cli_items.cmd_rebuild as module attributes."""
         import ast
         level = {"console": 0, "config": 0, "model": 0, "typography": 0, "mapping": 0, "bars": 0, "hooks": 0, "outfile": 0, "helptext": 0, "record": 0,
-                 "parallel": 1, "reflow": 1, "strips": 1, "vision": 1, "clef": 1, "history": 1, "runlog": 1,
+                 "parallel": 1, "reflow": 2, "prefixes": 1, "hbars": 0, "strips": 1, "vision": 1, "clef": 1, "history": 1, "runlog": 1,
                  "lines": 2, "ownership": 2, "stagecache": 2, "cues": 2, "cueplace": 3, "cli_cues": 7, "analysis": 3, "render": 3, "partplan": 4, "library": 4,
                  "build": 5, "proof": 5, "checks": 6, "cli_common": 6, "cli_bars": 7, "cli_parts": 7, "cli_review": 7,
                  "cli_items": 8, "cli_main": 9}

@@ -18,10 +18,10 @@ import pymupdf
 
 from . import VERSION
 from .config import file_part_name
+from .hbars import MERGE_EDGE_SP, REST_BAR_SP, draw_hbar, rest_bar_block
 from .mapping import _NUMERALS
 from .model import RestRun, Strip
-from .reflow import (MERGE_EDGE_SP, REST_BAR_SP, _diverge, _single, _x0, draw_hbar,
-                     find_prefixes, rest_bar_block)
+from .prefixes import _diverge, _single, _x0, find_prefixes
 from .strips import anchor
 from .typography import put_text, text_len
 

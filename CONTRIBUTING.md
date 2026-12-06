@@ -128,16 +128,18 @@ name. The 29 modules and their import levels:
 | 0 | `hooks` | Platform seam (Linux defaults) |
 | 0 | `outfile` | Output writes, clear error |
 | 0 | `typography` | Fonts, text measure |
+| 0 | `hbars` | H-bar of a multi-bar rest: look, drawing, merged measure |
 | 0 | `mapping` | Staff label to part map |
 | 0 | `bars` | Bar numbers, barline edits |
 | 1 | `vision` | Page render, staff and system detect, OCR |
 | 1 | `clef` | Clef signature, ambitus |
 | 1 | `parallel` | `fork_map`, job sizing |
-| 1 | `reflow` | Re-flow of strips |
+| 1 | `prefixes` | Clef and key prefix of each line (`find_prefixes`) |
 | 1 | `strips` | Strip build, bar marks, rehearsal boxes |
 | 1 | `turnplan` | Page-turn planner: spreads, fold-outs, turn classes |
 | 1 | `history` | History of the saved choices |
 | 1 | `runlog` | Run log of one CLI run (off by default) |
+| 2 | `reflow` | Re-flow of strips |
 | 2 | `ownership` | Ink ownership, safety gate |
 | 2 | `lines` | Line fitting, multi-bar rests, saved lines |
 | 2 | `cues` | Cues: syntax, crop, split of a rest, table of long rests |

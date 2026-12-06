@@ -295,63 +295,63 @@ class TestReflow(unittest.TestCase):
     def test_find_prefixes_makes_each_band_once(self):
         """0.8.34: find_prefixes compared each line with 6 neighbours and made the band of both
         lines for each pair (about 15 bands per line). Now one band per line and view."""
-        reflow = sys.modules["partitor.reflow"]
+        pfx = sys.modules["partitor.prefixes"]
         ls = self._six_lines()
         seen = []
-        real = reflow._band_now
+        real = pfx._band_now
 
         def count(s):
             seen.append(id(s))
             return real(s)
-        with mock_attr(reflow, "_band_now", count):
+        with mock_attr(pfx, "_band_now", count):
             pre = pt.find_prefixes(ls)
         self.assertTrue(all(p is not None for p in pre))
         self.assertEqual(len(seen), len(set(seen)))          # no band made twice
         self.assertLessEqual(len(seen), 2 * len(ls))
 
     def test_band_memo_gives_the_same_prefixes_and_ends_with_the_call(self):
-        reflow = sys.modules["partitor.reflow"]
+        pfx = sys.modules["partitor.prefixes"]
         ls = self._six_lines()
-        self.assertEqual(list(pt.find_prefixes(ls)), list(reflow._find_prefixes(ls)))
-        self.assertEqual(reflow._BAND_MEMO, {})             # nothing kept after the call
+        self.assertEqual(list(pt.find_prefixes(ls)), list(pfx._find_prefixes(ls)))
+        self.assertEqual(pfx._BAND_MEMO, {})             # nothing kept after the call
         self.assertTrue(pt._band(ls[0]).flags.writeable)    # outside it: a new array each time
 
     def test_band_memo_ends_when_find_prefixes_fails(self):
-        reflow = sys.modules["partitor.reflow"]
+        pfx = sys.modules["partitor.prefixes"]
 
         def boom(strips):
-            reflow._band(strips[0])
+            pfx._band(strips[0])
             raise RuntimeError("stop")
-        with mock_attr(reflow, "_find_prefixes", boom):
+        with mock_attr(pfx, "_find_prefixes", boom):
             with self.assertRaises(RuntimeError):
                 pt.find_prefixes(self._six_lines())
-        self.assertEqual(reflow._BAND_MEMO, {})
+        self.assertEqual(pfx._BAND_MEMO, {})
 
     def test_prefix_session_makes_each_band_once(self):
         """0.8.88: each call of find_prefixes made every band again, also for the same lines."""
         from dataclasses import replace as dc_replace
-        reflow = sys.modules["partitor.reflow"]
+        pfx = sys.modules["partitor.prefixes"]
         ls = self._six_lines()
         seen = []
-        real = reflow._band_now
+        real = pfx._band_now
 
         def count(s):
             seen.append(id(s))
             return real(s)
-        with mock_attr(reflow, "_band_now", count), reflow.prefix_session():
+        with mock_attr(pfx, "_band_now", count), pfx.prefix_session():
             pt.find_prefixes(ls)
             n = len(seen)
             pt.find_prefixes([dc_replace(x) for x in ls])    # new Strip objects, same images
             pt.find_prefixes(ls)
         self.assertEqual(len(seen), n)                       # no band made again
         self.assertEqual(len(seen), len(set(seen)))          # one band for each line
-        self.assertEqual(reflow._BAND_MEMO, {})              # the session ends empty
+        self.assertEqual(pfx._BAND_MEMO, {})              # the session ends empty
 
     def test_prefix_session_result_is_the_same(self):
-        reflow = sys.modules["partitor.reflow"]
+        pfx = sys.modules["partitor.prefixes"]
         for ls in (self._six_lines(), self.lines()):
             plain = pt.find_prefixes(ls)
-            with reflow.prefix_session():
+            with pfx.prefix_session():
                 first = pt.find_prefixes(ls)
                 again = pt.find_prefixes(ls)
             self.assertEqual(list(first), list(plain))
@@ -361,15 +361,15 @@ class TestReflow(unittest.TestCase):
 
     def test_prefix_session_sees_a_changed_line(self):
         from dataclasses import replace as dc_replace
-        reflow = sys.modules["partitor.reflow"]
+        pfx = sys.modules["partitor.prefixes"]
         ls = self._six_lines()
         seen = []
-        real = reflow._band_now
+        real = pfx._band_now
 
         def count(s):
             seen.append(id(s.img))
             return real(s)
-        with mock_attr(reflow, "_band_now", count), reflow.prefix_session():
+        with mock_attr(pfx, "_band_now", count), pfx.prefix_session():
             pt.find_prefixes(ls)
             n = len(seen)
             other = ls[2].img.copy()
@@ -379,7 +379,7 @@ class TestReflow(unittest.TestCase):
             pre2 = pt.find_prefixes(ls2)
         self.assertGreater(len(seen), n)                     # the changed line is read again
         self.assertIn(id(other), seen[n:])
-        self.assertEqual(list(pre2), list(reflow._find_prefixes(ls2)))   # as with no memo at all
+        self.assertEqual(list(pre2), list(pfx._find_prefixes(ls2)))   # as with no memo at all
 
     def test_band_ignores_skewed_staff_lines_and_system_barline(self):
         s = flow_line([], [198])
@@ -1258,7 +1258,7 @@ class TestGroupReflow(unittest.TestCase):
         stayed whole and its width capped the staff of the whole part."""
         ls = self.odd_lone((40, 168, 298))
         self.assertFalse(pt._same_stack(ls[0], ls[3]))              # beyond the join tolerance
-        self.assertTrue(pt._same_stack(ls[0], ls[3], pt.REFLOW_STACK_SP))
+        self.assertTrue(pt._same_stack(ls[0], ls[3], pt.PREFIX_STACK_SP))
         pre = pt.find_prefixes(ls)
         self.assertIsNotNone(pre[3])
         self.assertIn(pre[3][1], (0, 1))

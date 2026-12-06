@@ -15,7 +15,7 @@ import numpy as np
 import pymupdf
 import yaml
 
-from . import VERSION, analysis, config, cueplace, cues, lines, parallel, record, reflow, render, stagecache, vision
+from . import VERSION, analysis, config, cueplace, cues, lines, parallel, prefixes, record, render, stagecache, vision
 from .analysis import (
     check_page, iter_pages, parse_joins, parse_pages, preview_page, write_preview_index,
 )
@@ -46,7 +46,8 @@ from .mapping import assign_maps
 from .model import PageResult, RestRun, Strip
 from .typography import missing_fonts
 from .parallel import RENDER_WORKER_GB, job_count, page_worker_gb, worker_memory
-from .reflow import find_prefixes, reflow_report
+from .prefixes import find_prefixes
+from .reflow import reflow_report
 from .render import (
     GROUP_REFLOW_PAGES, LARGE, LAST_RENDER, choose_layout, choose_reflow, fit_scale, large_copies,
     lines_sig, prefix_notes, render_part, sheet_text, turns,
@@ -978,7 +979,7 @@ def cmd_build(a: argparse.Namespace) -> int:
 
     def render_task(i: int) -> dict:
         _, name_, strips_, num_, extra_, group_ = emits[i]
-        with reflow.prefix_session():          # one part: its lines are compared once
+        with prefixes.prefix_session():          # one part: its lines are compared once
             return emit(name_, strips_, num_, extra_, group=group_)
 
     results = parallel.fork_map(render_task, range(len(emits)), rjobs)

@@ -17,7 +17,8 @@ from .config import AMB_SP, PAPER, SYSTEM_GAP_FACTOR, composer_surname
 from .console import _warn
 from .lines import line_labels, put_smallcaps
 from .model import Strip
-from .reflow import find_prefixes, reflow, reflow_caps
+from .prefixes import find_prefixes
+from .reflow import reflow, reflow_caps
 from .turnplan import Boundary, Costs, plan_turns
 from .strips import (
     REH_PAD, ambitus_width, anchor, bar_mark, bar_x, pitches, reh_boxes, rest_boxes,

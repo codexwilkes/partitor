@@ -212,7 +212,7 @@ notehead, slur or word goes whole to one owner.
      search, not once per pair (about 15 times per line before). Same result,
      about half the time.
      Session (0.8.88): the build runs the searches of one part (rest lines, source
-     lines, re-flow) in one `reflow.prefix_session`. The bands and the
+     lines, re-flow) in one `prefixes.prefix_session`. The bands and the
      comparison of each pair of lines are kept over these calls; a line is the
      same line when its image arrays, staff rows, staff x and size are the same.
      Outside a session each search starts and ends empty. Same result.
@@ -890,7 +890,7 @@ as a rest to turn in; a group line counts as rest only when every staff rests.
   thin serifs (0.16 sp, as a barline) from line 2 to line 4. `bold`: serifs 0.35 sp thick over
   the full staff height, for a faint print or scan. `heavy`: the look of 0.8.11 to 0.8.30 (bar
   0.9 sp, brackets 0.5 sp, full height). A serif is never under 2 px (bold 3, heavy 4). One
-  function (`reflow.draw_hbar`) draws every H-bar: the rest line, the merged measure and the
+  function (`hbars.draw_hbar`) draws every H-bar: the rest line, the merged measure and the
   measure joined by re-flow. The style is a Strip field (`rest_bar`), kept by justify.
 - First line: when it is 4 sp or more shorter (the source indents it), it is
   indented by room for the part name (at least the source indent, at most 15 %
@@ -1512,16 +1512,18 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | 0 | `hooks` | The platform seam: Linux defaults that a platform pack may replace (§12.6) |
 | 0 | `outfile` | Writes of output files with one clear error when permission is denied (§12.6) |
 | 0 | `typography` | Fonts and text measure; cut and fold guides; fold-out assembly text |
+| 0 | `hbars` | The H-bar of a multi-bar rest: its look (`rest_bar`), its drawing, the merged measure |
 | 0 | `mapping` | Staff label to part map, accent folding (`fold_accents`) |
 | 0 | `bars` | Bar numbers, bar marks, barline edits |
 | 1 | `vision` | Page render, tracking, dewarp, staff and system detect, OCR |
 | 1 | `clef` | Clef signature, notehead steps, ambitus |
 | 1 | `parallel` | `fork_map`, job and memory sizing |
-| 1 | `reflow` | Re-flow of strips |
+| 1 | `prefixes` | The clef and key prefix of each line (`find_prefixes`, `prefix_session`) |
 | 1 | `strips` | Strip build, group strips, bar marks, rehearsal boxes |
 | 1 | `turnplan` | Page-turn planner: spreads, fold-outs, turn classes (§5.7) |
 | 1 | `history` | History of the saved choices (§12.9) |
 | 1 | `runlog` | Run log of one CLI run, off by default (§12.5) |
+| 2 | `reflow` | Re-flow of strips |
 | 2 | `ownership` | Ink ownership, safety gate, barline detect |
 | 2 | `lines` | Line fitting, labels, multi-bar rests, saved lines |
 | 2 | `cues` | Cues: the cue syntax, `split_rest`, the crop of a cue, the table of long rests (§13) |
@@ -1549,9 +1551,9 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | §2, §2.1 naming, §3 settings | `library`, `config` |
 | §4.1 base pipeline | `analysis`, `build` |
 | §4.2 items 1, 3, 7 (barlines, numbers, pickups) | `bars` |
-| §4.2 item 2 (re-flow) | `reflow` |
+| §4.2 item 2 (re-flow, the clef and key prefix) | `reflow`, `prefixes` |
 | §4.2 items 5, 8 (bar number place, rehearsal letters) | `strips` |
-| §4.2 item 9 (multi-bar rests) | `lines` |
+| §4.2 item 9 (multi-bar rests) | `lines`, `hbars` |
 | §4.3 items 1, 6, 12 (gate, text ownership, system window) | `ownership` |
 | §4.3 items 2, 3, 5, 9, 10 (scan, plausibility, grouping, edges, conditioning) | `vision` |
 | §4.3 item 4 (per-system mapping) | `mapping` |
@@ -1612,7 +1614,7 @@ This map comes from function names and headings. Check it when a module exists.
   import cv2, numpy or pymupdf at the top: a function imports the package it uses
   (`import numpy as np` inside the function), and `model` imports numpy under
   `TYPE_CHECKING` for its annotations (they stay strings). The heavy modules (`vision`,
-  `strips`, `reflow`, `ownership`, `lines`, `analysis`, `render`, `parallel`, `build`) may
+  `strips`, `prefixes`, `hbars`, `reflow`, `ownership`, `lines`, `analysis`, `render`, `parallel`, `build`) may
   import them at the top. A light module reaches a heavy one only inside the function that
   needs it (`from .build import run_detect` in `analyse_item`); `main` loads `build` for
   `pieces`, `detect` and `build` only. No test patches `pymupdf`, `cv2` or `np` in a module.
