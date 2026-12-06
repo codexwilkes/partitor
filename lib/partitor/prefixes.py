@@ -17,7 +17,7 @@ from .model import Strip
 PREFIX_MAX_SP = 12.0     # clef + key signature: never wider than this
 PREFIX_SAME_SP = 1.2            # lines equal this far past the gap (sp) look like one structure (a longer key)
 PREFIX_CLEAR_SP = 2.5           # but a blank this wide after the gap ends the key signature
-PREFIX_STACK_SP = 0.3           # a line borrows a prefix from a line whose staves lie this close (sp); the copy is moved to fit
+PREFIX_STACK_SP = 0.3           # a line borrows a prefix from a line whose staves lie this close (sp)
 PREFIX_AGREE_CLEF_SP = 2.4      # structure match (0.8.32): the clef is not compared (a scan blots it); the key signature after it is
 PREFIX_AGREE_TAIL_SP = 0.8      # ... up to this far past the donor's prefix end
 PREFIX_AGREE_MAX_SP2 = 0.8      # mismatch on any one staff, sp^2: equal keys on blotchy scans <= 0.65, an accidental missing or added >= 0.84
@@ -217,9 +217,7 @@ def _staff_offs(s: Strip) -> tuple:
 
 
 def _same_stack(a: Strip, b: Strip, tol_sp: float = 0.07) -> bool:
-    """Same staves at the same distances (within tol_sp, 0.07 sp unless said):
-    pieces of the two lines can stand side by side with their staff lines
-    joined."""
+    """Same staves at the same distances (within tol_sp, 0.07 sp unless said)."""
     if _staff_set(a) != _staff_set(b):
         return False
     tol = max(1.0, tol_sp * a.sp)
@@ -336,8 +334,7 @@ def _find_prefixes(strips: list[Strip]) -> _Prefixes:
     Group lines (several staves, 0.3.0-dev.34) are searched in a one-staff
     view of all their staves (_group_view); a movement is also split where
     the staves of the lines change, and a line borrows a prefix only from a
-    line with the same staves at distances within PREFIX_STACK_SP (0.3 sp);
-    reflow() moves the copy to the rows of the line that takes it."""
+    line with the same staves at distances within PREFIX_STACK_SP (0.3 sp)."""
     out: list[tuple[int, int] | None] = [None] * len(strips)
     owns: dict[int, int] = {}          # line -> its own prefix end (img px from the staff start)
     orig = strips

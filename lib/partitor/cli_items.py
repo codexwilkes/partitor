@@ -19,7 +19,7 @@ from .cli_common import _cmd_step, _item_or_die, _lib_or_die, locks_item, note_t
 from . import cli_parts
 from .cli_parts import choose_maps, confirm_ambitus, rename_parts, set_drop, set_join
 from .config import (
-    LAYOUT_DEFAULTS, PART_LAYOUT_KEY, SCORE_FILE, SKIP_KEY, composer_surname, make_slug,
+    PART_LAYOUT_KEY, SCORE_FILE, SKIP_KEY, composer_surname, make_slug,
 )
 from .console import (
     Abort, BOLD, GRN, RST, _die, _fail, _head, _note, _ok, _reset_counts, _summary, _warn,
@@ -29,7 +29,7 @@ from .library import (
     PART_FILE_KEYS, PARTS_NEW, PARTS_PREV, REPAGE_KEYS, ItemBusy, _id_parts, apply_set, build_names,
     folder_name, id_order, inbox_pdfs, item_dirs, item_file, item_id, item_line, item_lock, item_status,
     keep_other_parts, library_logo, library_root, load_item, mark_pending, merge_item_keys,
-    next_id, parse_parts, part_layout, part_pins, recover_parts, restore_previous_parts, save_item, save_key,
+    next_id, parse_parts, part_layout, part_pins, recover_parts, save_item, save_key,
     selection_help, set_pins, suggest_meta, swap_parts,
 )
 from .proof import annotate_proof, proof_from_preview
@@ -173,7 +173,6 @@ def cmd_new(a: argparse.Namespace) -> int:
             _ok(f"built:  {item_line(item, load_item(item))}")
             build_report(item)
             problem_note(item)
-            maybe_offer_reflow(item)
             _note(f"Parts: {item / 'parts'}   Proof: {item_file(item, 'proof.pdf')}")
         return _summary(start)
     finally:
@@ -403,87 +402,6 @@ def cmd_analyse(a: argparse.Namespace) -> int:
     return saved(item, a, start)
 
 
-def maybe_offer_reflow(item: Path, only: list[str] | None = None) -> None:
-    """After a build: offer_reflow, unless `reflow_offer` is off (the default:
-    re-flow is on hold, DESIGN.md §4.2 item 2). `reflow=on` still works."""
-    if {**LAYOUT_DEFAULTS, **(load_item(item).get("layout") or {})}.get("reflow_offer") == "on":
-        offer_reflow(item, only)
-
-
-def offer_reflow(item: Path, only: list[str] | None = None) -> None:
-    """After a build: when the print is small, offer re-flow (DESIGN.md
-    §4.2), build it, show size and pages before and after, keep or undo.
-    The trial builds into parts.new/ and the old set stays in parts.prev/:
-    undo puts it back (no second build), a failed or killed trial leaves
-    parts/ as it was. only: after a build of some parts or groups
-    (0.3.0-dev.34): the offer covers those and sets `Name:reflow=on` for
-    them, not the item; the trial builds only them. A group's pages grow
-    faster than a part's (several staves per system): its page budget is
-    GROUP_REFLOW_PAGES times the pages without re-flow (`pages=N` changes it)."""
-    from . import build
-    from .build import _size_summary, build_report, small_parts
-    from .render import GROUP_REFLOW_PAGES, turns
-    data = load_item(item)
-    small = small_parts(data, only)
-    if not small:
-        return
-    names = [p["part"] for p in small] if only else None
-    lay = {**LAYOUT_DEFAULTS, **(data.get("layout") or {})}
-    s0, c0 = _size_summary(data["built"], names)
-    _head("Small print")
-    print(f"     {', '.join(p['part'] for p in small)}: staff {s0:.1f} mm. The source "
-          "systems are long, so the page width holds the size.")
-    print(f"     Re-flow cuts systems at barlines (clef and key copied to each system): "
-          f"up to {lay['max_staff_mm']:.0f} mm, more pages.")
-    if any(p.get("group") for p in small):
-        print(f"     A group has several staves per system, so its pages grow faster: its "
-              f"page budget is {GROUP_REFLOW_PAGES:g} x the pages now "
-              "(set \"Name:pages=N\" to change it).")
-    before = data                       # layout, pending and built as they were
-    swapped = False
-    try:
-        if not yes("Try re-flow?", True, key="reflow.try", item=data.get("id")):
-            return
-        trial = load_item(item)
-        apply_set(trial, [f"{n}:reflow=on" for n in names] if names else ["reflow=on"])
-        save_item(item, trial)
-        rc = build.run_build(item, only=names) if names else build.run_build(item)
-        _reset_counts()
-        if rc == 0:
-            swapped = True
-            s1, c1 = _size_summary(load_item(item)["built"], names)
-            print(f"     staff {s0:.1f} -> {s1:.1f} mm   pages of music {c0} -> {c1}   "
-                  f"page turns {turns(c0)} -> {turns(c1)}")
-            if yes("Keep re-flow?", True, key="reflow.keep", item=data.get("id")):
-                _ok("re-flow:  on")
-                build_report(item)
-                return
-        else:
-            _fail("build:  re-flow failed (see above); the parts are as before")
-    except Abort:
-        pass
-    # undo: the settings as they were and, when the trial replaced the parts,
-    # the old set from parts.prev/
-    if swapped and restore_previous_parts(item):
-        save_item(item, before)
-        _ok("re-flow:  off (as before; the earlier parts are back)")
-    else:
-        data = load_item(item)
-        lay_now = data.get("layout") or {}
-        if lay_now.get("reflow") == "on" or any(
-                (lay_now.get(PART_LAYOUT_KEY) or {}).get(n, {}).get("reflow") == "on"
-                for n in names or []):
-            apply_set(data, [f"{n}:reflow=off" for n in names] if names else ["reflow=off"])
-            data["pending"] = before.get("pending") or []
-            if not data["pending"]:
-                data.pop("pending")
-            save_item(item, data)
-            if swapped:                    # the trial's parts stay and no old set to restore
-                build.run_build(item, only=names) if names else build.run_build(item)
-                _reset_counts()
-        _ok("re-flow:  off (the parts are as before)")
-
-
 def reid_item(lib: Path, item: Path) -> Path:
     """reid_item -> the item under a YYYY-MM-NNNN id (an old YYYY-NNN item;
     operator request 2026-10-25). Month from `created`; the serial is kept when no
@@ -587,7 +505,7 @@ def plan_rows(opts_list: list, old: dict, lay: dict, show_all: bool = True) -> l
             out.append(f"{mark} {o.n:>2}  {o.paper:<6} {o.staff_mm:>4.1f} mm {'-':>5}  {o.note}")
             continue
         c = o.counts
-        note = ", ".join(x for x in ("best" if o.n in best else "", "re-flow" if o.reflow else "",
+        note = ", ".join(x for x in ("best" if o.n in best else "",
                                      "no title page" if not o.title_page else "",
                                      f"{len(o.lost)} break(s) end no system" if o.lost else "") if x)
         out.append(f"{mark} {o.n:>2}  {o.paper:<6} {o.staff_mm:>4.1f} mm {o.pages:>5} {c.get('rest', 0):>5} "
@@ -656,7 +574,7 @@ def plan_table(item: Path, data: dict, built: dict, nm: str, trial: bool = False
         _warn(f"plan:  {nm}: {e}")
         src = None
     if src is None and not any(s.bars_x for s in pl["strips"]):
-        _warn(f"plan:  {nm}: no plan data and the saved systems are re-flowed: rebuild the part once "
+        _warn(f"plan:  {nm}: no plan data and the saved systems were re-flowed by an older partitor: rebuild the part once "
               f"(partitor rebuild {data['id']} {nm})")
         return None
     if lay.get("duplex") == "off":
@@ -682,7 +600,7 @@ def plan_table(item: Path, data: dict, built: dict, nm: str, trial: bool = False
     g0 = float(old.get("gap", o["gap"]))                    # the gap the build chose
     sc0 = pl["opts"].get("scale")                           # the exact scale of the build (staff_mm is rounded)
     mm0 = 4.0 * src.sp * 25.4 * sc0 / src.dpi if sc0 else float(old["staff_mm"])
-    est = estimate(src, {**o, "gap": g0, "gap_min": g0}, o["paper"], mm0, cut=bool(old.get("reflow")),
+    est = estimate(src, {**o, "gap": g0, "gap_min": g0}, o["paper"], mm0,
                    costs=plan_costs(o))                   # the turn costs of the build (§5.4 or §5.7)
     _note(f"{'trial build' if trial else 'built'}: "
           f"{o['paper']}, staff {old['staff_mm']} mm, {c0} pages of music, "
@@ -893,7 +811,7 @@ def cmd_pages(a: argparse.Namespace) -> int:
 def cmd_plan(a: argparse.Namespace) -> int:
     """plan <id> [part ...] [N] [--group Name=Alto,Tenor ...]: the options of a part (paper,
     staff size) with their page turns, estimated from the saved lines (read-only). `plan <id>
-    <part> N` sets option N for that part: paper, largest staff, re-flow, fold-outs and a page
+    <part> N` sets option N for that part: paper, largest staff, fold-outs and a page
     budget; saved, not built (rebuild applies it). --group: the same for groups of parts that
     the item does not have: built in a temporary copy, shown, thrown away."""
     start = time.monotonic()
@@ -1127,5 +1045,4 @@ def cmd_rebuild(a: argparse.Namespace) -> int:
     note_time(item, data, quiet_if_saved=True)
     if _rebuild_report(item, data.get("built"), only, getattr(a, "jobs", None)) == 0:
         problem_note(item)
-        maybe_offer_reflow(item, only)
     return _summary(start)

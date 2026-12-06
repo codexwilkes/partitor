@@ -61,15 +61,15 @@ Example (the numbers are only an example):
 ```
   built: letter, staff 6.0 mm, 28 pages of music, 3 turns, 1 while playing
      #  paper    staff pages  rest short attacca fold-out  bad  note
-   * 5  letter  6.0 mm    28    11     1       0        0    1  re-flow
-     4  letter  6.5 mm    30     9     2       0        1    0  best, re-flow
+   * 5  letter  6.0 mm    28    11     1       0        0    1
+     4  letter  6.5 mm    30     9     2       0        1    0  best
      2  ledger  8.0 mm    18     6     0       1        0    0  best
      12 more options: add --all
 ```
 
 | Column | Meaning |
 |---|---|
-| `#` | Option number. `*` marks the option as built: same paper, staff within 0.25 mm, the same re-flow and fold-out settings. No `*` when no option matches. |
+| `#` | Option number. `*` marks the option as built: same paper, staff within 0.25 mm, the same fold-out setting. No `*` when no option matches. |
 | `paper`, `staff` | Paper and staff height. |
 | `pages` | Pages of music (a fold-out flap counts as a page). |
 | `rest` | Page turns where the player rests 2 bars or more. Best. |
@@ -77,7 +77,7 @@ Example (the numbers are only an example):
 | `attacca` | Turns at the start of a movement. Fair. |
 | `fold-out` | Number of fold-out sheets. A fold-out gives 3 pages without a turn. |
 | `bad` | Turns while the player plays. Avoid these. |
-| `note` | `best`: see below. `re-flow`: systems are cut at barlines for a narrower page. |
+| `note` | `best`: see below. A row that cannot be made says why: a system wider than the text at that size (systems are never cut; Ledger is wider). |
 
 `best` means, for that paper: the fewest turns while playing, then the largest
 staff, then the fewest fold-outs, then the fewest pages. It is a good first
@@ -203,7 +203,7 @@ on the page. The pages before the moved page keep their ends: if the planner
 would change one, `pages` pins it (`[pin]` in the table; the `breaks:` line
 lists them as "pinned"). A pin is not a manual break: it holds only for the
 systems of the current build. A rebuild that makes other systems (another staff
-size, re-flow) drops the pins and keeps your manual breaks; it says so.
+size or paper) drops the pins and keeps your manual breaks; it says so.
 `--clear` drops both. If the next page has no room, the later pages move
 on by themselves. The `<- move a system?` mark shows only when the next page has
 room for a system. A move pages the part again with `turns=rest` and keeps that
@@ -214,16 +214,16 @@ A move up to a page with no room is refused: a break is a limit, so the page wou
 only get shorter. Move a system off that page first.
 
 `plan` keeps the manual breaks in its estimates (a break after bar N ends a page
-where a system ends after bar N). With re-flow a system ends at each break bar, in the
-build and in the estimates. A row says "N break(s) end no system" when a break
-falls inside a system that is not cut, or names a bar the part does not have. After `plan ID PART N`, check the breaks with
+where a system ends after bar N). Systems are never cut, so a break must be the last bar of a
+system. A row says "N break(s) end no system" when a break falls inside a system, or names a bar
+the part does not have. After `plan ID PART N`, check the breaks with
 `pages`; if a break no longer ends a system, drop them with `--clear`. A part built
 before 0.8.21 has no bar numbers in its plan data: `plan` says so; rebuild once.
 
 ## Settings
 
 Set with `partitor set ID PART:key=value`. `plan PART N` sets `paper`,
-`max_staff_mm`, `reflow`, `foldouts` and `pages` for you. All keys: `paper`, `max_staff_mm`, `reflow`, `foldouts` (`on` or `off`),
+`max_staff_mm`, `foldouts` and `pages` for you. All keys: `paper`, `max_staff_mm`, `foldouts` (`on` or `off`),
 `cutline` (`dotted`, `marks`, `off`: how the cut is shown, also on the large-print copy),
 `foldside` (`right`, `left`, `auto`), `binding` (mm at the spine), `pages`
 (page limit), `duplex`. A part with `duplex=off` is single-sided and has no

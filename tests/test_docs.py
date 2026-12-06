@@ -264,11 +264,12 @@ class TestDesignSections(unittest.TestCase):
     def test_layout_defaults_in_design(self):
         node = literal_dict("LAYOUT_DEFAULTS")
         d = {k.value: ast.literal_eval(v) for k, v in zip(node.keys, node.values)}
-        self.assertEqual((d["min_staff_mm"], d["max_staff_mm"], d["small_mm"]), (5.0, 8.0, 6.5))
+        self.assertEqual((d["min_staff_mm"], d["max_staff_mm"]), (5.0, 8.0))
+        self.assertNotIn("small_mm", d)                    # removed with re-flow (0.39.0)
         self.assertEqual((d["gap"], d["gap_min"]), (10.0, 7.0))
         self.assertEqual((d["margin_side"], d["gutter"]), (15.0, 5.0))
         self.assertIn("`min_staff_mm`, `max_staff_mm` | `5`, `8`", DESIGN)
-        self.assertIn("`small_mm` (6.5 mm)", DESIGN)
+        self.assertNotIn("`small_mm` (6.5 mm)", DESIGN)
         self.assertIn("`gap` 10 sp (floor `gap_min` 7 sp", DESIGN)
         self.assertIn("`margin_top`, `margin_bottom`, `margin_side` (mm, default 15), floor 5 mm", DESIGN)
         self.assertIn("`gutter` mm (default 5)", DESIGN)

@@ -138,8 +138,8 @@ def group_bars(res: PageResult, idx: list[int], gsys: int, nums: list
     barline or a bar edit made without ink gives no stroke on a staff, so
     nobody cuts there). nums: the system's number per bar; a bar that
     holds dropped barlines keeps the number of its first bar. why: text
-    for the re-flow report when no barline is left or the numbers cannot
-    follow the merged bars (then no cut at all)."""
+    (Strip.bars_why) when no barline is left or the numbers cannot follow
+    the merged bars (then the line has no barlines)."""
     allb = res.barlines.get(gsys, [])
     st0_ = res.staves[idx[0]]
     sp, thick = st0_.sp or res.sp, st0_.thick or res.thick
@@ -204,7 +204,7 @@ def group_strip(res: PageResult, sys_staves: list[int], runs: list[tuple[str, li
     pos = {st: k for k, st in enumerate(sys_staves)}
 
     def bars(st: Strip, off: int) -> Strip:
-        # barlines common to all staves, in strip coordinates (re-flow);
+        # barlines common to all staves, in strip coordinates (rest merge, justify);
         # off: strip x minus page x
         bx, nn, why = group_bars(res, idx_all, res.staves[idx_all[0]].system, nums or [])
         st.bars_x = [int(b + off) for b in bx]

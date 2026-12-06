@@ -276,7 +276,7 @@ def bar_numbers(systems: list[dict], starts: list[int], rules: dict | None
                 ) -> list[list[int]]:
     """Number of every bar of every system: the system's first bar number,
     +1 per bar, except a bar that completes a split bar (keeps the number
-    of the bar before it). Used by re-flow for the new line starts."""
+    of the bar before it)."""
     split = set((rules or {}).get("split") or [])
     out = []
     for e, st in zip(systems, starts):

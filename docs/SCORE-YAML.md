@@ -139,7 +139,7 @@ Kind: input (every key).
 | `large`, `logo` | `on` \| `off` | on | ≤0.4.0 |
 | `cutline` | `dotted` \| `marks` \| `off` | dotted | 0.8.26 |
 | `title_page` | `auto` \| `off` | auto | ≤0.4.0 |
-| `reflow`, `reflow_offer` | `on` \| `off` | off | ≤0.4.0 |
+| `reflow`, `reflow_offer` | `on` \| `off` | off; not used since 0.39.0 (re-flow removed): read and ignored, `set ID reflow=off` removes it | ≤0.4.0 |
 | `rests` | `compress` \| `keep` | compress | ≤0.4.0 |
 | `rest_bar` | `engraved` \| `bold` \| `heavy` | engraved | 0.8.31 |
 | `group_gap` | float or null | null (source distance) | ≤0.4.0 |
@@ -154,7 +154,7 @@ each with the type and default of the same key in `layout`), and `short` and `pi
 
 | Key | Type | Default | Added |
 |---|---|---|---|
-| `page_count`, `gap`, `gap_min`, `scale`, `min_staff_mm`, `max_staff_mm`, `group_gap`, `reflow`, `title_page`, `bar_raise`, `bar_size`, `ink`, `turns`, `breaks`, `paper`, `margin_top`, `margin_bottom`, `margin_side`, `gutter`, `binding`, `duplex`, `foldouts`, `foldside` | as in `layout` | the item's `layout` value | ≤0.4.0 |
+| `page_count`, `gap`, `gap_min`, `scale`, `min_staff_mm`, `max_staff_mm`, `group_gap`, `reflow`, `title_page`, `bar_raise`, `bar_size`, `ink`, `turns`, `breaks`, `paper`, `margin_top`, `margin_bottom`, `margin_side`, `gutter`, `binding`, `duplex`, `foldouts`, `foldside` | as in `layout` | the item's `layout` value (`reflow`: not used since 0.39.0) | ≤0.4.0 |
 | `short` | str, at most `SHORT_MAX` | the part name | 0.8.30 |
 | `pins` | map `{bars: [int], lines: str}` | none | 0.8.39 |
 
@@ -176,7 +176,7 @@ Written by each build (`build.run_build`, `cli_items` repage). Kind: derived.
 | `date` | str `YYYY-MM-DD HH:MM` | ≤0.4.0 |
 | `parts` | list of map, one per part file | ≤0.4.0 |
 
-`built.parts[]`: `part`, `file`, `pages`, `content_pages`, `title_page`, `reflow`, `width_mm`,
+`built.parts[]`: `part`, `file`, `pages`, `content_pages`, `title_page`, `reflow` (not written since 0.39.0), `width_mm`,
 `staff_mm`, `staff_max_mm`, `gap`, `turns`, `bad_turns` (≤0.4.0); `large` (≤0.4.0),
 `large_flaps` (0.8.36); `foldout`, `foldouts` (0.8.5), `assemble` (0.8.10), `flaps` (0.8.12);
 `group` (≤0.4.0); `pins_dropped` (a build flag; removed before the save).

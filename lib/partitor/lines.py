@@ -835,7 +835,7 @@ def save_lines(path: Path, name: str, dpi: int, meta: dict, opts: dict,
                strips: list[Strip], plan: dict | None = None) -> None:
     """save_lines: write the finished lines of one part (atomic). The source
     image of a rest line is dropped (the line is not drawn again). plan: the
-    lines before re-flow as `partitor plan` needs them (partplan.Source.to_dict).
+    lines before justify as `partitor plan` needs them (partplan.Source.to_dict).
     A copy holds the fields only: the cached ink profile (`_prof`, set by
     `strips.pitch_terms`) depends on fonts and code and is computed again."""
     slim = [dc_replace(s, rest_src=(None, 0, s.rest_src[2])) if s.rest_src is not None

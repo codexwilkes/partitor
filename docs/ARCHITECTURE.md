@@ -113,7 +113,6 @@ flowchart TB
     render["render"]
   end
   subgraph L2["Level 2"]
-    reflow["reflow"]
     lines["lines"]
     ownership["ownership"]
     cues["cues"]
@@ -148,8 +147,8 @@ flowchart TB
   checks ~~~ build
   build ~~~ partplan
   partplan ~~~ cueplace
-  cueplace ~~~ reflow
-  reflow ~~~ clef
+  cueplace ~~~ lines
+  lines ~~~ clef
   clef ~~~ bars
 ```
 <!-- END GENERATED -->

@@ -131,11 +131,10 @@ Pick a part. Type its range (`F3-A4`), `auto`, `off` or `on`. <kbd>Enter</kbd> k
 | `cutline=marks` | short crop marks on the large-print copy (`off`: none) |
 | `gap=7` | space between systems |
 | `Trombones:group_gap=5` | staff spaces between the staves of a group |
-| `reflow=on` | re-flow (see below) |
 
 **Ledger** (`paper=ledger`): 17×11 in, landscape, staff up to 8 mm (Letter: 3.6–3.8 mm on long systems). Systems are 2.2 times as wide, so there are about twice as many pages. There is no large-print copy. Print double-sided, flip on the short edge. Two-page spreads are wide: check your stand.
 
-**Re-flow** (experimental, off by default): when the systems of the score are long, partitor offers to cut them at barlines, with the clef copied, for a staff up to 8 mm on more pages. It shows the size and pages before and after. You keep it or not. A group is cut only at barlines that all its staves have, and stays within 1.5 times its pages unless you set `pages`. The build prints a `re-flow:` line: how many systems can be cut, and why the others stay whole.
+**Re-flow** was removed in 0.39.0. Systems are never cut: for a larger staff, use Ledger. A `reflow=on` from an older version is ignored, and the build says so; `reflow=off` removes it.
 
 ## Page turns {#turns eyebrow="Menu keys f, m, x"}
 

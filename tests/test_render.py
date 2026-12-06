@@ -671,12 +671,14 @@ class TestLedger(unittest.TestCase):
             self.assertGreater(head2[0], 612)
             self.assertLess(head1[0], 612)
 
-    def test_small_print_offer_is_silent_on_ledger(self):
-        rec = lambda mm, w: {"part": "A", "pages": 5, "staff_mm": mm, "width_mm": w}
-        data = {"layout": {"paper": "ledger"}, "built": {"parts": [rec(8.0, 8.0)]}}
-        self.assertEqual(pt.small_parts(data), [])
-        data = {"layout": {}, "built": {"parts": [rec(3.7, 3.7)]}}
-        self.assertEqual(len(pt.small_parts(data)), 1)           # letter: as before
+    def test_expand_steps_the_gap_on_ledger_and_on_small_letter_print(self):
+        """0.39.0: the small-print offer is gone; expand gives a wider gap in both cases."""
+        rec = lambda mm, w: {"part": "A", "pages": 5, "content_pages": 5, "staff_mm": mm,
+                             "staff_max_mm": mm, "width_mm": w}
+        for lay, r in (({"paper": "ledger"}, rec(8.0, 8.0)), ({}, rec(3.7, 3.7))):
+            with self.subTest(lay=lay):
+                data = {"layout": {**lay, "gap": 10.0}, "built": {"parts": [r]}}
+                self.assertEqual(pt.step_size(data, True)[0], ["gap=11.0"])
 
     def test_build_ledger_has_no_large_copy_and_workers_match(self):
         with tempfile.TemporaryDirectory() as d:
@@ -1326,7 +1328,8 @@ class TestRepage(unittest.TestCase):
                     self.assertEqual(build.run_build(item, only=["Alto"]), 0)
                 rec = next(r for r in pt.load_item(item)["built"]["parts"] if r["part"] == "Alto")
                 self.assertLessEqual(rec["staff_mm"], own["max_staff_mm"] + 0.06)
-                self.assertTrue(rec.get("reflow") or own["reflow"] == "off")
+                self.assertNotIn("reflow", rec)                                  # 0.39.0: no re-flow
+                self.assertNotIn("reflow", own)
                 self.assertTrue((item / "parts" / rec["file"]).is_file())
                 rc, out = plan("Alto", "99")                                    # no such option
                 self.assertNotEqual(rc, 0)

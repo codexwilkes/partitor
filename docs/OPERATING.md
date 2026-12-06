@@ -87,7 +87,7 @@ part Trombones, Letter paper.
    size. `pages` is the page count of that row. Pick a row with `bad` = 0 and
    `fold-out` = 0 if you can. Note its number `N`.
 3. Choose the row: `partitor plan 3 Trombones N`. This saves paper, staff size,
-   re-flow and the page limit for that part. It does not build.
+   fold-outs and the page limit for that part. It does not build.
 4. Build: `partitor rebuild 3`.
 
 Do not set `pages` by hand. Step 3 sets it to the page count of the row plus

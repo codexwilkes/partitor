@@ -65,7 +65,6 @@ SET_KEYS = {          # set key -> (layout key or None for metadata, parser)
     "large": ("large", ("on", "off")),
     "cutline": ("cutline", ("dotted", "marks", "off")),
     "logo": ("logo", ("on", "off")),
-    "reflow": ("reflow", ("on", "off")), "reflow_offer": ("reflow_offer", ("on", "off")),
     "max_staff_mm": ("max_staff_mm", float),
     "title_page": ("title_page", ("auto", "off")),
     "group_gap": ("group_gap", "gapsp"),
@@ -81,9 +80,12 @@ SET_RANGES = {        # set key -> (low, high) of the number keys; wide on purpo
 }
 GAP_MAX = 14.0        # expand never sets a wider gap (sp)
 PART_SET_KEYS = {"pages", "gap", "min_gap", "scale", "min_staff_mm", "max_staff_mm", "group_gap",
-                 "reflow", "title_page", "bar_raise", "bar_size", "ink", "turns", "breaks",
+                 "title_page", "bar_raise", "bar_size", "ink", "turns", "breaks",
                  "paper", "margin_top", "margin_bottom", "margin_side", "gutter", "binding", "duplex",
                  "foldouts", "foldside", "short"}
+REMOVED_KEYS = {      # set key -> why it is refused; `KEY=off` drops a stored value (0.39.0)
+    k: "re-flow was removed in 0.39.0 (DESIGN.md §4.2 item 2); for a larger staff use paper=ledger"
+    for k in ("reflow", "reflow_offer")}
 SHORT_MAX = 24        # longest short form of a part name (`Part:short=...`)
 REPAGE_KEYS = ("turns", "breaks", "duplex", "title_page", "foldouts", "foldside")   # `repage` applies these without a rebuild
 
@@ -172,9 +174,6 @@ def step_size(data: dict, bigger: bool, part: str | None = None
     if bigger:
         if room:
             return [f"{pre}pages={pages + 1}"], "larger staff on one more page"
-        if lay.get("reflow") != "on" and any(
-                p.get("width_mm", 99.0) < lay["max_staff_mm"] - 0.05 for p in b):
-            return [f"{pre}reflow=on"], "staff held by the source system width; systems re-flowed"
         if lay["gap"] < GAP_MAX:
             return [f"{pre}gap={min(GAP_MAX, lay['gap'] + 1)}"], "staff at full width; more space"
         raise ValueError("at the largest size and gap")
@@ -512,18 +511,6 @@ def keep_lines(item: Path) -> None:
     shutil.rmtree(new, ignore_errors=True)
 
 
-def restore_previous_parts(item: Path) -> bool:
-    """Undo the last swap: parts.prev/ becomes parts/ again (the trial set
-    goes). False when there is no previous set."""
-    cur, prev = item / "parts", item / PARTS_PREV
-    if not prev.is_dir():
-        return False
-    shutil.rmtree(cur, ignore_errors=True)
-    outfile.replace_file(prev, cur)
-    shutil.rmtree(item / "lines", ignore_errors=True)   # they match the set that went
-    return True
-
-
 def build_names(data: dict) -> list[tuple[int, str]]:
     """build_names -> (NN, name) of every output in file order: the parts (also
     those not extracted: they keep their number), then the groups that have
@@ -797,8 +784,16 @@ def apply_set(data: dict, pairs: list[str]) -> list[str]:
                 done.append(f"{part}:ambitus: {was.get('range') or was.get('from') or 'auto'}"
                             f" -> {amb[part]['range'] or amb[part]['from']}")
                 continue
-            if k not in PART_SET_KEYS:
+            if k not in PART_SET_KEYS and k not in REMOVED_KEYS:
                 raise ValueError(f"{k}: not a per-part key (keys: {', '.join(sorted(PART_SET_KEYS))})")
+        if k in REMOVED_KEYS:
+            # a key of an older version (SCORE-YAML.md rule 3): off drops the stored value
+            if v.strip().lower() != "off":
+                raise ValueError(f"{k}: {REMOVED_KEYS[k]}")
+            where = plays.get(part) if part else lay
+            if where is not None and k in where:
+                done.append(f"{part + ':' if part else ''}{k}: {where.pop(k)} -> (removed)")
+            continue
         if k not in SET_KEYS:
             raise ValueError(f"unknown key: {k} (keys: {', '.join(sorted(SET_KEYS))})")
         lk, kind = SET_KEYS[k]

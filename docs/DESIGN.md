@@ -125,7 +125,7 @@ text format does not change).
 | `rest_bar` | `engraved` | `engraved`, `bold` or `heavy`: the H-bar of a multi-bar rest (§5.5). |
 | `rests` | `compress` | `compress` or `keep`: multi-bar rest lines for left-out staves and for runs of rest-only bars inside a line (§4.2 item 9). |
 | `min_staff_mm`, `max_staff_mm` | `5`, `8` | Staff height floor and ceiling in mm (§5.2). |
-| `reflow_offer` | `off` | `on`: the CLI offers re-flow after a build when the print is small (§4.2 item 2). `reflow=on` works with either value. |
+| `reflow`, `reflow_offer` | — | Removed in 0.39.0 with re-flow (§4.2 item 2). Read and ignored; `reflow=off` removes the value. |
 | `logo` | `on` | `on` or `off`. Draws the logo on title and back pages (§5.5). Needs a logo: `PARTITOR_LOGO` or `logo.png` in the library folder. |
 | `scale` | none | Staff size factor against the source. Default: automatic (§5.2). |
 | `gap` | `normal` | Staff gap step (§5.3). |
@@ -164,22 +164,27 @@ notehead, slur or word goes whole to one owner.
 
 1. **Barline detection.** A vertical item that spans exactly from the top
    line to the bottom line of a staff. Cross-check: the same x on every staff
-   of a system. Needed for re-flow and measure numbers.
-2. **Re-flow.** Cut a system strip at barlines into shorter lines, so each
-   line can be scaled up to the full page width. This is the only way to get
-   a staff larger than the source's system width allows. Rules:
-   - Cut only at barlines.
-   - A continuation line starts with the clef and key signature, copied from
-     the start of the source system. The time signature is not repeated.
-   - Avoid very short lines (balance the bars over the lines).
-   - Experimental. Off by default (`reflow: off`). When the print is small
-     (staff below `small_mm`, 6.5 mm, because the page width holds it) and
-     `reflow_offer=on`, the CLI offers re-flow after a build. It shows staff
-     size, pages and page turns before and after, and asks to keep it. `No`
-     restores the build without re-flow. For a larger staff, paper `ledger`
-     (§5.5) is the simpler way.
-   - Size: with re-flow the staff grows to `max_staff_mm` (8 mm) first; the
-     page count follows. `pages=N` sets the page count instead.
+   of a system. Needed for measure numbers, the rest merge and the cues.
+2. **Re-flow (removed in 0.39.0).** Re-flow cut a system strip at barlines into shorter
+   lines, so each line could be scaled up to the full page width (0.3.0 to 0.38.1, experimental,
+   off by default). It was removed after an evaluation on a long real score with 17 staves
+   (2026-12-05: a trombone group, a vocal part and a single trombone part):
+   - Pages: the trombone group went from 8 pages (Letter, staff 3.7 mm) to 25 (6.0 mm), the vocal
+     part from 9 pages (ledger, 7.8 mm) to 19 (Letter, 8 mm). The pages of a group grow with the
+     square of the staff size.
+   - Spacing: a bar kept its width in the full score, set by the busiest of all the staves. Many
+     lines held two bars, and the ink density differed much from line to line (coefficient of
+     variation 0.54 to 0.66). Shrinking the blank gaps first was estimated on the saved lines: 26
+     to 47 % fewer lines, still 1.3 to 2 times the pages of a ledger build.
+   - Defects found: a cut at a barline split a lyric hyphen that crosses it (the rule "ink is never
+     split", §4.1); two multi-bar rests next to each other on two output lines stayed two rests.
+   - Decision (operator, 2026-12-05): no re-flow, and no option for it. For a larger staff use
+     paper `ledger` (§5.5). The keys `reflow` and `reflow_offer` of older items are read and
+     ignored (§12.10): the build says `reflow=on is ignored`, `set ID reflow=on` is refused with
+     the reason, and `reflow=off` removes the value. `expand` no longer proposes re-flow, and
+     `plan` (§5.8) no longer cuts lines. Code before the removal: tag 0.38.1.
+   - What stays is the search for the clef and key at the start of each line
+     (`prefixes.find_prefixes`): the merge of rest bars (item 9) and the cues (§13) use it.
    - Prefix (clef + key signature): per movement, lines are compared (staff
      lines removed; a scan's line starts are aligned first). The prefix ends
      at a blank gap that at least half of the movement's lines have at the
@@ -194,47 +199,28 @@ notehead, slur or word goes whole to one owner.
      Structure match (0.8.32): a line whose clef is damaged (a faded or dotted
      scan) shares no gap with the others and matches no line pixel for pixel
      (`_diverge` stops after a few px), so it had no prefix and stayed whole.
-     It now takes the prefix of the nearest line of its own segment (same
+     It takes the prefix of the nearest line of its own segment (same
      movement, same staves, no rest line between) when its key signature
      agrees with each of the two nearest such lines (`_prefix_agrees`): per
      staff, the ink from 2.4 sp past the staff start to the donor's prefix end
      plus 0.8 sp is compared within about 0.3 sp, and the mismatch must stay
      under 0.8 sp^2 with about the same amount of ink (at least 0.4 of the
      larger). The clef is not compared. A key change (an accidental more or
-     less, on one staff of a group too) fails both tests and the line stays
-     whole. The limits were fitted on two faded scans (equal keys: mismatch at
+     less, on one staff of a group too) fails both tests and the line gets
+     no prefix. The limits were fitted on two faded scans (equal keys: mismatch at
      most 0.65 sp^2, ink ratio at least 0.64; an accidental missing: at least
      0.84 sp^2, ink ratio at most 0.04). Not covered: a flat that becomes a
      sharp on the same line, and a key change on a score whose lines differ
-     in more than the key. The build lists every borrowed line.
+     in more than the key.
      Cost (0.8.34): each line is compared with its 6 nearest lines; the ink
      band of a line (staff lines removed) is made once per line during one
      search, not once per pair (about 15 times per line before). Same result,
      about half the time.
      Session (0.8.88): the build runs the searches of one part (rest lines, source
-     lines, re-flow) in one `prefixes.prefix_session`. The bands and the
+     lines, cues) in one `prefixes.prefix_session`. The bands and the
      comparison of each pair of lines are kept over these calls; a line is the
      same line when its image arrays, staff rows, staff x and size are the same.
      Outside a session each search starts and ends empty. Same result.
-   - Lines that cannot be cut safely stay whole: no prefix, not ending at a
-     barline, one-line movements, multi-bar rests. A line ends at a barline
-     when the last barline found lies within 2.5 sp of the staff end (0.8.2;
-     a final or repeat barline is found at its middle, up to 2.2 sp before the
-     end, and the old limit of 2.0 sp left every section end whole). A whole line limits the
-     size of the part (constant staff size). The build says how many lines
-     can be cut, why the others stay whole, and the widest whole line; it
-     names, with their bar numbers, the lines that borrowed a prefix and the
-     lines that stay whole for lack of one (0.8.32).
-   - A movement starts a new line. Bars of two source lines share a line only
-     when their prefixes match.
-   - A line that starts with a merged multi-bar rest is not a donor of the clef and key (0.8.29):
-     its prefix ends after the left serif of the H-bar, so a copy would bring a stray
-     barline. The copy comes from the nearest line of the movement, with the same staves and the
-     same clef and key, that does not start with a rest.
-   - Bar numbers and rehearsal letters move with their bars. Printed mid-line
-     source numbers are removed from re-flowed lines. Lines are not
-     stretched: ragged right where source bars are wide.
-   - Group scores: §4.3 item 11.
 3. **Measure numbers** at the start of every line (engraver practice for
    parts). Counted from barlines and checked against the printed bar numbers.
    A barline with a sign close on one side (a new mensuration, 0.19.0) fails
@@ -325,13 +311,13 @@ notehead, slur or word goes whole to one owner.
    bars of the score D Bassus were lost as a rest before): the system
    stays as engraved and the build warns "ink that is not a rest".
    Bars of rests inside a line that is printed (0.8.11, `merge_rest_bars` in
-   `lines`, before re-flow): a run of 2 or more bars is one measure when every
+   `lines`, before justify): a run of 2 or more bars is one measure when every
    staff of the line holds, in that bar, one filled rest block (a whole or half
    rest) and nothing else but staff lines and barlines. The bar becomes an
    H-bar with serifs on each staff and the count above every staff
    (`Strip.rest_labels`); the barlines inside the run go, the merged bar keeps
-   the number of its first bar, and the line gets shorter, so re-flow and the
-   planner see fewer lines. The test is made for certain: a note, a stem, a
+   the number of its first bar, and the line gets shorter (a wider staff can
+   fit the page, 0.8.11 to 0.38.1 also fewer re-flowed lines). The test is made for certain: a note, a stem, a
    hollow whole note, a rest of another length, a dot away from the rest, text, a rehearsal mark
    or a printed number keeps the bar as engraved. The rest may be a whole,
    half or breve rest (a block up to 1.2 sp high), with the dot of a dotted
@@ -339,20 +325,15 @@ notehead, slur or word goes whole to one owner.
    merged) are joined: two or more in a row, one staff each, are one line
    whose count is the sum (`coalesce_rest_lines`, 0.8.56); a title, a mark or
    a number ends the run. A merged rest that starts or ends a line is
-   recorded (`Strip.rest_in`, `rest_out`; re-flow gives each piece those of its first and last
-   bar) and counts as a rest at a page turn: the planner, `plan` and the turn report take the
+   recorded (`Strip.rest_in`, `rest_out`) and counts as a rest at a page turn: the planner, `plan` and the turn report take the
    longest of a rest line on either side and these edges, with the same minimum of 2 bars. A single rest-only bar at a line edge, or a line with no
    barline that holds one rest block on every staff, is a one-bar rest there (`rest_in` or `rest_out`
    of 1): the planner calls it a short rest turn, not a bad one. `Strip.rest_counts` keeps the bars of
-   rest of each bar so that re-flow can give a cut piece the rest at its edge. Justify gives an H-bar three shares of the
+   rest of each bar (the cues split a rest by it, §13). Justify gives an H-bar three shares of the
    extra space to a blank gap's one and keeps the count on the middle of its bar; it reads the
    staff-line rows from the staff, since a wide H-bar could be taken for a line. A run whose merge saves
    less than 3 sp is not made. The bar after a clef and key needs the music
-   start of its line (re-flow's prefix). `rests: keep` turns it off.
-   Re-flow joins two multi-bar rests that meet where two source lines meet (0.8.29): the bars
-   of rest of each bar (`rest_counts`) add up, and one H-bar with the sum above it replaces
-   both ("2" and "6" give "8"). It joins only rest bars of two or more source lines with at
-   least one merged rest among them, and leaves a run that starts at a line with its own clef.
+   start of its line (the prefix, item 2). `rests: keep` turns it off.
 
 ### 4.3 Engine robustness
 
@@ -568,21 +549,8 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
     - Staves of other parts between the group's staves leave no space: each
       part's staff is cut out alone and stacked at the source's staff
       distance, more only where ink would come closer than 0.5 sp.
-    - Re-flow of a group (experimental; `set ID "Trombones:reflow=on"`): cut
-      only at barlines that every staff of the group has (the staff's own ink
-      through the full staff height at the system barline). A line with no
-      common barline at its end stays whole, and the build says why. A
-      continuation line copies the clef and key of every staff from a line
-      with the same staves at distances within 0.3 sp (0.8.27; scan lines lie
-      a few px apart); the copy is moved, staff by staff, to the rows of the
-      line it joins. Two lines share an output line only at distances within
-      0.07 sp. Lines with other staves, or the same staves at other
-      distances, never share a prefix or an output line. A multi-bar rest line is never cut and keeps its
-      bracket.
-    - Page budget: a group has several staves per line, so pages grow with the
-      square of the staff size. With `pages=auto` a re-flowed group may use
-      1.5 times the pages it has without re-flow (`GROUP_REFLOW_PAGES`);
-      `Name:pages=N` sets the count.
+    - Re-flow of a group (0.3.0-dev.34 to 0.38.1): removed in 0.39.0 with re-flow (§4.2
+      item 2). A group's staff is as large as its longest source system allows; ledger is wider.
 12. **System window.** A staff owns no ink left of its system start - 0.3 sp or
     right of the system's widest staff end + 1.5 sp (one staff's line end can
     be short on a scan, so the widest one counts). Outside: `bracket` (left,
@@ -738,9 +706,6 @@ Operator overrides: `pages=N` forces the target, `scale=F` sets the staff size
 against the source, `expand` / `contract` move one step (size first, then gap).
 Each command reports when the page count changes.
 
-Group re-flow: the largest staff that fits 1.5 times the pages without
-re-flow; `pages=N` overrides (§4.3 item 11).
-
 Size ceiling: `max_staff_mm` (default 8 mm). `scale` has no default: the staff
 can be larger than in the source, up to the ceiling or the page width,
 whichever is smaller.
@@ -813,15 +778,13 @@ a movement start with no rest (150, listed as "check attacca"), anything else
 part has no better place; the build and `repage` then warn `turn-while-playing`
 with the PDF page and the last bar. The weight against under-filled pages is
 40 (squared unfilled share). A manual break (`Part:breaks=45,60`, "break
-after bar N") ends a page at that bar; the line must end at the bar. With
-`reflow: on` re-flow ends a line after each break bar (0.8.47, `reflow.forced_starts`: the bars
-between two breaks are balanced on their own), so the break always finds a line end; before, the
-bar could fall inside a line and the build warned `bar is inside a line`. `plan` cuts its estimate
-lines the same way. Without re-flow the lines are those of the source, and the warning stays. The
+after bar N") ends a page at that bar; the line must end at the bar. The lines are those of the
+source: a break bar inside a line gives the warning `bar is inside a line` (0.8.47 to 0.38.1, re-flow
+ended a line after each break bar). The
 planner shifts the earlier pages so that the break falls on a verso when it
 can. The report lists each turn: PDF page, last bar, rest length. Only keys
 that do not change the lines apply (`turns`, `breaks`, `duplex`, `title_page`);
-`group_gap`, `reflow`, `gap`, `pages`, `paper` and margins need `rebuild`,
+`group_gap`, `gap`, `pages`, `paper` and margins need `rebuild`,
 which also removes the saved lines of the parts it builds and writes new ones.
 `rebuild` keeps `turns` and `breaks`. Open: the rest of one bar does not count
 as a rest to turn in; a group line counts as rest only when every staff rests.
@@ -862,8 +825,8 @@ as a rest to turn in; a group line counts as rest only when every staff rests.
   A punch of three holes has its outer holes 4.25 in apart, centred on the 11
   in edge; a hole centred 12 mm from the edge and 8 mm wide ends at 16 mm.
 - Size targets: large noteheads. Floor `min_staff_mm` (5 mm), ceiling
-  `max_staff_mm` (8 mm), staff height from top line to bottom line. The re-flow
-  offer uses `small_mm` (6.5 mm). Estimates, not measured preferences.
+  `max_staff_mm` (8 mm), staff height from top line to bottom line. Estimates, not measured
+  preferences.
 - Fonts (OFL, embedded as subsets): EB Garamond for the text, Source Sans 3 for the
   two small marks. Title page / title band: title centred, subtitle below, composer
   right, part name in SemiBold. Running head on later pages: composer (short) —
@@ -890,8 +853,8 @@ as a rest to turn in; a group line counts as rest only when every staff rests.
   thin serifs (0.16 sp, as a barline) from line 2 to line 4. `bold`: serifs 0.35 sp thick over
   the full staff height, for a faint print or scan. `heavy`: the look of 0.8.11 to 0.8.30 (bar
   0.9 sp, brackets 0.5 sp, full height). A serif is never under 2 px (bold 3, heavy 4). One
-  function (`hbars.draw_hbar`) draws every H-bar: the rest line, the merged measure and the
-  measure joined by re-flow. The style is a Strip field (`rest_bar`), kept by justify.
+  function (`hbars.draw_hbar`) draws every H-bar: the rest line and the merged measure (and, 0.8.29 to
+  0.38.1, the measure joined by re-flow). The style is a Strip field (`rest_bar`), kept by justify.
 - First line: when it is 4 sp or more shorter (the source indents it), it is
   indented by room for the part name (at least the source indent, at most 15 %
   of the width) and justified; the full part name (score.yaml) stands in the
@@ -1061,21 +1024,20 @@ turns while playing, then the largest staff, then the fewest fold-outs, then the
 `--all` shows every row. The row numbers are the same in both views. Columns: `rest` (a rest of two bars
 or more at the turn), `short` (a rest of one bar), `attacca`, `fold-out` (the number of sheets), `bad`.
 
-- Source: the build saves the lines of each part before re-flow in its `lines/<part>.lines` file (key
-  `plan`; per line: the staff pitch, height, rest bars, movement start and, where the line can be cut, the width
-  of each bar and of the clef and key copy a continuation line carries). These are the real widths,
-  not estimated from justified lines. A part built before 0.8.6 has none: `plan` then reads its saved
-  `.lines` (bars taken as 93 % of their width) when they still hold barlines, else it asks for a
-  rebuild of the part.
-- Each row cuts the lines at barlines as re-flow does (`reflow._break_lines`) for the text width of
-  the paper (margins, `binding` and `gutter` as set for the part: set them first), at the staff
-  height of the row, and hands the lines to `turnplan` with and without a title page. A line that
-  cannot be cut narrow enough makes the row unavailable and the note says which line, how wide and (from 0.8.32) its bars.
-  Fold-outs are planned for Letter and A4 only (§5.7).
+- Source: the build saves the lines of each part before justify in its `lines/<part>.lines` file (key
+  `plan`; per line: the staff pitch, height, width, rest bars, movement start and first and last bar).
+  These are the real widths, not estimated from justified lines. A part built before 0.8.6 has none:
+  `plan` then reads its saved `.lines` (widths taken as 93 % of the line) when they still hold
+  barlines, else it asks for a rebuild of the part. Plan data of 0.8.6 to 0.38.1 also holds the width
+  of each bar and of the clef and key copy, for re-flow; 0.39.0 does not read them.
+- Each row sets the lines, as the build makes them (never cut, 0.39.0), on the text width of the paper
+  (margins, `binding` and `gutter` as set for the part: set them first) at the staff height of the
+  row, and hands them to `turnplan` with and without a title page. A line wider than the text makes
+  the row unavailable, and the note says which line, how wide, its bars (from 0.8.32) and the text
+  width. Fold-outs are planned for Letter and A4 only (§5.7). Before 0.39.0 a row cut the lines at
+  barlines as re-flow did.
 - A group has a label column (staff names, the ambitus on the first line) that `finish_lines` adds
-  after the lines are cut; the staff then shrinks to fit. The row staff is the size that is printed.
-  The lines are cut for a staff a little larger (`cap_mm`, what `plan N` sets as `max_staff_mm`) and
-  the page budget (`pages`) is the page count at that size, plus 2. The build saves the width of the
+  beside the lines; each line must fit the text width beside it. The build saves the width of the
   column (`label_px`) with the plan data.
 - The estimate of the built layout is printed above the table (`built: ... the estimate for it: N
   pages`): the difference shows how far to trust the rows. Not counted: bridgeable turns (they need
@@ -1084,20 +1046,18 @@ or more at the turn), `short` (a rest of one bar), `attacca`, `fold-out` (the nu
   pitch that do not depend on the gap (`pt`: staff height, staff space, the least gap of a group, a
   movement next, the pitch the ink needs; `strips.pitch_terms`) and whether a rehearsal letter opens
   it (`sec`). A row tries the gaps as the build does (`gap` down to `gap_min` in steps of 0.25: the
-  fewest turns at `gap_min`, then the widest gap with that many turns). LINE_FIT (98 %) applies only to
-  the lines re-flow cuts; a line that is not cut may fill the text width (beside the label column of a
-  group). The estimate of the built layout takes the scale and the gap the build chose, cuts no line
-  when the build did not re-flow, and plans with the turn costs of the build (`render.plan_costs`:
+  fewest turns at `gap_min`, then the widest gap with that many turns). A line may fill the text width
+  (beside the label column of a group). The estimate of the built layout takes the scale and the gap
+  the build chose and plans with the turn costs of the build (`render.plan_costs`:
   §5.4, or §5.7 with `foldouts: on`); the rows keep the costs of fold-out parts, which `plan N` sets.
   On the sample library the estimate gives the built page count for 40 parts of 40. Plan data of an
   older build has no `pt` and `sec`: its pitch is the one saved at the item gap, until a rebuild.
 - `*` marks the row of the built layout only (0.8.43, `partplan.as_built`): the same paper, a staff
-  within 0.25 mm, a row that can be made, no cut lines when the build did not re-flow, and no fold-out
-  when `foldouts` is not on. Before, paper and size alone gave the mark, also to a row that could not
+  within 0.25 mm, a row that can be made, and no fold-out when `foldouts` is not on. Before, paper and size alone gave the mark, also to a row that could not
   be made.
 - `partitor plan ID PART N` sets option N for that part (saved, not built): `paper`,
-  `max_staff_mm`, `reflow` (on when the lines are cut), `foldouts=on` and `pages` (the planned
-  pages plus 2, at most 99). It also says how many fold-out sheets the option needs. Then `partitor rebuild ID PART` makes it; the build reports the real pages and turns, and
+  `max_staff_mm`, `foldouts=on` and `pages` (the planned pages plus 2, at most 99; before 0.39.0 also
+  `reflow`). It also says how many fold-out sheets the option needs. Then `partitor rebuild ID PART` makes it; the build reports the real pages and turns, and
   a row can be chosen again. The numbers of the rows do not change when a choice is made.
 - Trial groups: `partitor plan ID --group AltTen=Alto,Tenor [--group TenBas=Tenor,Bass ...]` shows the
   table of groups of parts that the item does not have, to compare the page turns of joining parts. The
@@ -1112,8 +1072,8 @@ or more at the turn), `short` (a rest of one bar), `attacca`, `fold-out` (the nu
 
 ### 5.9 The pages table (`partitor pages`, `page_report`)
 `page_report` lays a part out as `repage` would (no drawing) and returns one row per face: printed label,
-lines `i..j-1`, first and last bar (`line_spans`: a line cut by re-flow has no bar list, so its last bar is
-the one before the next line's first, except across a movement), systems, the room at the foot in systems
+lines `i..j-1`, first and last bar (`line_spans`: a line with no bar list, as a line cut by re-flow had,
+ends at the bar before the next line's first, except across a movement), systems, the room at the foot in systems
 of that page (its tallest line pitch), the turn after it (`turn_list` or `plan_turn_list`) and whether a
 manual break ends it. `partitor pages ID PART` prints it; `--move PAGE=N` turns the move into a
 `breaks=+BAR` (and drops the manual break it replaces), calls `repage` for the part and prints the table
@@ -1131,9 +1091,8 @@ not use pins (its rows are other lines). `show` lists them as `pins=[...]`. One 
 call (each move changes the rows after it). `--dry-run` shows the result and saves nothing. If the repage
 fails, the settings are put back. A move whose page would not start where it did and end at the new break
 (a move up to a full page: the planner would cut the page short) is refused. `plan` keeps the manual
-breaks: `read_source` saves the bar span of each line (`span`); `_pieces` gives each cut piece the number of
-its last bar (a merged rest holds several; numbers that are not a plain run are unknown); `estimate` forces
-a page end after a piece whose last bar has a break, and `Option.lost` lists the breaks that end no piece.
+breaks: `read_source` saves the bar span of each line (`span`); `_pieces` gives each line the number of
+its last bar; `estimate` forces a page end after a line whose last bar has a break, and `Option.lost` lists the breaks that end no piece.
 Sections 5.1 to 5.8 keep their numbers.
 
 ## 6. CLI
@@ -1234,19 +1193,19 @@ Details:
   suggestion. Example, the organ bass line of a realized continuo: `4/last`. In choices, the same number twice = one part on two
   staves. Staff size rules use one staff (4 sp) for such parts.
 - `expand` / `contract`: one step. Expand: one more page while a part's staff is
-  below its full-width size; then, when the page width holds the staff below
-  `max_staff_mm` and re-flow is off, `reflow=on` (§4.2 item 2); else gap +1 sp
-  (max 14). Contract: one page less while more than one page, else gap -1 sp
+  below its full-width size; then gap +1 sp (max 14). Before 0.39.0 a staff held below
+  `max_staff_mm` by the page width got `reflow=on` first (§4.2 item 2). Contract: one page less while more than one page, else gap -1 sp
   (not below `min_gap`).
 - `set` keys: title, subtitle, composer, composer_short, pages (auto or N), paper (letter, a4 or
   ledger), gap, min_gap, ink, scale, min_staff_mm, margin_top, margin_bottom,
   margin_side, gutter, binding, duplex, bar_numbers, bar_raise, bar_size, large, cutline (dotted, marks or off), logo,
-  reflow, reflow_offer, max_staff_mm, title_page, group_gap, rests, rest_bar (engraved, bold or heavy), turns, foldouts, foldside, and per part
+  max_staff_mm, title_page, group_gap, rests, rest_bar (engraved, bold or heavy), turns, foldouts, foldside, and per part
   breaks
   (per part, as `Name:key=value`: pages, gap, min_gap, scale, min_staff_mm, max_staff_mm,
-  group_gap, reflow, title_page, bar_raise, bar_size, ink, turns, breaks, and since 0.8.4
+  group_gap, title_page, bar_raise, bar_size, ink, turns, breaks, and since 0.8.4
   paper, margin_top, margin_bottom, margin_side, gutter, binding, duplex, foldouts, foldside).
-  Bad keys or values change nothing.
+  Bad keys or values change nothing. `reflow` and `reflow_offer` (removed in 0.39.0): `=off` removes a
+  stored value, any other value is refused with the reason.
 - `bars ID`: one line per system with its first bar and letters; `p N` pickup
   on/off (movement starts), `s N:I` split on/off (bar I of system N), `a N:I [P]`
   add and `d N:I` delete a barline (`d` is stored as op `j`), `u N` undo, `f N=B`
@@ -1260,7 +1219,7 @@ Details:
   that number), are lettered A, B, ... in bar order per movement. A mark added
   before others moves their letters on.
 - Per-part layout: `layout.parts: {part or group: {key: value}}` over the item
-  layout, for pages, gap, min_gap, scale, min_staff_mm, max_staff_mm, reflow,
+  layout, for pages, gap, min_gap, scale, min_staff_mm, max_staff_mm,
   title_page, bar_raise, bar_size, ink, and `short` (the short form of a part's
   group staff label, §4.3 item 11; any part of the score, also one not
   extracted on its own). `set ID "Continuo:pages=2"`
@@ -1523,7 +1482,6 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | 1 | `turnplan` | Page-turn planner: spreads, fold-outs, turn classes (§5.7) |
 | 1 | `history` | History of the saved choices (§12.9) |
 | 1 | `runlog` | Run log of one CLI run, off by default (§12.5) |
-| 2 | `reflow` | Re-flow of strips |
 | 2 | `ownership` | Ink ownership, safety gate, barline detect |
 | 2 | `lines` | Line fitting, labels, multi-bar rests, saved lines |
 | 2 | `cues` | Cues: the cue syntax, `split_rest`, the crop of a cue, the table of long rests (§13) |
@@ -1551,7 +1509,7 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | §2, §2.1 naming, §3 settings | `library`, `config` |
 | §4.1 base pipeline | `analysis`, `build` |
 | §4.2 items 1, 3, 7 (barlines, numbers, pickups) | `bars` |
-| §4.2 item 2 (re-flow, the clef and key prefix) | `reflow`, `prefixes` |
+| §4.2 item 2 (the clef and key prefix; re-flow removed) | `prefixes` |
 | §4.2 items 5, 8 (bar number place, rehearsal letters) | `strips` |
 | §4.2 item 9 (multi-bar rests) | `lines`, `hbars` |
 | §4.3 items 1, 6, 12 (gate, text ownership, system window) | `ownership` |
@@ -1614,7 +1572,7 @@ This map comes from function names and headings. Check it when a module exists.
   import cv2, numpy or pymupdf at the top: a function imports the package it uses
   (`import numpy as np` inside the function), and `model` imports numpy under
   `TYPE_CHECKING` for its annotations (they stay strings). The heavy modules (`vision`,
-  `strips`, `prefixes`, `hbars`, `reflow`, `ownership`, `lines`, `analysis`, `render`, `parallel`, `build`) may
+  `strips`, `prefixes`, `hbars`, `ownership`, `lines`, `analysis`, `render`, `parallel`, `build`) may
   import them at the top. A light module reaches a heavy one only inside the function that
   needs it (`from .build import run_detect` in `analyse_item`); `main` loads `build` for
   `pieces`, `detect` and `build` only. No test patches `pymupdf`, `cv2` or `np` in a module.
@@ -2068,7 +2026,7 @@ two or more spaces of one staff) refuses the cue, "plays here". When `lines.rest
 a rest (a faint scan, a printed word between the staves) and nothing reads as a note, the cue is placed on
 the operator's word and the build says so. Every other failure (a bar that the voice does not have, a
 voice with several staves, the clef not found, a cue that would start left of the line, text over the
-rest, `reflow=on`) leaves that cue out and names it in a warning with the bars; the build goes on.
+rest) leaves that cue out and names it in a warning with the bars; the build goes on.
 
 **Not in this release.** A cue in the staff; the choice of a staff of a group other than the top one; the
 bulk forms `--parts resting` and `--parts all`; an upbeat before the entry; the voice that sounds next as a

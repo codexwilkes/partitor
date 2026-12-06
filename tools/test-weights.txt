@@ -15,7 +15,7 @@ test_library.TestLibrary 77.1
 test_render.TestRepage 75.9
 test_analysis.TestDetectParallel 74.9
 test_render.TestPagesPinning 73.8
-test_layout.TestGroupReflowReal 58.4
+test_layout.TestGroupBuildReal 58.4
 test_layout.TestRestsAndTitles 38.4
 test_render.TestLogoInLibrary 36.7
 test_stagecache.TestCacheOutputIsIdentical 35.9
@@ -36,7 +36,7 @@ test_partplan.TestAsBuilt 9.8
 test_clef.TestClefsAndSpacing 9.5
 test_real_pages.TestRealPagesHelpers 9.2
 test_partplan.TestEstimate 9.0
-test_layout.TestGroupReflow 8.5
+test_layout.TestGroupPrefixes 8.5
 test_render.TestLedger 8.0
 test_partplan.TestLabelColumn 6.9
 test_support.TestLogoFixture 5.8
@@ -76,7 +76,7 @@ test_bars.TestProofBars 0.7
 test_render.TestTurnWhere 0.6
 test_support.TestLoader 0.5
 pack_windows_test_windows_installer.ScriptTests 0.5
-test_layout.TestReflow 0.4
+test_layout.TestPrefixes 0.4
 test_partplan.TestSource 0.4
 test_parallel_runner.TestLoadedModules 0.4
 test_docs.TestDesignSections 0.4

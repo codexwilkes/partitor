@@ -117,16 +117,11 @@ LAYOUT_HELP = """\
 #     note: it may be attacca). any = also at a movement start or a letter.
 #   breaks: per part, bar numbers after which a page ends (none; `set ID
 #     "Trombones:breaks=45,60"`, `+45` add, `-45` drop, `none`). A line must
-#     end at the bar: re-flow ends a line there; without re-flow lines are
-#     not cut.
+#     end at the bar: lines are not cut, so a break inside a line is
+#     warned (`bar is inside a line`).
 #   group_gap: space between the staves of a group score line, or of a part on
 #     two staves, bottom line to top line, staff spaces (source: the distance
 #     of the source score; 1-40; `set ID "Trombones:group_gap=5"`)
-#   reflow: off | on (experimental, on hold; for a larger staff use
-#     paper ledger); on = new lines cut at barlines (clef and key copied),
-#     for a staff up to max_staff_mm when the source line width keeps it
-#     small; more pages (a group: at most 1.5 x the pages without re-flow
-#     when pages=auto). The CLI offers it (off; --reflow)
 #   rests: compress | keep; compress = empty staves, and runs of bars with only
 #     rests on every staff, become multi-bar rests
 #     (compress; --rests)
@@ -160,12 +155,10 @@ LAYOUT_HELP = """\
 #   foldouts: off | on; on = a part may use fold-out sheets to save page turns
 #     (off; per part; `set ID "Trombones:foldouts=on"`, see PLAN-AND-FOLDOUTS.md)
 #   foldside: right | left | auto; the side of a fold-out flap (right; per part)
-#   small_mm: below this staff height (held by the source line width) the
-#     CLI offers re-flow (6.5), when reflow_offer is on
-#   reflow_offer: on | off; off = no re-flow question after a build and no
-#     small-print note (off: re-flow is on hold; `set ID reflow_offer=on`)
+#   reflow, reflow_offer, small_mm: removed in 0.39.0 (re-flow, DESIGN.md
+#     §4.2 item 2); read and ignored. For a larger staff use paper ledger.
 #   parts: {part or group: {key: value}}: layout of one part over the
-#     values above (pages, gap, scale, reflow, ...); set with
+#     values above (pages, gap, scale, paper, ...); set with
 #     partitor set <id> "Continuo:pages=4" or expand/contract <id> <part>
 # skip: parts not extracted (no PDF); they stay in parts and in the maps.
 # groups: {name: [parts]}: group scores; the staves of the parts printed
@@ -232,8 +225,8 @@ LAYOUT_DEFAULTS = {"paper": "letter", "scale": None, "gap": 10.0, "gap_min": 7.0
                    "margin_top": 15.0, "margin_bottom": 15.0, "margin_side": 15.0,
                    "gutter": 5.0, "binding": 0.0, "duplex": "auto",
                    "bar_raise": 1.0, "bar_size": 2.0, "large": "on", "cutline": "dotted", "logo": "on",
-                   "title_page": "auto", "reflow": "off", "rests": "compress", "rest_bar": "engraved", "max_staff_mm": 8.0,
-                   "small_mm": 6.5, "group_gap": None, "reflow_offer": "off",
+                   "title_page": "auto", "rests": "compress", "rest_bar": "engraved", "max_staff_mm": 8.0,
+                   "group_gap": None,
                    "turns": "any", "breaks": None, "foldouts": "off",
                    "foldside": "right"}
 

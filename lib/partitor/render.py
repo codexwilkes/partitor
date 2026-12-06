@@ -17,8 +17,6 @@ from .config import AMB_SP, PAPER, SYSTEM_GAP_FACTOR, composer_surname
 from .console import _warn
 from .lines import line_labels, put_smallcaps
 from .model import Strip
-from .prefixes import find_prefixes
-from .reflow import reflow, reflow_caps
 from .turnplan import Boundary, Costs, plan_turns
 from .strips import (
     REH_PAD, ambitus_width, anchor, bar_mark, bar_x, pitches, reh_boxes, rest_boxes,
@@ -38,7 +36,6 @@ TITLE_BAND = 85.0    # pt, page 1
 RUN_HEAD = 22.0      # pt, later pages
 
 
-GROUP_REFLOW_PAGES = 1.5  # group re-flow, pages=auto: page budget / pages without re-flow
 SYSTEM_GAP_LAST = 2.0     # the same on a last page with room to spare
 
 
@@ -154,63 +151,6 @@ def choose_layout(strips: list[Strip], dpi: int, opts: dict
     return sc, float(gaps[-1]), npages(sc, gaps[-1])
 
 
-def choose_reflow(strips: list[Strip], dpi: int, opts: dict, pre: list | None = None,
-                  floor_scale: float | None = None
-                  ) -> tuple[float, float, int, list[Strip]]:
-    """choose_reflow -> (scale, gap, content pages, lines) for a re-flowed
-    part. Same order as choose_layout (fewest page turns, then the largest
-    staff, then the widest gap), with the staff up to `max_staff_mm`: the
-    line length follows the staff size, never shorter than needed.
-    pre: find_prefixes(strips) when the caller has it. floor_scale: the
-    smallest scale tried, when lower than `min_staff_mm` gives (a page
-    budget below the size of the source lines must still find a layout)."""
-    pw, _ = PAPER[opts["paper"]]
-    usable = usable_width(opts, pw)
-    sp = strips[0].sp
-    pre = find_prefixes(strips) if pre is None else pre
-    cap_px = reflow_caps(strips, pre)
-    s_hi = min(opts["max_staff_mm"] * dpi / (4 * sp * 25.4),
-               usable * dpi / 72.0 / max(cap_px, 1.0))
-    floor = opts["min_staff_mm"] * dpi / (4 * sp * 25.4)
-    if floor_scale is not None:
-        floor = min(floor, floor_scale)
-    scales = [s_hi]
-    while scales[-1] * 0.97 >= floor and len(scales) < 60:
-        scales.append(scales[-1] * 0.97)
-    gaps = list(np.arange(opts["gap"], opts["gap_min"] - 1e-9, -0.25)) or [opts["gap"]]
-    cache: dict[float, list[Strip]] = {}
-
-    def lines(sc: float) -> list[Strip]:
-        if sc not in cache:
-            k = 72.0 / dpi * sc
-            cache[sc] = reflow(strips, 0.98 * usable / k, pre, opts.get("breaks"))   # a line ends at a break
-        return cache[sc]
-
-    def npages(sc: float, g: float) -> int:
-        return len(layout_pages(lines(sc), dpi, {**opts, "scale": sc, "gap": float(g)})[0])
-
-    target = opts.get("page_count")
-    if target:                        # the largest staff that fits N pages
-        for sc in scales:
-            for g in gaps:
-                if npages(sc, g) <= target:
-                    return sc, float(g), npages(sc, g), lines(sc)
-        sc, g = scales[-1], gaps[-1]
-        return sc, float(g), npages(sc, g), lines(sc)
-    # re-flow is chosen for size: the largest staff (max_staff_mm, or what
-    # the widest uncut piece allows); the page count follows. Among gaps,
-    # the widest with the fewest page turns at that size.
-    sc = scales[0]
-
-    def nturns(g: float) -> tuple[int, int]:      # page turns, fold-outs (layout_turns, 0.8.44)
-        return layout_turns(lines(sc), dpi, {**opts, "scale": sc, "gap": float(g)})[1]
-    best = min(nturns(g) for g in gaps)
-    for g in gaps:
-        if nturns(g) == best:
-            return sc, float(g), npages(sc, g), lines(sc)
-    return sc, float(gaps[-1]), npages(sc, gaps[-1]), lines(sc)
-
-
 def fit_scale(strips: list[Strip], dpi: int, opts: dict) -> float:
     """Largest scale <= opts.scale whose widest strip fits the page width."""
     pw, _ = PAPER[opts["paper"]]
@@ -308,8 +248,8 @@ def line_bars(s: Strip) -> tuple[int, int | None] | None:
 
 
 def line_spans(strips: list[Strip]) -> list[tuple[int, int | None] | None]:
-    """line_spans -> (first bar, last bar) of every line. A line cut by re-flow has no list of bar
-    numbers, so its last bar is the one before the first bar of the next line (not across a
+    """line_spans -> (first bar, last bar) of every line. A line with no list of bar numbers (only
+    its first number is known) ends at the bar before the first bar of the next line (not across a
     movement start, where the numbers begin again)."""
     spans = [line_bars(s) for s in strips]
     for i, sp in enumerate(spans[:-1]):
@@ -317,22 +257,6 @@ def line_spans(strips: list[Strip]) -> list[tuple[int, int | None] | None]:
         if sp and sp[1] is None and nxt and nxt[0] > sp[0] and not strips[i + 1].movement:
             spans[i] = (sp[0], nxt[0] - 1)
     return spans
-
-
-def prefix_notes(strips: list[Strip], pre) -> list[str]:
-    """prefix_notes -> text lines for the build (0.8.32): the lines that took the clef and key of a
-    neighbour by the structure match (pre.borrowed) and the music lines that stay whole for lack of
-    one (they hold the staff re-flow can reach), each with its bar numbers."""
-    spans = line_spans(strips)
-
-    def where(i: int) -> str:
-        sp = spans[i]
-        return f"system {i + 1}" if not sp or sp[1] is None else f"bar {sp[0]}" if sp[0] == sp[1] else f"bars {sp[0]}-{sp[1]}"
-    out = [f"prefix borrowed: {where(i)} take the clef and key of {where(k)} "
-           "(the scan differs, the key signature agrees)" for i, k in sorted(getattr(pre, "borrowed", {}).items())]
-    return out + [f"no clef and key to copy: {where(i)} stay one piece (re-flow cannot make the staff larger than this system allows)"
-                  for i, s_ in enumerate(strips)
-                  if pre[i] is None and s_.rest_src is None and s_.ends_at_bar and len(s_.bars_x) >= 2]
 
 
 def lines_sig(strips: list[Strip]) -> str:

@@ -23,8 +23,10 @@ ROOT = os.path.abspath(os.path.join(HERE, ".."))
 WF = os.path.join(ROOT, ".github", "workflows", "ci.yml")
 
 # Discovered tests (skipped ones count) at the last step. Raise it with every step that adds
-# tests; never lower it (CONTRIBUTING.md: the number of tests must not fall).
-MIN_TESTS = 1725
+# tests; never lower it (CONTRIBUTING.md: the number of tests must not fall). The one exception
+# is a feature that is removed with the operator's word: 0.39.0 removed re-flow and its 36 tests
+# (1725 -> 1692, 3 new tests of the removal).
+MIN_TESTS = 1692
 
 
 def text(*parts):

@@ -596,8 +596,6 @@ def build_parser() -> argparse.ArgumentParser:
                    help="double-sided print; auto = over 2 pages (auto)")
     b.add_argument("--large", choices=["on", "off"],
                    help="also a large-print copy per part (on)")
-    b.add_argument("--reflow", choices=["on", "off"],
-                   help="cut new systems at barlines for a larger staff (off; on hold)")
     b.add_argument("--max-staff-mm", dest="max_staff_mm", type=float,
                    help="largest staff height, mm (8)")
     b.add_argument("--title-page", dest="title_page", choices=["auto", "off"],

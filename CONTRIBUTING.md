@@ -26,7 +26,8 @@ Ubuntu LTS on x86-64 with systemd. Other platforms are best effort.
 - **CHANGELOG.md**: every code change gets an entry under the next version
   (SemVer). Mark breaking changes `BREAKING`. A change to `docs/LIBRARY-LAYOUT.md`
   goes under "Library layout".
-- **Tests**: every code change has tests. The number of tests must not fall.
+- **Tests**: every code change has tests. The number of tests must not fall, except when the
+  maintainer removes a feature: its tests go with it (`MIN_TESTS` in `tests/test_ci.py` says so).
   Compare counts in the same environment: corpus tests need your own PDFs and
   skip without them.
 - **Docs match the code.** A document that contradicts the code is a defect.
@@ -139,7 +140,6 @@ name. The 29 modules and their import levels:
 | 1 | `turnplan` | Page-turn planner: spreads, fold-outs, turn classes |
 | 1 | `history` | History of the saved choices |
 | 1 | `runlog` | Run log of one CLI run (off by default) |
-| 2 | `reflow` | Re-flow of strips |
 | 2 | `ownership` | Ink ownership, safety gate |
 | 2 | `lines` | Line fitting, multi-bar rests, saved lines |
 | 2 | `cues` | Cues: syntax, crop, split of a rest, table of long rests |

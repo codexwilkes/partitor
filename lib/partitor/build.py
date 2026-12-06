@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import math
 import os
 import re
 import shutil
@@ -47,10 +46,8 @@ from .model import PageResult, RestRun, Strip
 from .typography import missing_fonts
 from .parallel import RENDER_WORKER_GB, job_count, page_worker_gb, worker_memory
 from .prefixes import find_prefixes
-from .reflow import reflow_report
 from .render import (
-    GROUP_REFLOW_PAGES, LARGE, LAST_RENDER, choose_layout, choose_reflow, fit_scale, large_copies,
-    lines_sig, prefix_notes, render_part, sheet_text, turns,
+    LARGE, LAST_RENDER, choose_layout, fit_scale, large_copies, lines_sig, render_part, sheet_text, turns,
 )
 from .strips import group_strip, make_strip, own_group_gap, set_bar_geometry
 
@@ -477,7 +474,7 @@ def cmd_build(a: argparse.Namespace) -> int:
     err = check_margins(opts)
     if err:
         _die(f"layout: {err}", f"Fix: edit {lay_path} or the build options")
-    for key in ("gap", "gap_min", "bar_raise", "bar_size", "max_staff_mm", "small_mm"):
+    for key in ("gap", "gap_min", "bar_raise", "bar_size", "max_staff_mm"):
         opts[key] = float(opts[key])
     if opts["gap_min"] > opts["gap"]:
         opts["gap_min"] = opts["gap"]
@@ -532,6 +529,11 @@ def cmd_build(a: argparse.Namespace) -> int:
     cue_extra = [p for p in part_strips if p in cue_srcs and p not in want_parts]
     consumers |= set(cue_extra)
     plays = (lay.get("layout") or {}).get(PART_LAYOUT_KEY) or {}
+    gone = [n for n, v in [("", lay.get("layout") or {}), *plays.items()]
+            if isinstance(v, dict) and v.get("reflow") == "on"]
+    if gone:                              # a key of 0.38.x and before, still read (SCORE-YAML.md rule 3)
+        _note("layout: reflow=on is ignored" + (f" ({', '.join(n for n in gone if n)})" if any(gone) else "")
+              + ": re-flow was removed in 0.39.0 (DESIGN.md §4.2 item 2); for a larger staff use paper=ledger")
 
     def own_opts(name: str) -> dict:
         """The item layout with the keys the part (or group) `name` sets for
@@ -827,7 +829,7 @@ def cmd_build(a: argparse.Namespace) -> int:
         else:
             strips = coalesce_rest_lines(strips, opts)
         plan_src = None
-        if lines_dir is not None:             # the lines as the plan command needs them (before re-flow)
+        if lines_dir is not None:             # the lines as the plan command needs them (before justify)
             try:
                 plan_src = read_source(
                     strips, opts, dpi,
@@ -837,9 +839,6 @@ def cmd_build(a: argparse.Namespace) -> int:
             except Exception as e:            # noqa: BLE001  (plan data never stops a build)
                 _warn(f"plan data:  {name}: {e}")
         cue_here = cue_specs.get(name) or []
-        if cue_here and opts.get("reflow") == "on":
-            _warn(f"cue:  {name}: cues are not made with reflow=on; left out")
-            cue_here = []
         if cue_here:
             pre_c = find_prefixes(strips)
             starts_c = [p_[0] if p_ is not None else (s_.rest_src[1] if s_.rest_src is not None
@@ -860,40 +859,16 @@ def cmd_build(a: argparse.Namespace) -> int:
         h_max = 4.0 * strips[0].sp * 72.0 / dpi * fit_scale(strips, dpi, opts) * 25.4 / 72.0
         h_width = 4.0 * strips[0].sp * 72.0 / dpi * fit_scale(
             strips, dpi, {**opts, "scale": 1e9}) * 25.4 / 72.0   # page width only
-        nsrc = len(strips)
         group = bool(extra.get("members"))
-        if opts.get("reflow") == "on":
-            pre = find_prefixes(strips)
-            _note(f"{name}: {reflow_report(strips, pre)}")
-            for txt_ in prefix_notes(strips, pre):
-                _note(f"{name}: {txt_}")
-            o_r, floor = opts, None
-            if group and not opts.get("page_count"):
-                # a group is several staves per line: its pages grow with the
-                # square of the staff size (score A Trombones: 12 pages at 3.7 mm,
-                # about 60 at 8 mm). pages=auto: at most GROUP_REFLOW_PAGES times
-                # the pages without re-flow; pages=N sets the count instead.
-                base = finish_lines(strips, name, group, extra.get("ambitus"),
-                                    extra.get("ambitus_map"), extra.get("short_map"))
-                n0 = choose_layout(base, dpi, opts)[2]
-                o_r = {**opts, "page_count": max(n0, math.ceil(GROUP_REFLOW_PAGES * n0))}
-                floor = fit_scale(strips, dpi, {**opts, "scale": 1e9})
-                _note(f"{name}: page budget {o_r['page_count']} (pages without re-flow {n0} "
-                      f"x {GROUP_REFLOW_PAGES}); set pages=N to change it")
-            sc, g, n_est, strips = choose_reflow(strips, dpi, o_r, pre, floor)
-            strips = finish_lines(strips, name, group, extra.get("ambitus"),
-                                  extra.get("ambitus_map"), extra.get("short_map"))
-            sc = min(sc, fit_scale(strips, dpi, opts))
-        else:
-            # one line width, indent, labels: before the layout choice (labels
-            # widen the lines)
-            strips = finish_lines(strips, name, group, extra.get("ambitus"),
-                                  extra.get("ambitus_map"), extra.get("short_map"))
-            if cue_here:                      # at the final width: justify would smear a cue
-                strips, cue_w = cueplace.draw_cues(strips)
-                for w_ in cue_w:
-                    _warn(f"cue:  {name}: {w_}")
-            sc, g, n_est = choose_layout(strips, dpi, opts)
+        # one line width, indent, labels: before the layout choice (labels
+        # widen the lines)
+        strips = finish_lines(strips, name, group, extra.get("ambitus"),
+                              extra.get("ambitus_map"), extra.get("short_map"))
+        if cue_here:                      # at the final width: justify would smear a cue
+            strips, cue_w = cueplace.draw_cues(strips)
+            for w_ in cue_w:
+                _warn(f"cue:  {name}: {w_}")
+        sc, g, n_est = choose_layout(strips, dpi, opts)
         o = {**opts, "scale": sc, "gap": g}
         # pins of `pages --move` (0.8.39): they hold for the lines they were made for only
         pin = (plays.get(name) or {}).get(PINS_KEY)
@@ -920,7 +895,7 @@ def cmd_build(a: argparse.Namespace) -> int:
         if lines_dir is not None:
             save_lines(lines_path(lines_dir, name), name, dpi, {**meta, **extra}, o, strips, plan_src)
         big = large_copies(fn, opts)
-        rec = {"part": name, "pages": n, "reflow": opts.get("reflow") == "on",
+        rec = {"part": name, "pages": n,
                "width_mm": round(h_width, 2),
                "content_pages": LAST_RENDER.get("content", n),
                "title_page": bool(LAST_RENDER.get("title_page")),
@@ -932,16 +907,11 @@ def cmd_build(a: argparse.Namespace) -> int:
                    "flaps": LAST_RENDER["flaps"], "assemble": LAST_RENDER["assemble"]} if LAST_RENDER.get("foldout") else {}),
                **({"group": True} if extra.get("members") else {}),
                **({"pins_dropped": True} if pins_dropped else {})}
-        flow = f" (re-flowed from {nsrc})" if opts.get("reflow") == "on" else ""
-        _ok(f"{name}:  {len(strips)} systems{flow}  {n} page(s)  staff {h_mm:.1f} mm  "
+        _ok(f"{name}:  {len(strips)} systems  {n} page(s)  staff {h_mm:.1f} mm  "
             f"gap {g:.2f} sp  -> {fn.name}")
         if rec.get("foldout"):
             _note(f"{name}: {sheet_text(opts['paper'], rec['foldouts'])}: print and assemble as in "
                   f"{rec['assemble']}")
-        if (opts.get("reflow_offer") == "on" and opts.get("reflow") != "on"
-                and h_mm < opts["small_mm"] and h_width < opts["small_mm"]):
-            _note(f"{name}: small print ({h_mm:.1f} mm, held by the source system width): "
-                  f"re-flow can give up to {opts['max_staff_mm']:.0f} mm (--reflow on)")
         return rec
 
     # the steps in part order: messages, and the parts to render (one worker
@@ -1130,24 +1100,3 @@ def _rebuild_report(item: Path, before: dict | None, only: list[str] | None = No
     _note(f"parts:  {item / 'parts'}")
     return 0
 
-
-def small_parts(data: dict, only: list[str] | None = None) -> list[dict]:
-    """Built parts and groups with small print that re-flow can enlarge:
-    staff below small_mm because the source system width holds it, re-flow
-    off (for the item and for the part). only: those names only (a build
-    of some parts)."""
-    b = (data.get("built") or {}).get("parts") or []
-    lay = {**LAYOUT_DEFAULTS, **(data.get("layout") or {})}
-    if lay.get("reflow") == "on":
-        return []
-    own = lay.get(PART_LAYOUT_KEY) or {}
-    return [p for p in b if (only is None or p["part"] in only)
-            and (own.get(p["part"]) or {}).get("reflow") != "on"
-            and p["staff_mm"] < lay["small_mm"]
-            and p.get("width_mm", 99.0) < lay["small_mm"]]
-
-
-def _size_summary(built: dict, names: list[str] | None = None) -> tuple[float, int]:
-    ps = [p for p in built.get("parts") or [] if names is None or p["part"] in names]
-    return (min(p["staff_mm"] for p in ps),
-            max(p.get("content_pages", p["pages"]) for p in ps))

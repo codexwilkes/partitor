@@ -107,7 +107,6 @@ SYNTH = {
     "duplex":       ({}, [], ["--duplex", "on", "--gutter", "20"]),
     "large-off":    ({}, [], ["--large", "off"]),
     "bars-none":    ({}, [], ["--bar-numbers", "none"]),
-    "reflow":       ({}, [], ["--reflow", "on"]),
     "margins":      ({}, [], ["--margin-top", "30", "--margin-bottom", "25", "--margin-side", "10"]),
 }
 # built from the long fixture (14 pages), name -> (detect args, build options, env)
@@ -150,7 +149,7 @@ LIB_STEPS = [
     ("contract",   ["contract", "1"], "", False),
     ("analyse",    ["analyse", "1", "--yes"], "\n", False),
     ("rebuild4",   ["rebuild", "1"], "\n\n", True),
-    ("reflow-on",  ["set", "1", "reflow=on", "--build"], "\n\n", True),
+    ("reflow-gone", ["set", "1", "reflow=on"], "", False),      # 0.39.0: refused, re-flow removed
     ("repage",     ["repage", "1"], "\n\n", True),
     ("list",       ["list"], "", False),
     ("rename",     ["rename", "1"], "\n", True),

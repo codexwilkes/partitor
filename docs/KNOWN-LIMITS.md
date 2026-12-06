@@ -51,8 +51,10 @@ per-system consistency.
 
 ## Layout
 
-- Re-flow (cutting systems at barlines) is experimental and off by default. It
-  did not enlarge some real parts. Use paper `ledger` for a larger staff.
+- The staff of a part is as large as the width of its longest source system allows. Re-flow
+  (cutting systems at barlines for a larger staff) was removed in 0.39.0: it needed two to three
+  times the pages and spaced the music poorly (`DESIGN.md` §4.2 item 2). Use paper `ledger` for a
+  larger staff.
 - Ledger output enlarges 1-bit strips about 2.2 times; the quality on a print
   is not measured.
 - Margins and sizes are estimates from test prints on a few printers. Check the
@@ -65,8 +67,7 @@ per-system consistency.
   transposition and no note reading: the cue is an image of the source. A voice with several staves is not
   taken.
 - The bars under a cue are shown as one multi-bar rest, also when they were printed bar by bar.
-- Cues are not made with `reflow=on` (the build says so). `partitor plan` does not count the height a
-  cue adds; the build does, and the page turns are planned with it.
+- `partitor plan` does not count the height a cue adds; the build does, and the page turns are planned with it.
 - The bars of the part under a cue, before its anchor, must be rests. Where a faint scan does not allow the
   program to read that, the cue is placed on your word and the build warns: look at the part before you
   print it. After the anchor the cue runs over the bars as they are; only the anchor barline meets one of

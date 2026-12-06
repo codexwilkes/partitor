@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Nathan Wilkes and partitor contributors
-"""Tests for re-flow, rests, titles and group layout.
+"""Tests for the clef and key prefix, rests, titles and group layout.
 
 Needs the venv packages (numpy, opencv, pymupdf, PyYAML); without them every test
 is skipped. Run with the venv interpreter:
@@ -144,8 +144,9 @@ class TestRepeatsAndExtras(unittest.TestCase):
 
 
 @needs_deps
-class TestReflow(unittest.TestCase):
-    """Re-flow (DESIGN.md §4.2 item 2) and the small-print offer."""
+class TestPrefixes(unittest.TestCase):
+    """The clef and key prefix of each line (DESIGN.md §4.2 item 2; the rest merge and the cues
+    use it), and the expand step and the `reflow` key after the removal of re-flow (0.39.0)."""
 
     def lines(self):
         return [flow_line([(70, 44), (110, 60)], [100, 140, 198], key=True, first=True),
@@ -173,7 +174,7 @@ class TestReflow(unittest.TestCase):
         self.assertLess(pt._diverge(lone, ls[0]), 3 * lone.sp)
         pre = pt.find_prefixes(ls)
         self.assertEqual(pre.borrowed, {3: 2})
-        self.assertEqual(pt.whole_reason(lone, pre[3]), "")
+        self.assertEqual(pre[3], (0, 2))                    # the clef and key of line 2
         nokey = flow_line([(72, 52), (125, 44)], [110, 160, 198], key=False)
         nokey.img[28:94, 13:16] = False
         self.assertIsNone(pt.find_prefixes(self.lines() + [nokey])[3])      # a missing key is a key change
@@ -210,82 +211,6 @@ class TestReflow(unittest.TestCase):
         self.assertTrue(all(p is not None for p in pre), pre)
         self.assertTrue(54 <= pre[2][0] <= 60, pre[2])
         self.assertGreater(pre[0][0], pre[2][0])
-
-    def test_break_lines_balanced(self):
-        self.assertEqual(pt._break_lines([30.0] * 4, 10.0, 75.0), [0, 2])
-        self.assertEqual(pt._break_lines([90.0, 10.0], 10.0, 75.0), [0, 1])  # too wide: alone
-
-    def test_reflow_cuts_at_barlines_copies_clef_and_drops_printed_numbers(self):
-        ls = self.lines()
-        num = np.zeros_like(ls[1].img)
-        num[30:37, 120:128] = True                   # a printed "10" above the staff
-        ls[1].img |= num
-        ls[1].num_mask = num
-        pre = pt.find_prefixes(ls)
-        out = pt.reflow(ls, 140.0, pre)
-        self.assertGreater(len(out), len(ls))
-        self.assertTrue(all(o.img.shape[1] <= 140 for o in out))
-        for k, o in enumerate(out):
-            with self.subTest(line=k):
-                above = np.flatnonzero(o.img[28:37].any(axis=0))
-                # above the staff: only the clef at the line start
-                self.assertTrue(above.size and above.max() < 25, above)
-                self.assertTrue(o.img[50:60, 36:56].any())     # key signature copied
-        # every bar kept once: note heads in = note heads out
-        heads = lambda st: int((st.img[:, 30:] & ~np.roll(st.img, 1, axis=1)[:, 30:]).sum())
-        self.assertGreater(sum(heads(o) for o in out), 0)
-        self.assertEqual(out[0].bar_no, None)              # movement start: no number
-        self.assertEqual([o.bar_no for o in out[1:3]], [2, 3])
-
-    def numbered(self):
-        return [flow_line([(70, 44), (110, 60)], [100, 140, 198], key=True, nums=[1, 2, 3]),
-                flow_line([(75, 60), (120, 52)], [105, 150, 198], key=True, nums=[4, 5, 6]),
-                flow_line([(72, 52), (125, 44)], [110, 160, 198], key=True, nums=[7, 8, 9])]
-
-    def test_a_manual_break_ends_a_re_flowed_line(self):
-        """0.8.47: re-flow ends a line after each `breaks` bar, so the page break can fall there
-        (before, the bar could fall inside a system: `break after bar N: bar is inside a system`)."""
-        ls = self.numbered()
-        pre = pt.find_prefixes(ls)
-        free = pt.reflow(ls, 400.0, pre)
-        ends = [sp[1] for sp in pt.line_spans(free) if sp]
-        self.assertNotIn(5, ends)                                     # without the break: inside a line
-        out = pt.reflow(ls, 400.0, pre, breaks=[5])
-        self.assertIn(5, [sp[1] for sp in pt.line_spans(out) if sp])
-        j, warn = pt.break_lines(out, [5])
-        self.assertEqual((len(j), warn), (1, []))
-        self.assertTrue(all(o.img.shape[1] <= 400 for o in out))
-        self.assertEqual(pt.reflow(ls, 400.0, pre, breaks=[99])[0].img.shape, free[0].img.shape)  # unknown bar
-
-    def test_forced_starts_split_the_runs(self):
-        self.assertEqual(pt.forced_starts([30.0] * 6, 10.0, 200.0, set()), [0])
-        self.assertEqual(pt.forced_starts([30.0] * 6, 10.0, 200.0, {1}), [0, 2])
-        self.assertEqual(pt.forced_starts([30.0] * 6, 10.0, 200.0, {5}), [0])     # after the last bar: no cut
-        self.assertEqual(pt.forced_starts([30.0] * 4, 10.0, 75.0, {0}), [0, 1, 3])
-
-    def test_bar_ends_count_a_merged_rest(self):
-        ls = self.numbered()
-        ls[1].rest_counts = [0, 0, 4]
-        ends = pt.bar_ends(ls, [(1, 0), (1, 1), (1, 2)])
-        self.assertEqual(ends, [4, 5, 9])
-
-    def test_borrowed_prefix_starts_a_line(self):
-        ls = self.lines()
-        pre = pt.find_prefixes(ls)
-        pre[1] = (0, 0)                               # line 1 borrows line 0's clef
-        out = pt.reflow(ls, 140.0, pre)
-        for o in out:                                 # no clef in mid-line
-            above = np.flatnonzero(o.img[28:37].any(axis=0))
-            self.assertLess(above.max(), 25)
-
-    def test_caps(self):
-        ls = self.lines()
-        pre = pt.find_prefixes(ls)
-        cap = pt.reflow_caps(ls, pre)
-        self.assertLess(cap, 200)
-        self.assertGreater(cap, 50)
-        pre[2] = None                                 # a line that stays whole
-        self.assertEqual(pt.reflow_caps(ls, pre), 200)
 
     def _six_lines(self):
         return self.lines() + [flow_line([(73, 44), (115, 60)], [102, 145, 198], key=True),
@@ -399,41 +324,38 @@ class TestReflow(unittest.TestCase):
             {"part": "A", "pages": 2, "content_pages": 2, "staff_mm": staff,
              "staff_max_mm": staff, "width_mm": width, "gap": 10.0}]}}
 
-    def test_small_print_and_expand_step(self):
-        self.assertEqual([p["part"] for p in pt.small_parts(self.built())], ["A"])
-        self.assertEqual(pt.small_parts(self.built(staff=7.0, width=7.0)), [])
-        self.assertEqual(pt.small_parts(self.built(reflow="on")), [])
-        self.assertEqual(pt.step_size(self.built(), True)[0], ["reflow=on"])
+    def test_expand_step_never_suggests_reflow(self):
+        """0.39.0: a staff held by the source system width (5.9 mm of 8) gave `reflow=on`; now
+        the next step is a wider gap, also when an old item still has reflow=on."""
+        self.assertEqual(pt.step_size(self.built(), True), (["gap=11.0"], "staff at full width; more space"))
         self.assertEqual(pt.step_size(self.built(reflow="on"), True)[0], ["gap=11.0"])
+        self.assertNotIn("reflow", pt.LAYOUT_DEFAULTS)
+        self.assertNotIn("reflow_offer", pt.LAYOUT_DEFAULTS)
+        self.assertNotIn("small_mm", pt.LAYOUT_DEFAULTS)
+
+    def test_set_refuses_reflow_on_and_off_drops_an_old_value(self):
+        """0.39.0: `reflow=on` is refused with the reason; `reflow=off` removes the value an
+        older version stored (item and part); a value that is not there changes nothing."""
+        for pair in ("reflow=on", "A:reflow=on", "reflow_offer=on"):
+            with self.subTest(pair=pair), self.assertRaises(ValueError) as cm:
+                pt.apply_set({"parts": ["A"], "layout": {}}, [pair])
+            self.assertIn("re-flow was removed in 0.39.0", str(cm.exception))
+            self.assertIn("paper=ledger", str(cm.exception))
+        d = {"parts": ["A"], "layout": {"reflow": "on", "parts": {"A": {"reflow": "on", "gap": 9.0}}}}
+        self.assertEqual(pt.apply_set(d, ["reflow=off", "A:reflow=off"]),
+                         ["reflow: on -> (removed)", "A:reflow: on -> (removed)"])
+        self.assertEqual(d["layout"], {"parts": {"A": {"gap": 9.0}}})
+        self.assertEqual(pt.apply_set(d, ["reflow=off"]), [])
+        with self.assertRaises(ValueError):
+            pt.apply_set(d, ["small_mm=6"])                   # never a `set` key
+
+    def test_cli_has_no_reflow_option(self):
+        p = pt.build_parser()
+        self.assertEqual(p.parse_args(["build", "x.pdf", "--max-staff-mm", "7"]).max_staff_mm, 7.0)
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            p.parse_args(["build", "x.pdf", "--reflow", "on"])
         self.assertEqual(pt.step_size(self.built(staff=8.0, width=8.0), True)[0],
                          ["gap=11.0"])                # page width allows the maximum
-
-    def offer(self, answers):
-        with tempfile.TemporaryDirectory() as d:
-            item = Path(d)
-            pt.save_item(item, {"id": "2026-001", "parts": ["A"], **self.built()})
-            calls = []
-
-            def fake_build(it):
-                data = pt.load_item(it)
-                on = (data.get("layout") or {}).get("reflow") == "on"
-                calls.append(on)
-                data["built"]["parts"][0].update(
-                    {"staff_mm": 8.0 if on else 5.9, "content_pages": 4 if on else 2})
-                pt.save_item(it, data)
-                return 0
-            ans = iter(answers)
-            with mock_attr(build, "run_build", fake_build), \
-                 mock_attr(builtins, "input", lambda *_: next(ans)), \
-                 contextlib.redirect_stdout(io.StringIO()):
-                pt.offer_reflow(item)
-            return calls, (pt.load_item(item).get("layout") or {}).get("reflow")
-
-    def test_offer_keep_and_undo(self):
-        self.assertEqual(self.offer(["", ""]), ([True], "on"))        # Enter, Enter: keep
-        self.assertEqual(self.offer(["", "n"]), ([True, False], "off"))  # undo: built again
-        self.assertEqual(self.offer(["n"]), ([], None))               # not tried
-
 
 @needs_deps
 class TestVerdict(unittest.TestCase):
@@ -515,7 +437,7 @@ class TestVerdict(unittest.TestCase):
             item = Path(d, "2026-10-0001-x-y")
             item.mkdir()
             pt.save_item(item, {"id": "2026-10-0001", "parts": ["A"], "title": "Y", "composer": "X",
-                                **TestReflow().built()})
+                                **TestPrefixes().built()})
 
             def fake_build(it, only=None, jobs=None):
                 with contextlib.redirect_stdout(io.StringIO()):
@@ -1114,8 +1036,9 @@ class TestLineEndAtBarline(unittest.TestCase):
 
 
 @needs_deps
-class TestGroupReflow(unittest.TestCase):
-    """Re-flow of group scores (DESIGN.md §4.3 item 11, 0.3.0-dev.34)."""
+class TestGroupPrefixes(unittest.TestCase):
+    """The clef and key prefix of group lines and the group lines themselves (DESIGN.md §4.3
+    item 11, 0.3.0-dev.34; re-flow of groups was removed in 0.39.0)."""
 
     def lines(self):
         return [group_line([(70, 4), (110, 20)], [100, 140, 198], first=True),
@@ -1128,24 +1051,6 @@ class TestGroupReflow(unittest.TestCase):
             with self.subTest(line=i):
                 self.assertIsNotNone(p)
                 self.assertTrue(54 <= p[0] <= 60, p)
-
-    def test_cut_keeps_bracket_labels_and_copies_clef_key_to_every_staff(self):
-        ls = self.lines()
-        out = pt.reflow(ls, 140.0, pt.find_prefixes(ls))
-        self.assertGreater(len(out), len(ls))
-        for k, o in enumerate(out):
-            with self.subTest(line=k):
-                self.assertLessEqual(o.img.shape[1], 140)
-                self.assertTrue(o.bracket)
-                self.assertEqual([n for n, *_ in o.staff_labels], ["A", "B", "C"])
-                self.assertEqual([t - o.staff_top for _, t, _ in o.staff_labels], [0, 130, 260])
-                for _, t, _ in o.staff_labels:             # clef and key on each staff
-                    self.assertTrue(o.img[t - 12:t + 54, 6:25].any())
-                    self.assertTrue(o.img[t + 4:t + 22, 36:56].any())
-        # every bar once: note heads in = out (3 staves x 2 heads x 3 lines)
-        heads = lambda st: int((st.img[:, 60:] & ~np.roll(st.img, 1, axis=1)[:, 60:]).sum())
-        self.assertGreater(sum(heads(o) for o in out), 0)
-        self.assertEqual([o.bar_no for o in out[1:3]], [2, 3])      # numbers follow the bars
 
     def test_line_alone_between_rest_lines_borrows_the_prefix_of_its_movement(self):
         """A multi-bar rest line has no staff labels, so it splits the movement
@@ -1163,9 +1068,6 @@ class TestGroupReflow(unittest.TestCase):
         self.assertIsNone(pre[2])
         self.assertIsNotNone(pre[3])
         self.assertIn(pre[3][1], (0, 1))
-        self.assertEqual(pt.whole_reason(lone, pre[3]), "")
-        out = pt.reflow(ls, 140.0, pre)
-        self.assertGreater(len(out), len(ls))                       # the lone line is cut too
         ls[3].movement = True                                       # another movement: no donor
         self.assertIsNone(pt.find_prefixes(ls)[3])
 
@@ -1192,9 +1094,6 @@ class TestGroupReflow(unittest.TestCase):
         self.assertIsNotNone(pre[3])
         self.assertEqual(pre.borrowed, {3: 2})                       # from the nearest line
         self.assertEqual(pre[3][0], 0)                               # it keeps its own clef in the first bar
-        self.assertEqual(pt.whole_reason(ls[3], pre[3]), "")
-        out = pt.reflow(ls, 140.0, pre)
-        self.assertGreater(len(out), len(ls) + 2)                    # the line is cut too
 
     def test_a_key_change_on_one_staff_is_not_borrowed(self):
         """One staff of three has another key signature (a key change, here an accidental more):
@@ -1231,17 +1130,6 @@ class TestGroupReflow(unittest.TestCase):
         ls.insert(3, rest)                                           # a rest line splits the segment
         self.assertIsNone(pt.find_prefixes(ls)[4])
 
-    def test_prefix_notes_say_which_bars_were_borrowed_and_which_stay_whole(self):
-        ls = self.damaged()
-        notes = pt.prefix_notes(ls, pt.find_prefixes(ls))
-        self.assertEqual(len(notes), 1)
-        self.assertIn("prefix borrowed: bars 1-3 take the clef and key of bars 1-3", notes[0])
-        gone = self.damaged(lambda img, tops: img.__setitem__(
-            (slice(tops[0] - 4, tops[0] + 44), slice(56, 63)), True))
-        notes = pt.prefix_notes(gone, pt.find_prefixes(gone))
-        self.assertEqual(len(notes), 1)
-        self.assertIn("no clef and key to copy: bars 1-3 stay one piece", notes[0])
-
     def odd_lone(self, tops):
         """Two lines, a multi-bar rest line, and a lone line whose staves lie a few px off the
         others (scan jitter). The lone line has no gap of its own to compare: it must borrow."""
@@ -1262,87 +1150,44 @@ class TestGroupReflow(unittest.TestCase):
         pre = pt.find_prefixes(ls)
         self.assertIsNotNone(pre[3])
         self.assertIn(pre[3][1], (0, 1))
-        self.assertEqual(pt.whole_reason(ls[3], pre[3]), "")
 
     def test_a_staff_far_off_gets_no_prefix(self):
         ls = self.odd_lone((40, 176, 300))                          # 6 px: 0.6 sp
         self.assertIsNone(pt.find_prefixes(ls)[3])
 
-    def test_borrowed_prefix_is_moved_to_the_staves_of_its_line(self):
-        ls = self.odd_lone((40, 168, 298))
-        out = pt.reflow(ls, 140.0, pt.find_prefixes(ls))
-        mine = [o for o in out if [t - o.staff_top for _, t, _ in o.staff_labels] == [0, 128, 258]]
-        self.assertGreater(len(mine), 1)                            # the lone line is cut
-        for o in mine:
-            for _, t, _ in o.staff_labels:
-                # the staff lines run through the copied clef and key without a step
-                self.assertTrue(o.img[t:t + 41:10, 0:60].any(axis=1).all(), t)
-                self.assertTrue(o.img[t - 12:t + 54, 6:25].any())   # the copied clef sits on its staff
-                self.assertTrue(o.img[t + 4:t + 22, 36:56].any())   # and the key signature
-
-    def test_restack_leaves_equal_stacks_alone_and_moves_the_others(self):
-        a = group_line([(70, 4)], [100, 198], first=True)
-        same = group_line([(75, 20)], [105, 198], tops=(40, 170, 300))
-        self.assertIs(pt._restack(a, same), a)                      # builds that work are unchanged
-        far = group_line([(75, 20)], [105, 198], tops=(40, 167, 296))
-        moved = pt._restack(a, far)
-        self.assertIsNot(moved, a)
-        self.assertEqual(moved.img.shape, a.img.shape)
-        self.assertTrue(moved.img[167:167 + 41:10, 0:60].any(axis=1).all())    # staff 2 lines at the new rows
-        self.assertFalse(np.array_equal(moved.img, a.img))
-        self.assertEqual(int(moved.img[40:81].sum()), int(a.img[40:81].sum()))  # the top staff is untouched
-
-    def test_barline_inside_the_prefix_gives_a_bar_without_width_not_a_crash(self):
+    def test_a_barline_may_lie_inside_the_prefix(self):
         """A line whose first barline lies inside its own prefix (a bar cut by a line
-        break leaves no music after the key signature): the bar has no width. It
-        gave a negative width and a ValueError in the composition."""
+        break leaves no music after the key signature) still gets its prefix."""
         ls = self.lines()
         ls[1] = group_line([(75, 20), (120, 12)], [50, 150, 198])
         pre = pt.find_prefixes(ls)
         self.assertGreater(pre[1][0], 50)                           # the barline is inside the prefix
-        out = pt.reflow(ls, 140.0, pre)
-        self.assertGreater(len(out), len(ls))
-        for o in out:
-            self.assertGreater(o.img.shape[1], 0)
 
-    def test_label_column_is_equal_on_every_re_flowed_line(self):
+    def test_label_column_is_equal_on_every_group_line(self):
         ls = self.lines()
-        out = pt.finish_lines(pt.reflow(ls, 140.0, pt.find_prefixes(ls)), "G", True)
+        out = pt.finish_lines(ls, "G", True)
         self.assertEqual(len({o.indent for o in out}), 1)
         self.assertGreater(out[0].indent, 0)
         self.assertEqual(len({pt.anchor(o) for o in out}), 1)       # staves start at one column
 
-    def test_line_without_common_barline_at_its_end_stays_whole(self):
-        ls = self.lines()
-        ls[1] = group_line([(75, 20)], [105, 150], why="barline 3 is not on every staff")
-        ls[1].ends_at_bar = False
-        pre = pt.find_prefixes(ls)
-        out = pt.reflow(ls, 140.0, pre)
-        self.assertTrue(any(o is ls[1] for o in out))               # the same strip, whole
-        self.assertIn("barline 3 is not on every staff", pt.reflow_report(ls, pre))
-        self.assertEqual(pt.whole_reason(ls[0], pre[0]), "")
-
-    def test_other_staves_never_share_a_line_or_a_prefix(self):
+    def test_other_staves_never_share_a_prefix(self):
         ls = self.lines()
         ls[1] = group_line([(75, 20), (120, 12)], [105, 150, 198], parts=("A", "C"),
                            tops=(40, 170))
+        self.assertFalse(pt._same_stack(ls[0], ls[1]))
         pre = pt.find_prefixes(ls)
-        out = pt.reflow(ls, 400.0, pre)                             # wide: only the sets decide
-        sets = [tuple(n for n, *_ in o.staff_labels) for o in out]
-        self.assertEqual(sets, [("A", "B", "C"), ("A", "C"), ("A", "B", "C")])
+        self.assertTrue(pre[1] is None or pre[1][1] == 1)           # never the prefix of another stack
         stack = group_line([(75, 20)], [105, 198], tops=(40, 176, 300))   # staff 2 moved 6 px
         self.assertFalse(pt._same_stack(ls[0], stack))
 
-    def test_rest_line_is_whole_and_keeps_its_bracket(self):
+    def test_rest_line_has_no_prefix_and_keeps_its_bracket(self):
         ls = self.lines()
         items = pt.fill_rests([ls[0], pt.RestRun(8, 4), ls[1]], {})
         items[1].bracket = True
         pre = pt.find_prefixes(items)
-        out = pt.reflow(items, 140.0, pre)
-        rest = [o for o in out if o.rest_src is not None]
-        self.assertEqual(len(rest), 1)
-        self.assertTrue(rest[0].bracket)
-        self.assertEqual(pt.whole_reason(items[1], pre[1]), "multi-bar rest")
+        self.assertIsNone(pre[1])                                   # a rest line has no prefix
+        self.assertIsNotNone(items[1].rest_src)
+        self.assertTrue(items[1].bracket)
 
     def test_group_bars_only_where_every_staff_has_the_stroke(self):
         with tempfile.TemporaryDirectory() as d:
@@ -1392,75 +1237,16 @@ class TestGroupReflow(unittest.TestCase):
         ls = self.lines() * 6
         for s_ in ls[1:]:
             s_.movement = False
-        cut = pt.reflow(ls, 140.0, pt.find_prefixes(ls))
-        p0, p1 = pt.pitches(ls, opts), pt.pitches(cut, opts)
-        self.assertAlmostEqual(p1[0], p0[0])            # same system gap rule (staff_labels kept)
-        pages, _ = pt.layout_pages(cut, 400, {**opts, "scale": 0.3})[:2]
+        self.assertGreater(pt.pitches(ls, opts)[0], 0)
+        pages, _ = pt.layout_pages(ls, 400, {**opts, "scale": 0.3})[:2]
         self.assertGreaterEqual(len(pages), 1)
-        self.assertEqual(sum(len(pg) for pg in pages), len(cut))   # no line lost
+        self.assertEqual(sum(len(pg) for pg in pages), len(ls))    # no line lost
         self.assertEqual([pt.turns(n) for n in (1, 2, 3, 5)], [0, 0, 1, 2])
 
-    def test_group_page_budget_limits_the_staff(self):
-        ls = self.lines() * 8
-        for s_ in ls[1:]:
-            s_.movement = False
-        opts = {**pt.LAYOUT_DEFAULTS, "max_staff_mm": 12.0, "min_staff_mm": 5.0}
-        free = pt.choose_reflow(ls, 400, opts)
-        capped = pt.choose_reflow(ls, 400, {**opts, "page_count": max(1, free[2] - 1)},
-                                  None, 0.5)
-        self.assertLessEqual(capped[2], max(1, free[2] - 1))
-        self.assertLess(capped[0], free[0])                          # a smaller staff
-
-    def test_report_names_the_widest_whole_line(self):
-        ls = self.lines() + [group_line([(75, 20)], [105], width=300, why="no barline in the system")]
-        ls[-1].ends_at_bar = False
-        txt = pt.reflow_report(ls, pt.find_prefixes(ls))
-        self.assertIn("3 of 4 systems can be cut", txt)
-        self.assertIn("widest whole system 30 sp (system 4: no barline in the system)", txt)
-
-    def test_small_parts_sees_groups_and_per_part_reflow(self):
-        built = {"layout": {"parts": {"G": {"reflow": "on"}}}, "built": {"parts": [
-            {"part": "A", "pages": 2, "content_pages": 2, "staff_mm": 3.7, "staff_max_mm": 3.9,
-             "width_mm": 3.9, "gap": 10.0},
-            {"part": "G", "pages": 5, "content_pages": 4, "staff_mm": 3.7, "staff_max_mm": 3.9,
-             "width_mm": 3.9, "gap": 10.0, "group": True},
-            {"part": "H", "pages": 5, "content_pages": 4, "staff_mm": 3.7, "staff_max_mm": 3.9,
-             "width_mm": 3.9, "gap": 10.0, "group": True}]}}
-        self.assertEqual([p["part"] for p in pt.small_parts(built)], ["A", "H"])  # G is on
-        self.assertEqual([p["part"] for p in pt.small_parts(built, ["H"])], ["H"])
-
-    def test_offer_after_a_group_build_sets_the_part_key_and_builds_only_it(self):
-        with tempfile.TemporaryDirectory() as d:
-            item = Path(d)
-            rec = lambda n, g: {"part": n, "pages": 12, "content_pages": 11, "staff_mm": 3.7,
-                                "staff_max_mm": 3.9, "width_mm": 3.9, "gap": 10.0,
-                                **({"group": True} if g else {})}
-            pt.save_item(item, {"id": "2026-001", "parts": ["A", "B", "G"], "groups": {"G": ["A", "B"]},
-                                "layout": {"gap": 10.0}, "built": {"parts": [rec("A", 0), rec("G", 1)]}})
-            calls = []
-
-            def fake_build(it, only=None, jobs=None):
-                data = pt.load_item(it)
-                calls.append((only, (data["layout"].get("parts") or {}).get("G", {}).get("reflow"),
-                              data["layout"].get("reflow")))
-                data["built"]["parts"][1].update({"staff_mm": 4.5, "content_pages": 17})
-                pt.save_item(it, data)
-                return 0
-            ans = iter(["", ""])
-            with mock_attr(build, "run_build", fake_build), \
-                 mock_attr(builtins, "input", lambda *_: next(ans)), \
-                 contextlib.redirect_stdout(io.StringIO()) as out:
-                pt.offer_reflow(item, ["G"])
-            self.assertEqual(calls, [(["G"], "on", None)])              # item key untouched
-            self.assertIn("page budget is 1.5 x", out.getvalue())
-            self.assertEqual(pt.load_item(item)["layout"]["parts"]["G"]["reflow"], "on")
-
-
 @needs_deps
-class TestGroupReflowReal(unittest.TestCase):
-    """The real engine on a synthetic 3-staff score: a group is re-flowed at
-    its barlines, workers give the same file as the serial build, and a group
-    that cannot be cut is the same as before."""
+class TestGroupBuildReal(unittest.TestCase):
+    """The real engine on a synthetic 3-staff score: a group build, workers give the same file
+    as the serial build, part keys change only that part, and an old reflow=on is ignored."""
 
     def run_build(self, d, systems, jobs, *args, layout=None):
         pdf = os.path.join(d, "s.pdf")
@@ -1485,12 +1271,11 @@ class TestGroupReflowReal(unittest.TestCase):
         import hashlib
         return [hashlib.md5(pg.get_pixmap(dpi=50).samples).hexdigest() for pg in pymupdf.open(str(f))]
 
-    def test_group_is_cut_and_workers_give_the_same_file(self):
-        args = ("--reflow", "on", "--max-staff-mm", "12", "--page-count", "3")
+    def test_workers_give_the_same_group_file(self):
+        args = ("--max-staff-mm", "12", "--page-count", "3")
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
             txt, f1 = self.run_build(a, 2, 1, *args)
-            self.assertIn("G:  3 systems (re-flowed from 2)", txt)
-            self.assertIn("G: re-flow: 2 of 2 systems can be cut", txt)
+            self.assertIn("G:  2 systems  ", txt)
             _, f2 = self.run_build(b, 2, 2, *args)
             self.assertEqual(self.sig(f1), self.sig(f2))
 
@@ -1537,11 +1322,15 @@ class TestGroupReflowReal(unittest.TestCase):
             bound = staff(b, "--margin-side", "8", "--duplex", "on", layout={"binding": 60.0})
             self.assertLess(bound, wide)
 
-    def test_group_budget_note_and_whole_line_report(self):
-        with tempfile.TemporaryDirectory() as a:
-            txt, _ = self.run_build(a, 1, 1, "--reflow", "on")      # one line: nothing to cut
-            self.assertIn("G: page budget", txt)
-            self.assertIn("G: re-flow: 0 of 1 systems can be cut; whole: 1 no clef and key prefix found", txt)
+    def test_an_old_reflow_setting_is_ignored_with_a_note(self):
+        """0.39.0: reflow=on of an older version (item or part) changes nothing; the build says so."""
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+            txt, f1 = self.run_build(a, 1, 1, layout={"reflow": "on", "parts": {"G": {"reflow": "on"}}})
+            self.assertIn("layout: reflow=on is ignored (G): re-flow was removed in 0.39.0", txt)
+            self.assertNotIn("re-flow:", txt)
+            txt0, f0 = self.run_build(b, 1, 1)
+            self.assertNotIn("reflow", txt0)
+            self.assertEqual(self.sig(f1), self.sig(f0))
 
 
 @needs_deps
@@ -1878,11 +1667,6 @@ class TestMergeRestBars(unittest.TestCase):
         self.assertGreaterEqual(j.rest_labels[0][0], out.rest_labels[0][0])
         self.assertEqual(pt.pad_left(j, 12).rest_labels[0][0], j.rest_labels[0][0] + 12)
 
-    def test_the_count_moves_with_re_flow(self):
-        out = self.merged()
-        cut = pt.reflow([out], 150.0, pre=[(self.PRE, 0)])
-        self.assertEqual([t for s_ in cut for _, t, _ in s_.rest_labels], ["3"])
-
     def test_the_planner_sees_the_shorter_line(self):
         s = self.line(staves=3)
         before = pt.read_source([s], {}, 150).lines[0]["whole"]
@@ -1960,13 +1744,6 @@ class TestMergeRestBars(unittest.TestCase):
         self.assertEqual((both.rest_in, both.rest_out), (0, 0))       # a run in the middle: no edge
         self.assertEqual(self.line().rest_in, 0)
 
-    def test_re_flow_gives_each_piece_the_rest_of_its_edge_bar(self):
-        out = self.merged()
-        cut = pt.reflow([out], 150.0, pre=[(self.PRE, 0)])
-        self.assertEqual(cut[0].rest_in, 3)                           # the piece that is the merged rest
-        self.assertEqual(cut[-1].rest_in, 0)                          # the piece with the music bar
-        self.assertEqual(cut[-1].rest_out, 0)
-
     def test_a_line_with_no_barline_and_one_rest_per_staff_is_a_one_bar_rest(self):
         s = self.line(staves=3, rests=(1,))                           # a rest in the middle of the line
         import dataclasses
@@ -1979,90 +1756,13 @@ class TestMergeRestBars(unittest.TestCase):
         two = dataclasses.replace(self.line(staves=3, rests=(1, 2)), bars_x=[], bar_nums=[], ends_at_bar=False)
         self.assertEqual(pt.merge_rest_bars([two], {}, pre=[None])[0].rest_in, 0)      # two blocks: not read
 
-    def test_the_rest_count_of_each_bar_is_kept_for_re_flow(self):
+    def test_the_rest_count_of_each_bar_is_kept_for_the_cues(self):
         out = self.merged(staves=3)                                   # bars 0-2 merged, bar 3 music
         self.assertEqual(out.rest_counts, [3, 0])
         one = pt.merge_rest_bars([self.line(rests=(0, 1, 2, 3), note=(1, 0))], {}, pre=[(self.PRE, 0)])[0]
         self.assertEqual(len(one.rest_counts), len(one.bars_x))       # one count per bar left
         self.assertEqual(one.rest_counts[:2], [1, 0])                 # bar 0 a one-bar rest, bar 1 notes
         self.assertEqual(sum(one.rest_counts), 3)                     # bars 2-3 add two more bars of rest
-
-    def test_a_one_bar_rest_cut_by_re_flow_is_a_rest_at_the_edge_of_its_line(self):
-        s = self.line(rests=(0, 1, 2, 3), note=(1, 0))                # bar 0 rest, bar 1 note, bars 2-3 rests
-        out = pt.merge_rest_bars([s], {}, pre=[(self.PRE, 0)])[0]
-        cut = pt.reflow([out], 120.0, pre=[(self.PRE, 0)])
-        self.assertTrue(len(cut) >= 2)
-        self.assertEqual((cut[0].rest_in, cut[0].rest_out), (1, 1))   # the line of bar 0 alone
-        self.assertEqual((cut[1].rest_in, cut[1].rest_out), (0, 0))   # the bar with the note
-
-
-    def two_lines(self, a, b):
-        """Two source lines of one movement, each with its own prefix, as merge_rest_bars leaves them."""
-        return [self.merged(**a), self.merged(**b)], [(self.PRE, 0), (self.PRE, 1)]
-
-    def test_two_multi_bar_rests_that_meet_at_a_line_break_become_one_after_re_flow(self):
-        """Bars 109-110 end one source line and bars 111-116 start the next, both multi-bar
-        rests: re-flow put them in one line as "2" and "6". They are one rest of 8."""
-        ls, pre = self.two_lines(dict(rests=(0, 1, 2, 3), note=(0, 0)),       # note, then 3 bars of rest
-                                 dict(rests=(0, 1, 2, 3), note=(3, 0)))       # 3 bars of rest, then a note
-        self.assertEqual([s.rest_counts for s in ls], [[0, 3], [3, 0]])
-        out = pt.reflow(ls, 5000.0, pre)
-        self.assertEqual(len(out), 1)
-        self.assertEqual([(t, off) for _, t, off in out[0].rest_labels], [("6", 0)])
-        self.assertLess(out[0].img.shape[1], sum(s.img.shape[1] for s in ls) - 2 * self.PRE)
-        self.assertEqual((out[0].rest_in, out[0].rest_out), (0, 0))
-        calls = []
-        with mock_attr(pt, "_join_rests", lambda *a, **k: calls.append(1) or a[:4]):
-            old = pt.reflow(ls, 5000.0, pre)
-        self.assertTrue(calls)                                        # the step runs for the line
-        self.assertEqual([t for _, t, _ in old[0].rest_labels], ["3", "3"])   # without it: "3" and "3"
-
-    def test_the_joined_rest_is_drawn_once_with_staff_lines_around_it(self):
-        ls, pre = self.two_lines(dict(rests=(0, 1, 2, 3), note=(0, 0), staves=3),
-                                 dict(rests=(0, 1, 2, 3), note=(3, 0), staves=3))
-        out = pt.reflow(ls, 5000.0, pre)[0]
-        self.assertEqual([(t, off) for _, t, off in out.rest_labels], [("6", 0), ("6", 100), ("6", 200)])
-        x = int(out.rest_labels[0][0])
-        for t0 in (out.staff_top, out.staff_top + 100, out.staff_top + 200):
-            self.assertTrue(out.img[t0 + 20, x - 40:x + 40].all())            # the H-bar on the middle line
-            self.assertFalse(out.img[t0 + 12:t0 + 15, x - 30:x + 30].any())        # no whole rest left in the span
-
-    def test_rests_with_music_between_them_are_not_joined(self):
-        ls, pre = self.two_lines(dict(rests=(0, 1, 2, 3), note=(0, 0)), dict(rests=(0, 1, 2, 3), note=(0, 0)))
-        out = pt.reflow(ls, 5000.0, pre)
-        self.assertEqual(len(out), 1)
-        self.assertEqual([t for _, t, _ in out[0].rest_labels], ["3", "3"])   # note, 3, note, 3
-
-    def test_a_multi_bar_rest_alone_stays_as_it_is_after_re_flow(self):
-        ls, pre = self.two_lines(dict(rests=(0, 1, 2, 3), note=(0, 0)), dict(rests=(0, 1, 2, 3), note=(0, 0)))
-        cut = pt.reflow(ls, 200.0, pre)
-        self.assertEqual(sorted(t for o in cut for _, t, _ in o.rest_labels), ["3", "3"])
-
-    def test_the_prefix_of_a_line_that_starts_with_a_multi_bar_rest_is_not_copied(self):
-        """find_prefixes ends such a line's prefix after the left bracket of its H-bar. A
-        continuation line that copied it showed the bracket as a stray thick barline (bar 124).
-        It copies the clef and key of a line without a rest at its start."""
-        plain = self.merged(rests=(0, 1, 2, 3), note=(0, 0))
-        rest = self.merged(rests=(0, 1, 2))
-        self.assertEqual(rest.rest_counts, [3, 0])
-        pre = [(self.PRE, 0), (60, 1)]                                # the bracket (x 50-55) lies inside 60
-        tail = rest.img.shape[1] - (rest.bars_x[0] + 2)               # the bar after the rest
-        out = pt.reflow([plain, rest], 260.0, pre)
-        self.assertEqual(out[-1].img.shape[1], self.PRE + tail)       # clef and key of the plain line only
-        called = []
-        real = pt._starts_with_rest
-        with mock_attr(pt, "_starts_with_rest", lambda s: called.append(s) or False):
-            old = pt.reflow([plain, rest], 260.0, pre)
-        self.assertTrue(called)                                       # the test goes through the guard
-        self.assertEqual(old[-1].img.shape[1], 60 + tail)             # without it: the bracket comes along
-        self.assertTrue(real(rest) and not real(plain))
-
-    def test_a_line_with_a_rest_at_its_start_and_no_other_donor_keeps_its_own_prefix(self):
-        rest = self.merged(rests=(0, 1, 2))
-        a = self.merged(rests=(0, 1, 2))
-        pre = [(60, 0), (60, 1)]
-        out = pt.reflow([a, rest], 200.0, pre)
-        self.assertEqual(out[-1].img.shape[1], 60 + rest.img.shape[1] - (rest.bars_x[0] + 2))
 
     def test_a_multi_bar_rest_block_is_drawn_for_a_span_and_none_for_a_narrow_one(self):
         img = np.zeros((140, 500), bool)

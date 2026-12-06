@@ -8,6 +8,36 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.39.0 — 2026-12-05
+
+### Removed
+
+- Re-flow: cutting the systems of a part at barlines for a larger staff. It was experimental and
+  off by default. On a long real score it took two to three times the pages (a trombone group: 8
+  pages became 25; a vocal part on Letter: 19 pages, against 9 on ledger), its bars kept the
+  spacing of the full score, and a cut split a lyric hyphen that crosses a barline. The evaluation
+  and the decision are in `DESIGN.md` §4.2 item 2. For a larger staff use paper `ledger`.
+- With it: the `--reflow` option of `build`, the `set` keys `reflow` and `reflow_offer`, the
+  re-flow question after a build, the small-print note, and the `re-flow` note of `plan`.
+
+### Changed
+
+- `expand` no longer proposes `reflow=on` when the page width holds the staff: the next step is
+  one more staff space between the systems.
+- `plan` estimates every row with the systems as the build makes them. A row whose staff size makes
+  a system wider than the text cannot be made, and its note says how wide the system is and how wide
+  the text is. `plan ID PART N` no longer sets `reflow`.
+- `set ID reflow=on` (or `reflow_offer=on`) is refused and says why; `set ID reflow=off` removes a
+  value an older version saved. A build of an item that still has `reflow=on` says that it is
+  ignored and builds as without it.
+- The test count falls from 1725 to 1692: the tests of re-flow went with it; three tests of the
+  removal are new.
+
+### Item record
+
+- `layout.reflow`, `layout.reflow_offer` and `layout.parts.<part>.reflow` are still read and are
+  ignored. `built.parts[].reflow` is no longer written. No key is added.
+
 ## 0.38.1 — 2026-12-05
 
 ### Changed

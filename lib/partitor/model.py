@@ -87,11 +87,11 @@ class Strip:
     marks: list = field(default_factory=list)   # [(x in img, letter)] rehearsal marks
     movement: bool = False      # starts a movement (extra space above)
     bracket: bool = False       # group score: draw a bracket at the left
-    bars_x: list = field(default_factory=list)   # barline x in img (re-flow)
+    bars_x: list = field(default_factory=list)   # barline x in img (rest merge, justify, cues)
     bar_nums: list = field(default_factory=list) # number of each bar
-    ends_at_bar: bool = False   # the line ends at a barline (re-flow may cut it)
+    ends_at_bar: bool = False   # the line ends at a barline
     courtesy: bool = False      # a warning sign stands after the last barline
-    bars_why: str = ""          # why a group line has no barline to cut at (report)
+    bars_why: str = ""          # why a group line has no barlines (kept in saved lines)
     end_gap_sp: float = -1.0    # staff end minus last barline, in sp (-1: no barline)
     num_mask: np.ndarray | None = None  # ink of printed mid-line bar numbers (same shape)
     rest_label: tuple | None = None     # (x centre in img, text): multi-bar rest count

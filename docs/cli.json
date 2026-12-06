@@ -1,5 +1,5 @@
 {
- "version": "0.38.1",
+ "version": "0.39.0",
  "commands": [
   {
    "name": "menu",
@@ -784,16 +784,6 @@
       "--large"
      ],
      "help": "also a large-print copy per part (on)",
-     "choices": [
-      "on",
-      "off"
-     ]
-    },
-    {
-     "flags": [
-      "--reflow"
-     ],
-     "help": "cut new systems at barlines for a larger staff (off; on hold)",
      "choices": [
       "on",
       "off"
