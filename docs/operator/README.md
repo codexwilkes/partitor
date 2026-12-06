@@ -82,6 +82,17 @@ One file per section, in this order: `general.md` (questions), `problems.md`
 (what goes wrong), `kinds.md` (the problem kinds of `partitor check`). A new
 file needs a name in `SECTIONS` of `tools/help-export.py`.
 
+`synonyms.txt`: words that mean the same for the search, one group a line,
+separated by ` = ` (`barline = bar line`). A word is in one group only. The
+help text keeps one word for one thing; the synonyms catch the words users
+type.
+
+The search (`platforms/browser/web/help-search.js`, with MiniSearch) looks at
+the title, `asked` and the text. `tests/help-queries.yaml` holds real
+phrasings and the entry that answers each; the test wants it in the top 3.
+A missed question: add its words to `asked` of the entry, then add the
+phrasing to `help-queries.yaml`.
+
 Front matter: `title`, `eyebrow`, `kind` (`faq`, `symptom` or `problem`);
 `problems.md` also `columns` (two column names for the guide page). Only
 `key: value` lines and `# ` comments; a list is `[a, b]`.

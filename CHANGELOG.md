@@ -8,6 +8,24 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.41.0 — 2026-12-06
+
+### Added
+
+- Help search: `platforms/browser/web/help-search.js`, one search for the website and the browser
+  version. It uses MiniSearch 7.2.0 (MIT), shipped unchanged in `platforms/browser/web/vendor/`
+  (`NOTICE`). It searches the title, the other words (`asked`) and the text of each entry. No
+  network, no language model.
+- `docs/operator/help/synonyms.txt`: words that mean the same for the search (barline and bar line,
+  bar and measure). `help.json` carries them as `synonyms`.
+- `tests/help-queries.yaml`: 47 real phrasings and the entry that answers each. A test runs the
+  search in Node and wants the entry in the top 3.
+- The test count rises from 1719 to 1727.
+
+### Changed
+
+- Help, "How do I report a bug?": also found with "it crashed" and "error message".
+
 ## 0.40.0 — 2026-12-06
 
 ### Added

@@ -96,8 +96,9 @@ class ManifestTests(unittest.TestCase):
     def test_every_pack_file_has_the_spdx_line(self):
         """tools/check-repo.sh checks tracked files only; this checks new files before they are added."""
         skip = {"dist", "__pycache__"}
+        vendor = {"web/vendor/minisearch.js", "web/vendor/LICENSE-minisearch.txt"}   # third-party, unchanged (NOTICE)
         for f in sorted(PACK.rglob("*")):
-            if f.is_file() and not skip & set(f.relative_to(PACK).parts):
+            if f.is_file() and not skip & set(f.relative_to(PACK).parts) and f.relative_to(PACK).as_posix() not in vendor:
                 head = f.read_text(encoding="utf-8").splitlines()[:6]
                 self.assertTrue(any("SPDX-License-Identifier: AGPL-3.0-or-later" in x for x in head), f)
 

@@ -1883,6 +1883,14 @@ and menu key `o` print under the list what to do for each kind in it (`steps.cli
 a field. The guide page (`docs/operator-flow.html`) and the FAQ of the website show the
 symptoms; the website shows the questions.
 
+Search: `platforms/browser/web/help-search.js` is the one search of the help, for the website and
+the browser version. It uses MiniSearch (MIT, pinned and unchanged in `web/vendor/`, no network)
+over `title` (boost 2), `asked` (boost 3) and the text (`see`, `why`, `answer`; boost 1), with
+prefix and fuzzy 0.2. `synonyms` (from `docs/operator/help/synonyms.txt`) widens a query: a query
+that holds one word of a group also searches the others. No language model. `tests/help-queries.yaml`
+holds real phrasings with the entry that answers each; `tests/test_help_search.py` runs the search in
+Node and wants the entry in the top 3. Quality grows from `asked` and the synonyms, not from the code.
+
 ### 12.9 History of the saved choices (`history`)
 
 `library.save_item` compares the choices of the operator in the new score data with the saved

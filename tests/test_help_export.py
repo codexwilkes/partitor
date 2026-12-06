@@ -111,6 +111,18 @@ class ContractTest(unittest.TestCase):
         n = int(re.search(r"general\.md:(\d+):", err[0])[1])
         self.assertIn("{#Windows}", lines[n - 1])
 
+    def test_synonyms_are_groups_in_lower_case(self):
+        groups = json.loads(help_export.build(self.root)[0])["synonyms"]
+        self.assertIn(["barline", "bar line"], groups)
+        self.assertIn(["nas", "network drive", "network storage"], groups)
+        p = self.root / "docs" / "operator" / "help" / "synonyms.txt"
+        p.write_text(p.read_text(encoding="utf-8") + "lonely\nturn = flip\n", encoding="utf-8")
+        text = "\n".join(help_export.build(self.root)[1])
+        self.assertRegex(text, r"synonyms\.txt:\d+: a group is two or more words")
+        self.assertRegex(text, r"synonyms\.txt:\d+: 'turn' is also in the group of line \d+")
+        p.unlink()
+        self.assertIn("synonyms.txt:1: missing", "\n".join(help_export.build(self.root)[1]))
+
     def test_check_fails_on_an_old_export(self):
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)

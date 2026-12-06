@@ -26,7 +26,7 @@ WF = os.path.join(ROOT, ".github", "workflows", "ci.yml")
 # tests; never lower it (CONTRIBUTING.md: the number of tests must not fall). The one exception
 # is a feature that is removed with the operator's word: 0.39.0 removed re-flow and its 36 tests
 # (1725 -> 1692, 3 new tests of the removal).
-MIN_TESTS = 1719
+MIN_TESTS = 1727
 
 
 def text(*parts):
@@ -100,11 +100,12 @@ class TestWorkflow(unittest.TestCase):
             self.assertIn(doc, gate.split("No other version in the user docs", 1)[1].split("The command reference", 1)[0])
         self.assertIn('names version ${v}, VERSION is ${ver}', gate)
 
-    def test_repo_gate_skips_the_licence_line_for_binary_fixtures_only(self):
+    def test_repo_gate_skips_the_licence_line_for_binary_and_third_party_files_only(self):
         gate = text("tools", "check-repo.sh")
         self.assertIn("tests/data/*) continue", gate)
         self.assertIn("platforms/*.png|platforms/*.ico) continue", gate)
-        self.assertEqual(gate.count("continue ;;"), 3)       # LICENSE/fonts, tests/data, platform icons: no more
+        self.assertIn("platforms/browser/web/vendor/minisearch.js|platforms/browser/web/vendor/LICENSE-minisearch.txt) continue", gate)
+        self.assertEqual(gate.count("continue ;;"), 4)       # LICENSE/fonts, tests/data, platform icons, MiniSearch: no more
         self.assertTrue(os.path.isfile(os.path.join(ROOT, "tests", "data", "lines-0.4.2.lines")))
 
     def test_wheels_only(self):

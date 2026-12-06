@@ -28,6 +28,11 @@ Fonts (shipped in share/fonts/, unmodified, with their licence texts):
   Reserved Font Names stay with their owners. A PDF made by partitor embeds a
   subset of the fonts, which the OFL allows.
 
+Help search (shipped here, unmodified, with its licence text):
+  MiniSearch 7.2.0               MIT (platforms/browser/web/vendor/minisearch.js,
+                                 LICENSE-minisearch.txt; Copyright 2022 Luca Ongaro)
+  The website and the browser version use it to search the help.
+
 Browser version (experimental, platforms/browser/): not in this repository.
 platforms/browser/build-browser.py downloads these files (versions and sha256
 in platforms/browser/manifest.json) and puts them, unmodified, in the built

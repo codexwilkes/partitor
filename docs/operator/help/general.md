@@ -57,7 +57,7 @@ Music with one staff per part on clean vector PDFs works best. Phone scans work,
 
 ## How do I report a bug? {#general.bugs}
 
-asked: bug report; issue; something is broken; contact; support; security problem
+asked: bug report; issue; something is broken; it crashed; error message; contact; support; security problem
 
 Open an issue in the [partitor repository](https://github.com/codexwilkes/partitor/issues). Support is best effort. For a security problem, read `SECURITY.md` first.
 

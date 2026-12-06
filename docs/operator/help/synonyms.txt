@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Words that mean the same for the help search: one group a line, separated by " = ".
+# A query that holds one of them also searches the others (help-search.js, helpWiden).
+# The help text keeps one word for one thing (docs/operator/README.md); users do not.
+barline = bar line
+bar = measure
+page turn = turn
+ambitus = range
+look at = preview
+part = voice
+licence = license
+NAS = network drive = network storage
+web app = browser = online

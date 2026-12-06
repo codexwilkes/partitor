@@ -97,7 +97,9 @@ The operator guide `docs/operator-flow.html` is generated. Edit `docs/operator/g
 `tools/build-operator-doc.py` and commit the result with the sources. Run it again when `VERSION` changes.
 The help (`lib/partitor/help.json`: the general questions, the common problems and the problem kinds)
 is generated too. Edit `docs/operator/help/*.md`, then run `tools/help-export.py` (standard library only)
-and commit both. `tools/check-repo.sh` fails when the export is old.
+and commit both. `tools/check-repo.sh` fails when the export is old. The help search
+(`platforms/browser/web/help-search.js`) is held to `tests/help-queries.yaml`: a missed question gets
+its words in `asked` of the entry (rules: `docs/operator/README.md`, "help/").
 The tool needs `markdown-it-py` and `PyYAML` on the developer machine only
 (`sudo apt install python3-markdown-it python3-yaml`); users need nothing new.
 A new key in `item_menu` (`lib/partitor/cli_main.py`) needs a row in the item-menu table of `guide.md`:

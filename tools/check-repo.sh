@@ -7,7 +7,8 @@
 #   - a score or scan: *.pdf, *.jpg, *.jpeg, *.tif, *.tiff (copyright; no samples ship)
 #   - a private network address (RFC 1918) or a *.invalid host
 #   - a file without an SPDX line (bin/, lib/, tests/, tools/, platforms/; lib/ includes lib/partitor/;
-#     the binary fixtures in tests/data/ and the icon files (*.png, *.ico) in platforms/ are the exceptions)
+#     the binary fixtures in tests/data/, the icon files (*.png, *.ico) in platforms/ and the vendored MiniSearch
+#     files in platforms/browser/web/vendor/ are the exceptions)
 #   - a broken module structure (tools/check-modules.py --static)
 #   - a stale docs/operator-flow.html (tools/build-operator-doc.py --check) or a version in it that is not VERSION
 #   - a version that differs from VERSION: the package, the tag example in README.md and docs/INSTALL.md, the newest CHANGELOG release
@@ -35,6 +36,7 @@ while IFS= read -r f; do
   case "$f" in
     tests/data/*) continue ;;                 # binary fixtures cannot hold a licence line
     platforms/*.png|platforms/*.ico) continue ;;   # binary assets (the icon) cannot hold a licence line
+    platforms/browser/web/vendor/minisearch.js|platforms/browser/web/vendor/LICENSE-minisearch.txt) continue ;;   # third-party, unchanged (NOTICE)
     bin/*|lib/*|tests/*|tools/*|platforms/*)
       head -n 6 "$f" | grep -q 'SPDX-License-Identifier: AGPL-3.0-or-later' || bad "no SPDX line: $f" ;;
   esac

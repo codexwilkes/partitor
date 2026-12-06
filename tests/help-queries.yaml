@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Real phrasings of a question and the help entry that answers it (an id of help.json).
+# tests/test_help_search.py: MiniSearch (help-search.js) puts the entry in the top 3.
+# A missed question: add its words to `asked` of the entry, not a special case to the search.
+- {q: does it work on my mac, id: general.browser}
+- {q: which linux do I need, id: general.systems}
+- {q: ubuntu version, id: general.systems}
+- {q: windows installer, id: general.windows}
+- {q: can I run it on windows 11, id: general.windows}
+- {q: use it online without installing, id: general.browser}
+- {q: is partitor free, id: general.licence}
+- {q: license for my orchestra, id: general.licence}
+- {q: can I sell the parts, id: general.licence}
+- {q: does it read a scanned score, id: general.scans}
+- {q: phone photo of a score, id: general.scans}
+- {q: italian staff names misread, id: general.scans}
+- {q: are my scores uploaded, id: general.privacy}
+- {q: cookies, id: general.privacy}
+- {q: what scores work best, id: general.scores}
+- {q: report a bug, id: general.bugs}
+- {q: it crashed, id: general.bugs}
+- {q: how to upgrade, id: general.updates}
+- {q: new version, id: general.updates}
+- {q: library folder not found, id: library.missing}
+- {q: my NAS is off, id: library.missing}
+- {q: permission denied on the library, id: library.unreadable}
+- {q: no inbox folder, id: library.setup}
+- {q: saved by a newer partitor, id: record.newer}
+- {q: I pressed q by mistake, id: wizard.stopped}
+- {q: continue a piece later, id: wizard.stopped}
+- {q: a part is missing on some systems, id: part.missing}
+- {q: two systems on one page, id: page.join}
+- {q: bar numbers are wrong, id: bars.off}
+- {q: a barline is missing, id: bars.off}
+- {q: the part has more bars than the score, id: bars.count}
+- {q: printed bar number differs, id: bars.count}
+- {q: part has only rests for pages, id: part.rests}
+- {q: multi-bar rest, id: part.rests}
+- {q: staff has no part, id: system.parts}
+- {q: red frame on the proof, id: system.parts}
+- {q: orange barline, id: bars.doubtful}
+- {q: a stem was read as a bar line, id: bars.doubtful}
+- {q: I kept the printed number, id: bars.kept}
+- {q: wrong clef, id: clef.odd}
+- {q: lowest note is wrong, id: ambitus.doubt}
+- {q: green ring, id: ambitus.doubt}
+- {q: page turn while playing, id: turn.playing}
+- {q: bad page turn, id: turn.playing}
+- {q: bar numbers after a split bar, id: bars.unchecked}
+- {q: part has no name, id: parts.name}
+- {q: Staff 2 instead of the name, id: parts.name}
