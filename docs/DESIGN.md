@@ -1793,7 +1793,8 @@ Policy of the maintainer (keep it):
   none; a page compares it before and after a fix, and says "changed" only when it rose) and
   `said` (the last 30 lines that the menu command before printed after its last answer, its
   `ERROR:` lines too, from `console.said()`; empty before the first key). So a key that only
-  prints (`f`, `v`, `o`) or stops with an error shows its result on a page.
+  prints (`f`, `v`, `o`) or stops with an error shows its result on a page. `new.build` (the
+  question "Build now?" of `new`) gives `problems`, as `item.menu` does.
   `console.event(kind, **data)` sends progress and state to `event_handler`; on Linux it does
   nothing. The events: `progress` (text: every progress line), `analysis` (page, step, steps,
   saved: one source page of `detect` or `build`; saved is true when the stage cache has it), `stage`

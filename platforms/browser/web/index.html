@@ -75,7 +75,7 @@
   #form input[type=checkbox] { width: 24px; height: 24px; } #form label.inline { margin: 0; }
   .steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
   .steps .step { font-size: calc(var(--fs) - 2px); min-height: 40px; padding: 2px 10px; }
-  .steps .step.open { border-color: #c25e00; } .steps .step.on { outline: 3px solid var(--blue); }
+  .steps .step.open { border-color: #c25e00; } .steps > span { align-self: center; font-weight: 600; }
   ul.built { margin: 4px 0; padding-left: 22px; } ul.built li { margin: 4px 0; }
   .prob { border-left: 6px solid #777; padding: 6px 0 6px 12px; margin: 8px 0; }
   .prob.blocks { border-color: #b00020; } .prob.harm { border-color: #c25e00; }
@@ -327,16 +327,48 @@ function fixProblem(f, q) {
   if (f.answer && f.in === "bars.menu") then({key: "bars.menu", answer: f.answer}, {key: "bars.menu", answer: ""});
   fixFrom = {label: f.label, item: q.item, change: q.data.change}; answer(key);
 }
+// Problems of one kind whose fixes all open the same form ("Staff 2 has no name", "Staff 3 ...")
+// are one card: one form answers them all. A fix with its own answer keeps its problem alone.
+function problemCards(list) {
+  const cards = [], by = new Map();
+  for (const p of list) {
+    const form = p.fixes.length && p.fixes.every(f => !f.answer);
+    const k = form ? `${p.kind}|${p.severity}|${p.fixes.map(f => `${f.in} ${f.label}`).join(";")}` : "";
+    if (k && by.has(k)) { by.get(k).list.push(p); continue; }
+    const c = {p, list: [p]}; cards.push(c); if (k) by.set(k, c);
+  }
+  return cards;
+}
+function problemList(c, most = 10) {            // the problems of a card, as a list
+  const ul = el("ul"); ul.append(...c.list.slice(0, most).map(p => el("li", p.text)));
+  if (c.list.length > most) ul.append(el("li", `and ${c.list.length - most} more`));
+  return ul;
+}
+function problemCount(probs) {                  // "Problems to check: 8" and the count of each kind
+  const count = {}; probs.forEach(p => { count[p.severity] = (count[p.severity] || 0) + 1; });
+  const out = [el("h3", probs.length ? `Problems to check: ${probs.length}` : "No open problems")];
+  if (probs.length) out.push(el("p", Object.entries(SEV).filter(([s]) => count[s])
+    .map(([s, t]) => `${t}: ${count[s]}`).join(" · ")));
+  return out;
+}
+// The question "Build now?" of a new score (new.build data.problems): the problems before the build.
+function buildPanel(q) {
+  const probs = q.data.problems, box = el("div"); box.id = "probs";
+  box.append(...problemCount(probs));
+  if (!probs.length) return box;
+  const cards = problemCards(probs), ul = el("ul");
+  ul.append(...cards.slice(0, 8).map(c => { const li = el("li", c.list.length > 1
+    ? `${SEV[c.p.severity]}: ${c.list.length} problems of one kind, such as: ${c.p.text}` : `${SEV[c.p.severity]}: ${c.p.text}`);
+    return li; }));
+  if (cards.length > 8) ul.append(el("li", `and ${cards.length - 8} more`));
+  box.append(ul, el("p", "No opens the piece: fix the problems there, then choose Build."));
+  return box;
+}
 function problemPanel(q) {
   const probs = q.data.problems, box = el("div"); box.id = "probs";
   if (q.item !== probItem) { probItem = q.item; probAt = 0; probLater = new Set(); }
-  const count = {}; probs.forEach(p => { count[p.severity] = (count[p.severity] || 0) + 1; });
-  const step = (q.data.steps || []).find(s => s.id === probStep);
-  const open = probs.filter(p => !probLater.has(p.id) && (!step || step.kinds.includes(p.kind)));
-  box.append(...stepBar(q));
-  box.append(el("h3", probs.length ? `Problems to check: ${probs.length}` : "No open problems"));
-  if (probs.length) box.append(el("p", Object.entries(SEV).filter(([s]) => count[s])
-    .map(([s, t]) => `${t}: ${count[s]}`).join(" · ")));
+  const open = problemCards(probs.filter(p => !probLater.has(p.id)));
+  box.append(...stepBar(q), ...problemCount(probs));
   const built = (q.data.built || []).length, afterBuild = menuKey === "r";
   if (afterBuild && built) box.append(row(el("b", `Parts built: ${built}.`),
     button("Download parts", () => { afterDone = {msg: {partsZip: itemFolder}, label: "Making the zip of the parts…"};
@@ -353,14 +385,16 @@ function problemPanel(q) {
     } else box.append(el("p", "No change was saved.")); }
   if (!open.length) { box.append(...builtList(q)); if (probs.length) box.append(row(button("Show all problems again",
       () => { probLater = new Set(); showQuestion(q, ""); }))); return box; }
-  const p = open[probAt % open.length], h = HELP[p.help] || {};
+  const c = open[probAt % open.length], p = c.p, h = HELP[p.help] || {};
   const card = el("div"); card.className = `prob ${p.severity}`;
-  card.append(el("p", `${SEV[p.severity]} (${(probAt % open.length) + 1} of ${open.length})`), el("b", p.text));
+  card.append(el("p", `${SEV[p.severity]} (${(probAt % open.length) + 1} of ${open.length})`));
+  if (c.list.length > 1) card.append(el("b", `${c.list.length} problems of one kind:`), problemList(c));
+  else card.append(el("b", p.text));
   if (h.why) card.append(el("p", `Why: ${h.why}`));
   if (h.check) card.append(el("p", `Check: ${h.check}`));
   const fixes = p.fixes.filter(f => MENU_FOR[f.in]);
   const acts = fixes.map(f => button(f.answer ? f.label : `${f.label}…`, () => fixProblem(f, q), !f.keep && f === fixes[0]));
-  acts.push(button("Later", () => { probLater.add(p.id); showQuestion(q, ""); }));
+  acts.push(button("Later", () => { c.list.forEach(x => probLater.add(x.id)); showQuestion(q, ""); }));
   if (open.length > 1) acts.push(button("Next problem", () => { probAt += 1; showQuestion(q, ""); }));
   card.append(row(...acts));
   if (h.steps && !fixes.length) card.append(el("p", h.steps.web));
@@ -371,21 +405,22 @@ function problemPanel(q) {
   return box;
 }
 // The job as steps (data.steps of item.menu, checks.job_steps) and forms for the names, the
-// groups and the ambitus. Each form answers the engine's own question with its typed command
-// (1=Canto, Low=2,3, G3-E5), so the terminal and the page give the same parts.
-let probStep = "";
+// groups and the ambitus. A step button opens its step (its menu key); its count is the open
+// problems of that step; Build says whether the parts are built as set. Each form answers the
+// engine's own question with its typed command (1=Canto, Low=2,3, G3-E5), so the terminal and
+// the page give the same parts.
+const stepLabel = s => s.id === "build" ? (s.open ? "Build: not built yet" : "Build ✓")
+  : s.open ? `${s.label} (${s.open} to check)` : `${s.label} ✓`;
 function stepBar(q) {
   const steps = q.data.steps || [], bar = el("div"); bar.className = "steps";
   bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Steps of the work");
+  bar.append(el("span", "Steps:"));
   steps.forEach(s => {
-    const b = button(s.open ? `${s.label} (${s.open})` : `${s.label} ✓`, () => {
-      probStep = probStep === s.id ? "" : s.id; probAt = 0; showQuestion(q, ""); });
-    b.className = `step${s.open ? " open" : ""}${probStep === s.id ? " on" : ""}`;
-    b.setAttribute("aria-pressed", probStep === s.id ? "true" : "false");
+    const b = button(stepLabel(s), () => answer(s.key));
+    b.className = `step${s.open ? " open" : ""}`;
     bar.append(b);
   });
-  const s = steps.find(x => x.id === probStep);
-  return s ? [bar, row(button(`Open: ${s.label}`, () => answer(s.key), !s.open))] : [bar];
+  return [bar];
 }
 function partRows(d, extra) {
   return d.parts.map(p => { const lab = el("label"), span = el("span", `${p.number}. ${p.clef ? `(${p.clef}) ` : ""}`);
@@ -567,7 +602,16 @@ function showQuestion(q, context) {
     bottom: q.data.view.bottom, cls: "mark", whole: true}];
   setMarks(marks);
   const probs = q && q.key === "item.menu" && q.data && Array.isArray(q.data.problems);
-  $("probwrap").replaceChildren(...(probs ? [problemPanel(q)] : []));
+  const nb = q && q.key === "new.build" && q.data && Array.isArray(q.data.problems);
+  $("probwrap").replaceChildren(...(probs ? [problemPanel(q)] : nb ? [buildPanel(q)] : []));
+  if (nb) {                                     // the problems lead; the review text waits in a fold
+    $("qt").textContent = "Build the parts now?";
+    if ($("qc").textContent) { const all = el("details"); all.append(el("summary", "The review, as partitor prints it"),
+        $("qc").cloneNode(true)); all.lastChild.removeAttribute("id"); all.lastChild.className = "cmds";
+      $("probwrap").append(all); $("qc").textContent = ""; }
+    if (q.data.problems.some(p => p.severity === "blocks"))       // a problem that must be fixed: No first
+      for (const b of $("qch").querySelectorAll("button")) b.classList.toggle("def", b.dataset.v === "n");
+  }
   if (probs) {                                  // the problems lead; the menu keys wait under a fold
     $("qt").textContent = "";
     const all = el("details"), keep = ["r", ""];

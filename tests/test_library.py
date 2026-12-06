@@ -1769,10 +1769,12 @@ class TestLibrary(unittest.TestCase):
             asked.append((q.key, q.kind, q.item))
             if q.key == "item.menu":
                 menu_data.append(q.data)
+            if q.key == "new.build":                           # C1: the problems before the build
+                build_data.append(q.data)
             if len(asked) > 40:
                 raise AssertionError(f"too many questions: {asked[-5:]}")
             return answers.pop(q.key, "")                      # once each; then Enter
-        events, menu_data = [], []
+        events, menu_data, build_data = [], [], []
         ui = dict(console._UI)
         console._UI["ask"] = handler
         console._UI["event"] = lambda kind, data: events.append((kind, data))
@@ -1814,6 +1816,7 @@ class TestLibrary(unittest.TestCase):
         self.assertEqual(menu_data, [{"problems": probs, "steps": pt.job_steps(data, probs),
                                       "built": pt.built_parts(data), "change": pt.last_change(item),
                                       "said": ""}])
+        self.assertEqual(build_data, [{"problems": probs}])
 
     def test_the_item_lock_survives_the_rename_of_the_folder(self):
         """`new` renames the folder (slug) while it holds the lock: the lock is on the folder itself."""

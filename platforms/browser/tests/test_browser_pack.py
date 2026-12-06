@@ -508,7 +508,7 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
 
     def test_musician_page_shows_the_steps_and_forms_for_names_groups_ambitus(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
-        for text in ("function stepBar(q)", "Steps of the work", "Open: ", "Save names", "Make the group",
+        for text in ("function stepBar(q)", "Steps of the work", "Save names", "Make the group",
                      "Type a command instead", '"parts.names": ["Part names", namesForm]',
                      '"groups.change": ["Groups", groupsForm]', '"ambitus.part": ["Ambitus", ambitusForm]'):
             self.assertIn(text, html)
@@ -540,6 +540,30 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
         self.assertIn("Number.isInteger(q.data.change) && q.data.change > f.change", html)
         self.assertIn("No change was saved.", html)
         self.assertNotIn("lastFix", html)
+
+    def test_musician_page_shows_the_problems_before_the_first_build(self):
+        """UX diagnostic C1: the wizard never showed the problems; a new score could be built with
+        problems open. new.build data.problems shows them; a problem that blocks frames No."""
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn('const nb = q && q.key === "new.build" && q.data && Array.isArray(q.data.problems);', html)
+        self.assertIn('"Build the parts now?"', html)
+        self.assertIn("No opens the piece: fix the problems there, then choose Build.", html)
+        self.assertIn('b.classList.toggle("def", b.dataset.v === "n")', html)
+        self.assertIn("The review, as partitor prints it", html)
+
+    def test_musician_page_groups_problems_of_one_kind_and_steps_open_their_step(self):
+        """C2: "Staff N has no name" came once a staff, each opening the same form: one card now.
+        C3: a step button was a filter with a second Open button; it opens its step now.
+        C5: Build said (1) for "not built"."""
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn("function problemCards(list) {", html)
+        self.assertIn("const form = p.fixes.length && p.fixes.every(f => !f.answer);", html)   # a fix with its answer stays alone
+        self.assertIn("problems of one kind:", html)
+        self.assertIn("c.list.forEach(x => probLater.add(x.id));", html)        # Later: the whole card
+        self.assertIn("const b = button(stepLabel(s), () => answer(s.key));", html)
+        self.assertIn('"Build: not built yet"', html)
+        for gone in ("probStep", "Open: ${s.label}"):
+            self.assertNotIn(gone, html)
 
     def test_musician_page_shows_what_a_menu_command_printed(self):
         """UX diagnostic A4: a key that only prints (f, v, o) or stops with ERROR showed the same

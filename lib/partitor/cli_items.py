@@ -33,6 +33,7 @@ from .library import (
     selection_help, set_pins, suggest_meta, swap_parts,
 )
 from .proof import annotate_proof, proof_from_preview
+from .checks import problems
 from .cli_review import problem_note, review_lines
 
 
@@ -153,7 +154,7 @@ def cmd_new(a: argparse.Namespace) -> int:
                 print(line)
             note_time(item, load_item(item), quiet_if_saved=True)
             go = yes("Build now? (n: edit first — groups, settings — then menu r)", True, key="new.build",
-                     item=iid)
+                     item=iid, data={"problems": problems(load_item(item))})
         except Abort:
             _reset_counts()
             _warn(f"new:  stopped; item {iid} kept (status: {item_status(load_item(item))})")

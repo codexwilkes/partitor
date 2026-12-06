@@ -170,7 +170,9 @@ keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt
 - **Problems** (the item menu): the open problems of the piece lead (`data.problems` of `item.menu`,
   DESIGN.md §12.7), one at a time: how bad it is, its text, **Why** and **Check** from `help.json` (by
   the problem's help id; `build-browser.py` puts the file beside the page), and its fixes as buttons,
-  **Later** and **Next problem**. The problem is framed on the proof. A fix answers the engine's own
+  **Later** and **Next problem**. Problems of one kind whose fixes all open the same form (for
+  example "Staff 2 has no name" for each staff) are one card with a list: one form answers them all,
+  and **Later** puts the whole card aside. The problem is framed on the proof. A fix answers the engine's own
   questions: the menu key (for example **b**), then the typed answer (`d 31:3`), then Enter, so the
   terminal and the page give the same parts; a fix without an answer opens that menu. After a fix
   that saved a change (the item menu's `change`, the number of the last saved change, rose),
@@ -178,15 +180,16 @@ keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt
   saved nothing says "No change was saved." The keys of the item menu wait under
   **All commands**; **r** (build) and **back** stay in view.
 - **Steps** above the problems: Parts and names, Bar numbers, Clefs and ambitus, Groups, Page turns,
-  Build, each with its count of open problems (`steps` of `item.menu`). A step shows only its
-  problems; **Open:** goes to its menu.
+  each with its count of open problems ("(2 to check)", or ✓), and Build ("not built yet", or ✓)
+  (`steps` of `item.menu`). A step button opens that step (its menu key).
 - **partitor wrote:** above the problems, what the last menu command printed after its last
   answer (`said` of `item.menu`): the result of a key that only prints, such as **v** or **f**, or
   the `ERROR:` line of a command that stopped. After a build it waits under **What partitor wrote**.
 - **After a build** from the item menu (**r**): "Parts built: N" and **Download parts**. That button
   leaves the item menu (Enter, then `q` for the library menu) and makes the zip of the parts.
-- **New score:** **No** at "Build now?" opens the item menu of the new piece when the wizard ends,
-  for the edits before the build.
+- **New score:** "Build now?" shows the open problems first (`problems` of `new.build`), with the
+  review as partitor prints it in a fold; when a problem must be fixed, **No** is framed. **No**
+  opens the item menu of the new piece when the wizard ends, for the edits before the build.
 - **Your parts** (after a build, under the problems; open after a build): each part file with its pages and page turns;
   a part that turns while it plays has **Fix page turns** (menu key **f** with the part: the
   page-turn planner).

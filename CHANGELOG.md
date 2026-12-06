@@ -8,6 +8,25 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.39.5 — 2026-12-06
+
+### Fixed
+
+- Web browser: the new-score wizard never showed the problems; a score could be built with
+  problems open, and they showed only later. "Build now?" now lists them first. When a problem
+  must be fixed, **No** is the framed answer.
+- Web browser: one problem came for each staff ("Staff 1 has no name", "Staff 2 has no name", and
+  so on), and each opened the same form. Problems of one kind with the same fix are now one card
+  with a list.
+- Web browser: a step button (Parts and names, Bar numbers, and so on) was a filter, with a second
+  button to open the step. A step button now opens its step. Build says "not built yet" instead
+  of "(1)", which looked like a problem count.
+
+### Added
+
+- The question "Build now?" of `new` gives the open problems in its data (`DESIGN.md` §12.6).
+- The test count rises from 1701 to 1703.
+
 ## 0.39.4 — 2026-12-06
 
 ### Fixed
