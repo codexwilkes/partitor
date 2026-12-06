@@ -186,8 +186,16 @@ def cmd_history(a: argparse.Namespace) -> int:
     return 0
 
 
+def last_change(item: Path) -> int:
+    """last_change -> the number of the entry that menu key z takes back (the last saved change
+    that is not an analysis), 0 when there is none. A page compares it before and after a fix:
+    a higher number is a change that was saved."""
+    entries = [e for e in read_history(item_file(item, HISTORY_NAME)) if e.get("what") != "analysis"]
+    return entries[-1]["n"] if entries else 0
+
+
 def take_back_last(item: Path) -> None:
-    """take_back_last: menu key z. The last saved change that is not an analysis, then
+    """take_back_last: menu key z. The last saved change that is not an analysis (last_change), then
     "Take it back?" (key history.back); yes takes it back as `history --back N`."""
     data = load_item(item)
     entries = [e for e in read_history(item_file(item, HISTORY_NAME)) if e.get("what") != "analysis"]

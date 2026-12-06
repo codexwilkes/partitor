@@ -158,6 +158,24 @@ class CommandTest(unittest.TestCase):
             pt.take_back_last(self.item)
         self.assertEqual(pt.load_item(self.item)["title"], "T")
 
+    def test_last_change_is_the_entry_that_key_z_takes_back(self):
+        """item.menu sends it as data.change: a page says "Changed" only when it rose (DESIGN.md §12.6)."""
+        from unittest import mock
+        self.assertEqual(pt.last_change(self.item), 0)                 # no history yet
+        d = pt.load_item(self.item)
+        d["title"] = "Other"
+        pt.save_item(self.item, d)
+        self.assertEqual(pt.last_change(self.item), 1)
+        d["systems"][1]["map"] = ["A", "B"]
+        pt.save_item(self.item, d, "analysis")                        # an analysis is not taken back
+        self.assertEqual(pt.last_change(self.item), 1)
+        pt.save_item(self.item, pt.load_item(self.item))               # nothing changed: no entry
+        self.assertEqual(pt.last_change(self.item), 1)
+        with contextlib.redirect_stdout(io.StringIO()), mock_item(self.item), \
+                mock.patch("partitor.cli_review.yes", return_value=True):
+            pt.take_back_last(self.item)
+        self.assertEqual(pt.last_change(self.item), 3)                 # the take-back is a change too
+
     def test_a_take_back_that_changes_the_number_of_part_names_is_refused(self):
         d = pt.load_item(self.item)
         d["parts"] = ["A", "B", "C"]

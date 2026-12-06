@@ -1788,7 +1788,9 @@ Policy of the maintainer (keep it):
   suggestion. `item.menu` gives `problems` and `steps` (`checks.job_steps`: id, label, menu key,
   problem kinds, count of open problems; build: 1 while the parts are not built as set) and
   `built` (`checks.built_parts`: each part file of the last build with pages, page turns, turns
-  while the part plays and staff height; empty while changes are not built).
+  while the part plays and staff height; empty while changes are not built) and `change`
+  (`cli_review.last_change`: the number of the saved change that menu key `z` takes back, 0 when
+  none; a page compares it before and after a fix, and says "changed" only when it rose).
   `console.event(kind, **data)` sends progress and state to `event_handler`; on Linux it does
   nothing. The events: `progress` (text: every progress line), `analysis` (page, step, steps,
   saved: one source page of `detect` or `build`; saved is true when the stage cache has it), `stage`

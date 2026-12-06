@@ -165,8 +165,10 @@ keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt
   the problem's help id; `build-browser.py` puts the file beside the page), and its fixes as buttons,
   **Later** and **Next problem**. The problem is framed on the proof. A fix answers the engine's own
   questions: the menu key (for example **b**), then the typed answer (`d 31:3`), then Enter, so the
-  terminal and the page give the same parts; a fix without an answer opens that menu. After a fix,
-  **Undo** answers menu key **z** (the history) and Yes. The keys of the item menu wait under
+  terminal and the page give the same parts; a fix without an answer opens that menu. After a fix
+  that saved a change (the item menu's `change`, the number of the last saved change, rose),
+  **Changed** and **Undo** show: **Undo** answers menu key **z** (the history) and Yes. A fix that
+  saved nothing says "No change was saved." The keys of the item menu wait under
   **All commands**; **r** (build) and **back** stay in view.
 - **Steps** above the problems: Parts and names, Bar numbers, Clefs and ambitus, Groups, Page turns,
   Build, each with its count of open problems (`steps` of `item.menu`). A step shows only its
@@ -176,8 +178,10 @@ keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt
   page-turn planner).
 - **Part names, groups and ambitus** show as forms: a name field and **extract** for each part
   (**Save names** answers `1=Canto;3=-`), the groups with **Delete** and a new group from the part
-  boxes (`Low=2,3`), the ambitus of each part with **Set** and the suggested range. The typed
-  commands stay under **Type a command instead**.
+  boxes (`Low=2,3`), the ambitus of each part with **Set** and the suggested range. **Done** saves
+  what is typed and not saved yet (names, a new group, changed ranges), then closes the form; an
+  answer the engine refuses keeps the form open with its error. A new group with only a name, or
+  only ticks, says what is missing. The typed commands stay under **Type a command instead**.
 - **Bar numbers** (item menu, **b**) shows forms (**Validate the barlines**), not letter commands: a button for
   each barline that may be false (the orange "?" on the proof). It frames the barline and asks (**No, remove it**,
   **Yes, it is real**, **Later**), then goes to the next. **Confirmed barlines** has **Ask again**. Then lists to combine two bars or split one, a button

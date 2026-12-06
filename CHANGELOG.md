@@ -8,6 +8,27 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.39.2 — 2026-12-06
+
+### Fixed
+
+- Web browser: **Done** on the part names, groups and ambitus forms lost what was typed and not
+  saved yet. Done now saves it first (the names, a new group, each changed range), then closes the
+  form. An answer that partitor refuses keeps the form open with its error. A new group with only
+  a name, or only ticks, says what is missing.
+- Web browser: after a fix of a problem, the page said "Changed" with an **Undo** button before
+  the form was answered, also when nothing changed. **Undo** then took back an older change. The
+  page now says "Changed" only when partitor saved a change, and "No change was saved" else.
+- Web browser: an answer given by a form (an ambitus range, a fix in the bar menu, Undo) no
+  longer replaces the answers that wait. A piece opened with **Continue** goes back to the list of
+  pieces again when its item menu ends.
+
+### Added
+
+- The item menu question gives `change` in its data: the number of the saved change that menu
+  key `z` takes back (`DESIGN.md` §12.6).
+- The test count rises from 1693 to 1696.
+
 ## 0.39.1 — 2026-12-05
 
 ### Fixed

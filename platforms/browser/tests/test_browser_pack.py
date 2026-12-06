@@ -485,8 +485,8 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
         self.assertIn('fetch("help.json?v=__BUILD__")', html)
         for text in ("Problems to check", "Next problem", "Later", "All commands", "Undo", "Why: ", "Check: "):
             self.assertIn(text, html)
-        self.assertIn('auto = [{key: "bars.menu", answer: f.answer}, {key: "bars.menu", answer: ""}];', html)
-        self.assertIn('auto = [{key: "history.back", answer: "y"}]; answer("z");', html)
+        self.assertIn('then({key: "bars.menu", answer: f.answer}, {key: "bars.menu", answer: ""});', html)
+        self.assertIn('then({key: "history.back", answer: "y"}); answer("z");', html)
         self.assertIn('<div id="probwrap"></div>', html)
 
     def test_musician_page_shows_the_steps_and_forms_for_names_groups_ambitus(self):
@@ -496,8 +496,33 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
                      '"groups.change": ["Groups", groupsForm]', '"ambitus.part": ["Ambitus", ambitusForm]'):
             self.assertIn(text, html)
         self.assertIn("answer(o.length ? o.join(\";\") : \"\")", html)        # the typed command of the menu
-        self.assertIn('auto = [{key: "ambitus.value", answer: t.value.trim()}]; answer(String(p.number));', html)
+        self.assertIn('then({key: "ambitus.value", answer: t.value.trim()}); answer(String(p.number));', html)
         self.assertIn('<div id="form"></div>', html)
+
+    def test_musician_page_done_saves_what_is_typed(self):
+        """UX diagnostic A1: Done on a form lost the typed values. Done now answers the typed
+        command first, then Enter; an answer the engine refuses (data.error) keeps the form."""
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn('if (o.length) saveThenLeave("parts.names", o.join(";"));', html)
+        self.assertIn('if (op) saveThenLeave("groups.change", op);', html)
+        self.assertIn('then({key, answer: "", ok: q => !(q.data && q.data.error)}); answer(op); }', html)
+        self.assertIn("Tick the parts of the group", html)        # half a new group: said, not dropped
+        self.assertIn("Give the new group a name.", html)
+        self.assertIn('{key: "ambitus.part", answer: ""});', html)      # ambitus: each changed range, then Enter
+        # the answers of a form answer only their own questions, before the answers that wait (openItem's q)
+        self.assertIn("auto = [...steps.map(s => ({...s, chain: true})), ...auto];", html)
+        self.assertIn("while (auto.length && auto[0].chain) auto.shift();", html)
+        self.assertNotIn("auto = [{key: \"ambitus.value\"", html)
+
+    def test_musician_page_says_changed_only_after_the_engine_saved_a_change(self):
+        """UX diagnostic A2: "Changed" and Undo showed before the form was answered, also when
+        nothing changed (and Undo then took back an older change). data.change of item.menu
+        (cli_review.last_change) must rise."""
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn("fixFrom = {label: f.label, item: q.item, change: q.data.change}; answer(key);", html)
+        self.assertIn("Number.isInteger(q.data.change) && q.data.change > f.change", html)
+        self.assertIn("No change was saved.", html)
+        self.assertNotIn("lastFix", html)
 
     def test_musician_page_lists_the_built_parts_with_a_way_to_fix_a_turn(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")

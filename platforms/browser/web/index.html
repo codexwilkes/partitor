@@ -304,19 +304,21 @@ function barSpots(d) {
 // The open problems of the piece (DESIGN.md §12.7), beside the proof: the item menu sends them as
 // data.problems. One problem at a time: framed on the proof, its text, its help (help.json, by id)
 // and its fixes. A fix answers the engine's own questions (the menu key, then the typed answer),
-// so the browser and the terminal give the same parts. Undo is menu key z (the history).
+// so the browser and the terminal give the same parts. Undo is menu key z (the history). The
+// page says "Changed" only when the engine confirms it: data.change (the number of the last saved
+// change, cli_review.last_change) is higher when the item menu comes back.
 let HELP = {};
 fetch("help.json?v=__BUILD__").then(r => r.ok ? r.json() : null).then(d => { if (d && d.format === 1) HELP = d.help; })
   .catch(() => { /* no help text: the problems still show */ });
 const MENU_FOR = {"bars.menu": "b", "parts.staff_numbers": "p", "parts.names": "p", "ambitus.check": "k",
                   "layout.pages": "f"};
 const SEV = {blocks: "Must be fixed", harm: "May make the parts wrong", look: "Look at it once"};
-let probAt = 0, probItem = "", probLater = new Set(), lastFix = "";
-function fixProblem(f) {
+let probAt = 0, probItem = "", probLater = new Set(), fixFrom = null;     // fixFrom: {label, item, change}
+function fixProblem(f, q) {
   const key = MENU_FOR[f.in];
   if (!key) return;
-  if (f.answer && f.in === "bars.menu") auto = [{key: "bars.menu", answer: f.answer}, {key: "bars.menu", answer: ""}];
-  lastFix = f.label; answer(key);
+  if (f.answer && f.in === "bars.menu") then({key: "bars.menu", answer: f.answer}, {key: "bars.menu", answer: ""});
+  fixFrom = {label: f.label, item: q.item, change: q.data.change}; answer(key);
 }
 function problemPanel(q) {
   const probs = q.data.problems, box = el("div"); box.id = "probs";
@@ -328,9 +330,12 @@ function problemPanel(q) {
   box.append(el("h3", probs.length ? `Problems to check: ${probs.length}` : "No open problems"));
   if (probs.length) box.append(el("p", Object.entries(SEV).filter(([s]) => count[s])
     .map(([s, t]) => `${t}: ${count[s]}`).join(" · ")));
-  if (lastFix) { const u = row(el("span", `Changed: ${lastFix}.`),
-      button("Undo", () => { lastFix = ""; auto = [{key: "history.back", answer: "y"}]; answer("z"); }));
-    u.className = "row undo"; box.append(u); lastFix = ""; }
+  if (fixFrom) { const f = fixFrom; fixFrom = null;
+    if (f.item === q.item && Number.isInteger(q.data.change) && q.data.change > f.change) {
+      const u = row(el("span", `Changed: ${f.label}.`),
+        button("Undo", () => { then({key: "history.back", answer: "y"}); answer("z"); }));
+      u.className = "row undo"; box.append(u);
+    } else box.append(el("p", "No change was saved.")); }
   if (!open.length) { box.append(...builtList(q)); if (probs.length) box.append(row(button("Show all problems again",
       () => { probLater = new Set(); showQuestion(q, ""); }))); return box; }
   const p = open[probAt % open.length], h = HELP[p.help] || {};
@@ -339,7 +344,7 @@ function problemPanel(q) {
   if (h.why) card.append(el("p", `Why: ${h.why}`));
   if (h.check) card.append(el("p", `Check: ${h.check}`));
   const fixes = p.fixes.filter(f => MENU_FOR[f.in]);
-  const acts = fixes.map(f => button(f.answer ? f.label : `${f.label}…`, () => fixProblem(f), !f.keep && f === fixes[0]));
+  const acts = fixes.map(f => button(f.answer ? f.label : `${f.label}…`, () => fixProblem(f, q), !f.keep && f === fixes[0]));
   acts.push(button("Later", () => { probLater.add(p.id); showQuestion(q, ""); }));
   if (open.length > 1) acts.push(button("Next problem", () => { probAt += 1; showQuestion(q, ""); }));
   card.append(row(...acts));
@@ -384,7 +389,8 @@ function namesForm(d) {
     ...(t.value.trim() && t.value.trim() !== p.name ? [`${p.number}=${t.value.trim()}`] : []),
     ...(c.checked === p.skip ? [`${p.number}=${c.checked ? "+" : "-"}`] : [])]);
   out.push(row(button("Save names", () => { const o = ops(); answer(o.length ? o.join(";") : ""); }, true),
-               button("Done", () => answer(""))));
+               button("Done", () => { const o = ops(); if (o.length) saveThenLeave("parts.names", o.join(";"));
+                 else answer(""); })));
   return out;
 }
 function groupsForm(d) {
@@ -396,23 +402,36 @@ function groupsForm(d) {
   const boxes = [];
   out.push(el("h4", "New group"), row(name), ...partRows(d, p => {
     const c = el("input"); c.type = "checkbox"; boxes.push([p, c]); return [c, ` ${p.name}`]; }));
-  out.push(row(button("Make the group", () => { const nums = boxes.filter(([, c]) => c.checked).map(([p]) => p.number);
-    if (name.value.trim() && nums.length) answer(`${name.value.trim()}=${nums.join(",")}`); }, true),
-    button("Done", () => answer(""))));
+  const say = el("p"); say.setAttribute("role", "alert");
+  const newGroup = () => { const nums = boxes.filter(([, c]) => c.checked).map(([p]) => p.number), n = name.value.trim();
+    if (!n && !nums.length) return "";
+    if (!n || !nums.length) { say.textContent = n ? `Tick the parts of the group ${n}.` : "Give the new group a name.";
+      return null; }
+    return `${n}=${nums.join(",")}`; };
+  out.push(say, row(button("Make the group", () => { const op = newGroup(); if (op) answer(op); }, true),
+    button("Done", () => { const op = newGroup(); if (op) saveThenLeave("groups.change", op);
+      else if (op === "") answer(""); })));
   return out;
 }
 function ambitusForm(d) {
-  const out = [el("p", "The lowest and the highest note of each part (C4-F5; # sharp, b flat), auto, or off.")];
+  const out = [el("p", "The lowest and the highest note of each part (C4-F5; # sharp, b flat), auto, or off.")], rows = [];
   out.push(...partRows(d, p => {
     const t = el("input"); t.type = "text"; t.value = p.range || ""; t.setAttribute("aria-label", `Ambitus of ${p.name}`);
+    rows.push([p, t]);
     const set = button("Set", () => { if (t.value.trim() && t.value.trim() !== p.range) {
-      auto = [{key: "ambitus.value", answer: t.value.trim()}]; answer(String(p.number)); } });
+      then({key: "ambitus.value", answer: t.value.trim()}); answer(String(p.number)); } });
     const items = [el("span", ` ${p.name}`), t, set];
     if (p.doubts && p.doubts.length) items.push(el("small", ` ? ${p.doubts.join("; ")}`));
-    if (p.suggest) items.push(button(`Use ${p.suggest}`, () => { auto = [{key: "ambitus.value", answer: p.suggest}];
+    if (p.suggest) items.push(button(`Use ${p.suggest}`, () => { then({key: "ambitus.value", answer: p.suggest});
       answer(String(p.number)); }));
     return items; }));
-  out.push(row(button("Done", () => answer(""), true)));
+  out.push(row(button("Done", () => {                 // Done sets each changed range first, as Set would
+    const ch = rows.filter(([p, t]) => t.value.trim() && t.value.trim() !== p.range);
+    if (!ch.length) { answer(""); return; }
+    then(...ch.flatMap(([p, t], i) => [{key: "ambitus.value", answer: t.value.trim()},
+      ...(i + 1 < ch.length ? [{key: "ambitus.part", answer: String(ch[i + 1][0].number)}] : [])]),
+      {key: "ambitus.part", answer: ""});
+    answer(String(ch[0][0].number)); }, true)));
   return out;
 }
 // The parts of the last build (data.built of item.menu): pages, page turns, and a way to the
@@ -460,8 +479,16 @@ function answer(text) {
   new Uint8Array(sab, 8, b.length).set(b); Atomics.store(flag, 1, b.length); Atomics.store(flag, 0, 1);
   Atomics.notify(flag, 0); setMarks([]); $("q").hidden = true; t0 = Date.now(); working(true, "Working…");
 }
+// then(...): answers for the next questions of a form, before the answers that wait (openItem's q).
+// They answer only their own questions: another question (an error took the engine back to its
+// menu) drops them; ok(q) false (the engine refused the answer, data.error) drops them too.
+function then(...steps) { auto = [...steps.map(s => ({...s, chain: true})), ...auto]; }
+function saveThenLeave(key, op) {               // a form's Done: save what is typed, then Enter
+  then({key, answer: "", ok: q => !(q.data && q.data.error)}); answer(op); }
 function showQuestion(q, context) {
   lastQ = q;
+  if (auto.length && auto[0].chain && !(q && auto[0].key === q.key && (!auto[0].ok || auto[0].ok(q))))
+    while (auto.length && auto[0].chain) auto.shift();
   if (auto.length && q && auto[0].key === q.key && (auto[0].prompt === undefined || auto[0].prompt === q.prompt)) {
     answer(auto.shift().answer); return; }
   if (auto.length && auto[0].prompt !== undefined) auto = [];   // resume: a question that differs stops the stored answers
