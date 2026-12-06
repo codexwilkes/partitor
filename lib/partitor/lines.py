@@ -67,7 +67,8 @@ def justify(s: Strip, target: int) -> Strip:
     """justify -> the line stretched so its staff is target px long (from
     the staff start). Space is added only in blank gaps between glyphs
     (columns with staff lines only, 0.25 sp or wider), the same amount in
-    each gap, after the clef; engraved glyphs are never stretched, and the gap
+    each gap, after the clef (an H-bar of merged rests takes HBAR_WEIGHT
+    shares, and the blank beside it in its bar none); engraved glyphs are never stretched, and the gap
     inside a final barline or a double bar (barlines on both sides, under 1 sp)
     stays as it is. A
     multi-bar rest line is drawn again at the width."""
@@ -122,6 +123,11 @@ def justify(s: Strip, target: int) -> Strip:
     runs = [(a, b) for a, b in runs
             if not (b - a < sp and bar(range(a - 3, a)) and bar(range(b, b + 4)))]
     hspans = _hbar_spans(s)               # the H-bars of merged rests take most of the extra space
+    if hspans:                            # the blank beside an H-bar, up to its barlines, takes no share (0.39.1)
+        edges = sorted(int(b) for b in s.bars_x)
+        cells = [(max([e for e in edges if e <= a] or [x0]), min([e for e in edges if e >= b] or [x1]))
+                 for a, b in hspans]
+        runs = [(ra, rb) for ra, rb in runs if not any(lo <= ra and rb <= hi for lo, hi in cells)]
     spans = _cue_spans(s)
     kept_runs, kept_hspans = runs, hspans
     for pa, pb in spans:                  # the bars under a cue keep the width of the cue: its barlines meet the part's

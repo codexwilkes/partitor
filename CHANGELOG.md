@@ -8,6 +8,15 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.39.1 — 2026-12-05
+
+### Fixed
+
+- Justify: the H-bar of a merged rest now fills its bar. Before, the blank between the H-bar and
+  the barline of its bar took a share of the extra space, so a stretched line showed a wide empty
+  gap before the barline. That blank now stays as engraved, and the H-bar takes its share.
+- The test count rises from 1692 to 1693.
+
 ## 0.39.0 — 2026-12-05
 
 ### Removed

@@ -1697,6 +1697,17 @@ class TestMergeRestBars(unittest.TestCase):
         self.assertLessEqual(abs(wide.rest_labels[0][0] - (a1 + z1) / 2.0), 1.0)    # the count is centred
         self.assertEqual(len({round(c) for c, _, _ in wide.rest_labels}), 1)        # one column for all staves
 
+    def test_justify_gives_the_blank_beside_an_h_bar_no_share(self):
+        """0.39.1: the gap between an H-bar and the barline of its bar stays as engraved; the
+        H-bar takes all the extra space (before, that gap took one share of four)."""
+        s = self.merged(rests=(0, 1, 2, 3), staves=3)
+        a0, z0 = pt._hbar_spans(s)[0]
+        wide = pt.justify(s, s.img.shape[1] + 200)
+        a1, z1 = pt._hbar_spans(wide)[0]
+        self.assertEqual(a1, a0)                                              # the H-bar starts where it did
+        self.assertEqual(wide.bars_x[-1] - z1, s.bars_x[-1] - z0)             # the gap to the barline is kept
+        self.assertGreaterEqual(z1 - a1, z0 - a0 + 195)                       # the H-bar took the 200 px
+
     def test_a_rest_that_fills_the_line_keeps_its_staff_lines(self):
         """Few bars, mostly H-bar: the staff lines are still found from the staff, not the ink."""
         s = self.merged(staves=3)

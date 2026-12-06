@@ -330,7 +330,8 @@ notehead, slur or word goes whole to one owner.
    barline that holds one rest block on every staff, is a one-bar rest there (`rest_in` or `rest_out`
    of 1): the planner calls it a short rest turn, not a bad one. `Strip.rest_counts` keeps the bars of
    rest of each bar (the cues split a rest by it, §13). Justify gives an H-bar three shares of the
-   extra space to a blank gap's one and keeps the count on the middle of its bar; it reads the
+   extra space to a blank gap's one; the blank between an H-bar and the barlines of its bar takes no
+   share, so the H-bar alone fills its bar (0.39.1). It keeps the count on the middle of its bar; it reads the
    staff-line rows from the staff, since a wide H-bar could be taken for a line. A run whose merge saves
    less than 3 sp is not made. The bar after a clef and key needs the music
    start of its line (the prefix, item 2). `rests: keep` turns it off.
