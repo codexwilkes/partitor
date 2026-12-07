@@ -8,6 +8,23 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.45.4 — 2026-12-06
+
+### Fixed
+
+- Install: "Uninstall" removes all three links (`partitor`, `partitor-init`,
+  `partitor-install`).
+- Page turns (`PLAN-AND-FOLDOUTS.md`): the limit of a size gives the real note ("system 6 is too
+  wide: ... the text is ... mm"), not the note of the removed re-flow. The rest bars merge
+  before the systems are laid out, not cut.
+- score.yaml reference: `small_mm` is marked "not used since 0.39.0", as `reflow`.
+- Contributing: the shellcheck line names the same scripts as CI. The module counts of
+  `CONTRIBUTING.md` and `DESIGN.md` point to `tools/modules.txt`.
+- Design: the status line names no old version; the run-log levels and the G0 case count are
+  current.
+- Web version README: no `/source` page (the footer links `SOURCE.txt`); the bar-number and
+  part-number forms are no longer listed as later work.
+
 ## 0.45.3 — 2026-12-06
 
 ### Fixed

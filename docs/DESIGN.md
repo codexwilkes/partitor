@@ -2,7 +2,7 @@
 <!-- Copyright (C) 2026 Nathan Wilkes and partitor contributors -->
 # partitor — design
 
-Status: describes partitor 0.8.10. Section numbers are stable: the code cites
+Status: describes the current partitor (`VERSION`). Section numbers are stable: the code cites
 them (`DESIGN.md §5.4`). Do not renumber. Add new text as a new subsection.
 Version numbers in this file are not history. The history is in
 `CHANGELOG.md`.
@@ -1422,7 +1422,7 @@ lists what a run would change (exit 0).
 - `check` of the golden tool does not count a change of the comment lines of `layout.yaml` /
   `score.yaml` (the help text of `config.LAYOUT_HELP`); it prints how many files differ only there.
 - `tools/g0_golden.py` records and checks "golden" renders: page images at 100
-  dpi and normalised text of 52 cases. Use it for a refactor: record before,
+  dpi and normalised text of each case (about 60). Use it for a refactor: record before,
   check after (`--tests tests/support.py`, the default). Goldens depend on the
   package versions, so record and check in the same environment.
   It runs 4 cases at once (`--workers N`), the slow ones first. `--timings` prints the time of
@@ -1460,7 +1460,7 @@ See `KNOWN-LIMITS.md`.
 
 ## 12. Code map
 
-The engine is the package `lib/partitor/`, in 27 modules (the split took the releases
+The engine is the package `lib/partitor/`, in the modules of `tools/modules.txt` (the split took the releases
 `0.5.0-dev.1` to `0.5.0`). `lib/partitor-engine` is a launcher: it puts `lib/` on the path and
 starts `partitor.cli_main.main`; `python -m partitor` starts the same function. Every step of
 the split kept the output identical (`tools/g0_golden.py check`). The development history of the
@@ -1697,7 +1697,7 @@ A diagnostic record of one CLI run, for the operator who wants to hand over what
   `sys.stdout` and `sys.stderr` by a tee that passes every write on and logs whole lines; the
   workers of `fork_map` inherit it and write whole lines with one `os.write` on an `O_APPEND`
   file. `console.ask` calls the callbacks in `console._ANSWER_LOG` (a list changed in place, R1);
-  `runlog` is on level 1 and adds its callback, so `console` imports nothing.
+  `runlog` (level 2) adds its callback, so `console` (level 1) does not import `runlog`.
 - **Reading.** `partitor log [N|FILE] [--tail N] [--list]` (`runlog.show_log`) prints a log of the
   folder: N counts from the newest (1); a file name is a bare name in the folder, no path. The
   command starts no log of its own, so reading logs adds none.

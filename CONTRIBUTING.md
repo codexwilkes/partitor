@@ -78,7 +78,7 @@ cd /opt/partitor      # or your clone
 venv/bin/python3 -m unittest discover -s tests -v
 tools/check-repo.sh                           # also runs tools/check-modules.py --static and tools/build-operator-doc.py --check
 tools/release-notes.py "$(cat VERSION)" >/dev/null   # the CHANGELOG has a section for this version
-shellcheck -S warning bin/partitor bin/partitor-init bin/partitor-install tools/check-repo.sh tools/bench-start.sh tools/test-live.sh platforms/browser/deploy-browser.sh   # if installed
+shellcheck -S warning bin/partitor bin/partitor-init bin/partitor-install bin/partitor-quick-install tools/check-repo.sh tools/bench-start.sh tools/doc-gate.sh tools/test-live.sh platforms/browser/deploy-browser.sh   # if installed
 ```
 
 While you work, run only the tests of the files you touch, for example
@@ -122,7 +122,7 @@ only for what you checked by eye. The values say what the engine does now, not t
 
 The engine is the package `lib/partitor/` (`DESIGN.md` §12); `lib/partitor-engine` is only the
 launcher that starts `partitor.cli_main.main`. A change goes into the module that owns the
-name. The 29 modules and their import levels:
+name. The modules and their import levels (`tools/modules.txt`):
 
 | Lvl | Module | Put here |
 |---|---|---|

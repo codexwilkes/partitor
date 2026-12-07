@@ -130,7 +130,8 @@ Kind: input (every key).
 | `scale` | float or null | null | ≤0.4.0 |
 | `gap`, `gap_min`, `clearance` | float | 10, 7, 1 | ≤0.4.0 |
 | `page_count` | int or null (`set pages=`) | null (auto) | ≤0.4.0 |
-| `min_staff_mm`, `max_staff_mm`, `small_mm` | float | 5, 8, 6.5 | ≤0.4.0 |
+| `min_staff_mm`, `max_staff_mm` | float | 5, 8 | ≤0.4.0 |
+| `small_mm` | float | not used since 0.39.0 (re-flow removed): read and ignored | ≤0.4.0 |
 | `ink` | `normal` \| `darker` | normal | ≤0.4.0 |
 | `bar_numbers` | `start` \| `none` | start | ≤0.4.0 |
 | `margin_top`, `margin_bottom`, `margin_side`, `gutter`, `binding` | float | 15, 15, 15, 5, 0 | ≤0.4.0 |

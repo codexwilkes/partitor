@@ -232,7 +232,7 @@ plan.
 ## Rests
 
 Bars that hold only rests on every staff are merged into one multi-bar rest
-(count above every staff) before the systems are cut and paged. This makes
+(count above every staff) before the systems are laid out and paged. This makes
 systems shorter and gives the planner more turn points. A bar with a note, a
 rehearsal mark or a printed number is never merged. Set `rests: keep` to print
 every bar as engraved.
@@ -243,10 +243,10 @@ every bar as engraved.
   a bad turn and the build warns about it.
 - A right fold-out cannot be followed by a left one. A left fold-out cannot
   follow a title page.
-- A system that cannot be cut narrow enough makes an option unavailable. The
-  note says which system, how wide, and its bars (for example "system 6 cannot be
-  cut: 300 mm of music (bars 37-40)"). Look at those bars in the proof: a system
-  with no clef and key to copy, or one very wide bar, limits the staff size on
-  that paper.
+- A system wider than the text at a staff size makes that option unavailable.
+  The note says which system, how wide its music is, its bars and the text width
+  (for example "system 6 is too wide: 300 mm of music (bars 37-40), the text is
+  190 mm"). Systems are never cut: a smaller staff or a wider paper (ledger) fits
+  that system.
 - Per-staff rests are not used yet: a turn where one staff rests is counted
   as bad.

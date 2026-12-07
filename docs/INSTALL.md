@@ -30,7 +30,7 @@ For a player who wants the defaults (a local library, no questions):
 ```bash
 sudo apt install -y git
 sudo git clone https://github.com/codexwilkes/partitor /opt/partitor
-cd /opt/partitor && sudo git checkout --detach 0.45.3   # a release tag, not main
+cd /opt/partitor && sudo git checkout --detach 0.45.4   # a release tag, not main
 sudo bin/partitor-quick-install
 ```
 
@@ -56,7 +56,7 @@ to `partitor-init` (`--library PATH`, `--memory SIZE`). For a NAS (SMB library) 
    ```bash
    sudo git clone https://github.com/codexwilkes/partitor /opt/partitor
    cd /opt/partitor
-   sudo git checkout --detach 0.45.3       # a release tag, not main
+   sudo git checkout --detach 0.45.4       # a release tag, not main
    ```
 
 3. Choose the storage (`STORAGE-LOCAL.md` or `STORAGE-SMB.md`).
@@ -162,7 +162,7 @@ it keeps your edits.
 The installer removes nothing. By hand:
 
 ```bash
-sudo rm /usr/local/sbin/partitor
+sudo rm /usr/local/sbin/partitor /usr/local/sbin/partitor-init /usr/local/sbin/partitor-install
 sudo rm -rf /opt/partitor
 sudo rm -rf /etc/partitor /etc/default/partitor
 # SMB: stop and remove the units (use your unit names)

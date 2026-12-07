@@ -405,7 +405,7 @@ policy (the maintainer only) applies at once. To take the site off instead: Page
 Custom domains > remove `app.partitor.ca`.
 
 Roll back: Cloudflare Pages > the project > Deployments > an older deployment > Rollback. The site
-shows its version (`build.json`, `SOURCE.txt` and `/source` name the commit, AGPL section 13).
+shows its version (`build.json` and `SOURCE.txt` name the commit, AGPL section 13; the page footer links `SOURCE.txt`).
 
 ## Downloads and licences
 
@@ -438,6 +438,6 @@ offer the corresponding source: `dist/SOURCE.txt` names the repository and the c
 
 ## Later
 
-Not in this phase: one set of library versions for Linux and the browser, forms for the
-remaining text questions (the part-number grid, bar numbers, cues), speed work, and tests on
-Windows (Edge, Chrome, Firefox) and the Mac (Safari, Chrome).
+Not in this phase: one set of library versions for Linux and the browser, a form for the
+cue questions, speed work, and tests on Windows (Edge, Chrome, Firefox) and the Mac (Safari,
+Chrome).
