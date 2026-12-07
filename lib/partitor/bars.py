@@ -682,7 +682,8 @@ def _stretch_doubtful(eff: list[dict], m: dict) -> list[tuple[str, int]]:
     mismatch m: those between the printed number of the first line of its span and the printed
     number of its own line (a printed number in the middle of a line counts from its bar: a
     false barline before it in the line of m lowers the start that it gives). Empty for a score
-    without any stroked barline. eff: effective systems."""
+    without any stroked barline. An empty span (m on the first system of its movement): the
+    stretch is the line of m alone. eff: effective systems."""
     inner = sum(max(0, int(e.get("bars", e.get("nbars", 0)) or 0) - 1) for e in eff)
     if inner and sum(len(e.get("weak") or []) for e in eff) >= inner:
         return []
@@ -698,7 +699,7 @@ def _stretch_doubtful(eff: list[dict], m: dict) -> list[tuple[str, int]]:
         if e is None:
             continue
         nb = int(e.get("bars", e.get("nbars", 0)) or 0)
-        lo = first_anchor(e) if sid == span[0] and sid != m["id"] else 0
+        lo = first_anchor(e) if span and sid == span[0] and sid != m["id"] else 0
         hi = first_anchor(e) if sid == m["id"] else nb - 1
         out += [(sid, i + 1) for i in sorted({int(x) for x in e.get("weak") or []})
                 if lo <= i < min(hi, nb - 1)]

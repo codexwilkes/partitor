@@ -8,6 +8,17 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.45.1 — 2026-12-06
+
+### Fixed
+
+- Bar numbers: `partitor new` and `partitor analyse` stopped with an error at the bar-number step
+  when the printed numbers of the source differ from the count at the first system of a
+  movement (for example an upbeat numbered bar 0 that is not taken as a pickup). The web
+  version had the same fault. Now the bar questions come as at any other system. Came with
+  0.45.0.
+- The test count rises from 1767 to 1768.
+
 ## 0.45.0 — 2026-12-06
 
 ### Changed

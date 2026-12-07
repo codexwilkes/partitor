@@ -286,7 +286,8 @@ notehead, slur or word goes whole to one owner.
    - Defaults from evidence (0.45.0): where the count runs ahead of a printed number, the questions
      "remove the doubtful barline?" and "keep the printed numbers?" have a default only where the count
      proves it (`bars.bar_evidence`). The stretch is the bars between the two printed numbers (a number in
-     the middle of a line counts from its bar). Remove: yes when its doubtful barlines, less those the
+     the middle of a line counts from its bar; at the first system of a movement, the bars of that line before
+     its printed number). Remove: yes when its doubtful barlines, less those the
      operator kept, are as many as the bars too many, and this one is among them. Keep: yes when no doubtful
      barline stands in the stretch. Missing bars, or a short bar after a repeat that the operator did not
      join (`answered`, not `split`) in the stretch: no default. Without a default Enter asks again with the

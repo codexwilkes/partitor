@@ -1246,6 +1246,14 @@ class TestBarEvidence(unittest.TestCase):
         ev = self.ev(sy)
         self.assertEqual((ev["missing"], ev["remove"], ev["keep"]), (2, False, False))
 
+    def test_a_mismatch_at_the_first_system_of_a_movement_has_evidence(self):
+        sy = [{"id": "p1.s1", "bars": 4, "anchors": [], "weak": [1]},   # printed 0: an upbeat
+              {"id": "p1.s2", "bars": 4, "anchors": [[0, 4]], "weak": []}]
+        m = pt.bar_mismatches(sy, {})[0]
+        self.assertEqual((m["id"], m["span"], m["short"]), ("p1.s1", [], -1))
+        ev = bars.bar_evidence(sy, {}, m)                 # empty span: the stretch is the line of m
+        self.assertEqual((ev["excess"], ev["doubtful"], ev["keep"]), (1, 0, True))
+
     def test_a_settled_place_needs_no_answer(self):
         sy = self.systems()
         m = pt.bar_mismatches(sy, {})[0]
