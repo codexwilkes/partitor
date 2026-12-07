@@ -137,6 +137,96 @@ class TestExactResampling(unittest.TestCase):
 
 
 @needs_deps
+class TestRowsWithRun(unittest.TestCase):
+    """vision.rows_with_run gives the rows of an OpenCV opening with a 1 x L rectangle, with
+    numpy (OpenCV in Pyodide has no SIMD: the page-wide opening of the missed-staff gate took
+    18 s a page). Checked natively and in Pyodide (NodeEngineTests)."""
+
+    @staticmethod
+    def opencv(ink, length):
+        k = cv2.getStructuringElement(cv2.MORPH_RECT, (length, 1))
+        return cv2.morphologyEx(ink.astype(np.uint8), cv2.MORPH_OPEN, k).any(axis=1)
+
+    def test_equals_the_opencv_opening(self):
+        rng = np.random.default_rng(7)
+        for _ in range(1500):
+            h, w = (int(v) for v in rng.integers(1, 80, 2))
+            length = int(rng.integers(2, w + 20))
+            ink = rng.random((h, w)) < rng.random()
+            for y in rng.integers(0, h, 3):                  # long runs, some at an edge
+                a = int(rng.integers(-w // 2, w))
+                ink[y, max(0, a):max(0, a + int(rng.integers(1, w + 1)))] = True
+            self.assertEqual(vision.rows_with_run(ink, length).tolist(),
+                             self.opencv(ink, length).tolist(), (h, w, length))
+
+    def test_edge_runs_follow_the_opencv_border(self):
+        # length 10: a run inside needs 10, at the left edge 5 (10 - 10 // 2), at the right edge 6
+        rows = [(2, 12, 10), (2, 11, 9), (0, 5, 5), (0, 4, 4), (14, 20, 6), (15, 20, 5)]
+        ink = np.zeros((len(rows) + 1, 20), bool)
+        for y, (a, z, _) in enumerate(rows):
+            ink[y, a:z] = True
+        want = [True, False, True, False, True, False, False]
+        self.assertEqual(vision.rows_with_run(ink, 10).tolist(), want)
+        self.assertEqual(self.opencv(ink, 10).tolist(), want)
+        full = np.ones((2, 3), bool)                         # a full row narrower than length // 2
+        self.assertEqual(vision.rows_with_run(full, 10).tolist(), [True, True])
+        self.assertEqual(self.opencv(full, 10).tolist(), [True, True])
+
+    def test_a_page_wide_run_as_the_gate_uses_it(self):
+        rng = np.random.default_rng(8)
+        ink = rng.random((1200, 900)) < 0.15                  # speckle: no row has a long run
+        ink[300, 50:850] = True                              # a ruled line
+        ink[600, :400] = True                                # a line from the left edge
+        ink[900, 800:] = True                                # too short at the right edge (158)
+        length = int(0.35 * 900)
+        got = vision.rows_with_run(ink, length)
+        self.assertEqual(np.flatnonzero(got).tolist(), [300, 600])
+        self.assertEqual(got.tolist(), self.opencv(ink, length).tolist())
+
+    def test_no_row_with_enough_ink(self):
+        got = vision.rows_with_run(np.zeros((5, 40), bool), 12)
+        self.assertEqual((got.shape, got.any()), ((5,), False))
+
+
+@needs_deps
+class TestHorizontalMorphology(unittest.TestCase):
+    """vision.hopen and vision.hclose give the pixels of cv2.morphologyEx with a 1 x L rectangle
+    (line_mask, detect_staves), in numpy: OpenCV in Pyodide has no SIMD. Checked natively and in
+    Pyodide (NodeEngineTests)."""
+
+    @staticmethod
+    def opencv(ink, length, op):
+        k = cv2.getStructuringElement(cv2.MORPH_RECT, (length, 1))
+        return cv2.morphologyEx(ink.astype(np.uint8), op, k) > 0
+
+    def test_open_and_close_equal_opencv(self):
+        rng = np.random.default_rng(9)
+        for _ in range(800):
+            h, w = (int(v) for v in rng.integers(1, 60, 2))
+            length = int(rng.integers(2, w + 20))
+            ink = rng.random((h, w)) < rng.random()
+            for fn, op in ((vision.hopen, cv2.MORPH_OPEN), (vision.hclose, cv2.MORPH_CLOSE)):
+                self.assertTrue(np.array_equal(fn(ink, length), self.opencv(ink, length, op)),
+                                (fn.__name__, h, w, length))
+
+    def test_line_mask_on_a_scan_like_page(self):
+        rng = np.random.default_rng(10)
+        ink = rng.random((400, 700)) < 0.1
+        ink[100:103, 30:650] = True
+        ink[200, 0:500:7] = False                            # a dotted line: the bridge closes it
+        ink[200, :500] = True
+        ink[200, 3:500:9] = False
+        sp, open_len = 24.0, 60.0
+        bridge = cv2.getStructuringElement(cv2.MORPH_RECT, (max(3, int(0.6 * sp)), 1))
+        closed = cv2.morphologyEx(ink.astype(np.uint8), cv2.MORPH_CLOSE, bridge)
+        k = cv2.getStructuringElement(cv2.MORPH_RECT, (max(15, int(open_len)), 1))
+        want = cv2.morphologyEx(closed, cv2.MORPH_OPEN, k) > 0
+        got = vision.line_mask(ink, sp, open_len)
+        self.assertTrue(np.array_equal(got, want))
+        self.assertTrue(got[200, 10:490].all() and got[101, 40:640].all())
+
+
+@needs_deps
 class TestStaffTracking(unittest.TestCase):
     def synthetic(self, curve_px):
         h, w = 1600, 2000

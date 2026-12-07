@@ -158,10 +158,57 @@ def run_lengths(ink: np.ndarray) -> tuple[int, int]:
 def line_mask(ink: np.ndarray, sp: float, open_len: float) -> np.ndarray:
     """line_mask -> bool mask of horizontal line pixels. Small breaks
     (faint or dotted lines in scans) are bridged before the opening."""
-    bridge = cv2.getStructuringElement(cv2.MORPH_RECT, (max(3, int(0.6 * sp)), 1))
-    closed = cv2.morphologyEx(ink.astype(np.uint8), cv2.MORPH_CLOSE, bridge)
-    k = cv2.getStructuringElement(cv2.MORPH_RECT, (max(15, int(open_len)), 1))
-    return cv2.morphologyEx(closed, cv2.MORPH_OPEN, k) > 0
+    closed = hclose(ink, max(3, int(0.6 * sp)))
+    return hopen(closed, max(15, int(open_len)))
+
+
+# Morphology with a 1 x length rectangle, in numpy. OpenCV in Pyodide has no SIMD and runs one
+# thread: a long kernel there was up to 140 times slower than native (the gate below took 18 s a
+# page). These give the same pixels as cv2.morphologyEx with cv2.getStructuringElement(
+# MORPH_RECT, (length, 1)): the anchor at length // 2 and OpenCV's default border (outside the
+# page, an erosion sees ink and a dilation sees paper). Unit tests compare them with OpenCV,
+# natively and in Pyodide (0.45.5).
+def _hwindow(a: np.ndarray, length: int, ink: bool) -> np.ndarray:
+    """_hwindow -> per pixel, the AND (ink=True: erosion) or the OR (ink=False: dilation) of the
+    `length` pixels from x - length // 2 on; outside the page counts as `ink`. A window minimum
+    or maximum by doubling: log2(length) steps."""
+    op = np.logical_and if ink else np.logical_or
+    cur = np.pad(a, ((0, 0), (length // 2, length - 1 - length // 2)), constant_values=ink)
+    n = 1
+    while 2 * n <= length:
+        cur = op(cur[:, :-n], cur[:, n:])
+        n *= 2
+    if n < length:
+        cur = op(cur[:, :-(length - n)], cur[:, length - n:])
+    return cur
+
+
+def hopen(ink: np.ndarray, length: int) -> np.ndarray:
+    """hopen -> bool mask: an opening of `ink` with a 1 x `length` rectangle (runs of ink at
+    least `length` long; at the page edge, as OpenCV)."""
+    ink = ink.astype(bool, copy=False)
+    return _hwindow(_hwindow(ink, length, True), length, False)
+
+
+def hclose(ink: np.ndarray, length: int) -> np.ndarray:
+    """hclose -> bool mask: a closing of `ink` with a 1 x `length` rectangle (gaps shorter
+    than `length` filled; at the page edge, as OpenCV)."""
+    ink = ink.astype(bool, copy=False)
+    return _hwindow(_hwindow(ink, length, False), length, True)
+
+
+def rows_with_run(ink: np.ndarray, length: int) -> np.ndarray:
+    """rows_with_run -> bool per row: hopen(ink, length) keeps ink in the row: a run of `length`
+    pixels, or a shorter run that touches the left edge (length - length // 2) or the right edge
+    (length // 2 + 1), or a full row. Only the rows with at least length // 2 ink pixels (or a
+    full row) can pass, so only those are eroded: the missed-staff gate with a kernel of 35% of
+    the page width runs in milliseconds, also on Linux."""
+    ink = ink.astype(bool, copy=False)
+    out = np.zeros(ink.shape[0], bool)
+    cand = np.flatnonzero(np.count_nonzero(ink, axis=1) >= min(length // 2, ink.shape[1]))
+    if len(cand):
+        out[cand] = _hwindow(ink[cand], length, True).any(axis=1)
+    return out
 
 
 # =============================================================================
@@ -301,8 +348,7 @@ def detect_staves(ink: np.ndarray, thick: int, gap: int, page: int
     hmask = line_mask(ink, sp, max(6 * sp, 15))
     # unbridged lines for the staff extent: bridging would join a bracket
     # or brace to the line ends and move the staff start left
-    raw = cv2.morphologyEx(ink.astype(np.uint8), cv2.MORPH_OPEN,
-                           cv2.getStructuringElement(cv2.MORPH_RECT, (max(9, int(2 * sp)), 1))) > 0
+    raw = hopen(ink, max(9, int(2 * sp)))
     prof = hmask.sum(axis=1)
     if prof.max() == 0:
         return [], hmask

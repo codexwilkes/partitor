@@ -212,8 +212,9 @@ follows the same rules.
   Do not change `lib/partitor/` for one platform. A core fault that shows on one platform only
   (for example code that assumes a 64-bit integer, which WebAssembly does not have) is fixed in
   the core, when the Linux output stays the same.
-- A change goes into the core only when it is better for every system, Linux included. Send it as
-  its own pull request; it must pass the Linux checks.
+- A change goes into the core only when it is better for every system, Linux included. A speed
+  change for one platform may cost Linux a fraction of a second for a large gain there, with the
+  same output (`DESIGN.md` §12.6). Send it as its own pull request; it must pass the Linux checks.
 - If a pack needs a new hook in `lib/partitor/hooks.py`, send the hook and its Linux default as a
   separate, small pull request first.
 - Docs for one platform stay in its folder (`platforms/<os>/README.md`). The docs in `docs/` and

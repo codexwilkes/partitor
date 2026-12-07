@@ -30,8 +30,9 @@ Targets: desktop browsers on Windows and macOS. Not iPad. A phone is not a targe
 ## Limits for testers
 
 - **Use a desktop computer.** A phone can work, but it is not tested for a whole piece.
-- **It is slow, and the speed depends on your processor.** For a 12-page scan: about 5 minutes on a
-  recent phone, 12 to 15 minutes on an older laptop. Extra processor cores do not help.
+- **It is slower than the Linux version, and the speed depends on your processor.** For a 12-page
+  scan: about 7 minutes on an older laptop (partitor 0.45.5). A recent phone was more than twice as
+  fast as that laptop in an earlier test. Extra processor cores do not help.
   Keep the tab open while partitor works. If the page closes or reloads, partitor keeps the pages
   analysed and the answers saved so far, and asks **Continue where you stopped?** when you open it again.
   Before a long step (analyse again, build) partitor says how many pages it must analyse and about how
@@ -65,9 +66,8 @@ Tested with partitor 0.23.2 in Node and in headless Chromium (Linux):
 Test status: the tests in `platforms/browser/tests/` run on Linux (`tests/test_packs.py` loads
 them): the hooks with mocks, the build script, the deploy script (with stub programs; nothing
 is uploaded), the page functions (proof, import, export), and in Node `detect` against a native
-run, the calls of the page, `new` on the question protocol, and the justify unit tests of the
-engine inside Pyodide, where the
-native integer is 32 bits (they skip without `dist/` or `node`; CI skips them). `dev.html`
+run, the calls of the page, `new` on the question protocol, and engine unit tests inside Pyodide
+(justify, the exact resampling, the line openings in numpy), where the native integer is 32 bits (they skip without `dist/` or `node`; CI skips them). `dev.html`
 had a check in headless Chromium, and a live test on the test site in a desktop browser. That is not a
 test of Safari, Firefox, Edge or a real Windows or Mac computer: those are not tested.
 Live, by the maintainer (2026-12-03, partitor 0.22.0, the musician page): Safari on an iPhone
@@ -76,10 +76,13 @@ opened the test site, analysed an 8-page score in about 5 minutes and asked its 
 
 ## Limits
 
-- **Slow.** The analysis uses one processor core, so its time depends on the speed of one core (a
-  12-page scan, partitor 0.23.2: about 5 minutes on an iPhone 14 Pro Max, 12 to 15 minutes on a
-  laptop with an Intel i7-10610U). It is 5 to 8 times slower than native Linux. A 12-page scan took about
-  13 to 20 minutes (155 s native). One vector page: about 46 s.
+- **Slow.** The analysis uses one processor core, so its time depends on the speed of one core. A
+  12-page phone scan, `detect` in Node on a laptop with an Intel i7-10610U: 704 s with partitor
+  0.45.4, 395 s with 0.45.5, 167 s on native Linux with one job. So the browser is about 2.4 times
+  slower than native on one core (before 0.45.5: 4 to 8 times). Measured earlier (0.23.2): about 5
+  minutes on an iPhone 14 Pro Max, 12 to 15 minutes on that laptop. One vector page: about 46 s (0.23.2).
+  The cause: OpenCV in Pyodide has no SIMD and runs one thread. Since 0.45.5 the line openings,
+  where this cost most, use numpy with the same pixels (`docs/DESIGN.md` §12.6).
 - **Memory.** The engine used 600 to 930 MB of WebAssembly memory. WebAssembly (wasm32) can use at
   most 4 GiB; a browser may give a tab less.
 - **One job.** WebAssembly cannot fork. The entry point sets `PARTITOR_JOBS=1`. Do not give

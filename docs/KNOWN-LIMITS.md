@@ -94,8 +94,8 @@ per-system consistency.
 - macOS, WSL2 without systemd: the wrapper needs `systemd-run`, so it does not run there. On macOS
   you can run the engine directly, without the sandbox (steps in the operator guide; best effort,
   not supported; the CI tests run on macOS and a failure there does not block a release).
-- Web browser: experimental, a public beta (<https://app.partitor.ca/>). It is 5 to 8 times slower than
-  native, on one processor core (its speed depends on the processor), its OCR and some library versions differ from Linux, and the browser can clear
+- Web browser: experimental, a public beta (<https://app.partitor.ca/>). It is about 2.4 times slower
+  than native, on one processor core (its speed depends on the processor), its OCR and some library versions differ from Linux, and the browser can clear
   its library (`platforms/browser/README.md`).
 
 Performance: a 70-page score takes minutes to analyse (about 30 minutes on a

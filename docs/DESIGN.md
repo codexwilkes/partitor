@@ -1722,7 +1722,8 @@ Policy of the maintainer (keep it):
     integer is 32 bits, on 64-bit Linux 64 bits. Core code does not assume a 64-bit native
     integer.
   - A faster method for one platform goes into the core only if Linux is faster or equal with
-    it. Otherwise it is a hook with a Linux default.
+    it, or slower by a fraction of a second for a large gain on the platform (operator,
+    2026-12-07). The output stays equal in every case. Otherwise it is a hook with a Linux default.
   - Pixel resampling is exact. Deskew (`vision.rotate`) and dewarp (`vision.dewarp`) use
     partitor's own bilinear sampler (`vision._sample`) with integer arithmetic only, not
     `cv2.warpAffine` or `cv2.remap`: those differ between OpenCV versions (4.11 and 5.0: up to 5
@@ -1730,6 +1731,13 @@ Policy of the maintainer (keep it):
     and a clef on a near tie then changed (C4 against F4). The same page now gives the same pixels
     on every CPU and in WebAssembly; unit tests pin them, natively and in Pyodide. This change
     moved pixels of skewed or bent scans once (G0 re-recorded at 0.23.0, operator's decision).
+  - OpenCV in Pyodide is built without SIMD and runs one thread: most calls are 2 to 4 times
+    slower than native, a morphology with a long kernel up to 140 times. The missed-staff gate
+    (rows with a line across 35% of the page) took a third of the browser's analysis time. Since
+    0.45.5 the openings with a 1 x L rectangle are numpy (`vision.hopen`, `vision.hclose`,
+    `vision.rows_with_run`): the same pixels as OpenCV (unit tests compare them, natively and in
+    Pyodide). The gate is faster on Linux too (it erodes only the rows with enough ink); the
+    openings of `line_mask` and `detect_staves` cost Linux a few tenths of a second a page.
   - The browser stays experimental until its output equals Linux on the real-page set. Its
     library versions (Pyodide) differ from the Linux pins, so one codebase does not yet give the
     same output. `platforms/browser/tests/node-unittest.mjs` runs core unit tests inside Pyodide.

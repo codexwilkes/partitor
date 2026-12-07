@@ -8,6 +8,23 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.45.5 — 2026-12-07
+
+### Changed
+
+- Web version: the analysis of a scan takes about 45% less time. A 12-page phone scan in Node
+  on a laptop with an Intel i7-10610U: 704 s with 0.45.4, 395 s with 0.45.5. The output is the
+  same.
+  OpenCV in the browser has no SIMD and runs one thread: the line openings with a long kernel
+  were up to 140 times slower there than on Linux, and the missed-staff check (a line across 35%
+  of the page) took 18 s a page. These openings now use numpy (`vision.hopen`, `vision.hclose`,
+  `vision.rows_with_run`) and give the same pixels as OpenCV; unit tests compare them on Linux
+  and in the browser engine.
+- Linux: the same output. The missed-staff check is faster; the other openings cost about 0.1 s
+  a page more (operator's decision: a fraction of a second on Linux for a large gain in the web
+  version, `DESIGN.md` §12.6).
+- The test count rises from 1770 to 1776.
+
 ## 0.45.4 — 2026-12-06
 
 ### Fixed

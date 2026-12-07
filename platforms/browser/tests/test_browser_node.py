@@ -276,6 +276,12 @@ class NodeEngineTests(unittest.TestCase):
         "test_analysis.TestExactResampling.test_rotate_gives_the_pinned_pixels",
         "test_analysis.TestExactResampling.test_sample_is_bilinear_rounded_half_up_and_white_outside",
         "test_analysis.TestExactResampling.test_dewarp_gives_the_pinned_pixels",
+        # the openings in numpy (0.45.5) equal Pyodide's OpenCV too
+        "test_analysis.TestRowsWithRun.test_equals_the_opencv_opening",
+        "test_analysis.TestRowsWithRun.test_edge_runs_follow_the_opencv_border",
+        "test_analysis.TestRowsWithRun.test_a_page_wide_run_as_the_gate_uses_it",
+        "test_analysis.TestHorizontalMorphology.test_open_and_close_equal_opencv",
+        "test_analysis.TestHorizontalMorphology.test_line_mask_on_a_scan_like_page",
     )
 
     def test_justify_tests_pass_in_32_bit_webassembly(self):

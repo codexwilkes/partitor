@@ -23,7 +23,7 @@ from .vision import (
     binarize, clean_label, clean_title, detect_staves, dewarp, estimate_skew, flatten,
     gap_column_fraction,
     group_systems, is_cue_text, is_footer_text, join_groups, looks_like_text, ocr_line,
-    read_text, render_page, rotate, run_lengths, staff_tracks, text_in_rect,
+    read_text, render_page, rotate, rows_with_run, run_lengths, staff_tracks, text_in_rect,
 )
 
 
@@ -1506,10 +1506,8 @@ def _gate_unseen_staves(res: PageResult, ink: np.ndarray, staves: list[Staff],
     outside every accepted staff (2 line thicknesses of slack) that stand in
     a run of 4 or more, each within 3 sp of the next, are a staff that
     was missed: the page fails (0.8.51)."""
-    import cv2
-    h, w = ink.shape
-    k = cv2.getStructuringElement(cv2.MORPH_RECT, (max(3, int(0.35 * w)), 1))
-    lines = cv2.morphologyEx(ink.astype(np.uint8), cv2.MORPH_OPEN, k).any(axis=1)
+    w = ink.shape[1]
+    lines = rows_with_run(ink, max(3, int(0.35 * w)))
     d = np.diff(np.concatenate(([0], lines.astype(np.int8), [0])))
     cs = [(a + z - 1) / 2.0 for a, z in zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1))
           if z - a <= 3 * thick + 3]
