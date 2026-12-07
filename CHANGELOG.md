@@ -8,6 +8,23 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.45.3 — 2026-12-06
+
+### Fixed
+
+- Cue menu: a cue whose label has a space or a quote (`label="Canto I"`) is listed as a line
+  that can be typed again (`label='Canto I'`). Before, the listed line was refused.
+- Install: step 2 of `docs/INSTALL.md` checked out tag 0.4.0; it names the current tag now.
+  The version check (`tools/check-repo.sh` and its test) reads every tag example, not only the
+  first.
+- Operator guide: the bar menu table has `r 4:1` (a doubtful barline is real). The live test
+  (`tools/test-live.sh`) tries the key.
+- Development: the G0 check (`tools/g0_golden.py`) covers the `--help` of `cue`, `cues` and
+  `log`; a test holds its list to `docs/cli.json`.
+- Comments: the engine header lists the options of `build` without the removed `--reflow`; other
+  comments name the right DESIGN sections and the journal of the web version.
+- The test count rises from 1769 to 1770.
+
 ## 0.45.2 — 2026-12-06
 
 ### Fixed

@@ -1025,9 +1025,10 @@ class TestCueLine(unittest.TestCase):
             self.assertTrue(err, line)
 
     def test_a_cue_prints_as_the_line_that_makes_it(self):
-        for line in ("3=97-98", "1=5 noclef", "1=5-6 size=0.5 label=Sop", '"Canto"=97'):
+        for line in ("3=97-98", "1=5 noclef", "1=5-6 size=0.5 label=Sop", '"Canto"=97',
+                     '1=5-6 label="Canto I"', '1=5 label="it\'s"'):
             e, _ = cues.parse_cue_line(PARTS, line)
-            e2, _ = cues.parse_cue_line(PARTS, cues.entry_text(e).replace(e.get("src", ""), str(PARTS.index(e["src"]) + 1)) if "src" in e else cues.entry_text(e))
+            e2, _ = cues.parse_cue_line(PARTS, cues.entry_text(e).replace(e.get("src", ""), str(PARTS.index(e["src"]) + 1), 1) if "src" in e else cues.entry_text(e))
             self.assertEqual(e, e2, line)
 
 

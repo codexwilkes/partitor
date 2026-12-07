@@ -2,9 +2,9 @@
 # Copyright (C) 2026 Nathan Wilkes and partitor contributors
 """partitor engine package.
 
-Today this package holds only `VERSION`. The engine code still lives in the
-script `lib/partitor-engine`; it moves here in small steps (docs/DESIGN.md
-§12). This file must stay free of imports: every start of the engine reads it.
+The package is the engine (docs/DESIGN.md §12); `lib/partitor-engine` only
+starts it. This file holds only `VERSION`. It must stay free of imports:
+every start of the engine reads it.
 """
 
-VERSION = "0.45.2"
+VERSION = "0.45.3"

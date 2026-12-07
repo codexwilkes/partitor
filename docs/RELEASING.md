@@ -50,7 +50,7 @@ A version that is not ready for everyone is a pre-release:
 
 The gate `tools/check-repo.sh` fails when one of these is wrong:
 
-- `VERSION`, `lib/partitor/__init__.py`, the tag example in `README.md` and `docs/INSTALL.md`, and the newest release in `CHANGELOG.md` carry the same version;
+- `VERSION`, `lib/partitor/__init__.py`, every tag example in `README.md` and `docs/INSTALL.md`, and the newest release in `CHANGELOG.md` carry the same version;
 - `docs/COMMANDS.md` and `docs/cli.json` match the code;
 - `docs/operator-flow.html` matches `docs/operator/`.
 
@@ -80,7 +80,7 @@ These are three separate steps. **A tag means "ready to test". A release means "
 
 Not every tag is released. One release can cover several tags.
 
-The tag example in `README.md` and `docs/INSTALL.md` must equal `VERSION` (see below), so on `main` it can name a
+Every tag example in `README.md` and `docs/INSTALL.md` must equal `VERSION` (see below), so on `main` it can name a
 tag that is not released yet.
 
 ## Procedure

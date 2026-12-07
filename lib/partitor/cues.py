@@ -329,7 +329,8 @@ def entry_text(entry: dict) -> str:
     if entry.get("label") == "":
         out += " nolabel"
     elif entry.get("label"):
-        out += f" label={entry['label']}"
+        import shlex                      # the line splits with shlex (parse_cue_line)
+        out += f" label={shlex.quote(entry['label'])}"
     if "anchor" in entry:
         out += f" anchor={entry['anchor']}"
     if entry.get("fit"):

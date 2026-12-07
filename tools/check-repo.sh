@@ -11,7 +11,7 @@
 #     files in platforms/browser/web/vendor/ are the exceptions)
 #   - a broken module structure (tools/check-modules.py --static)
 #   - a stale docs/operator-flow.html (tools/build-operator-doc.py --check) or a version in it that is not VERSION
-#   - a version that differs from VERSION: the package, the tag example in README.md and docs/INSTALL.md, the newest CHANGELOG release
+#   - a version that differs from VERSION: the package, every tag example in README.md and docs/INSTALL.md, the newest CHANGELOG release
 #   - a version in the user docs (README, INSTALL, OPERATING, guide, ...) that is not VERSION
 #   - a stale docs/COMMANDS.md or docs/cli.json (tools/build-cli-doc.py --check)
 #   - a stale lib/partitor/help.json or an error in its source docs/operator/help/ (tools/help-export.py --check)
@@ -50,12 +50,15 @@ if [ "$(grep -c "partitor ${ver}" docs/operator-flow.html)" != 2 ] \
    || grep -v "partitor ${ver}" docs/operator-flow.html | grep -Eq 'partitor [0-9]+\.[0-9]+\.[0-9]+'; then
   bad "docs/operator-flow.html does not carry VERSION ${ver} (run tools/build-operator-doc.py)"
 fi
-# One version: VERSION, the package, the tag example of README and INSTALL, the newest CHANGELOG release.
+# One version: VERSION, the package, every tag example of README and INSTALL, the newest CHANGELOG release.
 pkgver="$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' lib/partitor/__init__.py)"
 [ "$pkgver" = "$ver" ] || bad "lib/partitor/__init__.py has VERSION ${pkgver:-none}, the file VERSION has ${ver}"
 for doc in README.md docs/INSTALL.md; do
-  tagver="$(sed -n 's/.*git checkout --detach \([^ ]*\).*/\1/p' "$doc" | head -n 1)"
-  [ "$tagver" = "$ver" ] || bad "${doc} names tag ${tagver:-none} in its checkout example, VERSION is ${ver}"
+  tags="$(sed -n 's/.*git checkout --detach \([^ ]*\).*/\1/p' "$doc" | grep -v '^<' || true)"
+  [ -n "$tags" ] || bad "${doc} has no checkout example with a tag"
+  while read -r tagver; do                 # every example, not only the first (<new tag> is a placeholder)
+    [ -z "$tagver" ] || [ "$tagver" = "$ver" ] || bad "${doc} names tag ${tagver} in a checkout example, VERSION is ${ver}"
+  done <<< "$tags"
 done
 logver="$(sed -n 's/^## \([0-9][0-9.]*[0-9a-z.-]*\) — .*/\1/p' CHANGELOG.md | head -n 1)"
 [ "$logver" = "$ver" ] || bad "the newest CHANGELOG release is ${logver:-none}, VERSION is ${ver}"

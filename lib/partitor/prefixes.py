@@ -416,7 +416,7 @@ def _find_prefixes(strips: list[Strip]) -> _Prefixes:
     # prefix gap and does not match any line pixel for pixel. It takes the prefix of the
     # nearest lines of its own segment (same staves, no rest line between) when its key
     # signature agrees with every one of the two nearest, staff by staff. A key change,
-    # or a donor that disagrees, leaves the line whole (the build and `plan` say so).
+    # or a donor that disagrees, leaves the line without a prefix.
     segof = {i: n for n, seg in enumerate(segs) for i in seg}
     res = _Prefixes(out)
     res.borrowed = {}

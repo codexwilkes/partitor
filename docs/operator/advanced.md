@@ -45,6 +45,7 @@ A system is its number in the list of the menu, or its name on the proof: `b p8.
 | `f 3=16` | system 3 starts at bar 16 |
 | `a 4:1 40` | add a missed barline in bar 1 of system 4, at 40 % of its width. Without a number: 50 % |
 | `d 4:1` | delete a false barline: the one after bar 1 |
+| `r 4:1` | the doubtful barline after bar 1 (orange `?` on the proof) is real: the `?` goes away. Type it again to make it doubtful again |
 | `u 4` | undo the last `a` or `d` of system 4 |
 | `k 4` | keep the number that the source prints at system 4. It adds no barline |
 | `b 4` | list the bars of system 4 |

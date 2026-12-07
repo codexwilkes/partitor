@@ -827,7 +827,8 @@ w.onmessage = ({data: d}) => {
       else { const it = (d.info || []).find(x => x.id === next.open); if (it) openItem(it); } }
   }
 };
-// The browser keeps a piece only when its command ends: leaving the page during one loses its work.
+// Leaving the page during a command loses the work after its last journal point (journal.js; the page
+// says so after a reload), and all of it in a browser without sync access handles (worker.js).
 addEventListener("beforeunload", e => { if (running) { e.preventDefault(); e.returnValue = ""; } });
 $("f").onchange = async e => { const file = e.target.files[0]; if (!file) return; e.target.value = "";
   start({pdf: await file.arrayBuffer(), name: file.name}, "Reading the score…"); };

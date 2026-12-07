@@ -36,6 +36,14 @@ class TestG0RunControl(unittest.TestCase):
     def setUp(self):
         self.g0 = load_tool()
 
+    def test_help_cases_cover_every_command(self):
+        import argparse
+        import sys
+        sys.path.insert(0, os.path.join(HERE, "..", "lib"))
+        from partitor import cli_main
+        sp = next(a for a in cli_main.build_parser()._actions if isinstance(a, argparse._SubParsersAction))
+        self.assertEqual(sorted(self.g0.SUBCOMMANDS), sorted(sp.choices))
+
     def test_norm_leaves_out_the_cache_and_time_lines(self):
         t = ("a\n     analysis cache: 2 of 2 page(s) found\n"
              "     analysis time: 3 of 12 page(s) to analyse, about 4 minute(s) on this computer\nb\n")

@@ -58,8 +58,10 @@ class CliDocTest(unittest.TestCase):
         ver = read("VERSION").strip()
         self.assertEqual(re.search(r'^VERSION = "(.*)"', read("lib", "partitor", "__init__.py"), re.M).group(1), ver)
         for doc in (("README.md",), ("docs", "INSTALL.md")):
-            m = re.search(r"git checkout --detach (\S+)", read(*doc))
-            self.assertEqual(m and m.group(1), ver, doc)
+            tags = [t for t in re.findall(r"git checkout --detach (\S+)", read(*doc)) if not t.startswith("<")]
+            self.assertTrue(tags, doc)
+            for t in tags:                                # every example, not only the first
+                self.assertEqual(t, ver, doc)
         m = re.search(r"^## (\S+) — ", read("CHANGELOG.md"), re.M)
         self.assertEqual(m and m.group(1), ver)
 

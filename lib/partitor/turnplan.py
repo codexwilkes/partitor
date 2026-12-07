@@ -5,7 +5,7 @@
 Pure functions: no strips, no drawing. The caller says how tall a run of
 lines is, which boundaries have a rest, a movement start or a bridgeable
 staff, and gets the pages, the fold-outs and the class of every turn.
-DESIGN.md §5.6.
+DESIGN.md §5.7.
 
 A bound part is read as spreads: a verso and a recto (two content pages), a
 turn after each recto. A fold-out group has three faces (verso, recto, flap

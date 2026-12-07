@@ -56,8 +56,9 @@
 #                   [--bar-numbers start|none] [--bar-raise SP] [--bar-size SP]
 #                   [--margin-top MM] [--margin-bottom MM] [--margin-side MM]
 #                   [--gutter MM] [--duplex auto|on|off] [--large on|off]
-#                   [--reflow on|off] [--max-staff-mm MM] [--title-page auto|off]
-#                   [--rests compress|keep] [--jobs N|auto]
+#                   [--max-staff-mm MM] [--title-page auto|off]
+#                   [--rests compress|keep] [--rest-bar engraved|bold|heavy]
+#                   [--jobs N|auto] [--only NAME ...]
 #   partitor --sandbox-check [--library]   (installer self-test)
 #
 # ID: 12 = serial 12 of the current year, or 2026-10-0012 (old: 2026-012).
@@ -94,20 +95,6 @@
 #       --max-staff-mm, also limited by the page width.
 #   --max-staff-mm MM
 #       Largest staff height (top line to bottom line). Default 8.
-#   --reflow on|off
-#       EXPERIMENTAL, off by default. Before 0.8.2, lines after a multi-bar
-#       rest line, lines with a rest or a far first note, and lines that
-#       end at a final barline stayed whole, and a whole line held the staff
-#       small; since 0.8.2 they are cut. For a larger staff the page budget
-#       (below) or --paper ledger can still be needed.
-#       on: new lines, cut only at barlines, each continuation line with a
-#       copy of the clef and key signature, so the staff can reach
-#       --max-staff-mm when long source lines keep it small (more pages).
-#       Lines that cannot be cut safely stay whole (the build says why).
-#       A group is cut only at barlines that all its staves have; with
-#       pages=auto its page budget is 1.5 x the pages without re-flow.
-#       Default off; the library CLI offers it when the print is small
-#       (staff under small_mm, 6.5).
 #   --rests compress|keep
 #       compress (default): a part whose staff in a system is empty (no
 #       noteheads, no stems; only rests) is made a multi-bar rest, as when

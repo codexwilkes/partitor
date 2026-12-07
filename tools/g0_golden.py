@@ -129,7 +129,8 @@ LONG_INVARIANT = ("build:long-jobs2", "build:long-default")     # same output ex
 
 SUBCOMMANDS = ["menu", "new", "list", "show", "rebuild", "repage", "proof", "bars", "parts",
                "groups", "meta", "analyse", "set", "expand", "contract", "reid", "rename",
-               "check", "help", "history", "pieces", "detect", "build", "plan", "pages"]
+               "check", "help", "history", "pieces", "detect", "build", "plan", "pages",
+               "cues", "cue", "log"]
 
 # (label, args, stdin, snapshot the item folder after this step)
 LIB_STEPS = [

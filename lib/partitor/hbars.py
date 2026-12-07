@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Nathan Wilkes and partitor contributors
 """The H-bar of a multi-bar rest: its look (layout key `rest_bar`), its drawing and the
-measure that replaces a run of rest bars (DESIGN.md §4.3 item 11)."""
+measure that replaces a run of rest bars (DESIGN.md §4.2 item 9)."""
 from __future__ import annotations
 
 import numpy as np
