@@ -76,6 +76,7 @@ def main() -> int:
          "--paths", "lib", "--paths", "platforms/windows",
          "--add-data", f"share/fonts{sep}fonts",           # typography.font_dirs: <package folder>/fonts
          "--add-data", f"lib/partitor/*.py{sep}partitor",  # stagecache hashes the source files
+         "--add-data", f"lib/partitor/help.json{sep}partitor",  # helptext.HELP_FILE: help, check, ?
          "--add-data", f"VERSION{sep}.",
          "--exclude-module", "tkinter",
          "platforms/windows/partitor_windows/__main__.py"])

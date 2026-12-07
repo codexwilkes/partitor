@@ -97,7 +97,9 @@ py -3.12 platforms\windows\build-windows.py
 ```
 
 The script makes a venv, installs `requirements.txt` and a pinned PyInstaller, and builds the
-folder `dist\partitor\` with `partitor.exe`. Check it with `dist\partitor\partitor.exe --version`.
+folder `dist\partitor\` with `partitor.exe`. It bundles the fonts, the source files of the package
+and every data file beside them (`help.json`); a test checks the list. Check it with
+`dist\partitor\partitor.exe --version` and `dist\partitor\partitor.exe help`.
 
 ## Run from the source tree
 

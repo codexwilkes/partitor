@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Nathan Wilkes and partitor contributors
 """Tests for the Windows installer helpers (platforms/windows/installer). They run on Linux with
 mocks; no Windows, no network and no Inno Setup are needed. tests/test_packs.py loads them."""
+import fnmatch
 import hashlib
 import importlib.util
 import io
@@ -310,6 +311,19 @@ class ScriptTests(unittest.TestCase):
         self.assertIn("SetupIconFile=partitor.ico", self.iss)
         build = (ROOT / "platforms" / "windows" / "build-windows.py").read_text(encoding="utf-8")
         self.assertIn("platforms/windows/installer/partitor.ico", build)
+
+    def test_program_bundles_every_data_file_of_the_package(self):
+        """PyInstaller copies a data file only when told: help.json (helptext.HELP_FILE) and any
+        other non-.py file of lib/partitor must be named in an --add-data of build-windows.py."""
+        build = (ROOT / "platforms" / "windows" / "build-windows.py").read_text(encoding="utf-8")
+        sources = re.findall(r'"--add-data", f"([^{"]+)\{sep\}', build)
+        files = subprocess.run(["git", "ls-files", "lib/partitor"], cwd=ROOT, capture_output=True,
+                               text=True, check=True).stdout.split()
+        data = [f for f in files if not f.endswith(".py")]
+        self.assertIn("lib/partitor/help.json", data)
+        for f in data:
+            with self.subTest(file=f):
+                self.assertTrue(any(fnmatch.fnmatch(f, s) for s in sources), sources)
 
     def test_script_has_an_spdx_line(self):
         self.assertIn("SPDX-License-Identifier: AGPL-3.0-or-later", self.iss.splitlines()[0])

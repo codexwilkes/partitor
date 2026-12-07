@@ -8,6 +8,15 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.45.2 — 2026-12-06
+
+### Fixed
+
+- Windows: the program did not bundle the help (`help.json`). `partitor help`, `partitor check`
+  with open problems, item menu `o` and `?` at a question stopped with an error. The build now
+  bundles it. Came with 0.33.0. No Windows build is part of this release check.
+- The test count rises from 1768 to 1769.
+
 ## 0.45.1 — 2026-12-06
 
 ### Fixed

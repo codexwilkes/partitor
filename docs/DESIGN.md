@@ -1878,7 +1878,7 @@ part that does not fit its page count, cues kept after a new analysis.
 One help source: `docs/operator/help/*.md` (contract: `docs/operator/README.md`, "help/").
 `tools/help-export.py` builds `lib/partitor/help.json` from it (`format` 2, committed;
 `tools/check-repo.sh` fails when it is old). It is a data file beside the code: the website reads
-it without the engine, and `engine.zip` holds it. `sections` gives the groups in page order:
+it without the engine, `engine.zip` holds it, and the Windows build bundles it (`--add-data`). `sections` gives the groups in page order:
 `general` (questions, kind `faq`), `problems` (what goes wrong, kind `symptom`) and `kinds` (the
 problem kinds of §12.7, kind `problem`). One entry per id; the ids stay the same. Each entry:
 `section`, `kind`, `title`, `asked` (other words for the search) and `screens` (question keys
