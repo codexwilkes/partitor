@@ -8,6 +8,17 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.47.1 — 2026-12-08
+
+### Changed
+
+- Musician page: each screen has one main action; a question about the proof shows over the proof
+  column; a start error or a stop has a red rule; the progress bar moves during the first step.
+  On the list of pieces only the first card (the newest piece) has a main action: **Build parts**,
+  **Download parts** or **Continue**. **New score from a PDF** is the main action only when the
+  list is empty. After a build, **Download parts** is the main action, not the first fix.
+- The test count rises from 1796 to 1802.
+
 ## 0.47.0 — 2026-12-07
 
 ### Changed

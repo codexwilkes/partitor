@@ -441,6 +441,60 @@ class MusicianPageStyleTests(unittest.TestCase):
         self.assertIn('<p class="meta">Build parts: ${esc(it.analyse)}.</p>', self.html)
 
 
+class MusicianPageScriptTests(unittest.TestCase):
+    """The script of the musician page after 0.47.1: one main action on a screen, the dialog about
+    the proof over the proof column, a red rule for an error or a stop, progress on the first step."""
+
+    @classmethod
+    def setUpClass(cls):
+        html = (ROOT / "platforms" / "browser" / "web" / "index.html").read_text(encoding="utf-8")
+        cls.js = html[html.index('<script>\n"use strict";'):]
+
+    def part(self, start, end):
+        return self.js[self.js.index(start):self.js.index(end)]
+
+    def test_one_button_of_the_first_card_is_the_main_action(self):
+        f = self.part("function showList(items)", "function openItem(it)")
+        self.assertIn("items.map((it, i) => {", f)
+        self.assertIn('const main = i ? "" : it.status === "ready to build" || it.status === "changes not built" ? "build"', f)
+        self.assertIn(': it.status === "built" && it.parts ? "download" : "continue";', f)
+        self.assertIn('add("Continue", () => openItem(it), main === "continue");', f)
+        self.assertIn('main === "build");', f)
+        self.assertIn('"Making the zip of the parts…"), main === "download");', f)
+        self.assertNotIn('it.status !== "built");', f)                       # no primary on each card
+
+    def test_new_score_is_the_main_action_only_when_the_list_is_empty(self):
+        f = self.part("function showList(items)", "function openItem(it)")
+        toggle = '$("f").parentElement.classList.toggle("primary", !items.length);'
+        self.assertIn(toggle, f)
+        self.assertLess(f.index(toggle), f.index("if (!items.length)"))       # also for the empty list
+
+    def test_after_a_build_download_parts_is_the_main_action_not_the_fix(self):
+        f = self.part("function problemPanel(q)", "let resume = null")
+        self.assertIn("!f.keep && f === fixes[0] && !(afterBuild && built)", f)
+
+    def test_a_question_about_the_proof_stands_over_the_proof(self):
+        self.assertIn('p.classList.toggle("onproof", true);', self.part("function propose(", "let markFocus"))
+        self.assertIn('p.classList.toggle("onproof", !!onproof);', self.part("function ask2(text, choices, onproof)", "function barSpots"))
+        self.assertIn('["Close", () => setMarks(barSpots(d))]], true);', self.part("function checkBarline(", "function ask2("))
+        self.assertIn('["Not now", () => remember(null)]], false);', self.part("function offerResume(", "function start("))
+
+    def test_an_error_or_a_stop_has_the_red_rule_and_work_ends_it(self):
+        add = '$("status").classList.add("stop");'
+        for text in ("This browser is too old for partitor.", "This page cannot start here"):
+            at = self.js.index(text)
+            self.assertIn(add, self.js[at:self.js.index("throw new Error", at)], text)
+        self.assertIn('working(false, "Something went wrong: " + d.error);\n    ' + add, self.js)
+        done = self.part("  if (d.done) {", "if (d.done.rc && !d.importError)")
+        self.assertIn("if (d.done.rc) " + add, done)
+        self.assertLess(done.index("working(false, d.done.rc"), done.index("if (d.done.rc) " + add))
+        self.assertIn('$("status").classList.remove("stop");', self.part("function working(on, text)", "working(true);"))
+
+    def test_the_progress_bar_shows_half_of_the_step_that_runs(self):
+        self.assertIn('$("pg").value = data.step - 0.5;', self.js)
+        self.assertNotIn('$("pg").value = data.step - 1;', self.js)
+
+
 class SplitLineTests(unittest.TestCase):
     def test_split(self):
         self.assertEqual(page.split_line("rebuild 2026-12-0001"), ["rebuild", "2026-12-0001"])

@@ -176,8 +176,10 @@ and the bottom line comes last. **Stop**, **Later** and **Next problem** say in 
   before). Buttons: **Continue** (the item menu; the page answers
   the library menu with the piece's id, and `q` when the item menu ends), **Build parts**
   (`rebuild <id>`), **Download parts** (a zip of the part PDFs), **Save zip** (the whole piece,
-  to keep) and **Show proof**.
-- **New score from a PDF** starts the wizard `new`. **Open a saved zip** brings a piece back.
+  to keep) and **Show proof**. One main action on the screen (a filled button): on the first card
+  (the newest piece) only, **Build parts** when it waits for a build, **Download parts** when it is
+  built, else **Continue**.
+- **New score from a PDF** starts the wizard `new` (the main action only when the list is empty). **Open a saved zip** brings a piece back.
 - **Questions** come as forms from the engine's data: the lines the question is about, the
   question (a long explanation in brackets shows as a short list under it), a field with the default in grey italic (an empty field and **OK** takes it; the page
   says "blank" where the engine says "Enter"), a button for each
@@ -211,7 +213,8 @@ and the bottom line comes last. **Stop**, **Later** and **Next problem** say in 
 - **partitor wrote:** above the problems, what the last menu command printed after its last
   answer (`said` of `item.menu`): the result of a key that only prints, such as **v** or **f**, or
   the `ERROR:` line of a command that stopped. After a build it waits under **What partitor wrote**.
-- **After a build** from the item menu (**r**): "Parts built: N" and **Download parts**. That button
+- **After a build** from the item menu (**r**): "Parts built: N" and **Download parts**, the main
+  action (the first fix of a problem is then not filled). That button
   leaves the item menu (Enter, then `q` for the library menu) and makes the zip of the parts.
 - **New score:** "Build now?" shows the open problems first (`problems` of `new.build`), with the
   review as partitor prints it in a fold; when a problem must be fixed, **No** is the default. **No**
@@ -236,12 +239,16 @@ and the bottom line comes last. **Stop**, **Later** and **Next problem** say in 
   **Save changes**, **Show changes on the proof** and **Discard changes** (it asks first). Bars keep the numbers of the proof on the
   screen until it is drawn again. The letter commands are under **For experts: the bar commands as text**.
 - **On the proof**, in the bar menu: tap a barline to remove it (an orange one asks as above), or tap inside a bar to split it at
-  that place. The page names the bars and asks before it answers. The question about a doubtful
+  that place. The page names the bars and asks before it answers. On a wide screen this question
+  (and the question about a doubtful barline) stands over the proof column; the offer to continue
+  after a reload stays in the middle. The question about a doubtful
   barline frames it on the proof, and the question about a system frames the system. The proof
   column keeps the framed place in view while the pages of a proof drawn just before still load.
 - **Progress:** a spinner with the seconds, and during the analysis "Analysing page n of N" with a
-  bar ("Page n of N: from the saved analysis" when the page comes from the page cache), then "Writing the
+  bar that shows half of the page that runs ("Page n of N: from the saved analysis" when the page comes from the page cache), then "Writing the
   parts" during a build. The proof column shows the score, then the proof of the piece the engine works on.
+- **An error or a stop** (a browser too old, a page without the isolation headers, "Something went
+  wrong", "Stopped") has a red rule beside the status line; the next work removes it.
 - **Log** (closed; it opens when a command fails) holds what partitor writes, as a terminal shows
   it.
 - **Leaving the page** during a command asks first (Safari on an iPhone or iPad does not show this

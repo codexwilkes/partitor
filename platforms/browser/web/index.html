@@ -256,10 +256,12 @@ systems, parts and bar numbers that partitor found.</p><div id="proof"></div></a
 const $ = i => document.getElementById(i);
 if (!self.partitorSyntaxOk) {                 // the probe script above did not run: the engine (Pyodide) would fail
   $("s").textContent = "This browser is too old for partitor. It needs Safari 16.4 or later (on an iPhone or iPad: iOS 16.4), or a recent Chrome, Edge or Firefox.";
+  $("status").classList.add("stop");            // an error or a stop: a red rule beside the status line
   throw new Error("browser too old");
 }
 if (!self.crossOriginIsolated) {
   $("s").textContent = "This page cannot start here (it needs the COOP and COEP headers).";
+  $("status").classList.add("stop");
   throw new Error("not cross-origin isolated");
 }
 const w = new Worker("worker.js?v=__BUILD__");       // build-browser.py puts its build token here
@@ -273,7 +275,7 @@ let urls = [], lastImport = null, running = false, busy = true, auto = [], t0 = 
 try { localStorage.removeItem("partitor-app-font-px"); } catch (e) { /* storage off */ }
 
 function working(on, text) {                    // spinner, seconds and the status line
-  $("spin").hidden = !on; clearInterval(tick); tick = null;
+  $("spin").hidden = !on; clearInterval(tick); tick = null; $("status").classList.remove("stop");
   if (text) $("s").textContent = text;
   if (!on) { $("el").textContent = ""; return; }
   const show = () => { $("el").textContent = Math.round((Date.now() - t0) / 1000) + " s"; };
@@ -307,8 +309,9 @@ const STATE = {"built": "built", "ready to build": "ready", "changes not built":
 function showList(items) {                      // one card a piece, newest first
   if (!items) return;
   info = items;
+  $("f").parentElement.classList.toggle("primary", !items.length);   // one main action: New score only when empty
   if (!items.length) { $("list").innerHTML = '<p class="meta">No piece yet.</p>'; return; }
-  $("list").replaceChildren(...items.map(it => {
+  $("list").replaceChildren(...items.map((it, i) => {
     const c = document.createElement("div"); c.className = "card";
     c.title = `Piece ${it.id}`;                   // the id stays out of the text (B3), for a tooltip only
     c.innerHTML = `<h3>${esc(it.title || it.folder)}</h3><p class="who">${it.composer ? esc(it.composer) + " · " : ""}
@@ -319,10 +322,13 @@ function showList(items) {                      // one card a piece, newest firs
     const row = document.createElement("div"); row.className = "row";
     const add = (label, fn, primary) => { const b = document.createElement("button"); b.type = "button";
       b.textContent = label; if (primary) b.className = "primary"; b.onclick = fn; row.append(b); };
-    add("Continue", () => openItem(it), it.status !== "built");
+    // one main action on the screen: one button of the first card (the newest piece), none on the others
+    const main = i ? "" : it.status === "ready to build" || it.status === "changes not built" ? "build"
+               : it.status === "built" && it.parts ? "download" : "continue";
+    add("Continue", () => openItem(it), main === "continue");
     add("Build parts", () => start({line: `rebuild ${it.id}`}, `Building the parts of ${it.title || it.id}…`),
-        it.status === "ready to build" || it.status === "changes not built");
-    if (it.parts) add("Download parts", () => start({partsZip: it.folder}, "Making the zip of the parts…"), it.status === "built");
+        main === "build");
+    if (it.parts) add("Download parts", () => start({partsZip: it.folder}, "Making the zip of the parts…"), main === "download");
     add("Save zip", () => start({exportItem: it.folder}, "Making the zip of the piece…"));
     add("Show proof", () => start({focus: it.folder}, "Drawing the proof…"));
     c.append(row); return c;
@@ -374,7 +380,8 @@ function drawMarks(i) {
 }
 function propose(text, label, fn) {                   // a tap on the proof asks before it changes
   const p = $("pick"), yes = button(label, () => { p.hidden = true; fn(); }, true);
-  p.replaceChildren(el("p", text), row(yes, button("Cancel", () => { p.hidden = true; }))); p.hidden = false;
+  p.replaceChildren(el("p", text), row(yes, button("Cancel", () => { p.hidden = true; })));
+  p.classList.toggle("onproof", true); p.hidden = false;          // over the proof column (wide screen)
   yes.focus({preventScroll: true});
 }
 // The framed place stays the target until the question is answered: a proof drawn again just before
@@ -404,11 +411,11 @@ function checkBarline(d, j, later = new Set()) {
   ask2(`Is there a barline between bar ${j.left} and bar ${j.right} (${j.system})?`
        + (left.length > 1 ? ` (${left.length} to check)` : ""),
        [["No, remove it", reply(j.cmd)], ["Yes, it is real", reply(j.real)], ["Later", skip],
-        ["Close", () => setMarks(barSpots(d))]]);
+        ["Close", () => setMarks(barSpots(d))]], true);
 }
-function ask2(text, choices) {                        // the small dialog over the proof
+function ask2(text, choices, onproof) {               // the small dialog; onproof: over the proof column
   const p = $("pick"), buttons = choices.map(([label, fn]) => button(label, () => { p.hidden = true; fn(); }));
-  p.replaceChildren(el("p", text), row(...buttons)); p.hidden = false;
+  p.replaceChildren(el("p", text), row(...buttons)); p.classList.toggle("onproof", !!onproof); p.hidden = false;
   buttons[0].focus({preventScroll: true});
 }
 function barSpots(d) {
@@ -545,7 +552,8 @@ function problemPanel(q) {
   if (h.why) card.append(el("p", `Why: ${h.why}`));
   if (h.check) card.append(el("p", `Check: ${h.check}`));
   const fixes = p.fixes.filter(f => MENU_FOR[f.in]);
-  const acts = fixes.map(f => button(f.answer ? f.label : `${f.label}…`, () => fixProblem(f, q), !f.keep && f === fixes[0]));
+  const acts = fixes.map(f => button(f.answer ? f.label : `${f.label}…`, () => fixProblem(f, q),
+    !f.keep && f === fixes[0] && !(afterBuild && built)));          // after a build, Download parts is the main action
   const later = button("Later", () => { c.list.forEach(x => probLater.add(x.id)); showQuestion(q, ""); });
   later.title = "Put this aside until you open the piece again"; acts.push(later);
   if (open.length > 1) { const nx = button("Next problem", () => { probAt += 1; showQuestion(q, ""); });
@@ -679,7 +687,7 @@ function offerResume(rec, recovered) {
            if (rec.msg.line === "menu") auto.push({key: "library.menu", answer: "q"});   // as a piece card does
            start(rec.msg, `${rec.label} (continued)…`); }
          else if (info && info.length) openItem(info[0]);       // a new score: its piece is the newest
-       }], ["Not now", () => remember(null)]]);
+       }], ["Not now", () => remember(null)]], false);              // not about the proof: in the middle
 }
 function start(msg, label) {
   resume = msg.line !== undefined || msg.args ? {label: label || "Working…", msg, answers: []}
@@ -893,7 +901,7 @@ w.onmessage = ({data: d}) => {
   if (d.proof) showProof(d.proof);
   if (d.event) {
     const {kind, data} = d.event;
-    if (kind === "analysis") { $("pg").max = data.steps; $("pg").value = data.step - 1; $("pg").hidden = false;
+    if (kind === "analysis") { $("pg").max = data.steps; $("pg").value = data.step - 0.5; $("pg").hidden = false;
       $("s").textContent = data.saved ? `Page ${data.step} of ${data.steps}: from the saved analysis…`
                                       : `Analysing page ${data.step} of ${data.steps}…`; }
     if (kind === "stage") { $("pg").hidden = true; $("s").textContent = `${data.text}…`; }
@@ -902,12 +910,14 @@ w.onmessage = ({data: d}) => {
   if (d.ready) { $("ver").textContent = d.version || "?"; setBusy(false); showList(d.info); working(false, "Ready. Start with a new score, or continue a piece.");
     const rec = stored(); if (rec) offerResume(rec, d.recovered); }
   if (d.ask !== undefined) showQuestion(d.question, d.context);
-  if (d.error) { resume = null; remember(null); running = false; afterDone = null; setMarks([]); $("q").hidden = true; $("logbox").open = true; auto = []; setBusy(false); working(false, "Something went wrong: " + d.error); }
+  if (d.error) { resume = null; remember(null); running = false; afterDone = null; setMarks([]); $("q").hidden = true; $("logbox").open = true; auto = []; setBusy(false); working(false, "Something went wrong: " + d.error);
+    $("status").classList.add("stop"); }
   if (d.done) {
     resume = null; remember(null); running = false; $("q").hidden = true; $("pg").hidden = true; auto = []; setMarks([]);
     setBusy(false); showList(d.info);
     working(false, d.done.rc ? "Stopped. The Log below shows what partitor wrote."
       : lastLabel ? `Finished: ${lastLabel[0].toLowerCase()}${lastLabel.slice(1).replace(/…$/, "")}.` : "Finished.");
+    if (d.done.rc) $("status").classList.add("stop");
     if (d.done.rc && !d.importError) $("logbox").open = true;
     if (d.importError) {
       if (d.exists && lastImport && confirm(d.importError + "\n\nReplace the piece in this browser?")) {
