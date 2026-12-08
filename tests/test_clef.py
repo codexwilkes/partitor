@@ -262,6 +262,42 @@ class TestClefsAndSpacing(unittest.TestCase):
         owner, st, sp = self._eight_staff(touching=True)
         self.assertTrue(clef._octave_eight_below(owner, st, 0, sp))
 
+    def _late_eight_staff(self, cx_sp: float, depth_sp: float = 3.6):
+        """A staff (sp 21) whose 8 is centred cx_sp after the staff start and reaches depth_sp
+        below the bottom line: a clef that starts about 1 sp after the staff start (scan p12)."""
+        sp, x0 = 21, 40
+        owner = np.full((420, 260), -1, np.int32)
+        st = pt.Staff(0, 0, [60 + sp * k for k in range(5)], x0, 250)
+        bot = int(st.bottom)
+        cx, h = x0 + int(cx_sp * sp), int(1.4 * sp)
+        top = bot + int(depth_sp * sp) - h
+        cv2.ellipse(owner, (cx, top + h // 4), (7, h // 4), 0, 0, 360, 0, 3)          # the 8: two rings
+        cv2.ellipse(owner, (cx, top + 3 * h // 4), (8, h // 4), 0, 0, 360, 0, 3)
+        return owner, st, sp
+
+    def test_eight_below_a_clef_that_starts_late(self):
+        # centred 2.8 sp after the staff start and reaching 4 sp below: past the fixed range and
+        # depth; found under the clef as found (clef at 0.9-3.4 sp)
+        owner, st, sp = self._late_eight_staff(2.8, 4.0)
+        self.assertFalse(clef._octave_eight_below(owner, st, 0, sp))
+        clef_x = (st.x0 + int(0.9 * sp), st.x0 + int(3.4 * sp))
+        self.assertTrue(clef._octave_eight_below(owner, st, 0, sp, clef_x))
+
+    def test_eight_below_not_right_of_the_clef(self):
+        # a ring with a hole right of the clef (a lyric letter) is no 8
+        owner, st, sp = self._late_eight_staff(4.2, 3.0)
+        clef_x = (st.x0 + int(0.9 * sp), st.x0 + int(3.4 * sp))
+        self.assertFalse(clef._octave_eight_below(owner, st, 0, sp, clef_x))
+
+    def test_eight_below_not_a_letter_under_the_clef(self):
+        # a label under the clef: its o (0.9 sp high, about as wide) is no 8 ("[o Cembalo]")
+        sp, x0 = 21, 40
+        owner = np.full((420, 260), -1, np.int32)
+        st = pt.Staff(0, 0, [60 + sp * k for k in range(5)], x0, 250)
+        cv2.ellipse(owner, (x0 + int(2.0 * sp), int(st.bottom + 2.5 * sp)), (8, 10), 0, 0, 360, 0, 3)
+        clef_x = (st.x0 + int(0.9 * sp), st.x0 + int(3.4 * sp))
+        self.assertFalse(clef._octave_eight_below(owner, st, 0, sp, clef_x))
+
     def test_eight_below_plain_treble(self):
         # a plain treble clef (curl only): no 8
         owner, st, sp = self._eight_staff(touching=False, eight=False)

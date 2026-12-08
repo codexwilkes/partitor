@@ -175,10 +175,11 @@ def problems(data: dict) -> list[dict]:
     usual = part_clefs(data)                           # clef.odd: one per run of systems
     runs: dict[tuple, list] = {}                       # (part, clef) -> [[first k, last k, staff]]
     amb = data.get("ambitus") or {}                    # clefs_ok: the operator said the clef is right
+    left_out = set(data.get("skip") or [])             # a part not extracted: no part file to harm
     for k, e in enumerate(systems):
         for j, (p, c) in enumerate(zip(e.get("map") or [], e.get("clefs") or [])):
             u = usual.get(p, "?")
-            if p in ("?", "-") or "+" in u or "?" in (u, c) or c == u:
+            if p in ("?", "-") or p in left_out or "+" in u or "?" in (u, c) or c == u:
                 continue
             if c in ((amb.get(p) or {}).get("clefs_ok") or []):
                 continue

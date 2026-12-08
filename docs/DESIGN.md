@@ -612,7 +612,12 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
       0.5-1.7 sp high, 1.2-4 sp below the staff, centred under the clef;
       bottom line E3. An 8 that touches the clef's curl joins it into one
       blob too wide for a digit: a second window, 1.7 sp below the line,
-      under the curl, takes the 8 alone. The ambitus is drawn in the clef
+      under the curl, takes the 8 alone. Without an 8 there (0.8-2.6 sp after
+      the staff start, to 4 sp below), the search runs again under the clef as
+      found: centred from its left edge to 0.3 sp past its right edge, to
+      4.6 sp below the line (0.46.2: a clef that starts 1 sp late has its 8
+      near 2.8 sp); there the piece must be 1.3 sp high or more and 1.35 times
+      as high as wide, so that a letter of a label under the clef is no 8. The ambitus is drawn in the clef
       read from the score, at the staff positions of the source. Names are
       the pitch on the staff: G8 has the bottom line of G2 (E4). No clef
       transposes, and G2 is never changed to G8.
@@ -1877,7 +1882,7 @@ Severity: `blocks` (the parts are wrong until it is answered), `harm` (the parts
 | `bars.count` | conflict | blocks | `bars.bar_mismatches`; fixes: the doubtful barlines in the span (`d`), keep (`k`) |
 | `bars.kept` | conflict | harm | a kept count difference (`bars_ack`) with doubtful barlines before it |
 | `bars.doubtful` | uncertain | harm | a barline without a stroke between the staves (`weak`, not confirmed) outside a count difference; fixes `d`, `r`. look when a printed number later in the movement checks it (the count agrees there). None in a score without strokes |
-| `clef.odd` | conflict | harm | a run of systems where a staff has another clef than the usual clef of its part (`clef.part_clefs`); only the octave (G2, G8): look. Fix "The clef is correct": `clef <clef>` for the part in `k` (`ambitus.<part>.clefs_ok`); no run of that part and clef stays a problem |
+| `clef.odd` | conflict | harm | a run of systems where a staff has another clef than the usual clef of its part (`clef.part_clefs`); only the octave (G2, G8): look. Fix "The clef is correct": `clef <clef>` for the part in `k` (`ambitus.<part>.clefs_ok`); no run of that part and clef stays a problem. A part that is not extracted has none (0.46.2) |
 | `ambitus.doubt` | uncertain | harm | `clef.ambitus_report(...)["doubts"]` of an ambitus that is not set by hand |
 | `turn.playing` | conflict | harm | `built.parts[].bad_turns` |
 | `bars.unchecked` | missing | look | `bars.unchecked_after_split` |

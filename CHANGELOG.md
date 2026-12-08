@@ -8,6 +8,23 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.46.2 — 2026-12-07
+
+### Fixed
+
+- Clefs: the small 8 under a treble clef (G8, a vocal tenor) was missed when the clef starts
+  about 1 sp after the staff start: the 8 then stands near 2.8 sp, past the range searched, and
+  may reach 4 sp below the staff. When no 8 is found in the usual place, partitor now looks again
+  under the clef as found. On a scan page with four G8 staves, three now read G8; the fourth has
+  its 8 joined to the clef of the staff below (`KNOWN-LIMITS.md`). A staff that read G8 before
+  still does. There the 8 must be a tall digit (1.3 sp or more, 1.35 times as high as wide): the
+  o of a label under the clef ("[o Cembalo]") is not taken for one. On that 42-system scan, seven
+  staves change from G2 to G8, each with an 8 in the score; no other clef changes.
+- Problems: a part that is not extracted gets no "another clef than the usual clef" problem. It
+  has no part file that a clef could make wrong, and "The clef is correct" could not be stored
+  for it.
+- The test count rises from 1784 to 1788.
+
 ## 0.46.1 — 2026-12-07
 
 ### Fixed

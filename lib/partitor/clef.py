@@ -644,31 +644,50 @@ def clef_signature(owner: np.ndarray, line_px: np.ndarray, st: Staff,
     (CLEF_SHIFTS), the one with the best glyph match. A start 0.57 sp off
     turned G2 and F4 into C3 (score B p6.s1, 0.3.0-dev.12): the
     window is fixed to the measured start."""
-    best_lab, best_sc = "?", -1.0
+    best_lab, best_sc, best_st = "?", -1.0, st
     for d in CLEF_SHIFTS:
         s2 = copy.copy(st)
         s2.x0 = int(round(st.x0 + d * sp))
         lab, sc = _clef_once(owner, line_px, s2, idx, sp, thick)
         if sc > best_sc + 0.01:                 # ties: the measured start
-            best_lab, best_sc = lab, sc
-    if best_lab == "G2" and _octave_eight_below(owner, st, idx, sp):
-        best_lab = "G8"                          # tenor clef: treble, an octave lower
+            best_lab, best_sc, best_st = lab, sc, s2
+    if best_lab == "G2":
+        eight = _octave_eight_below(owner, st, idx, sp)
+        if not eight:                            # the 8 under the clef as found (it may start late)
+            b = clef_blob(owner, line_px, best_st, idx, sp, thick)
+            if b is not None:
+                bx, _, bw, _ = b["box"]
+                eight = _octave_eight_below(owner, st, idx, sp, (b["x0"] + int(bx), b["x0"] + int(bx + bw)))
+        if eight:
+            best_lab = "G8"                      # tenor clef: treble, an octave lower
     CLEF_LAST[idx] = (best_lab, round(best_sc, 3))
     return best_lab if best_sc >= CLEF_MIN_NCC else "?"
 
 
-def _octave_eight_below(owner: np.ndarray, st: Staff, idx: int, sp: float) -> bool:
+def _octave_eight_below(owner: np.ndarray, st: Staff, idx: int, sp: float,
+                        clef_x: "tuple[int, int] | None" = None) -> bool:
     """A small '8' under a G clef (vocal tenor): a piece 0.5-1.7 sp high,
     0.3-1.2 sp wide, with a hole, 1.2-4 sp below the bottom line, centred
     under the clef (0.8-2.6 sp after the staff start; lyrics start later).
     Some engravings let the 8 touch the clef's curl: the window then cuts
     the curl and the blob is curl + 8, too wide. A second window starts
-    1.7 sp below the line, under the curl, and takes the 8 alone."""
+    1.7 sp below the line, under the curl, and takes the 8 alone.
+    clef_x: the page columns of the clef as found. The 8 is then centred
+    from the clef's left edge to 0.3 sp past its right edge, in a window to
+    0.6 sp past it and 4.6 sp below the line: a clef that starts about 1 sp
+    after the staff start has its 8 near 2.8 sp, past the fixed range, and
+    its 8 may reach 4 sp below the line (0.46.2). There a label can stand
+    under the clef too: the 8 must then be 1.3 sp high or more and 1.35
+    times as high as wide (the o of "[o Cembalo]" is 0.9 sp, 1.24)."""
     import cv2
     import numpy as np
     x0, x1 = max(0, int(st.x0 + 0.25 * sp)), int(st.x0 + 3.4 * sp)
+    lo, hi, deep = 0.8 * sp, 2.6 * sp, 4.0       # centre of the 8, after the staff start; window depth
+    if clef_x is not None:
+        x0, x1 = max(0, int(clef_x[0] - 0.3 * sp)), int(clef_x[1] + 0.6 * sp)
+        lo, hi, deep = clef_x[0] - st.x0, clef_x[1] + 0.3 * sp - st.x0, 4.6
     for top in (1.2, 1.7):
-        y0, y1 = int(st.bottom + top * sp), min(owner.shape[0], int(st.bottom + 4.0 * sp))
+        y0, y1 = int(st.bottom + top * sp), min(owner.shape[0], int(st.bottom + deep * sp))
         if y1 <= y0:
             continue
         m = (owner[y0:y1, x0:x1] == idx).astype(np.uint8)
@@ -678,10 +697,12 @@ def _octave_eight_below(owner: np.ndarray, st: Staff, idx: int, sp: float) -> bo
             if not (0.5 * sp <= h <= 1.7 * sp and 0.3 * sp <= w <= 1.2 * sp):
                 continue
             cx = x0 + x + w / 2.0 - st.x0
-            if not 0.8 * sp <= cx <= 2.6 * sp:
+            if not lo <= cx <= hi:
                 continue
             if y + h >= m.shape[0] - 1:
                 continue                              # runs on down: not a small digit
+            if clef_x is not None and (h < 1.3 * sp or h < 1.35 * w):
+                continue                              # a letter of a label (o: 0.9 sp, h/w 1.2); an 8: 1.6 sp, 1.4-1.6
             blob = (lab[y:y + h, x:x + w] == j).astype(np.uint8)
             inv = 1 - blob
             k_, _, _, _ = cv2.connectedComponentsWithStats(np.pad(inv, 1, constant_values=1), connectivity=4)

@@ -144,6 +144,13 @@ class ProblemsTest(unittest.TestCase):
         d["ambitus"] = {"A": {"range": "", "from": "auto", "clefs_ok": ["C4"]}}   # another part: no effect
         self.assertEqual(len([p for p in pt.problems(d) if p["kind"] == "clef.odd"]), 3)
 
+    def test_no_odd_clef_for_a_part_that_is_not_extracted(self):
+        # it has no part file to make wrong, and no ambitus entry to keep "the clef is correct"
+        d = self._odd_clef_score()
+        self.assertTrue([p for p in pt.problems(d) if p["kind"] == "clef.odd"])
+        d["skip"] = ["B"]
+        self.assertNotIn("clef.odd", kinds(pt.problems(d)))
+
     def test_accept_clef_toggles_and_the_ambitus_keeps_it(self):
         from partitor import cli_parts
         d = self._odd_clef_score()
