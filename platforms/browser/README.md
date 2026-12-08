@@ -132,6 +132,7 @@ native integer (WebAssembly has 32 bits).
 | `partitor_browser/page.py` | For the test page: the proof to show (drawn as PNG pages with PyMuPDF, before each question, only when the file changed), an item folder into the library (folder or zip) and out (zip), the command line. |
 | `web/ask.js` | `askContext`: the paragraph before a question of the engine (the suggestion, the staves), which the page shows with the question. |
 | `web/index.html` | The musician page (see "The musician page"): pieces, questions as forms, proof, parts. |
+| `web/vendor/` | Third-party files, unchanged (`web/vendor/README.md`): MiniSearch, and the 5 font files of the musician page with their licence texts. |
 | `web/dev.html` | The developer test page: two columns, the engine on the left (buttons, output, question, command line) and the proof on the right (see below). |
 | `manifest.json` | URL, version, sha256 and licence of each download. |
 | `build-browser.py` | Assembles `dist/` (see below). |
@@ -148,8 +149,13 @@ upload, the browser cannot keep using an old worker with a new page.
 
 ## The musician page
 
-The site root. First version, a public beta; large type (the browser zoom makes it larger or
-smaller). The header holds the name and "Beta" only. **help** at the bottom opens the questions and
+The site root. First version, a public beta. The type and the colours of partitor.ca: EB Garamond
+for the questions, titles and small-caps headings, Atkinson Hyperlegible for the text and the
+controls, JetBrains Mono only for machine text (commands, the Log). The fonts are files beside the
+page (`web/vendor/`, SIL OFL 1.1, the same origin), not a font service. Three text sizes (14, 17 and
+21 px; the browser zoom makes them larger or smaller), one box look, and one height for the
+controls. The colours are the tokens of the website, with two more for the app (`--warn` for
+"may make the parts wrong", `--field-line` for the edge of a field). The header holds the name and "Beta" only. **help** at the bottom opens the questions and
 answers of the partitor website (`/faq/`, with the help search) in a new tab (the page keeps the
 running engine); each question has its own "Help for this screen". The rows of a form (part
 names, ambitus, the parts of a system) are one grid: the fields and check boxes start at the
@@ -176,8 +182,8 @@ and the bottom line comes last. **Stop**, **Later** and **Next problem** say in 
   question (a long explanation in brackets shows as a short list under it), a field with the default in grey italic (an empty field and **OK** takes it; the page
   says "blank" where the engine says "Enter"), a button for each
   known answer (Yes and No, without the engine's `[y/N]`; the keys of the item menu, the default one
-  framed and focused; a yes/no without a default (the two bar questions where the count proves
-  nothing, 0.45.0) frames and focuses none, and a note says what the count shows; parts; the inbox PDFs), and **Stop** (the answer `q`), after those buttons.
+  focused, and filled as the main action when the screen has no other; a yes/no without a default (the two bar questions where the count proves
+  nothing, 0.45.0) marks and focuses none, and a note says what the count shows; parts; the inbox PDFs), and **Stop** (the answer `q`), after those buttons.
 - **An uncertain system** shows as a form: the system cut from the proof, a list of the parts for
   each staff with the suggestion chosen, **Accept the suggestion** (or **Use these parts**), **Back
   to the system before** (from the second one on), **Join
@@ -208,7 +214,7 @@ and the bottom line comes last. **Stop**, **Later** and **Next problem** say in 
 - **After a build** from the item menu (**r**): "Parts built: N" and **Download parts**. That button
   leaves the item menu (Enter, then `q` for the library menu) and makes the zip of the parts.
 - **New score:** "Build now?" shows the open problems first (`problems` of `new.build`), with the
-  review as partitor prints it in a fold; when a problem must be fixed, **No** is framed. **No**
+  review as partitor prints it in a fold; when a problem must be fixed, **No** is the default. **No**
   opens the item menu of the new piece when the wizard ends, for the edits before the build.
 - **Your parts** (after a build, under the problems; open after a build): each part file with its pages and page turns;
   a part that turns while it plays has **Fix page turns** (menu key **f** with the part: the
@@ -309,7 +315,8 @@ python3 platforms/browser/serve.py                    # http://127.0.0.1:8765/ (
 `build-browser.py` fetches each file of `manifest.json` once into the cache (`--cache DIR`),
 checks its sha256 and stops on a mismatch, then writes `platforms/browser/dist/` (not in git):
 the downloads, `engine.zip` (`lib/`, `share/` and `partitor_browser/` of the working tree, with
-`VERSION`, `LICENSE` and `NOTICE`), the files of `web/`, `_headers`, `_redirects`, `build.json`, `SOURCE.txt`
+`VERSION`, `LICENSE` and `NOTICE`), the files of `web/` and of `web/vendor/` (MiniSearch, the fonts of the
+page and their licence texts), `_headers`, `_redirects`, `build.json`, `SOURCE.txt`
 (the commit) and `THIRD-PARTY.txt` (the licences). Run it again after a change of the engine.
 
 Tests: `venv/bin/python -m unittest -v tests/test_packs.py`. The Node test needs `dist/` and
@@ -440,7 +447,9 @@ distribution, which Pyodide itself loads them from.
 partitor is AGPL-3.0-or-later. A site that serves `dist/` gives its users the program, so it must
 offer the corresponding source: `dist/SOURCE.txt` names the repository and the commit, and
 `engine.zip` holds the engine source as it runs. PyMuPDF is AGPL too. Keep `LICENSE`, `NOTICE`,
-`SOURCE.txt` and `THIRD-PARTY.txt` in `dist/`.
+`SOURCE.txt` and `THIRD-PARTY.txt` in `dist/`. `THIRD-PARTY.txt` also lists the fonts of the page
+(EB Garamond, Atkinson Hyperlegible, JetBrains Mono; SIL OFL 1.1), and their licence texts are
+the `LICENSE-*.txt` files beside them.
 
 ## Later
 

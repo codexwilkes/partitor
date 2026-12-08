@@ -4,70 +4,130 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>partitor: parts from a score</title>
 <style>
-  /* The page for musicians (platforms/browser/README.md, "The musician page"). Large type and
-     high contrast; the engine's questions come as data (the question protocol) and show as forms.
-     The developer page (dev.html) shows the raw engine; this page keeps it under "Log". */
-  :root { --fs: 18px; --blue: #1a56db; --mono: "Cascadia Mono", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; }
-  body { font-family: system-ui, "Segoe UI", Roboto, Arial, sans-serif; font-size: var(--fs); line-height: 1.45;
-         color: #111; background: #fff; margin: 0; padding: 0 16px; }
-  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
-  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 0; }
-  header h1 { font-size: 1.4em; margin: 0 8px 0 0; }
-  .beta { background: #fff3cd; border: 1px solid #b08800; padding: 1px 8px; font-size: 15px; }
-  button, .btn { font: inherit; font-size: var(--fs); min-height: 44px; padding: 4px 16px; border: 1px solid #555;
-                 border-radius: 6px; background: #f2f2f2; color: #111; cursor: pointer; }
+  /* The page for musicians (platforms/browser/README.md, "The musician page"). The type of
+     partitor.ca (EB Garamond, Atkinson Hyperlegible, JetBrains Mono; bundled, OFL-1.1) on three
+     sizes; the colours are the website tokens, with two more for the app (--warn, --field-line).
+     The engine's questions come as data (the question protocol) and show as forms. The developer
+     page (dev.html) shows the raw engine; this page keeps it under "Log". */
+  @font-face { font-family: "EB Garamond"; font-weight: 600; font-style: normal; font-display: swap; src: url(eb-garamond-latin-600-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Atkinson Hyperlegible"; font-weight: 400; font-style: normal; font-display: swap; src: url(atkinson-hyperlegible-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Atkinson Hyperlegible"; font-weight: 400; font-style: italic; font-display: swap; src: url(atkinson-hyperlegible-latin-400-italic.woff2) format("woff2"); }
+  @font-face { font-family: "Atkinson Hyperlegible"; font-weight: 700; font-style: normal; font-display: swap; src: url(atkinson-hyperlegible-latin-700-normal.woff2) format("woff2"); }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 400; font-style: normal; font-display: swap; src: url(jetbrains-mono-latin-400-normal.woff2) format("woff2"); }
+  :root {
+    /* colours: the website tokens (partitor-site src/css/tokens.css), light only */
+    --paper: #f7f8f6; --ink: #1d2427; --muted: #5b676c; --line: #c9d1d3; --accent: #23566e;
+    --accent-soft: #e2ecef; --proof: #b3261e; --ok: #2f6b3a; --code-bg: #eef1f0; --card: #fff;
+    /* colours of the app only */
+    --warn: #8a4b00;                 /* "may make the parts wrong", a doubtful barline */
+    --field-line: #6b777c;           /* the edge of a field or a button: 3:1 on --card and --accent-soft */
+    --spot: rgb(35 86 110 / .12); --spot-on: rgb(35 86 110 / .40);   /* tap places on the proof */
+    --doubt: rgb(230 120 0 / .32);   /* a doubtful barline on the proof: the hue of the engine's orange ? */
+    --shadow: rgb(29 36 39 / .25);
+    /* faces (website) and the three sizes */
+    --display: "EB Garamond", "Garamond", "Times New Roman", serif;
+    --body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --fs-small: 0.875rem; --fs-text: 1.0625rem; --fs-display: 1.3125rem;
+    --lh: 1.5; --lh-dense: 1.35; --lh-display: 1.2;
+    /* space: half a line, and its half and multiples */
+    --sp-1: 0.375rem; --sp-2: 0.75rem; --sp-3: 1.5rem; --sp-4: 2.25rem;
+    --r: 6px; --r-mark: 3px; --r-pill: 999px;
+    --bw: 1px; --bw-2: 2px; --bw-3: 3px;
+    --measure: 46rem;                /* the column (website) */
+    --measure-text: 36rem;           /* a line of text: about 78 characters of Atkinson at 17 px */
+    color-scheme: light;
+  }
+  body { font: 400 var(--fs-text)/var(--lh) var(--body); color: var(--ink); background: var(--paper);
+         margin: 0; padding: 0 1rem; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-3); }
+  @media (min-width: 1520px) { .cols { grid-template-columns: minmax(0, var(--measure)) minmax(0, 1fr); } }
+  a { color: var(--accent); text-underline-offset: 0.15em; }
+  p, ul { margin: 0 0 var(--sp-2); }
+  ul { padding-left: var(--sp-3); }
+  b, strong { font-weight: 700; }
+  /* headings: the display face; a section heading is small caps at the text size (website .eyebrow) */
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); padding: var(--sp-2) 0 0; }
+  header h1 { font: 600 var(--fs-display)/var(--lh-display) var(--display); margin: 0; }
+  h2, h3, h4, .lbl {
+    font: 600 var(--fs-text)/var(--lh-display) var(--display); font-variant-caps: all-small-caps;
+    text-transform: lowercase; letter-spacing: 0.08em; margin: var(--sp-3) 0 var(--sp-2); }
+  summary { cursor: pointer; padding: var(--sp-1) 0; color: var(--accent); }   /* a fold is a control: text face, accent */
+  summary::marker { color: var(--accent); }
+  .beta { font: 600 var(--fs-text)/1 var(--display); font-variant-caps: all-small-caps; text-transform: lowercase;
+          letter-spacing: 0.08em; color: var(--accent); border: var(--bw) solid currentColor; border-radius: var(--r-pill);
+          padding: 0.15em 0.6em 0.25em; }
+  /* controls: one height from the type and the padding (38.9 px), not a fixed 44 px */
+  button, .btn, input[type=text], input[type=search], select {
+    font: 400 var(--fs-text)/var(--lh-dense) var(--body); color: var(--ink); box-sizing: border-box;
+    padding: calc(0.5rem - 1px) 0.75rem; border: var(--bw) solid var(--field-line); border-radius: var(--r);
+    background: var(--card); max-width: 100%; }
+  button, .btn { padding-inline: 1rem; color: var(--accent); border-color: var(--accent); cursor: pointer; }
   .btn { display: inline-flex; align-items: center; }
-  button.primary, .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  button:hover, .btn:hover { background: var(--accent-soft); }
+  /* one main action on a screen: the default choice is the main action only when no other button is
+     (#ok is a primary button that stays in #q, hidden at a choice: only a shown one counts) */
+  button.primary, .btn.primary, #q:not(:has(button.primary:not([hidden], [hidden] *))) #qch button.def {
+    background: var(--accent); border-color: var(--accent); color: var(--card); font-weight: 700; }
+  button.primary:hover, .btn.primary:hover, #q:not(:has(button.primary:not([hidden], [hidden] *))) #qch button.def:hover { filter: brightness(1.12); }
   button:disabled, .btn:has(input:disabled) { opacity: .45; cursor: default; }
-  :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
-  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 10px 0; }
-  #status { display: flex; align-items: center; gap: 12px; min-height: 44px; }
-  #s { font-weight: bold; margin: 0; }
-  #spin { flex: none; width: 26px; height: 26px; box-sizing: border-box; border-radius: 50%;
-          border: 4px solid #c9d8f5; border-top-color: var(--blue); animation: spin .9s linear infinite; }
+  input[type=checkbox] { width: 1.5rem; height: 1.5rem; margin: 0; accent-color: var(--accent); }
+  :focus-visible { outline: var(--bw-2) solid var(--accent); outline-offset: 2px; }
+  .row { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; margin: var(--sp-2) 0; }
+  /* status, spinner, progress */
+  #status { display: flex; align-items: center; gap: var(--sp-2); min-height: 2.5rem; margin: 0 0 var(--sp-2); }
+  #s { margin: 0; }
+  #spin { flex: none; width: 1.25rem; height: 1.25rem; box-sizing: border-box; border-radius: 50%;
+          border: var(--bw-3) solid var(--accent-soft); border-top-color: var(--accent); animation: spin .9s linear infinite; }
   #spin[hidden], #el:empty { display: none; }
-  #el { font-variant-numeric: tabular-nums; color: #333; white-space: nowrap; }
-  #pg { flex: 1 1 8rem; max-width: 18rem; height: 16px; accent-color: var(--blue); }
+  #el { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+  #pg { flex: 1 1 8rem; max-width: 18rem; height: 0.75rem; accent-color: var(--accent); }
   @keyframes spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { #spin { animation-duration: 3s; } }
-  .card { border: 1px solid #999; border-radius: 8px; padding: 12px 14px; margin: 10px 0; }
-  .card h3 { margin: 0; font-size: 1.1em; }
-  .card .who { color: #333; margin: 2px 0 6px; }
-  .state { display: inline-block; font-size: 15px; padding: 0 8px; border-radius: 10px; background: #e8e8e8; }
-  .state.built { background: #d8f0d8; } .state.ready { background: #e7f0ff; }
-  #q { border: 2px solid var(--blue); border-radius: 8px; background: #eef4ff; padding: 14px; }
-  .cmds { font-family: var(--mono); font-size: calc(var(--fs) - 3px); white-space: pre-wrap; overflow: auto; }
-  #qc { font-family: var(--mono); font-size: calc(var(--fs) - 3px); white-space: pre-wrap; margin: 0 0 10px;
-        max-height: 40vh; overflow: auto; }
+  /* boxes: one look (website details.setup): --card, 1 px --line, radius 6 px */
+  .card, #q, .crop, #pick { background: var(--card); border: var(--bw) solid var(--line); border-radius: var(--r); }
+  .card { padding: var(--sp-2); margin: var(--sp-2) 0; }
+  .card h3 { font: 600 var(--fs-display)/var(--lh-display) var(--display); font-variant-caps: normal; text-transform: none;
+             letter-spacing: 0; margin: 0; text-wrap: balance; }
+  .card .who { font-size: var(--fs-small); color: var(--muted); margin: var(--sp-1) 0 0; }
+  .card .row { margin-bottom: 0; }
+  .state { display: inline-block; font-size: var(--fs-small); line-height: var(--lh-dense); padding: 0 0.5rem;
+           border: var(--bw) solid currentColor; border-radius: var(--r-pill); color: var(--muted); }
+  .state.built { color: var(--ok); } .state.ready { color: var(--accent); }
+  #q { padding: var(--sp-3); }
+  /* machine text: mono, only for commands, ids and the Log; 14 px is the floor, so no 0.9em here */
+  .cmds, #log { font: 400 var(--fs-small)/var(--lh-dense) var(--mono); white-space: pre-wrap; overflow: auto; }
+  #qc { font: inherit; white-space: pre-wrap; color: var(--muted); margin: 0 0 var(--sp-2); max-height: 40vh; overflow: auto; }
   #qc:empty, #qch:empty, #qhint[hidden] { display: none; }
-  #qt { display: block; font-weight: 600; margin: 0 0 8px; white-space: pre-wrap; }
-  #qnotes { font-size: calc(var(--fs) - 3px); margin: 0 0 10px; padding-left: 22px; }
+  #qt { display: block; font: 600 var(--fs-display)/var(--lh-display) var(--display); margin: 0 0 var(--sp-2);
+        white-space: pre-wrap; text-wrap: balance; }
+  #qnotes { margin: 0 0 var(--sp-2); padding-left: var(--sp-3); }
   #qnotes:empty { display: none; }
-  #a { font: inherit; font-family: var(--mono); width: min(30rem, 100%); box-sizing: border-box; padding: 8px 10px;
-       border: 2px solid var(--blue); border-radius: 6px; min-height: 44px; }
-  #sys canvas { width: 100%; min-width: 36rem; display: block; background: #fff; cursor: zoom-in; }
-  .crop { overflow-x: auto; border: 1px solid #999; border-radius: 6px; background: #fff; }
-  #sys select { font: inherit; font-size: calc(var(--fs) - 1px); min-height: 44px; max-width: 100%; }
-  #sys label { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin: 8px 0; }
-  #sys .where { font-size: calc(var(--fs) - 3px); margin: 0 0 8px; }
+  #qrow { flex-wrap: nowrap; }
+  #a { flex: 1 1 16rem; min-width: 0; max-width: 30rem; }
+  #a::placeholder { font-style: italic; color: var(--muted); opacity: 1; }
+  #qhint { font-size: var(--fs-small); font-style: italic; color: var(--muted); margin: calc(-1 * var(--sp-1)) 0 var(--sp-2); }
+  #qch { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-2) 0 0; }
+  #qch details { flex-basis: 100%; margin: var(--sp-1) 0 0; } #probwrap:empty, #qt:empty { display: none; }
+  p.saved { color: var(--ok); }
+  div.said { background: var(--code-bg); border-radius: var(--r); padding: var(--sp-1) var(--sp-2); margin: var(--sp-2) 0; }
+  div.said > b { display: block; font: 600 var(--fs-text)/var(--lh-display) var(--display); font-variant-caps: all-small-caps;
+                 text-transform: lowercase; letter-spacing: 0.08em; }
+  pre.said { margin: var(--sp-1) 0 0; max-height: 30vh; }
+  #status.stop { border-left: var(--bw-3) solid var(--proof); padding-left: var(--sp-2); }   /* an error or a stop */
+  /* the system form */
+  #sys canvas { width: 100%; min-width: 36rem; display: block; background: var(--card); cursor: zoom-in; }
+  .crop { overflow-x: auto; }
+  #sys label { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); align-items: center; margin: var(--sp-1) 0; }
+  #sys .where { font-size: var(--fs-small); color: var(--muted); margin: 0 0 var(--sp-1); }
   #sys:empty { display: none; }
-  #bars h4 { margin: 12px 0 4px; font-size: 1em; }
-  #bars input { font: inherit; font-family: var(--mono); min-height: 44px; max-width: 100%; }
-  #bars select { font: inherit; font-size: calc(var(--fs) - 2px); min-height: 44px; max-width: 100%; }
-  #bars ul { margin: 4px 0; padding-left: 22px; }
+  /* the bar menu */
+  #bars input { font-family: var(--mono); }
+  #bars ul { margin: var(--sp-1) 0; }
   #bars:empty, #qrow[hidden] { display: none; }
-  #a::placeholder { font-style: italic; color: #666; opacity: 1; }
-  #qhint { font-size: 15px; color: #333; margin: -4px 0 10px; }
-  #qch { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
-  #qch button.def { border: 3px solid var(--blue); font-weight: bold; }
-  #qch details { flex-basis: 100%; margin: 6px 0 0; } #probwrap:empty, #qt:empty { display: none; }
-  p.saved { font-weight: 600; color: #18794e; }
-  .said { border: 1px solid #999; border-radius: 6px; background: #fff; padding: 6px 10px; margin: 8px 0; }
-  .said pre, details pre.said { margin: 4px 0 0; max-height: 30vh; }
-  #probs h3 { margin: 0 0 4px; font-size: 1.1em; } #probs > p { margin: 0 0 8px; }
-  #form:empty { display: none; } #form label { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin: 8px 0; }
-  #form input[type=text] { font: inherit; min-height: 44px; padding: 4px 8px; max-width: 100%; }
-  #form input[type=checkbox] { width: 24px; height: 24px; } #form label.inline { margin: 0; }
+  #probs h3 { margin: 0 0 var(--sp-1); } #probs > p { margin: 0 0 var(--sp-2); color: var(--muted); }
+  #form:empty { display: none; } #form label { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); align-items: center; margin: var(--sp-1) 0; }
+  #form label.inline { margin: 0; }
   /* rows of a form (part names, ambitus, the parts of a system): one grid, so that the fields and
      the check boxes of all rows start at the same place; the label ends at the field. A narrow
      form (a phone, or the half page of a tablet) puts the label above its field. Without subgrid
@@ -75,56 +135,75 @@
   @supports (grid-template-columns: subgrid) {
     #form, #sys { container-type: inline-size; }
     .rows { display: grid; grid-template-columns: max-content repeat(3, max-content) minmax(0, 1fr);
-            gap: 8px 12px; align-items: center; margin: 8px 0; }
+            gap: var(--sp-1) var(--sp-2); align-items: center; margin: var(--sp-2) 0; line-height: var(--lh-dense); }
     .rows.two { grid-template-columns: max-content minmax(0, max-content); }
+    .rows.names { grid-template-columns: fit-content(15rem) minmax(8rem, 1fr) max-content; }  /* label, name, extract */
     #form .rows > label, #sys .rows > label { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid;
             align-items: center; margin: 0; }
-    .rows > label > .lab { text-align: right; }
-    .rows > label > .rest { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-    .rows select, .rows input[type=text] { width: 100%; box-sizing: border-box; }
+    .rows > label > .lab { text-align: right; text-wrap: balance; }
+    .rows > label > .rest { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
+    .rows select, .rows input[type=text] { width: 100%; }
     .rows input.range { width: 9em; }                 /* a range: C4-F5, auto, off */
     @container (max-width: 560px) {
-      .rows { grid-template-columns: repeat(3, minmax(0, max-content)) minmax(0, 1fr); row-gap: 2px; }
+      .rows { grid-template-columns: repeat(3, minmax(0, max-content)) minmax(0, 1fr); row-gap: var(--sp-1); }
       .rows.two { grid-template-columns: minmax(0, 1fr); }
-      .rows > label > .lab { grid-column: 1 / -1; text-align: left; margin-top: 8px; }
+      .rows > label > .lab { grid-column: 1 / -1; text-align: left; margin-top: var(--sp-2); }
     }
   }
-  .steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
-  .steps .step { font-size: calc(var(--fs) - 2px); min-height: 40px; padding: 2px 10px; }
-  .steps .step.open { border-color: #c25e00; } .steps > span { align-self: center; font-weight: 600; }
-  ul.built { margin: 4px 0; padding-left: 22px; } ul.built li { margin: 4px 0; }
-  .prob { border-left: 6px solid #777; padding: 6px 0 6px 12px; margin: 8px 0; }
-  .prob.blocks { border-color: #b00020; } .prob.harm { border-color: #c25e00; }
-  .prob p { margin: 0 0 6px; } .prob b { display: block; margin: 0 0 6px; }
-  details { margin: 14px 0; }
-  #log { font-family: var(--mono); font-size: 15px; white-space: pre-wrap; max-height: 50vh; overflow: auto;
-         border: 1px solid #999; border-radius: 6px; padding: 8px; }
-  #proofcol { position: sticky; top: 0; height: 100vh; overflow: auto; border-left: 1px solid #ccc; padding-left: 16px; }
-  #proofcol h2 { font-size: 1.1em; margin: 12px 0 2px; }
+  /* steps and problems: a problem is a note (website .note: a 3 px rule); its kind has a word, a colour and a rule */
+  .steps { display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; margin: 0 0 var(--sp-3); }
+  .steps > span { margin: 0 var(--sp-1) 0 0; }
+  .steps .step:not(.open) { color: var(--muted); border-color: var(--field-line); }
+  ul.built { margin: var(--sp-1) 0; } ul.built li { margin: var(--sp-1) 0; }
+  ul.built li > button { display: block; margin: var(--sp-1) 0 0; }   /* "Fix page turns" under its line, not inside the sentence */
+  .prob { border-left: var(--bw-3) solid var(--muted); padding: 0 0 0 var(--sp-2); margin: var(--sp-3) 0; }
+  .prob.blocks { border-color: var(--proof); } .prob.harm { border-color: var(--warn); }
+  .prob > p:first-child { font: 600 var(--fs-text)/var(--lh-display) var(--display); font-variant-caps: all-small-caps;
+           text-transform: lowercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 var(--sp-1); }
+  .prob.blocks > p:first-child { color: var(--proof); } .prob.harm > p:first-child { color: var(--warn); }
+  .prob p { margin: 0 0 var(--sp-1); }
+  .prob b { display: block; font: 600 var(--fs-display)/var(--lh-display) var(--display); margin: 0 0 var(--sp-2); text-wrap: balance; }
+  details { margin: var(--sp-2) 0; }
+  #form > details:last-child, #bars > details:last-child { margin-bottom: 0; }
+  #log { max-height: 50vh; background: var(--code-bg); border-radius: var(--r); padding: var(--sp-2); margin: var(--sp-1) 0 0; }
+  /* the proof column */
+  #proofcol { position: sticky; top: 0; height: 100vh; box-sizing: border-box; overflow: auto;
+              border-left: var(--bw) solid var(--line); padding-left: var(--sp-3); }
+  #proofcol h2 { margin: 0; padding: calc(var(--sp-2) + 2px) 0 0;          /* + 2 px: its baseline on the baseline of header h1 */
+                 line-height: calc(var(--fs-display) * var(--lh-display) / var(--fs-text)); }
   /* One column (after #proofcol, so that it wins): the proof under the questions, the footer
      last (main's children join the column; D4 of the UX diagnostic). */
   @media (max-width: 900px) { .cols { display: flex; flex-direction: column; gap: 0; } main { display: contents; }
     #proofcol { position: static; height: auto; overflow: visible; border-left: 0; padding-left: 0; order: 1; }
-    footer { order: 2; } }
-  #pinfo { font-size: 15px; margin: 0 0 8px; }
-  #proof img { width: 100%; display: block; margin: 0 0 10px; border: 1px solid #ddd; cursor: zoom-in; }
-  .note { font-size: 15px; color: #333; }
+    footer { order: 2; } #q { padding: var(--sp-2); } }
+  #pinfo, .meta { font-size: var(--fs-small); color: var(--muted); }
+  #pinfo { margin: var(--sp-1) 0 var(--sp-2); }
+  .lede { color: var(--muted); }
+  #proof img { width: 100%; box-sizing: border-box; display: block; margin: 0 0 var(--sp-2); border: var(--bw) solid var(--line); background: var(--card); cursor: zoom-in; }
   .pg { position: relative; }
-  .spot { position: absolute; min-height: 0; padding: 0; border: 0; border-radius: 3px; background: transparent; }
-  .spot.bar:hover { background: rgba(26,86,219,.10); }
-  .spot.line { background: rgba(26,86,219,.12); }
-  .spot.line.doubt { background: rgba(230,120,0,.32); }
-  .spot.line:hover { background: rgba(26,86,219,.45); }
-  .mark { position: absolute; border: 3px solid var(--blue); border-radius: 4px; pointer-events: none; }
-  #pick { position: fixed; left: 50%; transform: translateX(-50%); bottom: 12px; z-index: 5; background: #fff;
-          border: 2px solid var(--blue); border-radius: 8px; padding: 10px 14px; box-shadow: 0 4px 16px rgba(0,0,0,.3);
-          width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; }
+  .spot { position: absolute; min-height: 0; padding: 0; border: 0; border-radius: var(--r-mark); background: transparent; }
+  .spot.bar:hover { background: var(--spot); }
+  .spot.line { background: var(--spot); }
+  .spot.line.doubt { background: var(--doubt); }
+  .spot.line:hover { background: var(--spot-on); }
+  .mark { position: absolute; border: var(--bw-3) solid var(--accent); border-radius: var(--r-mark); pointer-events: none; }
+  #pick { position: fixed; left: 50%; transform: translateX(-50%); bottom: var(--sp-2); z-index: 5;
+          padding: var(--sp-2) var(--sp-3); box-shadow: 0 4px 16px var(--shadow);
+          width: max-content; max-width: min(40rem, calc(100vw - 2rem)); box-sizing: border-box; }
+  @media (min-width: 901px) {      /* a question about the proof stands over the proof column */
+    #pick.onproof { left: auto; right: 1rem; transform: none; max-width: min(40rem, calc(50vw - 2.5rem)); } }
   #pick[hidden] { display: none; }
-  #pick p { margin: 0 0 8px; }
-  #qhelp { margin-top: 12px; } #qhelp summary { cursor: pointer; font-weight: 700; }
-  #qhelp input { font: inherit; padding: 6px 8px; width: 100%; max-width: 30em; box-sizing: border-box; margin-top: 6px; }
-  #hhits button { display: block; margin: 4px 0; text-align: left; } .hentry p { margin: 4px 0; }
-  footer { font-size: 15px; margin: 24px 0 12px; color: #333; }
+  #pick p { margin: 0 0 var(--sp-2); }
+  #pick .row { margin-bottom: 0; }
+  #qhelp { margin-top: var(--sp-2); }
+  #qhelp input { width: 100%; max-width: 30rem; margin-top: var(--sp-1); }
+  #hhits { display: grid; justify-items: start; gap: var(--sp-1); margin: var(--sp-2) 0 0; }
+  #hhits button { border: 0; background: none; padding: var(--sp-1) 0; text-align: left; text-decoration: underline;
+                  text-underline-offset: 0.15em; }               /* a hit is a link to an entry, not a large button */
+  .hentry p { margin: var(--sp-1) 0; }
+  .hentry b { font-family: var(--display); font-weight: 600; }
+  footer { font-size: var(--fs-small); margin: var(--sp-3) 0 var(--sp-2); color: var(--muted); }
+  #q p, #q li, #q .rows ~ p, .hentry p, .lede, #qt { max-width: var(--measure-text); }
 </style>
 <body>
 <div class="cols">
@@ -138,12 +217,12 @@
     <label class="btn primary">New score from a PDF…<input type="file" id="f" accept="application/pdf" hidden></label>
     <label class="btn">Open a saved zip…<input type="file" id="zipin" accept=".zip,application/zip" hidden></label>
   </div>
-  <p class="note">Your scores stay on this computer: nothing is uploaded. The browser keeps your pieces,
+  <p class="lede">Your scores stay on this computer: nothing is uploaded. The browser keeps your pieces,
   but it can clear them: use <b>Save zip</b> to keep a copy, and <b>Open a saved zip</b> to bring it back.
   The analysis takes time, and how long depends on your processor: for a scanned page, about half a minute
   on an older laptop, and less on a recent phone. Keep this page open while partitor works.</p>
   <h2>Your pieces</h2>
-  <div id="list"><p class="note">No piece yet.</p></div>
+  <div id="list"><p class="meta">No piece yet.</p></div>
 </section>
 
 <form id="q" hidden><pre id="qc"></pre><b id="qt"></b><ul id="qnotes"></ul>
@@ -228,7 +307,7 @@ const STATE = {"built": "built", "ready to build": "ready", "changes not built":
 function showList(items) {                      // one card a piece, newest first
   if (!items) return;
   info = items;
-  if (!items.length) { $("list").innerHTML = '<p class="note">No piece yet.</p>'; return; }
+  if (!items.length) { $("list").innerHTML = '<p class="meta">No piece yet.</p>'; return; }
   $("list").replaceChildren(...items.map(it => {
     const c = document.createElement("div"); c.className = "card";
     c.title = `Piece ${it.id}`;                   // the id stays out of the text (B3), for a tooltip only
@@ -236,7 +315,7 @@ function showList(items) {                      // one card a piece, newest firs
       <span class="state ${STATE[it.status] || ""}">${esc(it.status)}</span>` +
       (it.parts ? ` · ${it.parts - (it.large || 0)} part file(s)` + (it.large ? `, and ${it.large} large-print copies` : "") : "")
       + "</p>" +
-      (it.analyse && it.status !== "built" ? `<p class="note">Build parts: ${esc(it.analyse)}.</p>` : "");
+      (it.analyse && it.status !== "built" ? `<p class="meta">Build parts: ${esc(it.analyse)}.</p>` : "");
     const row = document.createElement("div"); row.className = "row";
     const add = (label, fn, primary) => { const b = document.createElement("button"); b.type = "button";
       b.textContent = label; if (primary) b.className = "primary"; b.onclick = fn; row.append(b); };
@@ -502,8 +581,8 @@ function frameStaff(place) { if (!place) return; const m = {...place, cls: "mark
 const savedNote = text => { const p = el("p", text); p.setAttribute("role", "status"); p.className = "saved"; return p; };
 // One row for each part: its number and clef, then the items of `extra`, in one grid (.rows): the
 // first three items each have a column, the rest share the last one.
-function partRows(d, extra) {
-  const g = el("div"); g.className = "rows";
+function partRows(d, extra, cls) {
+  const g = el("div"); g.className = "rows" + (cls ? " " + cls : "");
   g.append(...d.parts.map(p => { const lab = el("label"), span = el("span", `${p.number}. ${p.clef ? `(${clefName(p.clef)})` : ""}`);
     span.className = "lab"; const items = extra(p), rest = el("span"); rest.className = "rest"; rest.append(...items.slice(3));
     lab.append(span, ...items.slice(0, 3), ...(items.length > 3 ? [rest] : [])); lab.addEventListener("focusin", () => frameStaff(p.place));
@@ -518,7 +597,7 @@ function namesForm(d) {
     const t = el("input"); t.type = "text"; t.value = p.name; t.setAttribute("aria-label", `Name of part ${p.number}`);
     const c = el("input"); c.type = "checkbox"; c.checked = !p.skip;
     const cl = el("label"); cl.className = "inline"; cl.append(c, " extract");
-    fields.push({p, t, c}); return [t, cl]; }));
+    fields.push({p, t, c}); return [t, cl]; }, "names"));
   const ops = () => fields.flatMap(({p, t, c}) => [
     ...(t.value.trim() && t.value.trim() !== p.name ? [`${p.number}=${t.value.trim()}`] : []),
     ...(c.checked === p.skip ? [`${p.number}=${c.checked ? "+" : "-"}`] : [])]);

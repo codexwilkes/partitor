@@ -786,7 +786,7 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
                       "grid-template-columns: subgrid;", css)
         self.assertIn("#form, #sys { container-type: inline-size; }", css)
         self.assertIn("@container (max-width: 560px) {", css)
-        self.assertIn(".rows > label > .lab { text-align: right; }", css)
+        self.assertIn(".rows > label > .lab { text-align: right;", css)          # 0.47.0: and text-wrap: balance
         self.assertNotIn("#sys label span { min-width: 12rem; }", css)
         js = html[html.index("<script>"):]
         rows = js[js.index("function partRows"):js.index("function namesForm")]

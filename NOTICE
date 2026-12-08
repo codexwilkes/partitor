@@ -33,6 +33,20 @@ Help search (shipped here, unmodified, with its licence text):
                                  LICENSE-minisearch.txt; Copyright 2022 Luca Ongaro)
   The website and the browser version use it to search the help.
 
+Fonts of the browser page (shipped here, unmodified, with their licence texts;
+from @fontsource 5.3.0, in platforms/browser/web/vendor/):
+  EB Garamond (SemiBold)         SIL Open Font License 1.1
+                                 (eb-garamond-latin-600-normal.woff2, LICENSE-eb-garamond.txt;
+                                 Copyright 2017 The EB Garamond Project Authors)
+  Atkinson Hyperlegible          SIL Open Font License 1.1
+  (Regular, Italic, Bold)        (atkinson-hyperlegible-latin-400-normal.woff2, -400-italic.woff2,
+                                 -700-normal.woff2, LICENSE-atkinson-hyperlegible.txt;
+                                 Copyright 2020 Braille Institute of America, Inc.)
+  JetBrains Mono (Regular)       SIL Open Font License 1.1
+                                 (jetbrains-mono-latin-400-normal.woff2, LICENSE-jetbrains-mono.txt;
+                                 Copyright 2020 The JetBrains Mono Project Authors)
+  The musician page of the browser version (index.html) uses them.
+
 Browser version (experimental, platforms/browser/): not in this repository.
 platforms/browser/build-browser.py downloads these files (versions and sha256
 in platforms/browser/manifest.json) and puts them, unmodified, in the built

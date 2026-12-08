@@ -97,6 +97,7 @@ class ManifestTests(unittest.TestCase):
         """tools/check-repo.sh checks tracked files only; this checks new files before they are added."""
         skip = {"dist", "__pycache__"}
         vendor = {"web/vendor/minisearch.js", "web/vendor/LICENSE-minisearch.txt"}   # third-party, unchanged (NOTICE)
+        vendor |= {f"web/vendor/{n}" for n in bb.FONT_FILES}                         # the fonts of the page (NOTICE)
         for f in sorted(PACK.rglob("*")):
             if f.is_file() and not skip & set(f.relative_to(PACK).parts) and f.relative_to(PACK).as_posix() not in vendor:
                 head = f.read_text(encoding="utf-8").splitlines()[:6]
@@ -320,6 +321,46 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(info["version"], (ROOT / "VERSION").read_text(encoding="utf-8").strip())
         self.assertIn("github.com/codexwilkes/partitor", (out / "SOURCE.txt").read_text(encoding="utf-8"))
         self.assertIn("tessdata 1: MIT", (out / "THIRD-PARTY.txt").read_text(encoding="utf-8"))
+
+    # the fonts of the page (@fontsource 5.3.0, unchanged): VISUAL-CORRECTIONS V3
+    FONT_SHA = {
+        "eb-garamond-latin-600-normal.woff2": "6a195b7e4f518d53813581f415d7956e02049dd2762b4b9a3af80d56b4257e28",
+        "atkinson-hyperlegible-latin-400-normal.woff2": "d64ba838ef5472bba248620ec4fd8b5aa7cf0db2908e0bb230600caf279ba7bc",
+        "atkinson-hyperlegible-latin-400-italic.woff2": "bc8825fd435d4aa8e31449937826d583a7daaae15a83832c91b38375131ebf08",
+        "atkinson-hyperlegible-latin-700-normal.woff2": "140e2bd25a7315c8a062508391426b0d8c3297400c947b8d847be28f73a199f0",
+        "jetbrains-mono-latin-400-normal.woff2": "14425ba9c695763c1547f48a206b7aa60350a33ae23de09f0407877f3fcd89eb"}
+    LICENCES = ("LICENSE-eb-garamond.txt", "LICENSE-atkinson-hyperlegible.txt", "LICENSE-jetbrains-mono.txt")
+
+    def build_out(self) -> Path:
+        out = self.d / "dist"
+        with mock.patch.object(bb, "fetch", side_effect=self.fake_fetch), \
+                mock.patch("sys.stdout", new_callable=io.StringIO):
+            bb.build(ROOT, self.d / "cache", out, self.manifest)
+        return out
+
+    def test_the_fonts_of_the_page_are_in_dist_unchanged(self):
+        self.assertEqual(set(bb.FONT_FILES), {*self.FONT_SHA, *self.LICENCES})
+        out = self.build_out()
+        for name, digest in self.FONT_SHA.items():
+            self.assertEqual(sha((out / name).read_bytes()), digest, name)       # flat: no subfolder in dist
+        for name in self.LICENCES:
+            self.assertIn("SIL Open Font License, Version 1.1", (out / name).read_text(encoding="utf-8"), name)
+
+    def test_third_party_names_each_font_and_its_licence(self):
+        text = (self.build_out() / "THIRD-PARTY.txt").read_text(encoding="utf-8")
+        for name in (*self.FONT_SHA, *self.LICENCES):
+            self.assertIn(name, text)
+        for family in ("EB Garamond", "Atkinson Hyperlegible", "JetBrains Mono"):
+            self.assertIn(f"{family}, SIL OFL 1.1", text)
+        self.assertIn("@fontsource 5.3.0", text)
+
+    def test_notice_names_the_three_font_families_of_the_page(self):
+        notice = (ROOT / "NOTICE").read_text(encoding="utf-8")
+        page = notice[notice.index("Fonts of the browser page"):]
+        for family in ("EB Garamond", "Atkinson Hyperlegible", "JetBrains Mono"):
+            self.assertIn(family, page)
+        for name in self.LICENCES:
+            self.assertIn(name, page)
 
     def test_a_mismatch_leaves_dist_as_it_was(self):
         out = self.d / "dist"

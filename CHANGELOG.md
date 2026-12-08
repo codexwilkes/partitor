@@ -8,6 +8,23 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.47.0 — 2026-12-07
+
+### Changed
+
+- Musician page: the type and colours of partitor.ca (EB Garamond, Atkinson Hyperlegible,
+  JetBrains Mono, bundled; SIL OFL 1.1). Three text sizes, small-caps headings, one box look, one
+  control height. The fonts are files beside the page (the same origin), named in
+  `THIRD-PARTY.txt` and `NOTICE`. Monospace stays only for machine text (commands, the Log).
+  The default choice is the main action (filled) only when the screen shows no other.
+
+### Fixed
+
+- Musician page: the names form with many staves no longer goes under the proof.
+- Musician page: the default choice no longer looks like keyboard focus.
+- Musician page: the right edge of the proof image is no longer cut.
+- The test count rises from 1788 to 1796.
+
 ## 0.46.2 — 2026-12-07
 
 ### Fixed

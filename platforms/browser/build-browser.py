@@ -9,7 +9,7 @@ Steps: read manifest.json (URL, version, sha256 and licence of each download), f
 into the cache (once), check its sha256 and stop on a mismatch, copy or unpack it into dist/,
 build engine.zip from lib/ and share/ of the working tree and the pack package
 partitor_browser, copy web/ (worker.js, ocr-bridge.js, ask.js, journal.js, help-search.js, index.html, dev.html,
-and MiniSearch from web/vendor/), and write
+and MiniSearch and the fonts of the page from web/vendor/), and write
 _headers (the cross-origin isolation headers), _redirects (/dev opens dev.html), build.json,
 SOURCE.txt and THIRD-PARTY.txt.
 Only the standard library is used. Exit codes: 0 ok; 1 a step failed."""
@@ -38,6 +38,12 @@ HEADERS = {"Cross-Origin-Opener-Policy": "same-origin",
 WEB_FILES = ("worker.js", "ocr-bridge.js", "ask.js", "journal.js", "help-search.js", "index.html", "dev.html")
 # MiniSearch, unchanged in web/vendor/ (NOTICE): the help search of the page (help-search.js).
 VENDOR_FILES = ("minisearch.js", "LICENSE-minisearch.txt")
+# The type of partitor.ca, unchanged in web/vendor/ (NOTICE): 5 woff2 files of @fontsource 5.3.0
+# (SIL OFL 1.1) and their licence texts. The page loads them from its own origin (COEP). dist is flat.
+FONT_FILES = ("eb-garamond-latin-600-normal.woff2", "atkinson-hyperlegible-latin-400-normal.woff2",
+              "atkinson-hyperlegible-latin-400-italic.woff2", "atkinson-hyperlegible-latin-700-normal.woff2",
+              "jetbrains-mono-latin-400-normal.woff2",
+              "LICENSE-eb-garamond.txt", "LICENSE-atkinson-hyperlegible.txt", "LICENSE-jetbrains-mono.txt")
 PAGES = ("index.html", "dev.html")    # the musician page (the site root) and the developer page
 NO_CACHE = ("/", "/index.html", "/dev.html", "/dev")   # the pages: the browser asks for them each time
 BUILD_MARK = "__BUILD__"              # in the pages: replaced by build_token (the worker's address)
@@ -226,7 +232,16 @@ def third_party_text(items: list[dict]) -> str:
              "dev.html): AGPL-3.0-or-later,",
              "see LICENSE and NOTICE. The fonts in engine.zip (share/fonts): SIL Open Font License 1.1.",
              "minisearch.js: MiniSearch 7.2.0, MIT (LICENSE-minisearch.txt; https://github.com/lucaong/minisearch),",
-             "  from the partitor repository (platforms/browser/web/vendor/), unchanged.", ""]
+             "  from the partitor repository (platforms/browser/web/vendor/), unchanged.",
+             "The fonts of the page, via @fontsource 5.3.0, from the partitor repository (platforms/browser/web/vendor/),",
+             "  unchanged:",
+             "eb-garamond-latin-600-normal.woff2: EB Garamond, SIL OFL 1.1 (LICENSE-eb-garamond.txt;",
+             "  Copyright 2017 The EB Garamond Project Authors)",
+             "atkinson-hyperlegible-latin-400-normal.woff2, atkinson-hyperlegible-latin-400-italic.woff2,",
+             "atkinson-hyperlegible-latin-700-normal.woff2: Atkinson Hyperlegible, SIL OFL 1.1",
+             "  (LICENSE-atkinson-hyperlegible.txt; Copyright 2020 Braille Institute of America, Inc.)",
+             "jetbrains-mono-latin-400-normal.woff2: JetBrains Mono, SIL OFL 1.1 (LICENSE-jetbrains-mono.txt;",
+             "  Copyright 2020 The JetBrains Mono Project Authors)", ""]
     for it in items:
         names = [it["file"]] if "file" in it else list(it["extract"].values())
         lines += [f"{it['id']} {it['version']}: {it['licence']}", f"  project: {it['project']}",
@@ -257,9 +272,9 @@ def build(root: Path, cache: Path, out: Path, manifest: Path) -> list[str]:
     for name in WEB_FILES:
         shutil.copyfile(HERE / "web" / name, out / name)
     names += list(WEB_FILES)
-    for name in VENDOR_FILES:
+    for name in (*VENDOR_FILES, *FONT_FILES):
         shutil.copyfile(HERE / "web" / "vendor" / name, out / name)
-    names += list(VENDOR_FILES)
+    names += [*VENDOR_FILES, *FONT_FILES]
     shutil.copyfile(root / "lib" / "partitor" / "help.json", out / "help.json")   # the page reads the help by id
     names.append("help.json")
     n = write_engine_zip(root, out / "engine.zip")

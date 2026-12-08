@@ -2,14 +2,17 @@
 # Copyright (C) 2026 Nathan Wilkes and partitor contributors
 """Tests for platforms/browser/partitor_browser/page.py and the page functions of entry.py: the
 proof column, import and export of an item folder, the command line. They run natively, with
-temporary folders and real PyMuPDF; no browser. tests/test_packs.py loads them.
+temporary folders and real PyMuPDF; no browser. MusicianPageStyleTests reads the style block of
+web/index.html (fonts, colour tokens, the three sizes). tests/test_packs.py loads them.
 
     venv/bin/python3 -m unittest -v tests/test_packs.py
 """
 import builtins
+import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -361,6 +364,81 @@ class PiecesTests(Tmp):
         for folder in (a.name, "../x", "not-an-item"):
             with self.assertRaises(ValueError):
                 page.parts_zip(self.lib, folder)
+
+
+class MusicianPageStyleTests(unittest.TestCase):
+    """The style block of the musician page (web/index.html) after 0.47.0: the type and colours of
+    partitor.ca. The fonts come from the page's own origin (COEP), the colours are tokens of :root,
+    and the text has three sizes."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.html = (ROOT / "platforms" / "browser" / "web" / "index.html").read_text(encoding="utf-8")
+        css = cls.html[cls.html.index("<style>") + 7:cls.html.index("</style>")]
+        cls.css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)                   # no comments
+        cls.root = re.search(r":root\s*\{[^}]*\}", cls.css).group(0)
+        cls.rest = cls.css.replace(cls.root, "")
+        spec = importlib.util.spec_from_file_location("partitor_build_browser_style",
+                                                      ROOT / "platforms" / "browser" / "build-browser.py")
+        bb = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(bb)
+        cls.font_files = bb.FONT_FILES
+
+    def test_each_font_face_names_a_bundled_file_of_the_same_origin(self):
+        faces = re.findall(r"@font-face\s*\{([^}]*)\}", self.css)
+        self.assertEqual(len(faces), 5)
+        urls = [u.strip("'\"") for f in faces for u in re.findall(r"url\(([^)]+)\)", f)]
+        self.assertEqual(sorted(urls), sorted(n for n in self.font_files if n.endswith(".woff2")))
+        self.assertTrue(all("font-display: swap" in f for f in faces))
+        self.assertNotRegex(self.css, r"url\(\s*['\"]?(https?:)?//")
+        for family in ('"EB Garamond"', '"Atkinson Hyperlegible"', '"JetBrains Mono"'):
+            self.assertIn(family, self.root)
+        self.assertNotIn("system-ui, ", self.rest)                             # the body takes --body
+
+    def test_no_colour_literal_outside_root(self):
+        lits = re.findall(r"#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(", self.rest)
+        self.assertEqual(lits, [])
+        for token in ("--paper: #f7f8f6", "--ink: #1d2427", "--accent: #23566e", "--warn: #8a4b00",
+                      "--field-line: #6b777c", "color-scheme: light"):
+            self.assertIn(token, self.root)
+
+    def test_three_font_sizes_only(self):
+        fs = dict(re.findall(r"(--fs-[a-z]+)\s*:\s*([0-9.]+)rem", self.root))
+        self.assertEqual(fs, {"--fs-small": "0.875", "--fs-text": "1.0625", "--fs-display": "1.3125"})
+        self.assertEqual(len(re.findall(r"--fs-[a-z-]*\s*:", self.root)), 3)          # no fourth size
+        self.assertGreaterEqual(min(map(float, fs.values())), 0.875)
+        self.assertNotRegex(self.css, r"--fs\s*:")                                   # the old --fs is gone
+        allowed = ("var(--fs-small)", "var(--fs-text)", "var(--fs-display)", "inherit", "0.9em")
+        bad = [v.strip() for v in re.findall(r"font-size:\s*([^;}]+)", self.rest) if v.strip() not in allowed]
+        bad += [v.strip() for v in re.findall(r"(?<![-\w])font:\s*([^;}]+)", self.rest)
+                if v.strip() != "inherit" and not re.search(r"var\(--fs-(small|text|display)\)(/|\s|$)", v)]
+        self.assertEqual(bad, [])
+
+    def test_one_control_height_and_a_default_choice_that_is_not_a_focus_ring(self):
+        self.assertNotIn("min-height: 44px", self.css)
+        rules = [body for sel, body in re.findall(r"([^{}]*)\{([^{}]*)\}", self.css) if "button.def" in sel]
+        self.assertTrue(rules)
+        for body in rules:                                  # no own frame (V2): a colour only, not a width
+            self.assertNotRegex(body, r"border(-width)?\s*:")
+        self.assertIn(":focus-visible { outline: var(--bw-2) solid var(--accent); outline-offset: 2px; }", self.css)
+        # the default choice is the main action only alone; #ok (primary) stays in #q, hidden at a choice
+        self.assertIn("#q:not(:has(button.primary:not([hidden], [hidden] *))) #qch button.def {", self.css)
+        self.assertIn('<button class="primary" id="ok">OK</button>', self.html)
+
+    def test_the_markup_that_the_style_block_needs(self):
+        js = self.html[self.html.index("<script>"):]
+        rows = js[js.index("function partRows"):js.index("function namesForm")]
+        self.assertIn("function partRows(d, extra, cls) {", rows)
+        self.assertIn('g.className = "rows" + (cls ? " " + cls : "");', rows)
+        names = js[js.index("function namesForm"):js.index("function groupsForm")]
+        self.assertIn('return [t, cl]; }, "names"));', names)
+        self.assertIn(".rows.names { grid-template-columns: fit-content(15rem) minmax(8rem, 1fr) max-content; }",
+                      self.css)
+        self.assertNotIn('class="note"', self.html)
+        self.assertNotRegex(self.css, r"\.note\b")
+        self.assertIn('<p class="lede">Your scores stay on this computer', self.html)
+        self.assertEqual(self.html.count('<p class="meta">No piece yet.</p>'), 2)
+        self.assertIn('<p class="meta">Build parts: ${esc(it.analyse)}.</p>', self.html)
 
 
 class SplitLineTests(unittest.TestCase):

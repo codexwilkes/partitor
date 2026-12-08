@@ -1810,7 +1810,7 @@ Policy of the maintainer (keep it):
   removed and every bar that can be split, named by the bar numbers of the proof on the screen,
   the edits not saved, and the open differences, each with the menu command that does it
   (`cli_bars.menu_data`). Each bar has its place on the proof (`proof.proof_places`), so that a
-  page can offer the edits on the picture; `bars.remove_barline` gives the place of its bar. `bars.remove_barline` and `bars.keep_printed` give `count` (`excess`, `doubtful`, `why`; `proves`: `remove`, `keep` or empty). A `yes` without a default (`console.yes(prompt, None, why=...)`, 0.45.0) sends the default `""`: the page frames and focuses no button; Enter or any answer other than y or n asks again. `parts.staff_numbers` gives the staves with their clefs and suggested part
+  page can offer the edits on the picture; `bars.remove_barline` gives the place of its bar. `bars.remove_barline` and `bars.keep_printed` give `count` (`excess`, `doubtful`, `why`; `proves`: `remove`, `keep` or empty). A `yes` without a default (`console.yes(prompt, None, why=...)`, 0.45.0) sends the default `""`: the page marks and focuses no button; Enter or any answer other than y or n asks again. `parts.staff_numbers` gives the staves with their clefs and suggested part
   numbers, the parts, whether a join is possible, whether an answer can be taken back (`b`) and the place of the system on the proof
   (`cli_parts.system_data`). `parts.names` and `groups.change` give each part (number, name, clef,
   extracted or not), the groups by part numbers and the error of the last answer
