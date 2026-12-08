@@ -8,6 +8,14 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.46.1 — 2026-12-07
+
+### Fixed
+
+- Release check of 0.46.0: the corpus of item files (`tests/data/items/`) has a file as 0.46.0
+  writes it, with `ambitus.<part>.clefs_ok`; a test opens, checks and builds it and keeps every
+  key. The "Item record" note of 0.46.0 was missing; it is added there. No change to the program.
+
 ## 0.46.0 — 2026-12-07
 
 ### Added
@@ -40,6 +48,13 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
   the bottom opens the same page, and each question has "Help for this screen". The developer page
   keeps its A− and A+.
 - The test count rises from 1776 to 1784.
+
+### Item record
+
+The key of `<id>-score.yaml` (internal, `docs/SCORE-YAML.md`) that this release adds:
+
+- `ambitus.<part>.clefs_ok` (default when missing: none): the clefs that the operator said are
+  right for the part. An older partitor keeps it as it is.
 
 ## 0.45.5 — 2026-12-07
 
