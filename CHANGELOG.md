@@ -8,6 +8,15 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.47.2 — 2026-12-08
+
+### Fixed
+
+- Help of the barline count (browser): a question with no default answer is "without a coloured
+  answer", not "with no framed answer". From 0.47.0 the default answer has a fill, not a frame.
+- Musician page: the unused spacing token `--sp-4` is removed. No visible change.
+- The test count rises from 1802 to 1804.
+
 ## 0.47.1 — 2026-12-08
 
 ### Changed

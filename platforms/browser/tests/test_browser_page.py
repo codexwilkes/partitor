@@ -402,6 +402,19 @@ class MusicianPageStyleTests(unittest.TestCase):
                       "--field-line: #6b777c", "color-scheme: light"):
             self.assertIn(token, self.root)
 
+    def test_each_token_of_root_has_a_use(self):
+        defined = set(re.findall(r"(--[a-z0-9-]+)\s*:", self.root))
+        used = set(re.findall(r"var\(\s*(--[a-z0-9-]+)", self.css))
+        self.assertGreater(len(defined), 10)
+        self.assertEqual(sorted(defined - used), [])                           # 0.47.2: --sp-4 removed
+
+    def test_web_help_names_the_coloured_default_answer(self):
+        # From 0.47.0 the default answer of a question has a fill in the accent colour, not a frame.
+        text = json.dumps(json.loads((ROOT / "lib" / "partitor" / "help.json").read_text(encoding="utf-8")))
+        self.assertNotIn("framed answer", text)
+        self.assertIn("A question without a coloured answer means the count proves neither", text)
+        self.assertIn("#qch button.def", self.css)
+
     def test_three_font_sizes_only(self):
         fs = dict(re.findall(r"(--fs-[a-z]+)\s*:\s*([0-9.]+)rem", self.root))
         self.assertEqual(fs, {"--fs-small": "0.875", "--fs-text": "1.0625", "--fs-display": "1.3125"})
