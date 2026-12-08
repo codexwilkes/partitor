@@ -8,6 +8,16 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.47.3 — 2026-12-08
+
+### Fixed
+
+- Release process: a tag gets its draft release when every required CI job passed. The macOS
+  tests (best effort) no longer stop the draft when they fail or get no runner; 0.47.2 got no
+  draft for this reason. A required job that did not pass still stops it. No change to the
+  program.
+- The test count rises from 1804 to 1809.
+
 ## 0.47.2 — 2026-12-08
 
 ### Fixed

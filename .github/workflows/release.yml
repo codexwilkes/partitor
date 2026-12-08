@@ -2,7 +2,9 @@
 # Copyright (C) 2026 Nathan Wilkes and partitor contributors
 #
 # GitHub Release from a tag. It starts when the workflow "ci" has finished for a pushed tag
-# (X.Y.Z or X.Y.Z-suffix) and only when that run succeeded. The notes are the section of the
+# (X.Y.Z or X.Y.Z-suffix), when every required job of that run passed. A best-effort job (its
+# name has "best effort", for example the macOS tests) may fail or get no runner: it does not stop
+# the draft (tests/test_ci.py holds the name rule). The notes are the section of the
 # tag in CHANGELOG.md (tools/release-notes.py). The release is a DRAFT: read it, then publish it
 # on GitHub. A tag with a suffix is flagged as a pre-release. A release that exists is not
 # changed. The Windows setup program is not made here (windows-release, by hand).
@@ -16,6 +18,7 @@ on:
 
 permissions:
   contents: write            # to create the draft release
+  actions: read              # to read the jobs of the ci run
 
 concurrency:
   group: release-${{ github.event.workflow_run.head_branch }}
@@ -25,7 +28,8 @@ jobs:
   draft:
     name: draft release from the CHANGELOG
     if: >-
-      github.event.workflow_run.conclusion == 'success' &&
+      (github.event.workflow_run.conclusion == 'success' ||
+       github.event.workflow_run.conclusion == 'failure') &&
       github.event.workflow_run.event == 'push'
     runs-on: ubuntu-24.04
     env:
@@ -41,6 +45,35 @@ jobs:
             echo "version=no" >> "$GITHUB_OUTPUT"
             echo "not a version tag ($TAG): nothing to do"
           fi
+      - name: the required jobs of ci passed
+        if: steps.tag.outputs.version == 'yes'
+        env:
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100" \
+            --jq '.jobs[] | [.name, .conclusion] | @tsv' > "$RUNNER_TEMP/jobs.tsv"
+          required=0
+          bad=0
+          while IFS=$'\t' read -r name result; do
+            if [[ "$name" == *"best effort"* ]]; then
+              echo "best effort, not required: $name ($result)"
+              continue
+            fi
+            required=$((required + 1))
+            if [[ "$result" != success ]]; then
+              echo "required job did not pass: $name ($result)"
+              bad=1
+            fi
+          done < "$RUNNER_TEMP/jobs.tsv"
+          if (( required == 0 )); then
+            echo "no required job found in ci run $RUN_ID: no draft"
+            exit 1
+          fi
+          if (( bad )); then
+            echo "a required job did not pass: no draft"
+            exit 1
+          fi
+          echo "required jobs passed: $required"
       - uses: actions/checkout@v6
         if: steps.tag.outputs.version == 'yes'
         with:

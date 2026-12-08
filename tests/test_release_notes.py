@@ -8,8 +8,15 @@ import importlib.util
 import io
 import os
 import re
+import shutil
+import subprocess
 import tempfile
 import unittest
+
+try:
+    import yaml
+except ImportError:  # pragma: no cover
+    yaml = None
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 _spec = importlib.util.spec_from_file_location("release_notes", os.path.join(ROOT, "tools", "release-notes.py"))
@@ -125,6 +132,65 @@ class Workflow(unittest.TestCase):
         for m in re.finditer(r"uses:\s*(\S+)", self.wf):
             self.assertRegex(m.group(1), r"@v\d+")
         self.assertIn("tools/release-notes.py", self.wf)
+
+
+@unittest.skipUnless(yaml and shutil.which("bash"), "PyYAML or bash not found")
+class RequiredJobs(unittest.TestCase):
+    """The step of release.yml that reads the jobs of the ci run: a best-effort job (macOS) may fail
+    or get no runner; every other job must pass. 0.47.2 got no draft: the macOS job had no runner."""
+
+    @classmethod
+    def setUpClass(cls):
+        with open(os.path.join(ROOT, ".github", "workflows", "release.yml"), encoding="utf-8") as f:
+            wf = yaml.safe_load(f)
+        cls.job = wf["jobs"]["draft"]
+        cls.perms = wf["permissions"]
+        cls.script = next(st["run"] for st in cls.job["steps"] if st.get("name") == "the required jobs of ci passed")
+
+    def run_step(self, rows):
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "jobs.tsv.in"), "w", encoding="utf-8") as f:
+                f.write("".join(f"{n}\t{c}\n" for n, c in rows))
+            gh = os.path.join(d, "gh")
+            with open(gh, "w", encoding="utf-8") as f:
+                f.write('#!/usr/bin/env bash\ncat "$RUNNER_TEMP/jobs.tsv.in"\n')
+            os.chmod(gh, 0o755)
+            env = dict(os.environ, PATH=d + os.pathsep + os.environ.get("PATH", ""), RUNNER_TEMP=d,
+                       RUN_ID="1", GITHUB_REPOSITORY="owner/repo")
+            return subprocess.run(["bash", "-e", "-c", self.script], env=env, capture_output=True, text=True)
+
+    REQUIRED = [("repo gate and shellcheck", "success"), ("tests (Ubuntu 24.04, Python 3.12)", "success"),
+                ("tests (Ubuntu 24.04, Python 3.13)", "success")]
+
+    def test_a_best_effort_job_without_a_runner_does_not_stop_the_draft(self):
+        r = self.run_step(self.REQUIRED + [("tests (macOS, best effort)", "cancelled")])
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("required jobs passed: 3", r.stdout)
+        r = self.run_step(self.REQUIRED + [("tests (macOS, best effort)", "failure")])
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_a_required_job_that_did_not_pass_stops_the_draft(self):
+        for result in ("failure", "cancelled", "skipped"):
+            with self.subTest(result=result):
+                rows = self.REQUIRED[:2] + [("tests (Ubuntu 24.04, Python 3.13)", result)]
+                r = self.run_step(rows + [("tests (macOS, best effort)", "success")])
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertIn("required job did not pass: tests (Ubuntu 24.04, Python 3.13)", r.stdout)
+
+    def test_no_required_job_stops_the_draft(self):
+        r = self.run_step([("tests (macOS, best effort)", "success")])
+        self.assertEqual(r.returncode, 1, r.stdout)
+        r = self.run_step([])
+        self.assertEqual(r.returncode, 1, r.stdout)
+
+    def test_the_draft_waits_for_the_check_and_reads_only_jobs(self):
+        names = [st.get("name") for st in self.job["steps"]]
+        self.assertLess(names.index("the required jobs of ci passed"), names.index("draft release"))
+        self.assertEqual(self.perms, {"contents": "write", "actions": "read"})
+        cond = " ".join(self.job["if"].split())
+        self.assertIn("conclusion == 'failure'", cond)       # a failed best-effort job: the step decides
+        self.assertNotIn("cancelled", cond)                   # a cancelled run: no draft
+        self.assertIn("event == 'push'", cond)
 
 
 if __name__ == "__main__":

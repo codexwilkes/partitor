@@ -118,7 +118,7 @@ A serious fault in the released version: release the tested fix soon.
 ## Release notes
 
 - The notes of a release are its section in `CHANGELOG.md` (`## X.Y.Z — date`), written for users. Commit messages are not used.
-- After CI succeeds for a pushed tag, `.github/workflows/release.yml` makes a **draft** release with those notes (`tools/release-notes.py TAG`). A tag with a suffix (`0.19.0-beta.1`) is flagged as a pre-release. A release that exists is not changed.
+- After CI for a pushed tag, `.github/workflows/release.yml` makes a **draft** release with those notes (`tools/release-notes.py TAG`) when every required job of the run passed. A job with "best effort" in its name (the macOS tests) may fail or get no runner: it does not stop the draft. A required job that did not pass stops it, and the release run fails with its name. A tag with a suffix (`0.19.0-beta.1`) is flagged as a pre-release. A release that exists is not changed.
 - The tool fails, and no release is made, when the CHANGELOG has no section for the tag, the section is empty, or `VERSION` differs from the tag. Read the draft, then publish it on GitHub.
 - To see the notes before you tag: `tools/release-notes.py <version>`.
 

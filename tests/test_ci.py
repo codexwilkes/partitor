@@ -26,7 +26,7 @@ WF = os.path.join(ROOT, ".github", "workflows", "ci.yml")
 # tests; never lower it (CONTRIBUTING.md: the number of tests must not fall). The one exception
 # is a feature that is removed with the operator's word: 0.39.0 removed re-flow and its 36 tests
 # (1725 -> 1692, 3 new tests of the removal).
-MIN_TESTS = 1804
+MIN_TESTS = 1809
 
 
 def text(*parts):
@@ -84,6 +84,13 @@ class TestWorkflow(unittest.TestCase):
 
     def test_macos_does_not_block(self):
         self.assertTrue(self.wf["jobs"]["test-macos"]["continue-on-error"])
+
+    def test_only_a_best_effort_job_may_fail(self):
+        # release.yml makes the draft when every job without "best effort" in its name passed
+        for jid, job in self.wf["jobs"].items():
+            with self.subTest(job=jid):
+                self.assertIn("name", job)
+                self.assertEqual(bool(job.get("continue-on-error")), "best effort" in job["name"])
 
     def test_macos_runner_is_pinned_not_latest(self):
         # GitHub retires runner images (macos-14 on 2026-11-02): a pinned image is a decision
