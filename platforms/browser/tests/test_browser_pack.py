@@ -395,8 +395,11 @@ class WebFileTests(unittest.TestCase):
         self.assertIn('${it.composer ? esc(it.composer) + " · " : ""}', html)
         self.assertIn('<span class="beta">Beta</span>', html)                 # the app is open: no "invited testers"
         self.assertNotIn("invited", html)
-        self.assertIn('<span class="fsz"><button type="button" id="smaller"', html)
-        self.assertIn(".fsz button, .fsz .btn { font-size: 14px;", html)               # A- and A+ do not grow with the text
+        self.assertIn('<header><h1>partitor</h1><span class="beta">Beta</span></header>', html)  # no A-, A+ or ?
+        for gone in ('id="smaller"', 'id="bigger"', 'class="fsz"', 'class="btn help"'):
+            self.assertNotIn(gone, html)
+        self.assertIn('localStorage.removeItem("partitor-app-font-px")', html)    # a size kept from before goes
+        self.assertIn('<a href="https://partitor.ca/faq/" target="_blank" rel="noopener">help</a></footer>', html)
         js = html[html.index("<script>") + 8:html.index("</script>")]
         if shutil.which("node"):
             r = subprocess.run(["node", "--check", "--input-type=commonjs", "-"], input=js, capture_output=True,
@@ -737,9 +740,11 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         header = html[html.index("<header>"):html.index("</header>")]
         footer = html[html.index("<footer>"):html.index("</footer>")]
-        for part in (header, footer):                   # a new tab: the page keeps the running engine
-            self.assertIn('href="https://partitor.ca/faq/" target="_blank" rel="noopener"', part)
-        self.assertIn(">?</a>", header)
+        # a new tab: the page keeps the running engine. The header has no ? (0.46.0): the footer
+        # link and "Help for this screen" of each question remain
+        self.assertIn('href="https://partitor.ca/faq/" target="_blank" rel="noopener"', footer)
+        self.assertNotIn("partitor.ca/faq/", header)
+        self.assertIn("Help for this screen", html)
         self.assertNotIn("dev.html", footer)            # the developer page is not linked; /dev still works
         self.assertIn("<summary>Log</summary>", html)
 
@@ -770,6 +775,34 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
             self.assertIn("working(false)", block, key)                              # a question or the end stops it
         answer = html[html.index('$("q").onsubmit'):]
         self.assertIn("working(true)", answer[:answer.index("};")])                 # the answer starts it again
+
+    def test_form_rows_share_one_grid(self):
+        # the fields and check boxes of all rows start at the same place (part names, ambitus, the
+        # parts of a system): one grid, each row a subgrid; a narrow form puts the label above
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        css = html[html.index("<style>"):html.index("</style>")]
+        self.assertIn("@supports (grid-template-columns: subgrid) {", css)
+        self.assertIn("#form .rows > label, #sys .rows > label { display: grid; grid-column: 1 / -1; "
+                      "grid-template-columns: subgrid;", css)
+        self.assertIn("#form, #sys { container-type: inline-size; }", css)
+        self.assertIn("@container (max-width: 560px) {", css)
+        self.assertIn(".rows > label > .lab { text-align: right; }", css)
+        self.assertNotIn("#sys label span { min-width: 12rem; }", css)
+        js = html[html.index("<script>"):]
+        rows = js[js.index("function partRows"):js.index("function namesForm")]
+        self.assertIn('g.className = "rows"', rows)
+        self.assertIn("items.slice(0, 3)", rows)                                  # three columns, the rest share one
+        form = js[js.index("function systemForm"):js.index("function barForms")]
+        self.assertIn('rows.className = "rows two"', form)
+        self.assertIn('lab.className = "lab"', form)
+        self.assertIn('t.className = "range"', js)                                # the ambitus field is narrow
+
+    def test_the_clef_is_correct_goes_through_the_ambitus_menu(self):
+        # clef.odd: "The clef is correct" chooses the part in menu k, answers "clef G2", leaves the menu
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn('"ambitus.part": "k"', html)
+        self.assertIn('then({key: "ambitus.part", answer: f.part}, {key: "ambitus.value", answer: f.answer}, '
+                      '{key: "ambitus.part", answer: ""});', html)
 
     def test_text_size_buttons_keep_the_size_between_12_and_28_px(self):
         html = (self.WEB / "dev.html").read_text(encoding="utf-8")

@@ -14,12 +14,9 @@
   header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 0; }
   header h1 { font-size: 1.4em; margin: 0 8px 0 0; }
   .beta { background: #fff3cd; border: 1px solid #b08800; padding: 1px 8px; font-size: 15px; }
-  .fsz { display: flex; align-items: center; gap: 10px; margin-left: auto; }  /* A-, A+ and ? stay together, at the right */
   button, .btn { font: inherit; font-size: var(--fs); min-height: 44px; padding: 4px 16px; border: 1px solid #555;
                  border-radius: 6px; background: #f2f2f2; color: #111; cursor: pointer; }
   .btn { display: inline-flex; align-items: center; }
-  .fsz button, .fsz .btn { font-size: 14px; min-height: 34px; padding: 2px 10px; }  /* small, the same at every text size */
-  .help { font-weight: bold; text-decoration: none; min-width: 43px; justify-content: center; box-sizing: border-box; }
   button.primary, .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
   button:disabled, .btn:has(input:disabled) { opacity: .45; cursor: default; }
   :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
@@ -52,7 +49,6 @@
   .crop { overflow-x: auto; border: 1px solid #999; border-radius: 6px; background: #fff; }
   #sys select { font: inherit; font-size: calc(var(--fs) - 1px); min-height: 44px; max-width: 100%; }
   #sys label { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin: 8px 0; }
-  #sys label span { min-width: 12rem; }
   #sys .where { font-size: calc(var(--fs) - 3px); margin: 0 0 8px; }
   #sys:empty { display: none; }
   #bars h4 { margin: 12px 0 4px; font-size: 1em; }
@@ -72,6 +68,27 @@
   #form:empty { display: none; } #form label { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin: 8px 0; }
   #form input[type=text] { font: inherit; min-height: 44px; padding: 4px 8px; max-width: 100%; }
   #form input[type=checkbox] { width: 24px; height: 24px; } #form label.inline { margin: 0; }
+  /* rows of a form (part names, ambitus, the parts of a system): one grid, so that the fields and
+     the check boxes of all rows start at the same place; the label ends at the field. A narrow
+     form (a phone, or the half page of a tablet) puts the label above its field. Without subgrid
+     the rows stay as they were */
+  @supports (grid-template-columns: subgrid) {
+    #form, #sys { container-type: inline-size; }
+    .rows { display: grid; grid-template-columns: max-content repeat(3, max-content) minmax(0, 1fr);
+            gap: 8px 12px; align-items: center; margin: 8px 0; }
+    .rows.two { grid-template-columns: max-content minmax(0, max-content); }
+    #form .rows > label, #sys .rows > label { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid;
+            align-items: center; margin: 0; }
+    .rows > label > .lab { text-align: right; }
+    .rows > label > .rest { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+    .rows select, .rows input[type=text] { width: 100%; box-sizing: border-box; }
+    .rows input.range { width: 9em; }                 /* a range: C4-F5, auto, off */
+    @container (max-width: 560px) {
+      .rows { grid-template-columns: repeat(3, minmax(0, max-content)) minmax(0, 1fr); row-gap: 2px; }
+      .rows.two { grid-template-columns: minmax(0, 1fr); }
+      .rows > label > .lab { grid-column: 1 / -1; text-align: left; margin-top: 8px; }
+    }
+  }
   .steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
   .steps .step { font-size: calc(var(--fs) - 2px); min-height: 40px; padding: 2px 10px; }
   .steps .step.open { border-color: #c25e00; } .steps > span { align-self: center; font-weight: 600; }
@@ -112,11 +129,7 @@
 <body>
 <div class="cols">
 <main id="left">
-<header><h1>partitor</h1><span class="beta">Beta</span>
-  <span class="fsz"><button type="button" id="smaller" aria-label="Smaller text">A−</button>
-  <button type="button" id="bigger" aria-label="Larger text">A+</button>
-  <a class="btn help" href="https://partitor.ca/faq/" target="_blank" rel="noopener" title="Help"
-     aria-label="Help (questions and answers on the partitor website, in a new tab)">?</a></span></header>
+<header><h1>partitor</h1><span class="beta">Beta</span></header>
 <div id="status" role="status"><span id="spin" aria-hidden="true" hidden></span><p id="s">Loading partitor…</p>
   <span id="el"></span><progress id="pg" hidden aria-label="Pages analysed"></progress></div>
 
@@ -177,12 +190,8 @@ window.partitorLog = [];
 let proofPages = [], proofPdf = "";
 let urls = [], lastImport = null, running = false, busy = true, auto = [], t0 = Date.now(), tick = null, info = [];
 
-const setSize = px => { px = Math.min(30, Math.max(14, px));
-  document.documentElement.style.setProperty("--fs", px + "px");
-  try { localStorage.setItem("partitor-app-font-px", String(px)); } catch (e) { /* storage off */ } return px; };
-let fontPx = setSize(Number((() => { try { return localStorage.getItem("partitor-app-font-px"); } catch (e) { return null; } })()) || 18);
-$("smaller").onclick = () => { fontPx = setSize(fontPx - 2); };
-$("bigger").onclick = () => { fontPx = setSize(fontPx + 2); };
+// the text size of A- and A+ (removed in 0.46.0; the browser zoom does it): a size kept from before goes
+try { localStorage.removeItem("partitor-app-font-px"); } catch (e) { /* storage off */ }
 
 function working(on, text) {                    // spinner, seconds and the status line
   $("spin").hidden = !on; clearInterval(tick); tick = null;
@@ -380,13 +389,15 @@ $("hq").oninput = () => {
 };
 $("hq").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); const b = $("hhits").querySelector("button"); if (b) b.click(); } };
 const MENU_FOR = {"bars.menu": "b", "parts.staff_numbers": "p", "parts.names": "p", "ambitus.check": "k",
-                  "layout.pages": "f"};
+                  "ambitus.part": "k", "layout.pages": "f"};
 const SEV = {blocks: "Must be fixed", harm: "May make the parts wrong", look: "Look at it once"};
 let probAt = 0, probItem = "", probLater = new Set(), fixFrom = null;     // fixFrom: {label, item, change}
 function fixProblem(f, q) {
   const key = MENU_FOR[f.in];
   if (!key) return;
   if (f.answer && f.in === "bars.menu") then({key: "bars.menu", answer: f.answer}, {key: "bars.menu", answer: ""});
+  if (f.answer && f.in === "ambitus.part")        // the part, its answer (clef G2), then out of the menu
+    then({key: "ambitus.part", answer: f.part}, {key: "ambitus.value", answer: f.answer}, {key: "ambitus.part", answer: ""});
   fixFrom = {label: f.label, item: q.item, change: q.data.change}; answer(key);
 }
 // Problems of one kind whose fixes all open the same form ("Staff 2 has no name", "Staff 3 ...")
@@ -489,9 +500,15 @@ function stepBar(q) {
 // A field of a part in focus frames its first staff on the proof (parts_data place, D2).
 function frameStaff(place) { if (!place) return; const m = {...place, cls: "mark", whole: true}; setMarks([m]); showMark(m, true); }
 const savedNote = text => { const p = el("p", text); p.setAttribute("role", "status"); p.className = "saved"; return p; };
+// One row for each part: its number and clef, then the items of `extra`, in one grid (.rows): the
+// first three items each have a column, the rest share the last one.
 function partRows(d, extra) {
-  return d.parts.map(p => { const lab = el("label"), span = el("span", `${p.number}. ${p.clef ? `(${clefName(p.clef)}) ` : ""}`);
-    lab.append(span, ...extra(p)); lab.addEventListener("focusin", () => frameStaff(p.place)); return lab; });
+  const g = el("div"); g.className = "rows";
+  g.append(...d.parts.map(p => { const lab = el("label"), span = el("span", `${p.number}. ${p.clef ? `(${clefName(p.clef)})` : ""}`);
+    span.className = "lab"; const items = extra(p), rest = el("span"); rest.className = "rest"; rest.append(...items.slice(3));
+    lab.append(span, ...items.slice(0, 3), ...(items.length > 3 ? [rest] : [])); lab.addEventListener("focusin", () => frameStaff(p.place));
+    return lab; }));
+  return [g];
 }
 function namesForm(d) {
   const out = [el("p", "Give each part its name. A part that is not extracted gets no part file.")];
@@ -535,7 +552,7 @@ function groupsForm(d) {
 function ambitusForm(d) {
   const out = [el("p", "The lowest and the highest note of each part (C4-F5; # sharp, b flat), auto, or off.")], rows = [];
   out.push(...partRows(d, p => {
-    const t = el("input"); t.type = "text"; t.value = p.range || ""; t.setAttribute("aria-label", `Ambitus of ${p.name}`);
+    const t = el("input"); t.type = "text"; t.className = "range"; t.value = p.range || ""; t.setAttribute("aria-label", `Ambitus of ${p.name}`);
     rows.push([p, t]);
     const set = button("Set", () => { if (t.value.trim() && t.value.trim() !== p.range) {
       then({key: "ambitus.value", answer: t.value.trim()}); answer(String(p.number)); } });
@@ -743,15 +760,16 @@ function systemForm(d) {
   const check = () => { use.disabled = picks.some(s => !s.value);
     use.textContent = picks.every((s, i) => s.value && s.value === d.staves[i].suggest) ? "Accept the suggestion" : "Use these parts"; };
   picks.forEach(s => s.onchange = check); check();
-  const rows = picks.map((s, i) => { const l = el("label");
-    l.append(el("span", `${names[i] || `Staff ${i + 1}`} (${clefName(d.staves[i].clef)})`), s); return l; });
+  const rows = el("div"); rows.className = "rows two";
+  rows.append(...picks.map((s, i) => { const l = el("label"), lab = el("span", `${names[i] || `Staff ${i + 1}`} (${clefName(d.staves[i].clef)})`);
+    lab.className = "lab"; l.append(lab, s); return l; }));
   const other = [];
   if (d.back) other.push(button("Back to the system before", () => answer("b")));
   if (d.join) other.push(button("Join with the system below", () => answer("j")));
   other.push(button("Leave the whole system out", () => {
     if (confirm(`Leave ${d.system} out of every part?`)) answer("d"); }));
   other.push(button("Stop for now", () => answer("q")));
-  return [where, systemCrop(d.view), ...rows, row(use), row(...other)].filter(Boolean);
+  return [where, systemCrop(d.view), rows, row(use), row(...other)].filter(Boolean);
 }
 function barForms(d) {
   const out = [el("p", "Bar numbers are those that the proof shows now. A change waits in the list "

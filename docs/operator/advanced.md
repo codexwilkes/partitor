@@ -124,6 +124,8 @@ Pick a part. Type its range (`F3-A4`), `auto`, `off` or `on`. <kbd>Enter</kbd> k
 - `show` and <kbd>k</kbd> give the bars of the extreme notes.
 - Continuo parts have none unless `=on`.
 
+`clef G2` says that the clef G2 is right for that part, where the score changes the clef (a voice part of a choir section, for example). The problem "another clef than the usual clef" then goes for every system where that part has G2. Type the same answer again to take it back. Nothing is built again: the parts do not change.
+
 ## Paper and print {#paper eyebrow="Settings"}
 
 | Setting | Does |
@@ -171,7 +173,7 @@ Press <kbd>o</kbd> in the item menu, or run `partitor check ID`. partitor lists 
 | `bars.count` | The barlines give another bar number than the number printed in the score. | Press `b`. `d N:I` removes a false barline after bar I of system N. `a N:I` adds a missing one. `k N` keeps the printed number when the score is correct as it is. A question about it without a default (`[y/n]`) means the count proves neither answer: look at the proof, then type `y` or `n`. |
 | `bars.kept` | The printed numbers were kept, but barlines before them may be false. | Press `b`. Remove a false barline with `d N:I`. Confirm a real one with `r N:I`. |
 | `bars.doubtful` | A barline has no stroke between the staves. | Press `b`. Remove it with `d N:I`. Confirm a real barline with `r N:I`. |
-| `clef.odd` | A staff has another clef than the usual clef of its part. | If the score changes the clef there, nothing is wrong. If not, check the ambitus of the part with `k`. |
+| `clef.odd` | A staff has another clef than the usual clef of its part. | If the score changes the clef there, nothing is wrong: in `k`, pick the part and type `clef G2` (the clef that was read). The problem goes for every system where the part has that clef. If not, check the ambitus of the part with `k`. |
 | `ambitus.doubt` | The lowest or the highest note of a part may be a misread note. | If the note is wrong, give the ambitus with `k`. |
 | `turn.playing` | A page turn of a part comes while the part plays. | Press `f` to compare paper, staff size and fold-outs, or `m` to move a system to the next page. |
 | `bars.unchecked` | After a split bar, the printed numbers are not compared with the count. | Press `b` to correct a number. |

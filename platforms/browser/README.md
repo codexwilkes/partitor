@@ -148,9 +148,12 @@ upload, the browser cannot keep using an old worker with a new page.
 
 ## The musician page
 
-The site root. First version, a public beta; large type (A− and A+ change it). **?** in the header
-and **help** at the bottom open the questions and answers of the partitor website (`/faq/`, with
-the help search) in a new tab (the page keeps the running engine). The bottom line: the version, **source** (`SOURCE.txt`), **licences**
+The site root. First version, a public beta; large type (the browser zoom makes it larger or
+smaller). The header holds the name and "Beta" only. **help** at the bottom opens the questions and
+answers of the partitor website (`/faq/`, with the help search) in a new tab (the page keeps the
+running engine); each question has its own "Help for this screen". The rows of a form (part
+names, ambitus, the parts of a system) are one grid: the fields and check boxes start at the
+same place, and on a narrow form the label stands above its field. The bottom line: the version, **source** (`SOURCE.txt`), **licences**
 (`THIRD-PARTY.txt`) and **help**. The page does not link to the developer test page. The status
 line names the piece of the question ("Title: partitor asks") and what finished ("Finished:
 building the parts of …"). On a narrow screen (one column) the proof comes after the questions,

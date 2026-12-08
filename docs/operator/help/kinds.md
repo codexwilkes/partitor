@@ -62,16 +62,16 @@ do.web: Choose Bar numbers, then Check the barline (orange ? on the proof): Yes,
 
 ## A staff has another clef than the usual clef of its part. {#clef.odd}
 
-asked: wrong clef; clef change; different clef in one system
-screens: ambitus.part, ambitus.check
+asked: wrong clef; clef change; different clef in one system; the clef is right
+screens: ambitus.part, ambitus.value, ambitus.check
 
 why: The score changes the clef there, or partitor read the clef wrong.
 
 check: The clef of that staff in the score.
 
-do.cli: If the score changes the clef there, nothing is wrong. If not, check the ambitus of the part with `k`.
+do.cli: If the score changes the clef there, nothing is wrong: in `k`, pick the part and type `clef G2` (the clef that was read). The problem goes for every system where the part has that clef. If not, check the ambitus of the part with `k`.
 
-do.web: If the score changes the clef there, nothing is wrong. If not, check the range in Ambitus (lowest and highest note).
+do.web: If the score changes the clef there, nothing is wrong: choose The clef is correct. The problem goes for every system where the part has that clef. If not, check the range in Ambitus (lowest and highest note).
 
 ## The lowest or the highest note of a part may be a misread note. {#ambitus.doubt}
 

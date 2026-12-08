@@ -167,6 +167,7 @@ each with the type and default of the same key in `layout`), and `short` and `pi
 |---|---|---|---|---|---|
 | `from` | `auto` \| `on` \| `off` \| `operator` | `auto` (`off` for a continuo name) | ≤0.4.0 | input | |
 | `range` | str `C4-F5` | computed from the notes | ≤0.4.0 | mixed | input when `from: operator`, else derived |
+| `clefs_ok` | list of str `[G2]` | none | 0.46.0 | input | clefs the operator said are right for the part (`k`, `clef G2`): no `clef.odd` problem for them |
 
 ## built
 

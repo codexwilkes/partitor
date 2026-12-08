@@ -64,12 +64,14 @@ CLEF_GLYPHS = {"G": 0xE050, "C": 0xE05C, "F": 0xE062}   # SMuFL gClef, cClef, fC
 # baritone, F4 bass, F5 sub-bass (operator request 2026-10-24)
 CLEF_CANDIDATES = [("G", 2), ("G", 1), ("C", 1), ("C", 2), ("C", 3), ("C", 4), ("C", 5),
                    ("F", 3), ("F", 4), ("F", 5)]
+CLEF_NAMES = frozenset({f"{k}{n}" for k, n in CLEF_CANDIDATES} | {"G8"})   # the clefs a staff can have
 _CLEF_TPL: dict = {}
 _TPL_DOC: dict = {}         # "doc" -> one kept PDF document: the music font is read once
 CLEF_MIN_NCC = 0.55         # score C (scan): right reads 0.66-0.98
 CLEF_COMMON = {"G2", "G8", "C1", "C3", "C4", "F4"}
 CLEF_RARE_LEAD = 0.05       # a rare clef (G1, C2, C5, F3, F5) must lead the best common one
 CLEF_LAST: dict = {}        # idx -> (label, score, margin) of the last page (diagnosis)
+CLEF_BAR_SPAN = 0.97        # a barline that ends at the staff: ink share of its half window
 
 
 def _clef_template(kind: str, sp: float, scale: float) -> tuple[np.ndarray, int] | None:
@@ -131,15 +133,22 @@ def clef_blob(owner: np.ndarray, line_px: np.ndarray, st: Staff, idx: int, sp: f
     # to 3 sp below the staff); a clef never. Its bars matched a C clef
     # (score B p2: G2 read as C3)
     anyink = owner[y0:y1, x0:x1] != OWN_NONE
+    r0, r1 = int(st.top - y0), int(st.bottom - y0)
     full = anyink.mean(axis=0) >= 0.9
+    # a barline or bracket that ends at this staff (bottom staff of a bracket or of the
+    # system): ink from the window top to the bottom line, or from the top line to the
+    # window bottom. A clef starts about 2.3 sp above the staff at most, so it covers
+    # at most 0.9 of the upper span (score with a bracket: the barline beside an F clef
+    # read as G2 and C3)
+    full |= anyink[:r1 + 1].mean(axis=0) >= CLEF_BAR_SPAN
+    full |= anyink[r0:].mean(axis=0) >= CLEF_BAR_SPAN
     if full.any():
         full = cv2.dilate(full.astype(np.uint8)[None, :],
                           np.ones((1, 2 * thick + 1), np.uint8))[0] > 0
         blk[:, full] = 0
     if blk.sum() < 0.5 * sp * sp:
         return None
-    r0, r1 = int(st.top - y0), int(st.bottom - y0)
-    k = cv2.getStructuringElement(cv2.MORPH_RECT, (1, 2 * thick + 3))
+    k =cv2.getStructuringElement(cv2.MORPH_RECT, (1, 2 * thick + 3))
     blk = cv2.morphologyEx(blk, cv2.MORPH_CLOSE, k)
     n, lab, stt, _ = cv2.connectedComponentsWithStats(blk, connectivity=8)
     if n <= 1:

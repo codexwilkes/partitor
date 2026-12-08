@@ -116,6 +116,64 @@ class ProblemsTest(unittest.TestCase):
         self.assertIn("p1.s2 to p2.s1 (B): clef C4 was read", ps[0]["text"])
         self.assertIn("Only the octave", ps[1]["text"])
 
+    def _odd_clef_score(self):
+        """Part B (usual F4) has C4 on p1.s2 and p2.s2; F4 on p1.s1, p2.s1 and p2.s3: two runs."""
+        d = score()
+        for sid in ("p2.s2", "p2.s3"):
+            d["systems"].append(copy.deepcopy(d["systems"][2]))
+            d["systems"][-1]["id"] = sid
+        d["systems"][1]["clefs"] = ["G2", "C4"]
+        d["systems"][3]["clefs"] = ["G2", "C4"]
+        return d
+
+    def test_an_odd_clef_offers_the_clef_is_correct(self):
+        ps = [p for p in pt.problems(self._odd_clef_score()) if p["kind"] == "clef.odd"]
+        self.assertEqual([p["id"] for p in ps], ["clef.odd:B:p1.s2", "clef.odd:B:p2.s2"])
+        f, = ps[0]["fixes"]
+        self.assertEqual((f["label"], f["answer"], f["in"], f["part"], f.get("keep")),
+                         ("The clef is correct (C4 for B)", "clef C4", "ambitus.part", "B", True))
+        line = "\n".join(pt.problem_lines(ps))
+        self.assertIn("The clef is correct (C4 for B): B, then clef C4 in the ambitus menu", line)
+
+    def test_an_accepted_clef_closes_every_run_of_that_part_and_clef(self):
+        d = self._odd_clef_score()
+        d["ambitus"] = {"B": {"range": "", "from": "auto", "clefs_ok": ["C4"]}}
+        self.assertNotIn("clef.odd", kinds(pt.problems(d)))
+        d["systems"][4]["clefs"] = ["G2", "C3"]          # another clef of the same part stays a problem
+        self.assertEqual([p["id"] for p in pt.problems(d) if p["kind"] == "clef.odd"], ["clef.odd:B:p2.s3"])
+        d["ambitus"] = {"A": {"range": "", "from": "auto", "clefs_ok": ["C4"]}}   # another part: no effect
+        self.assertEqual(len([p for p in pt.problems(d) if p["kind"] == "clef.odd"]), 3)
+
+    def test_accept_clef_toggles_and_the_ambitus_keeps_it(self):
+        from partitor import cli_parts
+        d = self._odd_clef_score()
+        self.assertTrue(cli_parts.accept_clef(d, "B", "C4"))
+        self.assertEqual(d["ambitus"]["B"]["clefs_ok"], ["C4"])
+        pt.refresh_ambitus(d)                            # each save refreshes the ambitus: the key stays
+        self.assertEqual(d["ambitus"]["B"]["clefs_ok"], ["C4"])
+        self.assertFalse(cli_parts.accept_clef(d, "B", "C4"))   # the same answer takes it back
+        self.assertNotIn("clefs_ok", d["ambitus"]["B"])
+
+    def test_the_ambitus_menu_takes_clef_and_saves_it(self):
+        from partitor import cli_parts
+        d = self._odd_clef_score()
+        pt.refresh_ambitus(d)
+        saved = []
+        answers = iter(["B", "clef c4", "B", "clef X9", ""])
+        with mock.patch.object(cli_parts, "ask", lambda *a, **k: next(answers)), \
+                mock.patch.object(cli_parts, "_item_or_die", lambda i: i), \
+                mock.patch.object(cli_parts, "load_item", lambda i: copy.deepcopy(saved[-1] if saved else d)), \
+                mock.patch.object(cli_parts, "save_item", lambda i, data, what="": saved.append(
+                    (copy.deepcopy(data), what)) or None), \
+                mock.patch.object(cli_parts, "ambitus_report", lambda *a: {"low": [], "high": [], "doubts": []}), \
+                mock.patch.object(cli_parts, "staff_place", lambda *a: None), \
+                mock.patch("builtins.print"):
+            cli_parts.ambitus_menu(d)
+        self.assertEqual(len(saved), 1)                  # X9 is no clef: not saved
+        data, what = saved[0]
+        self.assertEqual(data["ambitus"]["B"]["clefs_ok"], ["C4"])
+        self.assertEqual(what, "B: clef C4 is right")
+
     def test_a_part_without_a_name_and_a_doubtful_ambitus(self):
         d = score(parts=["A", "Staff 2"], ambitus={"A": {"range": "C4-C6", "from": "auto"}})
         rep = {"doubts": ["high C6 (bar 3 (page 1, system 1)): seen once"]}

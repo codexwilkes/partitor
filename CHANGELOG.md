@@ -8,6 +8,39 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.46.0 — 2026-12-07
+
+### Added
+
+- Problems: "A staff has another clef than the usual clef of its part" has a fix, **The clef is
+  correct**. In the item menu, `k`, pick the part and type `clef G2` (the clef that was read). The
+  answer is kept in `ambitus.<part>.clefs_ok` of score.yaml: no system where that part has that
+  clef is a problem any more, for example a voice part in the treble clef in every choir section.
+  The same answer takes it back. Nothing is built again: the parts do not change. The web version
+  shows the fix as a button on the problem.
+
+### Fixed
+
+- Clefs: a barline or bracket that ends at a staff (the last staff of a bracket or of the system)
+  was read as part of the clef beside it. An F clef touching it read as G2 or C3, and the problem
+  list said "clef G2 was read; the usual clef of this part is F4". Such a barline is now removed
+  from the clef area as a barline through the whole area was before: a column with ink through
+  97 % of the area from its top to the bottom line, or from the top line to its bottom
+  (`clef.CLEF_BAR_SPAN`). On a 12-page scan with 42 systems, two staves of one system change, both
+  to the right clef (F4); no other clef changes.
+
+### Changed
+
+- Web version, musician page: the rows of the part names, the ambitus and the parts of a system
+  are one grid. The fields, check boxes and lists of all rows start at the same place; the label
+  ends at its field. On a narrow form (a phone, or the half page of a tablet) the label stands
+  above its field.
+- Web version, musician page: the header holds the name and "Beta" only. A− and A+ are gone (the
+  browser zoom changes the size; a size kept from before is cleared), and so is **?**: **help** at
+  the bottom opens the same page, and each question has "Help for this screen". The developer page
+  keeps its A− and A+.
+- The test count rises from 1776 to 1784.
+
 ## 0.45.5 — 2026-12-07
 
 ### Changed

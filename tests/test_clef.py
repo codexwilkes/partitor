@@ -14,6 +14,7 @@ import os
 import re
 import sys
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -64,6 +65,56 @@ class TestClefsAndSpacing(unittest.TestCase):
                 doc = self.page_with_clef(kind, line)
                 res = pt.analyse_page(doc[0], 0, 400, 0)
                 self.assertEqual([st.clef for st in res.staves], [f"{kind}{line}"])
+
+    def _barline_staff(self, kind, line, end, gap):
+        """An owner image: one staff (sp 21) with a Bravura clef `gap` px right of a
+        barline. end "bottom": the barline comes from above the clef window and ends at
+        the bottom line (last staff of a bracket or of the system); "top": it starts at
+        the top line and runs on below the window; None: no barline."""
+        sp, x0, thick = 21, 60, 3
+        tpl, base = clef._clef_template(kind, sp, 1.0)
+        if tpl is None:
+            self.skipTest("Bravura not installed")
+        owner = np.full((420, 260), -1, np.int32)
+        line_px = np.zeros(owner.shape, bool)
+        st = pt.Staff(0, 0, [140 + sp * k for k in range(5)], x0, 250)
+        for y in st.lines:
+            owner[y:y + thick, x0:250] = 0
+            line_px[y:y + thick, x0:250] = True
+        bx = x0 + int(0.5 * sp)
+        if end == "bottom":
+            owner[:int(st.bottom) + thick, bx:bx + 5] = 0
+        elif end == "top":
+            owner[int(st.top):, bx:bx + 5] = 0
+        cx, ty = bx + 5 + gap, int(st.top + (5 - line) * sp) - base
+        th, tw = tpl.shape
+        owner[ty:ty + th, cx:cx + tw][tpl] = 0
+        return owner, line_px, st, sp, thick
+
+    def test_barline_ending_at_the_staff_is_not_the_clef(self):
+        # a barline that ends at the bottom line covers only part of the clef window
+        # (3 sp above to 3 sp below the staff): it was kept, and with the F clef that
+        # touches it read as G2 or C3 (scan p12.s2: Bass Trombone G2, Organ C3)
+        for end in ("bottom", "top", None):
+            for kind, line in (("F", 4), ("C", 3), ("G", 2)):
+                with self.subTest(end=end, clef=f"{kind}{line}"):
+                    owner, line_px, st, sp, thick = self._barline_staff(kind, line, end, 0)
+                    self.assertEqual(clef.clef_signature(owner, line_px, st, 0, sp, thick),
+                                     f"{kind}{line}")
+                    b = clef.clef_blob(owner, line_px, st, 0, sp, thick)
+                    bar_end = st.x0 + int(0.5 * sp) + 5           # first column right of the barline
+                    first = b["x0"] + int(np.flatnonzero(b["raw"].any(axis=0))[0])
+                    if end:
+                        self.assertGreaterEqual(first, bar_end)     # the barline is not in the clef
+                    else:                                           # no barline: the rule takes nothing
+                        with mock.patch.object(clef, "CLEF_BAR_SPAN", 2.0):
+                            off = clef.clef_blob(owner, line_px, st, 0, sp, thick)
+                        self.assertTrue(np.array_equal(b["raw"], off["raw"]))
+
+    def test_barline_span_leaves_a_treble_clef(self):
+        # a G clef starts about 2.3 sp above the staff: its column covers at most about 0.9
+        # of the window top to the bottom line, below the barline share
+        self.assertGreater(pt.CLEF_BAR_SPAN, (3 + 4 - 0.7) / (3 + 4))
 
     def test_rare_clef_needs_a_lead(self):
         self.assertIn("G2", pt.CLEF_COMMON)

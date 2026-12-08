@@ -128,3 +128,4 @@ ambitus.*.from	`auto` \| `on` \| `off` \| `operator`
 ambitus.*.range	str `C4-F5`
 built.date	str `YYYY-MM-DD HH:MM`
 built.parts	list of map, one per part file
+ambitus.*.clefs_ok	list of str `[G2]`

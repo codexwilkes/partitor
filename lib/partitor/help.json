@@ -555,18 +555,20 @@
    "asked": [
     "wrong clef",
     "clef change",
-    "different clef in one system"
+    "different clef in one system",
+    "the clef is right"
    ],
    "screens": [
     "ambitus.part",
+    "ambitus.value",
     "ambitus.check"
    ],
    "see": "A staff has another clef than the usual clef of its part.",
    "why": "The score changes the clef there, or partitor read the clef wrong.",
    "check": "The clef of that staff in the score.",
    "steps": {
-    "cli": "If the score changes the clef there, nothing is wrong. If not, check the ambitus of the part with `k`.",
-    "web": "If the score changes the clef there, nothing is wrong. If not, check the range in Ambitus (lowest and highest note)."
+    "cli": "If the score changes the clef there, nothing is wrong: in `k`, pick the part and type `clef G2` (the clef that was read). The problem goes for every system where the part has that clef. If not, check the ambitus of the part with `k`.",
+    "web": "If the score changes the clef there, nothing is wrong: choose The clef is correct. The problem goes for every system where the part has that clef. If not, check the range in Ambitus (lowest and highest note)."
    }
   },
   "ambitus.doubt": {

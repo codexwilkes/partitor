@@ -22,3 +22,4 @@ _main
 worker_peak_mb
 label_match
 fill_rests
+CLEF_BAR_SPAN

@@ -40,10 +40,14 @@ def _problem(kind: str, key: str, place: dict, text: str, fixes: list[dict] | No
             "state": "open", "place": place, "text": text, "fixes": fixes or [], "help": kind}
 
 
-def _fix(label: str, answer: str, where: str, keep: bool = False) -> dict:
+def _fix(label: str, answer: str, where: str, keep: bool = False, part: str = "") -> dict:
+    """_fix -> one fix of a problem: the answer to type in the menu question `where`; part: the
+    part to choose first in that menu (ambitus.part), then the answer."""
     out = {"label": label, "answer": answer, "in": where, "cost": "instant", "reversible": True}
     if keep:
         out["keep"] = True
+    if part:
+        out["part"] = part
     return out
 
 
@@ -170,10 +174,13 @@ def problems(data: dict) -> list[dict]:
 
     usual = part_clefs(data)                           # clef.odd: one per run of systems
     runs: dict[tuple, list] = {}                       # (part, clef) -> [[first k, last k, staff]]
+    amb = data.get("ambitus") or {}                    # clefs_ok: the operator said the clef is right
     for k, e in enumerate(systems):
         for j, (p, c) in enumerate(zip(e.get("map") or [], e.get("clefs") or [])):
             u = usual.get(p, "?")
             if p in ("?", "-") or "+" in u or "?" in (u, c) or c == u:
+                continue
+            if c in ((amb.get(p) or {}).get("clefs_ok") or []):
                 continue
             r = runs.setdefault((p, c), [])
             if r and r[-1][1] == k - 1:
@@ -190,6 +197,8 @@ def problems(data: dict) -> list[dict]:
                          f"{where} ({p}): clef {c} was read; the usual clef of this part is {u}."
                          + (" Only the octave is different." if octave else
                             " If the score changes the clef here, this is correct."),
+                         [_fix(f"The clef is correct ({c} for {p})", f"clef {c}", "ambitus.part",
+                               keep=True, part=p)],
                          severity="look" if octave else ""), a, j)
 
     skip = set(data.get("skip") or [])
@@ -255,7 +264,8 @@ def problem_lines(probs: list[dict]) -> list[str]:
         out.append(f"  {k:>3}  {p['severity']:<6}  {p['text']}")
         for f in p["fixes"]:
             if f["answer"]:
-                out.append(f"              {f['label']}: {f['answer']} in the "
+                part = f"{f['part']}, then " if f.get("part") else ""
+                out.append(f"              {f['label']}: {part}{f['answer']} in the "
                            f"{f['in'].split('.')[0]} menu")
     return out
 

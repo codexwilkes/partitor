@@ -460,8 +460,12 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
      both, by normalised cross-correlation of slightly blurred images. A G
      clef reaching 1 sp beyond both staff edges is G; two dots one above the
      other at the clef's right end make it F, on the line between them. A
-     column with ink through the whole window height is a barline or bracket
-     and is removed. The clef is read at start offsets 0, +0.5, +1 sp and the
+     column with ink through 90 % of the window height (3 sp above to 3 sp
+     below the staff) is a barline or bracket and is removed; so is a column
+     with ink through 97 % of the upper half (window top to the bottom line)
+     or of the lower half (top line to window bottom): a barline that ends at
+     this staff, at the last or first staff of a bracket or system (0.46.0;
+     it touched an F clef and read as G2 or C3). The clef is read at start offsets 0, +0.5, +1 sp and the
      best match wins. G8: a G2 clef with a small 8 below (item 13). Rare clefs
      (G1, C2, C5, F3, F5) need a lead of 0.05 over the best common one,
      because scattered misreads break the mapping. A part's clef in the CLI is
@@ -1240,8 +1244,9 @@ Details:
   in its groups (0.8.80); the ambitus of a part, also one set by hand, follows a rename (0.8.81).
 - Item menu: a key is the first letter of the word in its menu text, in three
   sections. Edit: `t` title/composer, `p` part names, `b` bar numbers, `g` groups,
-  `k` ambitus (parts numbered with their range; LOW-HIGH, auto, off, on; Enter
-  keeps), `h` short names (the group staff labels, numbered; a new text, or auto
+  `k` ambitus (parts numbered with their range; LOW-HIGH, auto, off, on, or
+  `clef G2`: the clef is right for the part, stored as `ambitus.<part>.clefs_ok`;
+  Enter keeps), `h` short names (the group staff labels, numbered; a new text, or auto
   for the rule; Enter keeps), `l` layout (paper, then pages; the current values
   are the defaults; only a changed value is saved), `e` expand, `c` contract,
   `s` set. Check and build: `a` analyse again (asks first), `v` review, `r` build.
@@ -1872,7 +1877,7 @@ Severity: `blocks` (the parts are wrong until it is answered), `harm` (the parts
 | `bars.count` | conflict | blocks | `bars.bar_mismatches`; fixes: the doubtful barlines in the span (`d`), keep (`k`) |
 | `bars.kept` | conflict | harm | a kept count difference (`bars_ack`) with doubtful barlines before it |
 | `bars.doubtful` | uncertain | harm | a barline without a stroke between the staves (`weak`, not confirmed) outside a count difference; fixes `d`, `r`. look when a printed number later in the movement checks it (the count agrees there). None in a score without strokes |
-| `clef.odd` | conflict | harm | a run of systems where a staff has another clef than the usual clef of its part (`clef.part_clefs`); only the octave (G2, G8): look |
+| `clef.odd` | conflict | harm | a run of systems where a staff has another clef than the usual clef of its part (`clef.part_clefs`); only the octave (G2, G8): look. Fix "The clef is correct": `clef <clef>` for the part in `k` (`ambitus.<part>.clefs_ok`); no run of that part and clef stays a problem |
 | `ambitus.doubt` | uncertain | harm | `clef.ambitus_report(...)["doubts"]` of an ambitus that is not set by hand |
 | `turn.playing` | conflict | harm | `built.parts[].bad_turns` |
 | `bars.unchecked` | missing | look | `bars.unchecked_after_split` |

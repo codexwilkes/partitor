@@ -9,7 +9,7 @@ import re
 import time
 from pathlib import Path
 
-from .clef import ambitus_report, part_clefs
+from .clef import CLEF_NAMES as VALID_CLEFS, ambitus_report, part_clefs
 from .cli_common import _item_or_die, cmd_set, locks_item, note_time, saved
 from .config import PART_LAYOUT_KEY, SKIP_KEY
 from .console import Abort, DIM, RST, YLW, _die, _fail, _head, _note, _ok, _reset_counts, _warn, ask, block, yes
@@ -727,10 +727,29 @@ def ask_part(data: dict) -> str | None:
         _warn(f"part:  no part {v}")
 
 
+CLEF_OK = re.compile(r"^clef\s+(\S+)$", re.I)          # 'clef G2': the clef read is right (clef.odd)
+
+
+def accept_clef(data: dict, part: str, clef_: str) -> bool:
+    """accept_clef -> True when clef_ is now accepted for part, False when it was and is no
+    longer (the answer again takes it back). Stored as ambitus[part].clefs_ok: problems
+    gives no clef.odd for that part and clef. The parts do not change: nothing to build."""
+    a_ = (data.setdefault("ambitus", {})).setdefault(part, {})
+    ok = list(a_.get("clefs_ok") or [])
+    on = clef_ not in ok
+    ok = ok + [clef_] if on else [c for c in ok if c != clef_]
+    if ok:
+        a_["clefs_ok"] = ok
+    else:
+        a_.pop("clefs_ok", None)
+    return on
+
+
 def ambitus_menu(data: dict) -> None:
     """Menu key k: each part's ambitus, numbered; pick one and give
     LOW-HIGH (C4-F5, F#3-Bb4; # sharp, b flat), auto (read from the notes), off or on (a continuo
-    part). Saved, not built; the proof is redrawn."""
+    part), or clef G2 (the clef read for that part is right: the problem 'another clef than the
+    usual clef' goes; the same answer takes it back). Saved, not built; the proof is redrawn."""
     amb = data.get("ambitus") or {}
     names = [p for p in data.get("parts") or [] if p in amb]
     if not names:
@@ -766,9 +785,23 @@ def ambitus_menu(data: dict) -> None:
         if part is None:
             _warn(f"ambitus:  no part {v}")
             continue
-        val = ask(f"{part}: LOW-HIGH (e.g. C4-F5, F#3-Bb4), auto, off or on (Enter = no change)", "",
-                  key="ambitus.value", item=data.get("id"))
+        val = ask(f"{part}: LOW-HIGH (e.g. C4-F5, F#3-Bb4), auto, off, on, or clef G2 (the clef "
+                  "is right) (Enter = no change)", "", key="ambitus.value", item=data.get("id"))
         if not val:
+            continue
+        m_ = CLEF_OK.match(val.strip())
+        if m_:
+            c_ = m_.group(1).upper()
+            if c_ not in VALID_CLEFS:
+                _warn(f"ambitus:  no clef {c_} (G1, G2, G8, C1-C5, F3-F5)")
+                continue
+            item_ = _item_or_die(data["id"])
+            data = load_item(item_)
+            on = accept_clef(data, part, c_)
+            save_item(item_, data, f"{part}: clef {c_} " + ("is right" if on else "checked again"))
+            _ok(f"clef:  {c_} for {part} " + ("is right: no problem for it" if on else
+                                              "is checked again"))
+            amb = data.get("ambitus") or {}
             continue
         cmd_set(argparse.Namespace(id=data["id"], pairs=[f"{part}:ambitus={val}"], build=False))
         data = load_item(_item_or_die(data["id"]))
