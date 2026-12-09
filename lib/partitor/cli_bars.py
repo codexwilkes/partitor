@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import io
+import re
 import time
 from pathlib import Path
 
@@ -18,7 +19,7 @@ from .bars import (
 from .cli_common import _item_or_die, bar_summary, locks_item, saved
 from .console import Abort, DIM, RST, YLW, _head, _note, _ok, _warn, ask, block, columns, show_help, yes
 from .library import item_file, load_item, mark_pending, save_item
-from .proof import _proof_pages, annotate_proof, proof_places, unstroked_score
+from .proof import _proof_pages, annotate_proof, proof_places, system_view, unstroked_score
 
 
 def confirm_bar_mismatches(item: Path) -> None:
@@ -101,7 +102,8 @@ def confirm_bar_mismatches(item: Path) -> None:
                   f"{len(places)} uncertain barline(s) found there")
             picked = [pl for pl in places
                       if yes(f"{pl[0]}: add the uncertain barline in bar {pl[1]} at {pl[2]} % "
-                             "of its width?", False, key="bars.add_barline", item=data.get("id"))]
+                             "of its width?", False, key="bars.add_barline", item=data.get("id"),
+                             data={"system": pl[0], "at": bar_place(data, systems, rules, *pl)})]
             if picked:
                 rules["bar_edits"] = list(rules.get("bar_edits") or []) + \
                     barline_edits(systems, picked)
@@ -114,7 +116,8 @@ def confirm_bar_mismatches(item: Path) -> None:
         if yes(f"{m['id']}: keep the printed numbers (the source's own numbering)?",
                True if ev["keep"] else None, key="bars.keep_printed", item=data.get("id"), why=ev["why"],
                data={"count": {k: ev[k] for k in ("excess", "missing", "doubtful", "why")}
-                     | {"proves": "keep" if ev["keep"] else ""}}):
+                     | {"proves": "keep" if ev["keep"] else ""}, "system": m["id"],
+                     "view": next((system_view(data, e) for e in systems if e["id"] == m["id"]), None)}):
             ack.append(m["key"])
             rules["bars_ack"] = ack
             changed = True
@@ -125,6 +128,22 @@ def confirm_bar_mismatches(item: Path) -> None:
         data["bar_rules"] = rules
         mark_pending(data, "bar numbers")
         save_item(item, data)
+
+
+def bar_place(data: dict, systems: list[dict], rules: dict, sid: str, n: int,
+              pct: "int | None" = None) -> "dict | None":
+    """bar_place -> where bar n (from 1) of a system stands on the proof, as proof_places gives
+    it; with pct a line at that percent of the bar's width (x0 = x1). None without positions.
+    The page frames it and scrolls to it (0.50.0: bars.add_barline, bars.split)."""
+    pair = next(((x, y) for x, y in zip(systems, effective_systems(systems, rules)) if x["id"] == sid), None)
+    at = proof_places(*pair, _proof_pages(data)) if pair else []
+    if not 1 <= n <= len(at) or at[n - 1] is None:
+        return None
+    p = dict(at[n - 1])
+    if pct is not None:
+        x = round(p["x0"] + (p["x1"] - p["x0"]) * float(pct) / 100.0, 4)
+        p.update(x0=x, x1=x)
+    return p
 
 
 def _answered(rules: dict, place: str) -> None:
@@ -166,7 +185,9 @@ def confirm_bar_rules(item: Path) -> None:
             answered.append(key)
             sid, i = key.split(":")
             if yes(f"{sid}, bar {int(i) + 1}: after a repeat, completes the short bar "
-                   "before it. Count the two as one bar?", key="bars.split", item=data.get("id")):
+                   "before it. Count the two as one bar?", key="bars.split", item=data.get("id"),
+                   data={"system": sid, "at": bar_place(data, data.get("systems") or [], rules, sid,
+                                                        int(i) + 1)}):
                 keep_s.append(key)
     data["bar_rules"] = {**rules, "pickup": keep_p, "split": keep_s,
                          "fix": rules.get("fix") or {}}
@@ -326,14 +347,19 @@ def _at(word: str, systems: list[dict]) -> tuple[int, int]:
 
 
 def menu_data(systems: list[dict], eff: list[dict], rules: dict, ms: list[dict],
-              base: dict, changed: bool, pages: "list[int] | None" = None) -> dict:
+              base: dict, changed: bool, pages: "list[int] | None" = None,
+              cands: "list[str] | None" = None) -> dict:
     """menu_data -> what a page needs to offer the bar edits as forms (DESIGN.md §12.6): every
     barline that can be removed and every bar that can be split, named by the numbers of the
     proof on the screen, the edits made since then, and the open differences. Each entry holds
-    the menu command that does it. base: {system id: (edits in the proof, bar names there)}."""
+    the menu command that does it. base: {system id: (edits in the proof, bar names there)}.
+    0.50.0: `systems`, each system with its first bar, pickup, incipit and whether it starts a
+    movement (p N, i N, f N=B), and `completes`, the bars after a repeat sign that may complete
+    the bar before them (cands, 'id:i'; s N:I)."""
     by = bar_edits_by_system(rules)
     joins, bars, pending, line_of = [], [], [], {e["id"]: n for n, e in enumerate(systems, 1)}
     confirmed, plain = [], unstroked_score(systems)
+    rows, completes = [], []
     for n, (e, ef) in enumerate(zip(systems, eff), 1):
         sid = e["id"]
         old, names = base[sid]
@@ -351,6 +377,16 @@ def menu_data(systems: list[dict], eff: list[dict], rules: dict, ms: list[dict],
                 confirmed.append({"cmd": f"r {n}:{at + 1}", "system": sid, "left": labels[at],
                                   "right": labels[at + 1]})
         places = proof_places(e, ef, pages or [])
+        m_ = re.fullmatch(r"p(\d+)\.s(\d+)", sid)
+        rows.append({"n": n, "id": sid, "where": f"page {m_[1]}, system {m_[2]}" if m_ else sid,
+                     "first": labels[0] if labels else str(e.get("bar", "")),
+                     "pickup": sid in (rules.get("pickup") or []), "incipit": sid in (rules.get("incipit") or []),
+                     "movement": n == 1 or bool(e.get("restart")), "fixed": sid in (rules.get("fix") or {})})
+        for c in cands or []:
+            csid, _, ci = c.rpartition(":")
+            if csid == sid and int(ci) < len(labels):
+                completes.append({"cmd": f"s {n}:{int(ci) + 1}", "system": sid, "bar": labels[int(ci)],
+                                  "on": c in (rules.get("split") or [])})
         for i, name in enumerate(labels, 1):
             bars.append({"cmd": f"a {n}:{i}", "system": sid, "bar": name,
                          "at": places[i - 1] if len(places) == len(labels) else None})
@@ -371,7 +407,7 @@ def menu_data(systems: list[dict], eff: list[dict], rules: dict, ms: list[dict],
             pending.append({"system": sid, "text": "a saved bar edit was taken back: show the changes "
                             "on the proof for its numbers", "undo": ""})
     return {"changed": changed, "joins": joins, "bars": bars, "pending": pending,
-            "confirmed": confirmed,
+            "confirmed": confirmed, "systems": rows, "completes": completes,
             "differences": [{"text": mismatch_text(m), "keep": f"k {line_of[m['id']]}"} for m in ms
                             if m["id"] in line_of]}
 
@@ -482,7 +518,7 @@ def cmd_bars(a: argparse.Namespace) -> int:
                     print(t_)
             cmd = ask(">", "", key="bars.menu", kind="menu", item=data.get("id"), context=screen.getvalue().rstrip(),
                       data=menu_data(systems, eff, rules, ms, base, changed,
-                                     _proof_pages(data)), qhelp=False).strip()
+                                     _proof_pages(data), cands), qhelp=False).strip()
             if not cmd:
                 break
             if answers.forms_of("bars.menu", cmd) is None:      # no form of the answer list

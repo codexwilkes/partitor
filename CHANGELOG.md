@@ -8,6 +8,61 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.50.0 — 2026-12-09
+
+### Added
+
+- Answers that were typed only:
+  - Part names: `unjoin p5:4` takes back a join of two systems. partitor shows the time of an
+    analysis, asks "Analyse again?", then takes the join back and analyses the score again
+    (as `partitor analyse ID --unjoin p5:4`).
+  - Item menu `m`: `clear` at the move question removes the manual page breaks and pins of the
+    part (as `partitor pages ID PART --clear`).
+  - `new`: `pieces` at the question of the pages reads the PDF (200 dpi, no text recognition, as
+    `partitor pieces`), lists its pieces, then asks the pages again.
+- Question data for the forms of a page (DESIGN.md §12.6): `ambitus.check` (part, range,
+  suggestion, doubts, place); `bars.menu` (`systems`, `completes`); `bars.add_barline`,
+  `bars.split` (`at`), `bars.keep_printed` (`view`), `parts.drop_above` (`views`); `cues.cue`
+  (target, parts, long rests, cues, other parts, error); `pages.move` (the rows of the pages
+  table); `short.part` (the short name of each part); `parts.names` (`joins`); `new.pages`
+  (`pieces`).
+- Musician page, forms in place of typed answers:
+  - **Ambitus of** a part after an analysis: **Use** the suggestion, **Keep**, **Set this range**,
+    **No ambitus**. In the ambitus form, a list beside each range: by hand, from the notes, from
+    the notes also for a continuo part, no ambitus.
+  - The bar form: **First bar of a movement** (**Pickup**, **Incipit**), **Number of a system**,
+    **Rehearsal letters**, **A bar that completes the bar before it**.
+  - **Cues of** a part: the long rests (**Cue in these bars**), the cues (**Remove**), a cue to add
+    with its options, and **Also for these parts**.
+  - Groups: **Change** fills the name and the parts of a group.
+  - A barline to add, a bar that completes the bar before it, the system of printed numbers to
+    keep and the systems above a title are framed on the proof.
+  - **Pages of** a part (menu `m`): a line for each page; **Move the last systems to the next
+    page**; **Clear the manual page breaks**.
+  - **Short names**: a field a part, **Set**, **By the rule**.
+  - Part names: **Take back the join** in the fold **Systems**.
+  - The pages of a new score: **Find the pieces of this PDF**, then a button a piece.
+
+### Changed
+
+- Musician page: plain words for the questions of menu `t`, the rename of the files and the short
+  name; a question whose choices are its only answers (paper, pickup) shows no text box. The menu
+  button `s` says **Settings** (it opens the settings form since 0.49.0).
+- `partitor pieces` and `new` share one function for the pieces of a PDF (`build.find_pieces`).
+- The test count rises from 1883 to 1916.
+
+### Fixed
+
+- Take back a join (`analyse --unjoin`, and `unjoin` in the part names): the names from before the
+  join are again restored when a later system has more staves than the reference (a choir that
+  starts later). Since 0.48.0 the saved names are those of the label reference, but the check
+  compared them with the fullest system: the warning "do not fit" came, and the names, groups and
+  maps were lost.
+- A join made while the reference system waits for its answer (asked again with `s SYSTEM`) saves
+  the names of its suggestion, not of the fullest system, so that taking the join back restores them.
+- Musician page: the bar-number field of the bar menu is narrow again; on a phone it went 48 px past
+  the page.
+
 ## 0.49.0 — 2026-12-09
 
 ### Added

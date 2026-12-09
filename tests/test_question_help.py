@@ -110,7 +110,7 @@ class SourceTest(unittest.TestCase):
         labels = [x for x in re.findall(r'"([^"]+)"', menu) if len(x) > 2]
         self.assertIn("Bar numbers", labels)
         forms = ("Keep the printed numbers", "Save names", "Yes, it is real", "No, remove it", "Fix page turns",
-                 "Use this option")
+                 "Use this option", "Cue in these bars", "Add the cue")
         for b in forms:
             self.assertIn(f'"{b}"', html)
         labels += forms

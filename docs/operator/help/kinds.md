@@ -84,7 +84,7 @@ check: The note that the proof rings in green.
 
 do.cli: If the note is wrong, give the ambitus with `k`.
 
-do.web: If the note is wrong, choose Ambitus (lowest and highest note) and give the range of the part.
+do.web: If the note is wrong, choose Ambitus (lowest and highest note) and give the range of the part. After an analysis, the form Ambitus of the part asks: choose Use (the suggested range), Keep, or Set this range.
 
 ## A page turn of a part comes while the part plays. {#turn.playing}
 
@@ -97,7 +97,7 @@ check: The page turns of the part.
 
 do.cli: Press `f` and the part (`f Canto`) to compare paper, staff size and fold-outs; then give the number of the option to set. Or press `m` to move a system to the next page.
 
-do.web: Choose Fix page turns: each option of the part shows its paper, staff size, pages and turns; choose Use this option. Or choose Move page turns. Then choose Build the parts.
+do.web: Choose Fix page turns: each option of the part shows its paper, staff size, pages and turns; choose Use this option. Or choose Move page turns, then Move the last systems to the next page. Then choose Build the parts.
 
 ## After a split bar, the printed numbers are not compared with the count. {#bars.unchecked}
 

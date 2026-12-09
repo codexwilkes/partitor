@@ -723,6 +723,94 @@ class ActionsPageTests(unittest.TestCase):
         self.assertLess(worker.index("entry.delete_item"), worker.index("await sync(py, false);\n    jclear();"))
 
 
+class TypedFormsPageTests(unittest.TestCase):
+    """0.50.0: forms in place of typed answers (Q1 to Q9)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.html = (ROOT / "platforms" / "browser" / "web" / "index.html").read_text(encoding="utf-8")
+        cls.js = cls.html[cls.html.index("<script>\n"):]
+
+    def part(self, start, end):
+        return self.js[self.js.index(start):self.js.index(end)]
+
+    def test_a_bar_number_field_is_narrow_in_the_bar_menu(self):
+        # The bar-number field of the bar menu is in #bars, not in #form: at 390 px it went 48 px past the page.
+        self.assertRegex(self.html, r"#form input\.bar, #bars input\.bar \{ width: 5em; \}")
+
+    def test_the_forms_of_the_question_keys(self):
+        for pin in ('"ambitus.check": [d => `Ambitus of ${d.part}`, ambitusCheckForm]', '"short.part": ["Short names", shortForm]',
+                    '"cues.cue": [d => `Cues of ${d.target}`, cuesForm]', '"pages.move": [d => `Pages of ${d.part}`, pagesForm]'):
+            self.assertIn(pin, self.js)
+        self.assertIn("const form = q && q.data && FORMS[q.key];", self.js)
+
+    def test_q1_the_ambitus_check_and_the_list_beside_each_range(self):
+        f = self.part("function ambitusCheckForm", "// The short names")
+        self.assertIn("button(`Use ${d.suggest}`, () => answer(\"\"), true)", f)
+        self.assertIn('sendAnswer("ambitus.check", "keep", "k")', f)
+        self.assertIn('sendAnswer("ambitus.check", "off", "off")', f)
+        self.assertIn('sendAnswer("ambitus.check", "range", v)', f)
+        a = self.part("function ambitusForm", "function ambitusCheckForm")
+        self.assertIn('[["operator", "by hand"], ["auto", "from the notes"]', a)
+        for v in ("auto", "on", "off"):
+            self.assertIn(f'{{key: "ambitus.value", form: "{v}", answer: "{v}"}}', a)
+
+    def test_q2_the_bar_commands_as_forms(self):
+        b = self.part("function barNumberForms", "$(\"q\").onsubmit")
+        for pin in ('sendAnswer("bars.menu", "pickup", `p ${s.value}`)', 'sendAnswer("bars.menu", "incipit", `i ${s.value}`)',
+                    'sendAnswer("bars.menu", "first-bar", `f ${s.value}=${b.value}`)', 'sendAnswer("bars.menu", "letters", `m ${v}`)',
+                    'sendAnswer("bars.menu", "completes", s.value)', "sys.filter(x => x.movement)"):
+            self.assertIn(pin, b)
+        self.assertIn("out.push(...barNumberForms(d));", self.part("function barForms", "function barNumberForms"))
+
+    def test_q3_the_cue_form_and_also_for_these_parts(self):
+        c = self.part("function cuesForm", "// The pages of one built part")
+        self.assertIn('sendAnswer("cues.cue", "remove", `d ${c.n}`)', c)
+        self.assertIn('sendAnswer("cues.cue", "word-cue", L)', c)
+        self.assertIn('sendAnswer("cues.cue", "cue", L)', c)
+        self.assertIn('...more.flatMap(n => [{key: "cues.part", answer: n}, {key: "cues.cue", answer: L}, {key: "cues.cue", answer: ""}])', c)
+        self.assertIn('{key: "cues.part", answer: d.target}', c)              # back to the form of the first part
+        self.assertIn('shq(`label=${label.value.trim()}`)', c)
+
+    def test_q4_change_a_group(self):
+        g = self.part("function groupsForm", "function ambitusForm")
+        self.assertIn('button("Change", () => { name.value = g; boxes.forEach(([p, c]) => { c.checked = nums.includes(p.number); });', g)
+        self.assertIn("A group with the same name as a group above replaces it.", g)
+
+    def test_q5_the_place_of_a_question_is_framed(self):
+        sq = self.part("function showQuestion", "// The bar menu as forms")
+        self.assertIn("if (qd.at) marks = [{...qd.at, ...(qd.at.x0 === qd.at.x1 ?", sq)
+        self.assertIn("else if (qd.view || qd.views) marks = (qd.views || [qd.view]).filter(Boolean)", sq)
+        self.assertIn("else if (qd.place) marks = [{...qd.place, cls: \"mark\", whole: true}];", sq)
+
+    def test_q6_the_pages_form(self):
+        p = self.part("function pagesForm", "// The pieces of the PDF")
+        self.assertIn('sendAnswer("pages.move", "move", `${pg.value}=${n.value || 1}`)', p)
+        self.assertIn('sendAnswer("pages.move", "clear", "clear")', p)
+        self.assertIn("d.pages.slice(0, -1).filter(r => r.systems > 1)", p)      # the last page moves nothing
+
+    def test_q7_plain_words_and_no_text_box_for_a_choice(self):
+        for k in ("meta.title", "meta.subtitle", "meta.composer", "meta.composer_short", "item.rename", "short.value"):
+            self.assertIn(f'"{k}": ', self.part("const QWORDS", "const esc"))
+        self.assertIn('"item.rename": "Name the files of this piece after the new title?"', self.js)
+        self.assertIn('const only = q && q.kind === "choice" && q.choices.length && q.key !== "new.pdf";', self.js)
+        self.assertIn('$("a").hidden = !!(yn || menu || only);', self.js)
+        self.assertIn('  s: "Settings",', self.js)
+        sh = self.part("function shortForm", "// The cues of one part")
+        self.assertIn('{key: "short.value", form: "text", answer: v}', sh)
+        self.assertIn('{key: "short.value", form: "text", answer: "auto"}', sh)
+
+    def test_q8_take_back_a_join(self):
+        n = self.part("function namesForm", "function planForm")
+        self.assertIn('sendAnswer("parts.names", "unjoin", `unjoin ${j.cut}`)', n)
+
+    def test_q9_the_pieces_of_the_pdf(self):
+        p = self.part("function piecesButtons", "function historyFold")
+        self.assertIn('button("Find the pieces of this PDF", () => sendAnswer("new.pages", "pieces", "pieces"))', p)
+        self.assertIn('sendAnswer("new.pages", "range", `${p.from}-${p.to}`)', p)
+        self.assertIn('if (q && q.key === "new.pages") $("qch").append(...piecesButtons(q.data));', self.js)
+
+
 class DeleteItemTests(Tmp):
     """P8: delete_item removes the folder of one piece and nothing else."""
 

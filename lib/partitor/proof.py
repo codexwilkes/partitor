@@ -68,6 +68,21 @@ def proof_places(e: dict, ef: dict, pages: list[int]) -> list["dict | None"]:
     return out
 
 
+def system_view(data: dict, e: dict) -> "dict | None":
+    """system_view -> where a system stands on the proof, with a margin of 2.2 staff heights above
+    and below: page (from 0), top and bottom as fractions of the page height. None without
+    positions. A page frames the system and scrolls to it (DESIGN.md §12.6)."""
+    g = e.get("geom") or {}
+    st = g.get("staves") or []
+    if not (st and g.get("h") and g.get("page")):
+        return None
+    h, hgt = float(g["h"]), max(4.0, float(st[0][2]) - float(st[0][1]))
+    pages, pno = _proof_pages(data), int(g["page"])
+    return {"page": pages.index(pno) if pno in pages else pno - 1,
+            "top": round(max(0.0, (float(st[0][1]) - 2.2 * hgt) / h), 4),
+            "bottom": round(min(1.0, (float(st[-1][2]) + 2.2 * hgt) / h), 4)}
+
+
 def staff_place(data: dict, part: str, pages: "list[int] | None" = None) -> "dict | None":
     """staff_place -> where the first staff of a part stands on the proof: the system id, page
     (from 0), left and right edge, top and bottom of the staff, as proof_places gives them

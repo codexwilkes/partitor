@@ -67,16 +67,10 @@ def workdir(pdf: Path, out: str | None, pages: str | None = None) -> Path:
     return pdf.with_suffix(".partitor")
 
 
-def cmd_pieces(a: argparse.Namespace) -> int:
-    """List the pieces of a PDF: runs of music pages; a page with a title
-    starts a new piece. Analysis at 200 dpi, no label OCR (titles are read
-    from the text layer or by OCR)."""
-    start = time.monotonic()
-    pdf = Path(a.pdf)
-    if not pdf.is_file():
-        _die(f"input not found: {pdf}")
-    print(f"{BOLD}partitor {VERSION} — pieces{RST}\n{time.strftime('%Y-%m-%d %H:%M:%S %Z')}")
-    _head(f"Pages: {pdf.name}")
+def find_pieces(pdf: Path) -> tuple[list[list], list[tuple[int, bool, str]]]:
+    """find_pieces -> (pieces [[first page, last page, title]] from 0, rows [(page, music?, title)]):
+    runs of music pages; a page with a title starts a new piece. 200 dpi, no label OCR. A page
+    that the gate refuses is warned about here (cmd_pieces, and new.pages `pieces`: 0.50.0)."""
     doc = pymupdf.open(pdf)
     rows: list[tuple[int, bool, str]] = []
     for res, _ in iter_pages(pdf, 200, list(range(doc.page_count)), ocr=False):
@@ -94,6 +88,20 @@ def cmd_pieces(a: argparse.Namespace) -> int:
             pieces.append([pno, pno, title])
         else:
             pieces[-1][1] = pno
+    return pieces, rows
+
+
+def cmd_pieces(a: argparse.Namespace) -> int:
+    """List the pieces of a PDF: runs of music pages; a page with a title
+    starts a new piece. Analysis at 200 dpi, no label OCR (titles are read
+    from the text layer or by OCR)."""
+    start = time.monotonic()
+    pdf = Path(a.pdf)
+    if not pdf.is_file():
+        _die(f"input not found: {pdf}")
+    print(f"{BOLD}partitor {VERSION} — pieces{RST}\n{time.strftime('%Y-%m-%d %H:%M:%S %Z')}")
+    _head(f"Pages: {pdf.name}")
+    pieces, rows = find_pieces(pdf)
     _head("Pieces")
     for k, (p0, p1, title) in enumerate(pieces, 1):
         rng = f"{p0 + 1}" if p0 == p1 else f"{p0 + 1}-{p1 + 1}"

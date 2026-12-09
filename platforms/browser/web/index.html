@@ -128,6 +128,7 @@
   #probs h3 { margin: 0 0 var(--sp-1); } #probs > p { margin: 0 0 var(--sp-2); color: var(--muted); }
   #form:empty { display: none; } #form label { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); align-items: center; margin: var(--sp-1) 0; }
   #form label.inline { margin: 0; }
+  #form input.bar, #bars input.bar { width: 5em; }                     /* a bar number, a count of systems */
   /* rows of a form (part names, ambitus, the parts of a system): one grid, so that the fields and
      the check boxes of all rows start at the same place; the label ends at the field. A narrow
      form (a phone, or the half page of a tablet) puts the label above its field. Without subgrid
@@ -297,14 +298,19 @@ const CLEF = {G2: "treble", G8: "treble, an octave lower", G1: "French violin", 
 const clefName = c => CLEF[c] ? `${CLEF[c]} clef` : c && c !== "?" ? `clef ${c}` : "clef not read";
 const MENU_WORDS = {t: "Title and composer", p: "Part names", b: "Bar numbers", g: "Groups", k: "Ambitus (lowest and highest note)",
   h: "Short names of group staves", l: "Paper and pages", e: "Larger staff", c: "Smaller staff",
-  s: "Type a setting (key=value)", a: "Analyse the score again", v: "Review the settings", z: "Take back the last change",
+  s: "Settings", a: "Analyse the score again", v: "Review the settings", z: "Take back the last change",
   r: "Build the parts", u: "Cues: another voice above a rest", f: "Fit: paper, staff size, page turns",
   m: "Move page turns", x: "Page turns where the part rests", "": "Back to your pieces"};
 const MENU_HIDE = new Set(["o"]);               // "open problems": the page shows them already
 const QWORDS = {"new.pages": "Which pages of the PDF are the score? Leave the box empty for all pages, or give a range, such as 8-9.",
   "new.title": "Title of the piece", "new.composer": "Composer, full name (as on the first page)",
   "new.composer_short": "Composer, short form (printed on the inner pages)",
-  "parts.new_name": "Name of the new part"};
+  "parts.new_name": "Name of the new part",
+  "meta.title": "Title of the piece", "meta.subtitle": "Subtitle (a second line under the title; empty: none)",
+  "meta.composer": "Composer, full name (as on the first page)",
+  "meta.composer_short": "Composer, short form (printed on the inner pages)",
+  "item.rename": "Name the files of this piece after the new title?",
+  "short.value": "Short name of the part (printed on the inner pages). auto: by the rule"};
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const STATE = {"built": "built", "ready to build": "ready", "changes not built": "ready"};
 
@@ -643,7 +649,13 @@ function namesForm(d) {
         : `${x.staves} staves: ${x.map.join(", ")}`} `);
       li.append(button("Give the parts of this system again", () => sendAnswer("parts.names", "ask-system", `s ${x.id}`)));
       return li; }));
-    fold.append(el("summary", `Systems (${d.systems.length})`), ul); out.push(fold); }
+    fold.append(el("summary", `Systems (${d.systems.length})`), ul);
+    if ((d.joins || []).length) {              // Q8: a join of two systems, taken back (then analysed again)
+      const jl = el("ul"); jl.className = "systems";
+      jl.append(...d.joins.map(j => { const li = el("li", `${j.where}: two systems joined as one `);
+        li.append(button("Take back the join", () => sendAnswer("parts.names", "unjoin", `unjoin ${j.cut}`))); return li; }));
+      fold.append(el("h4", "Joined systems"), jl); }
+    out.push(fold); }
   if (formSaved === "parts.names" && !d.error) out.push(savedNote("Names saved."));
   out.push(row(button("Save names", () => { const o = ops(); if (o.length) { formSaved = "parts.names"; sendAnswer("parts.names", "rename", o.join(";")); } else answer(""); }, true),
                button("Done", () => { const o = ops(); if (o.length) saveThenLeave("parts.names", "rename", o.join(";"));
@@ -695,11 +707,14 @@ function settingsForm(d) {
 function groupsForm(d) {
   const out = [el("p", "A group prints the staves of its parts together, as one part file.")];
   if (d.error) out.push(el("p", d.error));
-  Object.entries(d.groups || {}).forEach(([g, nums]) => out.push(row(el("span",
-    `${g}: ${nums.map(n => d.parts[n - 1] ? d.parts[n - 1].name : n).join(", ")}`), button("Delete", () => sendAnswer("groups.change", "delete", `${g}=`)))));
   const name = el("input"); name.type = "text"; name.placeholder = "Trombones"; name.setAttribute("aria-label", "Name of the new group");
   const boxes = [];
-  out.push(el("h4", "New group"), row(name), ...partRows(d, p => {
+  // Q4: Change puts the name and the parts of a group in the fields below; Make the group replaces it
+  Object.entries(d.groups || {}).forEach(([g, nums]) => out.push(row(el("span",
+    `${g}: ${nums.map(n => d.parts[n - 1] ? d.parts[n - 1].name : n).join(", ")}`),
+    button("Change", () => { name.value = g; boxes.forEach(([p, c]) => { c.checked = nums.includes(p.number); }); name.focus(); }),
+    button("Delete", () => sendAnswer("groups.change", "delete", `${g}=`)))));
+  out.push(el("h4", "New group"), el("p", "A group with the same name as a group above replaces it."), row(name), ...partRows(d, p => {
     const c = el("input"); c.type = "checkbox"; boxes.push([p, c]); return [c, ` ${p.name}`]; }));
   const say = el("p"); say.setAttribute("role", "alert");
   const newGroup = () => { const nums = boxes.filter(([, c]) => c.checked).map(([p]) => p.number), n = name.value.trim();
@@ -714,13 +729,23 @@ function groupsForm(d) {
   return out;
 }
 function ambitusForm(d) {
-  const out = [el("p", "The lowest and the highest note of each part (C4-F5; # sharp, b flat), auto, or off.")], rows = [];
+  const out = [el("p", "The lowest and the highest note of each part (C4-F5; # sharp, b flat). The list beside "
+    + "it says how it is set: by hand, read from the notes, or none.")], rows = [];
   out.push(...partRows(d, p => {
     const t = el("input"); t.type = "text"; t.className = "range"; t.value = p.range || ""; t.setAttribute("aria-label", `Ambitus of ${p.name}`);
     rows.push([p, t]);
+    // Q1: how the ambitus is set; a change of the list sets it at once (auto, on, off)
+    const how = picker(`How the ambitus of ${p.name} is set`, [["operator", "by hand"], ["auto", "from the notes"],
+      ["on", "from the notes, also for a continuo part"], ["off", "no ambitus"]]);
+    how.value = ["auto", "on", "off"].includes(p.from) ? p.from : "operator";
+    how.onchange = () => { const v = how.value;
+      if (v === "operator") { t.focus(); return; }
+      then(v === "auto" ? {key: "ambitus.value", form: "auto", answer: "auto"}
+        : v === "on" ? {key: "ambitus.value", form: "on", answer: "on"} : {key: "ambitus.value", form: "off", answer: "off"});
+      sendAnswer("ambitus.part", "part", String(p.number)); };
     const set = button("Set", () => { if (t.value.trim() && t.value.trim() !== p.range) {
       then({key: "ambitus.value", form: "range", answer: t.value.trim()}); sendAnswer("ambitus.part", "part", String(p.number)); } });
-    const items = [el("span", ` ${p.name}`), t, set];
+    const items = [el("span", ` ${p.name}`), t, how, set];
     if (p.doubts && p.doubts.length) items.push(el("small", ` ? ${p.doubts.join("; ")}`));
     if (p.suggest) items.push(button(`Use ${p.suggest}`, () => { then({key: "ambitus.value", form: "range", answer: p.suggest});
       sendAnswer("ambitus.part", "part", String(p.number)); }));
@@ -733,6 +758,119 @@ function ambitusForm(d) {
       {key: "ambitus.part", answer: ""});
     sendAnswer("ambitus.part", "part", String(ch[0][0].number)); }, true)));
   return out;
+}
+// The ambitus of one part after an analysis (ambitus.check data, Q1): the doubts, the suggestion,
+// the range as read; Use, Keep, a range of your own, or no ambitus. The part's staff is framed.
+function ambitusCheckForm(d) {
+  const out = [el("p", `${d.part}: ${d.range} as read from the notes. Some notes may not be the part's own `
+    + "(green rings on the proof):")];
+  const ul = el("ul"); ul.append(...(d.doubts || []).map(x => el("li", x))); out.push(ul);
+  const t = el("input"); t.type = "text"; t.className = "range"; t.placeholder = "G3-E5"; t.setAttribute("aria-label", `Ambitus of ${d.part}`);
+  const say = el("p"); say.setAttribute("role", "alert");
+  out.push(row(...(d.suggest ? [button(`Use ${d.suggest}`, () => answer(""), true),
+                                 button(`Keep ${d.range}`, () => sendAnswer("ambitus.check", "keep", "k"))]
+                             : [button(`Keep ${d.range}`, () => answer(""), true)]),
+               button("No ambitus", () => sendAnswer("ambitus.check", "off", "off"))),
+    row(t, button("Set this range", () => { const v = t.value.trim();
+      if (!/-/.test(v)) { say.textContent = "Give the lowest and the highest note, such as G3-E5."; return; }
+      sendAnswer("ambitus.check", "range", v); })), say);
+  return out;
+}
+// The short names of the parts (short.part data, Q7): a field a part; Set sends the part, then
+// its text (short.value); auto gives the rule's name back.
+function shortForm(d) {
+  const out = [el("p", "The short name of each part, printed on the inner pages. auto: the name by the rule.")], rows = [];
+  out.push(...partRows(d, p => {
+    const t = el("input"); t.type = "text"; t.value = p.short; t.setAttribute("aria-label", `Short name of ${p.name}`);
+    rows.push([p, t]);
+    const set = button("Set", () => { const v = t.value.trim(); if (!v || v === p.short) return;
+      then({key: "short.value", form: "text", answer: v}); sendAnswer("short.part", "part", String(p.number)); });
+    return [el("span", ` ${p.name}`), t, set, ...(p.own ? [button("By the rule", () => {
+      then({key: "short.value", form: "text", answer: "auto"}); sendAnswer("short.part", "part", String(p.number)); })] : [])]; }));
+  out.push(row(button("Done", () => {
+    const ch = rows.filter(([p, t]) => t.value.trim() && t.value.trim() !== p.short);
+    if (!ch.length) { answer(""); return; }
+    then(...ch.flatMap(([p, t], i) => [{key: "short.value", form: "text", answer: t.value.trim()},
+      ...(i + 1 < ch.length ? [{key: "short.part", answer: String(ch[i + 1][0].number)}] : [])]),
+      {key: "short.part", answer: ""});
+    sendAnswer("short.part", "part", String(ch[0][0].number)); }, true)));
+  return out;
+}
+// The cues of one part (cues.cue data, Q3): its long rests, its cues, and a cue to add. Also for
+// these parts: the same line for each part ticked (cues.part, then cues.cue), then back here.
+function cuesForm(d) {
+  const out = [el("p", "A cue prints another part in small notes over a long rest, so that the player can count in.")];
+  if (d.error) { const e = el("p", d.error); e.setAttribute("role", "alert"); out.push(e); }
+  const from = el("input"), to = el("input");
+  [from, to].forEach((f, i) => { f.type = "number"; f.min = "1"; f.className = "bar"; f.setAttribute("aria-label", i ? "Last bar" : "First bar"); });
+  if (d.rests.length) { const ul = el("ul");
+    ul.append(...d.rests.map(r => { const li = el("li", `bars ${r.first}-${r.last} (${r.n} bars rest)` + (r.letters.length ? `, letter ${r.letters.join(", ")}` : "") + " ");
+      li.append(button("Cue in these bars", () => { from.value = Math.max(r.first, r.last - 3); to.value = r.last; from.focus(); })); return li; }));
+    out.push(el("h4", "Long rests"), ul); }
+  else out.push(el("p", "No long rest is known yet: build the part first, then the long rests show here."));
+  if (d.cues.length) { const ul = el("ul");
+    ul.append(...d.cues.map(c => { const li = el("li", `${c.text} `);
+      li.append(button("Remove", () => sendAnswer("cues.cue", "remove", `d ${c.n}`))); return li; }));
+    out.push(el("h4", "Cues of this part"), ul); }
+  const voice = picker("Cue from the part", [...d.parts.filter(p => p.name !== d.target).map(p => [String(p.number), p.name]),
+    ["word", "a word (such as Tutti)"]]);
+  const word = el("input"); word.type = "text"; word.placeholder = "Tutti"; word.setAttribute("aria-label", "Word"); word.hidden = true;
+  voice.onchange = () => { word.hidden = voice.value !== "word"; };
+  const tick = (label, title) => { const c = el("input"); c.type = "checkbox"; const l = el("label"); l.className = "inline";
+    l.append(c, ` ${label}`); l.title = title; return [c, l]; };
+  const [fit, fitL] = tick("fit to the bars", "stretch the cue so that its barlines meet the part's");
+  const [noclef, noclefL] = tick("no clef", "no clef at the start of the cue");
+  const [nolabel, nolabelL] = tick("no name", "no name above the cue");
+  const label = el("input"); label.type = "text"; label.placeholder = "another name"; label.setAttribute("aria-label", "Name above the cue");
+  const sync = el("input"); sync.type = "number"; sync.min = "1"; sync.className = "bar"; sync.setAttribute("aria-label", "Note over the first note of the part");
+  const also = (d.others || []).map(n => tick(n, `the same cue for ${n}`));
+  const say = el("p"); say.setAttribute("role", "alert");
+  const line = () => { const f = from.value.trim(), l = to.value.trim();
+    if (!f) { say.textContent = "Give the first bar of the cue."; return ""; }
+    if (voice.value === "word" && !word.value.trim()) { say.textContent = "Give the word."; return ""; }
+    const bars = l && l !== f ? `${f}-${l}` : f;
+    const head = voice.value === "word" ? `"${word.value.trim().replace(/"/g, "")}"=${f}` : `${voice.value}=${bars}`;
+    return [head, fit.checked ? "fit" : "", noclef.checked ? "noclef" : "", nolabel.checked ? "nolabel" : "",
+      label.value.trim() ? shq(`label=${label.value.trim()}`) : "", sync.value ? `sync=${sync.value}` : ""].filter(Boolean).join(" "); };
+  out.push(el("h4", "Add a cue"), row(voice, word), row(el("span", "bars"), from, el("span", "to"), to),
+    row(fitL, noclefL, nolabelL), row(label, el("span", "note over the part's first note:"), sync),
+    ...(also.length ? [el("p", "Also for these parts:"), row(...also.map(([, l]) => l))] : []), say,
+    row(button("Add the cue", () => { const L = line(); if (!L) return;
+      const more = also.filter(([c]) => c.checked).map(([, l]) => l.textContent.trim());
+      if (more.length) then({key: "cues.cue", answer: "", ok: q => !(q.data && q.data.error)},
+        ...more.flatMap(n => [{key: "cues.part", answer: n}, {key: "cues.cue", answer: L}, {key: "cues.cue", answer: ""}]),
+        {key: "cues.part", answer: d.target});
+      if (voice.value === "word") sendAnswer("cues.cue", "word-cue", L); else sendAnswer("cues.cue", "cue", L); }, true),
+      button("Done", () => answer(""))));
+  return out;
+}
+// The pages of one built part (pages.move data, Q6): a row a page with its turn; Move the last
+// systems of a page to the next page; Clear the manual page breaks.
+function pagesForm(d) {
+  const out = [el("p", "Each page of the part with its bars and the page turn after it. A turn while the part plays is "
+    + "better at a rest: move the last systems of the page to the next page.")];
+  const ul = el("ul"); ul.className = "pages";
+  ul.append(...d.pages.map(r => el("li", `page ${r.page}: bars ${r.bars}, ${r.systems} system(s), turn after it: `
+    + (r.turn === "PLAYING" ? "while the part plays" : r.turn) + (r.manual ? " (page end set by hand)" : r.pin ? " (page end kept)" : "")
+    + (r.move ? " — move a system?" : ""))));
+  out.push(ul);
+  const movable = d.pages.slice(0, -1).filter(r => r.systems > 1);
+  if (movable.length) {
+    const pg = picker("Page", movable.map(r => [String(r.page).split("/")[0], `page ${r.page}`]));
+    const first = movable.find(r => r.move); if (first) pg.value = String(first.page).split("/")[0];
+    const n = el("input"); n.type = "number"; n.min = "1"; n.value = "1"; n.className = "bar"; n.setAttribute("aria-label", "Systems to move");
+    out.push(row(pg, n, button("Move the last systems to the next page", () => sendAnswer("pages.move", "move", `${pg.value}=${n.value || 1}`))));
+  }
+  out.push(row(...(d.pages.some(r => r.manual || r.pin) ? [button("Clear the manual page breaks", () => sendAnswer("pages.move", "clear", "clear"))] : []),
+    button("Done", () => answer(""), true)));
+  return out;
+}
+// The pieces of the PDF (new.pages, Q9): a button a piece gives its pages; before the scan, a
+// button asks partitor to find them (it reads every page first).
+function piecesButtons(d) {
+  if (!d || !d.pieces) return [button("Find the pieces of this PDF", () => sendAnswer("new.pages", "pieces", "pieces"))];
+  return d.pieces.map(p => button(`Pages ${p.from === p.to ? p.from : `${p.from}-${p.to}`}: ${p.title || "no title found"}`,
+    () => p.from === p.to ? sendAnswer("new.pages", "pages", String(p.from)) : sendAnswer("new.pages", "range", `${p.from}-${p.to}`)));
 }
 // The history of the piece (item.menu data.history, newest first; P3): Take back sends z N, and
 // the engine asks "Take it back?" with what changes. An analysis cannot be taken back.
@@ -846,8 +984,9 @@ function showQuestion(q, context) {
   const count = q && q.data && q.data.count;     // the bar questions: what the count proves (0.45.0)
   if (count && count.why) $("qnotes").append(el("li", (count.proves ? "The count proves it: "
       : "No default: choose Yes or No. ") + count.why[0].toUpperCase() + count.why.slice(1) + "."));
-  $("ok").hidden = !!(yn || menu);
-  $("a").value = ""; $("a").hidden = !!(yn || menu);
+  const only = q && q.kind === "choice" && q.choices.length && q.key !== "new.pdf";   // the choices are the answers (Q7)
+  $("ok").hidden = !!(yn || menu || only);
+  $("a").value = ""; $("a").hidden = !!(yn || menu || only);
   const def = q && q.default && !yn && !menu ? q.default : "";      // empty box + OK: the default
   $("a").placeholder = def && q.key === "new.pages" ? `${def} (all pages)` : def; $("qhint").hidden = !def;
   const im = q && q.key === "item.menu";
@@ -859,14 +998,17 @@ function showQuestion(q, context) {
     b.dataset.v = v; b.onclick = () => sendAnswer(q.key, "choice", v);
     return b;
   }));
+  if (q && q.key === "new.pages") $("qch").append(...piecesButtons(q.data));   // Q9: the pieces of the PDF
   if (yn || menu) { const s = button("Stop", () => answer("q")); s.title = "Stop this step. What partitor saved stays.";
     $("qch").append(s); }
   const bars = q && q.key === "bars.menu" && q.data;
   const sys = q && q.key === "parts.staff_numbers" && q.data;
   const FORMS = {"parts.names": ["Part names", namesForm], "groups.change": ["Groups", groupsForm],
                  "ambitus.part": ["Ambitus", ambitusForm], "item.set": ["Settings", settingsForm],
-                 "plan.option": [d => `Page turns of ${d.part}`, planForm]};
-  const form = q && q.data && (q.data.parts || q.data.options) && FORMS[q.key];
+                 "plan.option": [d => `Page turns of ${d.part}`, planForm],
+                 "ambitus.check": [d => `Ambitus of ${d.part}`, ambitusCheckForm], "short.part": ["Short names", shortForm],
+                 "cues.cue": [d => `Cues of ${d.target}`, cuesForm], "pages.move": [d => `Pages of ${d.part}`, pagesForm]};
+  const form = q && q.data && FORMS[q.key];
   $("qrow").hidden = !!(bars || sys || form || yn || menu);
   $("form").replaceChildren(...(form ? form[1](q.data) : [])); formSaved = "";
   if (form) { $("qt").textContent = typeof form[0] === "function" ? form[0](q.data) : form[0]; $("qnotes").replaceChildren(); $("qch").replaceChildren();
@@ -893,6 +1035,13 @@ function showQuestion(q, context) {
   if (gap) marks = [{...gap, x0: gap.x1 - .01, x1: gap.x1 + .01, cls: "mark"}];
   if (sys && q.data.view) marks = [{page: q.data.view.page, x0: 0, x1: 0, top: q.data.view.top,
     bottom: q.data.view.bottom, cls: "mark", whole: true}];
+  const qd = (q && q.data) || {};                // Q5: the place that a question is about, framed
+  if (!gap && !bars && !sys) {
+    if (qd.at) marks = [{...qd.at, ...(qd.at.x0 === qd.at.x1 ? {x0: qd.at.x0 - .01, x1: qd.at.x1 + .01} : {}), cls: "mark"}];
+    else if (qd.view || qd.views) marks = (qd.views || [qd.view]).filter(Boolean).map(v => ({page: v.page, x0: 0, x1: 0,
+      top: v.top, bottom: v.bottom, cls: "mark", whole: true}));
+    else if (qd.place) marks = [{...qd.place, cls: "mark", whole: true}];
+  }
   setMarks(marks);
   const probs = q && q.key === "item.menu" && q.data && Array.isArray(q.data.problems);
   const nb = q && q.key === "new.build" && q.data && Array.isArray(q.data.problems);
@@ -915,6 +1064,8 @@ function showQuestion(q, context) {
     $("qch").append(all);
   }
   if (gap) { $("qhint").textContent = "The barline is framed on the proof."; $("qhint").hidden = false; showMark(gap); }
+  else if (!bars && !sys && marks.length) { $("qhint").textContent = "The place is framed on the proof."; $("qhint").hidden = !!form;
+    showMark(marks[0]); }
   else $("qhint").textContent = "To accept the grey value, leave the box empty and choose OK.";
   if (sys && q.data.view) showMark(marks[0]);
   helpPanel(q);
@@ -1023,6 +1174,7 @@ function barForms(d) {
     at.value = "50";
     out.push(el("h4", "Split a bar"), row(s, at, button("Split", () => sendAnswer("bars.menu", "add-barline", `${s.value} ${at.value}`))));
   }
+  out.push(...barNumberForms(d));
   if (d.pending.length) { const list = el("ul");
     list.append(...d.pending.map(p => { const li = el("li", `${p.system}: ${p.text} `);
       if (p.undo) li.append(button("Undo", () => sendAnswer("bars.menu", "undo", p.undo))); return li; }));
@@ -1030,6 +1182,37 @@ function barForms(d) {
   out.push(row(button(d.changed ? "Save changes" : "Done", () => answer(""), true),
                ...(d.changed ? [button("Show changes on the proof", () => sendAnswer("bars.menu", "draw", "v")),
                                 button("Discard changes", () => { if (confirm("Leave and save none of these changes?")) sendAnswer("bars.menu", "leave", "x"); })] : [])));
+  return out;
+}
+// Q2: the bar commands that were typed only (p N, i N, f N=B, m B, s N:I), as forms of the bar menu
+function barNumberForms(d) {
+  const out = [], sys = d.systems || [];
+  const label = x => `${x.where} (bar ${x.first}${x.pickup ? "; pickup" : ""}${x.incipit ? "; incipit" : ""})`;
+  const firsts = sys.filter(x => x.movement);
+  if (firsts.length) {
+    const s = picker("System that starts a movement", firsts.map(x => [String(x.n), label(x)]));
+    out.push(el("h4", "First bar of a movement"), el("p", "A short first bar: a pickup (bar 0, the next bar is 1), or an "
+      + "incipit (the original notation, kept in the part without a number). The same button again turns it off."),
+      row(s, button("Pickup", () => sendAnswer("bars.menu", "pickup", `p ${s.value}`)),
+        button("Incipit", () => sendAnswer("bars.menu", "incipit", `i ${s.value}`))));
+  }
+  if (sys.length) {
+    const s = picker("System", sys.map(x => [String(x.n), label(x)]));
+    const b = el("input"); b.type = "number"; b.className = "bar"; b.setAttribute("aria-label", "Number of its first bar");
+    const say = el("p"); say.setAttribute("role", "alert");
+    out.push(el("h4", "Number of a system"), row(s, el("span", "first bar:"), b,
+      button("Set the number", () => { if (!b.value) { say.textContent = "Give the number of the first bar."; return; }
+        sendAnswer("bars.menu", "first-bar", `f ${s.value}=${b.value}`); })), say);
+  }
+  const m = el("input"); m.type = "text"; m.placeholder = "17 33 50"; m.setAttribute("aria-label", "Bars of the rehearsal letters");
+  out.push(el("h4", "Rehearsal letters"), el("p", "The bars where a letter (A, B, C…) stands. A bar that has a letter loses it."),
+    row(m, button("Set the letters", () => { const v = m.value.replace(/,/g, " ").trim(); if (v) sendAnswer("bars.menu", "letters", `m ${v}`); })));
+  if ((d.completes || []).length) {
+    const s = picker("Bar after a repeat sign", d.completes.map(c => [c.cmd, `bar ${c.bar} (${c.system})${c.on ? ": counted with the bar before" : ""}`]));
+    out.push(el("h4", "A bar that completes the bar before it"), el("p", "After a repeat sign, a short bar may complete "
+      + "the short bar before it: the two get one number. The same button again turns it off."),
+      row(s, button("Count as one bar", () => sendAnswer("bars.menu", "completes", s.value))));
+  }
   return out;
 }
 $("q").onsubmit = e => { e.preventDefault(); sendAnswer(lastQ ? lastQ.key : "", "box", $("a").value); };

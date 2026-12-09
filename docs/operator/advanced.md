@@ -25,8 +25,9 @@ lede: >-
 | Need | Command |
 |---|---|
 | Analyse every item, with no questions | `partitor analyse --all` |
+| A PDF holds several pieces | `partitor pieces PDF` lists them, or `pieces` at the question of the pages of `new` (then give the range) |
 | Two systems are one (for example 4 staves above 13, on a page of 17) | <kbd>j</kbd> in the choices, or `partitor analyse ID --join p5:4` (no system ends after staff 4 of source page 5) |
-| Take a join back | `partitor analyse ID --unjoin p5:4`. After the latest join, your part names, groups, skipped parts, cues and ambitus from before it come back; what you changed since is replaced. After an older join, check the part names |
+| Take a join back | `partitor analyse ID --unjoin p5:4`, or `unjoin p5:4` in the part names (menu <kbd>p</kbd>: it asks, then analyses again). After the latest join, your part names, groups, skipped parts, cues and ambitus from before it come back; what you changed since is replaced. After an older join, check the part names |
 | Drop a system (a title, the end of another piece) | <kbd>d</kbd> in the choices, or `partitor analyse ID --drop p1.s1` |
 | Take a drop back | `partitor analyse ID --undrop p1.s1` |
 | A scan starts with the end of another piece | The choices ask whether to drop the systems above the title (default: no). Check the proof first. `partitor analyse ID --yes` asks nothing and prints the `--drop` command |
@@ -149,7 +150,7 @@ A page turn falls only beside a multi-bar rest. A turn while playing is a warnin
 | Try a group the piece does not have | `partitor plan ID --group AltTen=Alto,Tenor` |
 | Pages of a built part, with the turn after each | <kbd>m</kbd> `Trombones` |
 | Move a system to the next page | `partitor pages ID Trombones --move 26=1`. Add `--dry-run` to save nothing |
-| Remove the manual breaks and pins of a part | `partitor pages ID Trombones --clear` |
+| Remove the manual breaks and pins of a part | `partitor pages ID Trombones --clear`, or `clear` at the move question of menu <kbd>m</kbd> |
 | New page breaks, no new analysis | <kbd>x</kbd> `Trombones` (needs one build with this version or later) |
 | Break a page by hand | <kbd>s</kbd>, `Trombones:breaks=45,60`, then <kbd>x</kbd> `Trombones` |
 

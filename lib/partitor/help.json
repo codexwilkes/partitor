@@ -441,7 +441,7 @@
     "cues.cue"
    ],
    "answer": "Add a cue: press <kbd>u</kbd>, pick the part, then type `3=97-98` for the music of part 3 in bars 97 to 98, or `\"Canto\"=97` for a word. Build with <kbd>r</kbd> and look at the part. The advanced guide lists the options (size, fit, sync).",
-   "web": "Choose Cues: another voice above a rest, pick the part, and type the entry. Then choose Build the parts."
+   "web": "Choose Cues: another voice above a rest and pick the part. The form shows its long rests: choose Cue in these bars, choose the part that the cue shows, then choose Add the cue. Then choose Build the parts."
   },
   "part.range": {
    "section": "problems",
@@ -460,7 +460,7 @@
     "ambitus.value"
    ],
    "answer": "Press <kbd>k</kbd>, pick the part, and type its range (`F3-A4`), `auto` to read it again from the notes, or `off` for none. Then build with <kbd>r</kbd>.",
-   "web": "Choose Ambitus (lowest and highest note), and give the range of the part. Then choose Build the parts."
+   "web": "Choose Ambitus (lowest and highest note), and give the range of the part, or choose \"from the notes\" or \"no ambitus\" in the list beside it. Then choose Build the parts."
   },
   "part.not-built": {
    "section": "problems",
@@ -612,7 +612,7 @@
    "check": "The note that the proof rings in green.",
    "steps": {
     "cli": "If the note is wrong, give the ambitus with `k`.",
-    "web": "If the note is wrong, choose Ambitus (lowest and highest note) and give the range of the part."
+    "web": "If the note is wrong, choose Ambitus (lowest and highest note) and give the range of the part. After an analysis, the form Ambitus of the part asks: choose Use (the suggested range), Keep, or Set this range."
    }
   },
   "turn.playing": {
@@ -636,7 +636,7 @@
    "check": "The page turns of the part.",
    "steps": {
     "cli": "Press `f` and the part (`f Canto`) to compare paper, staff size and fold-outs; then give the number of the option to set. Or press `m` to move a system to the next page.",
-    "web": "Choose Fix page turns: each option of the part shows its paper, staff size, pages and turns; choose Use this option. Or choose Move page turns. Then choose Build the parts."
+    "web": "Choose Fix page turns: each option of the part shows its paper, staff size, pages and turns; choose Use this option. Or choose Move page turns, then Move the last systems to the next page. Then choose Build the parts."
    }
   },
   "bars.unchecked": {

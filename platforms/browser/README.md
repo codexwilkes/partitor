@@ -254,6 +254,32 @@ and the bottom line comes last. **Stop**, **Later** and **Next problem** say in 
   only ticks, says what is missing. A field of a part in focus frames the first staff of that part
   on the proof (so does the problem "Staff N has no name"). The typed commands stay under **For
   experts: type a partitor command**.
+- Forms in place of typed answers (0.50.0):
+  - **Ambitus of** a part after an analysis (`ambitus.check`): the doubtful notes, **Use** the
+    suggestion, **Keep** the range as read, **Set this range**, **No ambitus**; the part's staff is
+    framed. In the ambitus form (menu **k**) a list beside each range: by hand, from the notes
+    (`auto`), from the notes also for a continuo part (`on`), no ambitus (`off`).
+  - The bar form adds **First bar of a movement** (**Pickup**, **Incipit**: `p N`, `i N`), **Number of a
+    system** (`f N=B`), **Rehearsal letters** (`m B B`) and **A bar that completes the bar before it**
+    (`s N:I`).
+  - **Cues of** a part (`cues.cue`): its long rests (**Cue in these bars** fills the bars), its cues with
+    **Remove** (`d N`), and a cue to add: the part (or a word), the bars, **fit to the bars**, **no
+    clef**, **no name**, another name, the note over the part's first note (`sync`). **Also for these
+    parts** gives the same cue to each part ticked, then the form of the first part comes back.
+  - Groups: **Change** puts the name and the parts of a group in the fields; a group of the same
+    name replaces it.
+  - The questions about one place frame it on the proof: a barline to add (`at`), a bar that
+    completes the bar before it (`at`), the system whose printed numbers may be kept (`view`), the
+    systems above a title (`views`).
+  - **Pages of** a part (menu **m**, `pages.move`): a line for each page with its turn; **Move the last
+    systems to the next page** (a page and a number), **Clear the manual page breaks** (`clear`).
+  - Plain words for the title and composer questions of menu **t**, the rename of the files, and
+    the short name; a question whose choices are its only answers (paper, pickup) shows no text box.
+    **Short names** (menu **h**): a field a part with **Set**, and **By the rule** for a name set by hand.
+  - Part names: the fold **Systems** lists the joined systems with **Take back the join** (`unjoin
+    p5:4`; partitor asks, then analyses again).
+  - The pages of a new score: **Find the pieces of this PDF** (`pieces`), then a button a piece
+    ("Pages 1-9: Magnificat").
 - **Bar numbers** (item menu, **b**) shows forms (**Validate the barlines** while a barline is doubtful,
   else **Bar numbers**), not letter commands: a button for
   each barline that may be false (the orange "?" on the proof). It frames the barline and asks (**No, remove it**,
@@ -300,42 +326,42 @@ form was rated good on a score where no system had more staves than the referenc
 | Question key | What it asks | The page shows | Answers the page can send | Exercised in a browser run |
 |---|---|---|---|---|
 | `new.pdf` | which PDF of the inbox | auto (the file picker gives the PDF) | — | Magnificat, 0.48.0 (the file picker) |
-| `new.pages` | the pages of the score | text (plain words: `QWORDS`) | `all`, `range`, `pages` | Magnificat, 0.48.0 (Enter) |
+| `new.pages` | the pages of the score | text (plain words: `QWORDS`; buttons: `piecesButtons`) | `all`, `pieces`, `range`, `pages` | Magnificat, 0.48.0 (Enter); 0.50.0 (Find the pieces of this PDF, then the piece button) |
 | `new.title` | the title | text (plain words) | `text` | Magnificat, 0.48.0 (Enter) |
 | `new.composer` | the composer, full name | text (plain words) | `text` | Magnificat, 0.48.0 (Enter) |
 | `new.composer_short` | the composer, short form | text (plain words) | `text` | Magnificat, 0.48.0 (Enter) |
-| `parts.names` | the names of the parts | form (`namesForm`: names, Same part as, Keep only staff, Systems) | `no-extract`, `extract`, `rename`, `join`, `keep-staff`, `ask-system` | Magnificat, 0.48.0 (rename, the fold `5+4`, Done); 0.49.0 (`s p7.s2`) |
+| `parts.names` | the names of the parts | form (`namesForm`: names, Same part as, Keep only staff, Systems, Joined systems) | `no-extract`, `extract`, `rename`, `join`, `keep-staff`, `unjoin`, `ask-system` | Magnificat, 0.48.0 (rename, the fold `5+4`, Done); 0.49.0 (`s p7.s2`); 0.50.0 (Take back the join) |
 | `parts.redetect` | another number of names: analyse again? | yes/no | `yes`, `no` | not yet |
-| `parts.drop_above` | leave out the systems above a title? | yes/no | `yes`, `no` | not yet |
+| `parts.drop_above` | leave out the systems above a title? | yes/no (the systems framed: `views`) | `yes`, `no` | not yet |
 | `parts.staff_numbers` | the part of each staff of a system | form (`systemForm`) | `numbers`, `new-part`, `back`, `join-below`, `drop-system` | Magnificat, 0.48.0 (numbers, new part, suggestion) |
 | `parts.new_name` | the name of a new part | form (`systemForm`: the box under the rows; a refused name comes back as text) | `name` | Magnificat, 0.48.0 (Add the part) |
-| `ambitus.check` | the ambitus of a part with a doubtful note | text | — | Magnificat, 0.48.0 (Enter) |
-| `bars.pickup` | a short first bar: pickup, incipit or neither | buttons | `incipit`, `neither`, `pickup` | not yet |
-| `bars.split` | a bar after a repeat completes the bar before it? | yes/no | `yes`, `no` | not yet |
+| `ambitus.check` | the ambitus of a part with a doubtful note | form (`ambitusCheckForm`) | `keep`, `off`, `range` | Magnificat, 0.48.0 (Enter); 0.50.0 (the form for Orgel: Use, Keep, No ambitus, Set this range; the staff framed) |
+| `bars.pickup` | a short first bar: pickup, incipit or neither | buttons (no text box: the choices are the answers) | `incipit`, `neither`, `pickup` | not yet |
+| `bars.split` | a bar after a repeat completes the bar before it? | yes/no (the bar framed: `at`) | `yes`, `no` | not yet |
 | `bars.remove_barline` | remove a doubtful barline? | yes/no | `yes`, `no` | not yet |
-| `bars.add_barline` | add a barline that the printed numbers ask for? | yes/no | `yes`, `no` | not yet |
-| `bars.keep_printed` | keep the printed numbers? | yes/no | `yes`, `no` | not yet |
+| `bars.add_barline` | add a barline that the printed numbers ask for? | yes/no (the place framed: `at`) | `yes`, `no` | not yet |
+| `bars.keep_printed` | keep the printed numbers? | yes/no (the system framed: `view`) | `yes`, `no` | not yet |
 | `new.build` | build the parts now? | yes/no | `yes`, `no` | Magnificat, 0.49.0 (Yes) |
 | `library.menu` | the library: which piece | auto (the cards of Your pieces) | `open` | Magnificat, 0.48.0 (Continue: open) |
 | `item.menu` | the item menu | buttons (the problems, the steps, All commands, History of changes, Build some parts) | `key-t`, `key-p`, `key-b`, `key-g`, `key-k`, `key-h`, `key-s`, `key-a`, `key-v`, `take-back-n`, `key-z`, `with-parts`, `plan-table`, `key-l`, `key-e`, `key-c`, `key-u`, `key-m`, `key-r`, `key-x`, `key-f` | Magnificat, 0.48.0 (fix, step, Build, `a`); 0.49.0 (`f Orgel`, `with-parts`, `z 21`, `s`) |
-| `meta.` | title, subtitle, composer (menu t) | text | `text` | not yet |
-| `meta.composer_short` | the short composer (menu t) | text | `text` | not yet |
-| `item.rename` | rename the folder after the title? | yes/no | `yes`, `no` | not yet |
-| `bars.menu` | the bar menu | form (`barForms`) | `delete-barline`, `add-barline`, `undo`, `real`, `keep-printed`, `draw`, `leave` | Magnificat, 0.48.0 (a tap on a doubtful barline: real; Done) |
-| `groups.change` | make or delete a group | form (`groupsForm`) | `delete`, `make` | not yet |
-| `ambitus.part` | the ambitus menu: which part | form (`ambitusForm`) | `part` | not yet |
-| `ambitus.value` | the ambitus of one part | auto (the ambitus form and the clef fix answer it) | `clef`, `range` | not yet |
-| `short.part` | short names: which part | buttons | `part` | not yet |
-| `short.value` | the short name of a part | text | `text` | not yet |
-| `part.pick` | which part | buttons | `part` | not yet |
+| `meta.` | title, subtitle, composer (menu t) | text (plain words: `QWORDS`) | `text` | Magnificat, 0.50.0 (menu t: plain words for title, subtitle, composer) |
+| `meta.composer_short` | the short composer (menu t) | text (plain words: `QWORDS`) | `text` | Magnificat, 0.50.0 (menu t: plain words) |
+| `item.rename` | rename the folder after the title? | yes/no (plain words: `QWORDS`) | `yes`, `no` | not yet |
+| `bars.menu` | the bar menu | form (`barForms`, `barNumberForms`) | `delete-barline`, `add-barline`, `undo`, `real`, `keep-printed`, `pickup`, `incipit`, `completes`, `first-bar`, `letters`, `draw`, `leave` | Magnificat, 0.48.0 (a tap on a doubtful barline: real; Done); 0.50.0 (Pickup on and off, Set the number, Set the letters, Discard changes; the section of the bars after a repeat sign does not show, as the score has none) |
+| `groups.change` | make, change or delete a group | form (`groupsForm`: Change fills the fields) | `delete`, `make` | Magnificat, 0.50.0 (Change, then Delete) |
+| `ambitus.part` | the ambitus menu: which part | form (`ambitusForm`: a range field and a list by hand / from the notes / none) | `part` | Magnificat, 0.50.0 (menu k, the list beside each range) |
+| `ambitus.value` | the ambitus of one part | auto (the ambitus form and the clef fix answer it) | `clef`, `auto`, `off`, `on`, `range` | Magnificat, 0.50.0 (Canto: off, then auto gives D4-B5) |
+| `short.part` | short names: which part | form (`shortForm`: a field a part) | `part` | Magnificat, 0.50.0 (Canto: own short name, then By the rule) |
+| `short.value` | the short name of a part | auto (the short-name form answers it; plain words: `QWORDS`) | `text` | Magnificat, 0.50.0 (Cto.) |
+| `part.pick` | which part | buttons | `part` | Magnificat, 0.50.0 (menu l) |
 | `plan.option` | a page-turn option of one part (menu `f PART`) | form (`planForm`) | `number` | Magnificat, 0.49.0 (Orgel, option 12) |
-| `layout.paper` | the paper | buttons | `paper` | not yet |
-| `layout.pages` | the number of pages | text | `auto`, `pages` | not yet |
+| `layout.paper` | the paper | buttons (no text box: the choices are the answers) | `paper` | Magnificat, 0.50.0 (buttons only, no text box) |
+| `layout.pages` | the number of pages | text | `auto`, `pages` | Magnificat, 0.50.0 (menu l) |
 | `item.set` | a setting as key=value | form (`settingsForm`) | `part-pairs`, `pairs` | Magnificat, 0.49.0 (Save settings) |
-| `pages.move` | move the last systems of a page | text | — | not yet |
-| `cues.part` | cues: which part | buttons | `part` | not yet |
-| `cues.cue` | a cue, or remove one | text | — | not yet |
-| `analyse.again` | analyse again? | yes/no | `yes`, `no` | Magnificat, 0.48.0 (Yes) |
+| `pages.move` | move the last systems of a page | form (`pagesForm`) | `clear`, `move` | Magnificat, 0.50.0 (Pages of Orgel: move, then Clear the manual page breaks) |
+| `cues.part` | cues: which part | buttons (and the cue form: Also for these parts) | `part` | Magnificat, 0.50.0 (Chor I, Chor II) |
+| `cues.cue` | a cue, or remove one | form (`cuesForm`) | `remove`, `word-cue`, `cue` | Magnificat, 0.50.0 (Add the cue with Also for these parts, Remove) |
+| `analyse.again` | analyse again? | yes/no | `yes`, `no` | Magnificat, 0.48.0 (Yes); 0.50.0 (after Take back the join) |
 | `history.back` | take the change back? | yes/no (also the Undo after a fix) | `yes`, `no` | Magnificat, 0.49.0 (`yes`, change 21) |
 
 ## Use the test page

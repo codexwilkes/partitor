@@ -19,7 +19,7 @@ from .library import (
     build_names, drop_systems, item_file, load_item, mark_pending, merge_item_keys, part_names, save_item,
 )
 from .mapping import clefs_compatible, reference_key
-from .proof import _proof_pages, annotate_proof, proof_from_preview, staff_place
+from .proof import _proof_pages, annotate_proof, proof_from_preview, staff_place, system_view
 
 
 def reference_names(data: dict) -> str:
@@ -33,13 +33,17 @@ def reference_names(data: dict) -> str:
     The reference is the system that detect takes (mapping.reference_key: the most printed
     labels, then the most staves): detect uses the names only when their count is its staff
     count. The fullest system can have more staves (a choir that starts later), and its names
-    were then dropped (0.48.0). Without a map there: the fullest map; else the part list."""
+    were then dropped (0.48.0). A reference that waits for its answer (`?`) gives its full
+    suggestion (0.50.0). Without a map there: the fullest map; else the part list."""
     systems = [e for e in data.get("systems") or [] if not system_dropped(e)]
     if systems:
         ref = max(systems, key=lambda e: reference_key(e, systems.index(e)))
         m = ref.get("map") or []
         if m and "?" not in m:
             return ",".join(m)
+        sug = ref.get("suggest") or []            # asked again (s SYSTEM): the old map waits here (0.50.0)
+        if m and len(sug) == len(m) and "?" not in sug and all(x in (data.get("parts") or []) or x == "-" for x in sug):
+            return ",".join(sug)
         ref = max(systems, key=lambda e: (len(e.get("map") or []), -systems.index(e)))
         m = ref.get("map") or []
         if m and "?" not in m:
@@ -69,8 +73,11 @@ def reanalyse(item: Path) -> int:
     if data.get("built"):
         keep["pending"] = list(data.get("pending") or []) + ["analysed again"]
     new = load_item(item)
-    # the saved names are one for each staff: they fit only that staff count
-    fits = bool(back) and _most_staves(new) == len(back["names"].split(","))
+    # the saved names are one for each staff of the reference (reference_names): they fit only
+    # that staff count. 0.50.0: the label reference, as detect takes it; a later system with more
+    # staves (a choir that starts later) made them "not fit" before
+    count = len(back["names"].split(",")) if back else 0
+    fits = bool(back) and count in (_reference_staves(new), _most_staves(new))
     if fits:
         for k in JOIN_SAVED:
             if k in back:
@@ -179,6 +186,16 @@ def _most_staves(data: dict) -> int:
     return max((len(e.get("map") or []) for e in data.get("systems") or []), default=0)
 
 
+def _reference_staves(data: dict) -> int:
+    """_reference_staves -> the staff count of the system that detect takes as the reference
+    (mapping.reference_key, as reference_names picks it); 0 without systems."""
+    systems = [e for e in data.get("systems") or [] if not system_dropped(e)]
+    if not systems:
+        return 0
+    ref = max(systems, key=lambda e: reference_key(e, systems.index(e)))
+    return reference_key(ref, 0)[1]
+
+
 def set_drop(item: Path, ids: list[str], on: bool = True) -> str:
     """set_drop -> '' or an error: leave systems out (on) or put them back
     (off). A dropped system has '-' for every staff, counts no bars, and
@@ -215,21 +232,23 @@ def confirm_ambitus(item: Path) -> None:
     _head(f"Ambitus: {len(asks)} part(s) to check (green rings on the proof)")
     for part, rng, rep_ in asks:
         print(f"\n  {part}: {rng} as read")
+        form = {"part": part, "range": rng, "suggest": rep_.get("suggest") or "",     # the page's form (0.50.0)
+                "doubts": list(rep_["doubts"]), "place": staff_place(data, part)}
         for d_ in rep_["doubts"]:
             print(f"     {YLW}? {d_}{RST}")
         sug = rep_.get("suggest")
         if sug:
             print(f"     suggested: {sug}  ({rep_['why']})")
             v = ask(f"Enter = {sug}, k = keep {rng}, or the range (e.g. G3-E5), off", "",
-                    key="ambitus.check", item=data.get("id"), _shown=sug)
-            form = answers.forms_of("ambitus.check", v)     # None: the setting below refuses it
-            if form is not None and not v:
+                    key="ambitus.check", item=data.get("id"), _shown=sug, data=form)
+            ok = answers.forms_of("ambitus.check", v)       # None: the setting below refuses it
+            if ok is not None and not v:
                 v = sug
-            elif form is not None and v.lower() == "k":
+            elif ok is not None and v.lower() == "k":
                 continue
         else:
             v = ask("Enter = accept, or the range (e.g. G3-E5), off", "", key="ambitus.check",
-                    item=data.get("id"), _shown=rng)
+                    item=data.get("id"), _shown=rng, data=form)
         if v:
             try:
                 cmd_set(argparse.Namespace(id=data["id"], pairs=[f"{part}:ambitus={v}"],
@@ -242,7 +261,8 @@ def parts_data(data: dict, err: str = "") -> dict:
     """parts_data -> what a page needs for a form of the part names or the groups (DESIGN.md
     §12.6): each part with its number, name, clef, whether it is extracted and the place of
     its first staff on the proof (staff_place, or None); the groups by part numbers; the error
-    of the last answer."""
+    of the last answer. 0.49.0: the systems and the staves of each part; 0.50.0: the joins of two
+    systems (`unjoin p5:4` takes one back)."""
     clefs, skip, parts = part_clefs(data), set(data.get(SKIP_KEY) or []), data.get("parts") or []
     pages = _proof_pages(data)
     systems, dropped = data.get("systems") or [], set(data.get("systems_drop") or [])
@@ -255,6 +275,8 @@ def parts_data(data: dict, err: str = "") -> dict:
             "systems": [{"id": e["id"], "where": system_where(data, e),
                          "staves": int(e.get("staves") or len(e.get("map") or [])),
                          "map": list(e.get("map") or []), "dropped": e["id"] in dropped} for e in systems],
+            "joins": [{"cut": c, "where": "page {}, below staff {}".format(*c[1:].split(":"))}
+                      for c in data.get("system_joins") or []],
             "error": err}
 
 
@@ -340,14 +362,7 @@ def system_data(data: dict, e: dict, k: int, of: int, back: bool = False,
     n = int(e["staves"])
     nums = [str(parts.index(x) + 1) if x in parts else ("0" if x == "-" else "") for x in sug] \
         if len(sug) == n else [""] * n
-    view, g = None, e.get("geom") or {}
-    st = g.get("staves") or []
-    if st and g.get("h") and g.get("page"):
-        h, hgt = float(g["h"]), max(4.0, float(st[0][2]) - float(st[0][1]))
-        pages, pno = _proof_pages(data), int(g["page"])
-        view = {"page": pages.index(pno) if pno in pages else pno - 1,
-                "top": round(max(0.0, (float(st[0][1]) - 2.2 * hgt) / h), 4),
-                "bottom": round(min(1.0, (float(st[-1][2]) + 2.2 * hgt) / h), 4)}
+    view = system_view(data, e)
     mp = e.get("map") or []
     stale = lambda x: x not in ("?", "-") and x not in parts        # noqa: E731
     was = [next((x for x in (mp[j] if j < len(mp) else "", sug[j] if j < len(sug) else "") if stale(x)), "")
@@ -397,8 +412,9 @@ def offer_title_drop(item: Path) -> None:
     print("     They may be the end of another piece. Look at proof.pdf (item folder) or at the")
     print("     score before you answer; the proof marks every system with its id.")
     data["title_asked"] = [tid]
+    views = [system_view(data, e) for e in data["systems"] if e["id"] in above]
     if yes(f"Drop {', '.join(above)} (no part reads them; undo with --undrop)", False,
-           key="parts.drop_above", item=data.get("id")):
+           key="parts.drop_above", item=data.get("id"), data={"systems": above, "views": views}):
         drop_systems(data, above)
         _ok(f"drop:  {', '.join(above)} left out")
     save_item(item, data)
@@ -752,6 +768,12 @@ def rename_parts(item: Path, again_pages: int = 0) -> list[str] | None:
         if form_ is None:                   # no form of the answer list: refused as before
             err = apply_part_ops(copy.deepcopy(data), ans) or f"not understood: {ans} (N=name, N=-, N+M, N/k)"
             continue
+        if "unjoin" in form_:               # unjoin p5:4: take back a join, then analyse again (0.50.0)
+            err = "give unjoin p5:4 alone" if len(form_) > 1 else unjoin_systems(item, data, ans.split(None, 1)[1])
+            if err:
+                continue
+            data = load_item(item)
+            continue
         if "ask-system" in form_:           # s SYSTEM: ask that system again after the names (0.49.0)
             err = "give s SYSTEM alone" if len(form_) > 1 else ask_system_again(data, ans.strip()[1:])
             if err:
@@ -789,6 +811,27 @@ def rename_parts(item: Path, again_pages: int = 0) -> list[str] | None:
         save_item(item, data)
     annotate_proof(item)
     return None
+
+
+def unjoin_systems(item: Path, data: dict, cut: str) -> str:
+    """unjoin_systems -> '' or an error: take back a join of two systems from the names question
+    (`unjoin p5:4`, as analyse --unjoin): the time of an analysis, the yes/no `analyse.again`,
+    then set_join(off) and the analysis. A no keeps the join (0.50.0)."""
+    cut = cut.strip()
+    if cut not in (data.get("system_joins") or []):
+        return f"{cut} is not joined" + (f" (joins: {', '.join(data['system_joins'])})"
+                                         if data.get("system_joins") else "")
+    note_time(item, data)
+    if not yes("Analyse again? Names, groups and settings are kept; choices and "
+               "bar corrections are asked again", False, key="analyse.again", item=data.get("id")):
+        return f"{cut}: still joined"
+    err = set_join(item, cut, False)
+    if err:
+        return err
+    _ok(f"join:  {cut} taken back; analysing again")
+    if reanalyse(item):
+        raise Abort()
+    return ""
 
 
 @locks_item
@@ -1011,8 +1054,12 @@ def short_menu(data: dict) -> None:
             print(f"  {i}  {p_}: {short_name(p_, cur)}" + ("  (by hand)" if cur else "  (rule)"))
     show(data)
     while True:
+        own = {n_: (v_ or {}).get("short") for n_, v_ in
+               ((data.get("layout") or {}).get(PART_LAYOUT_KEY) or {}).items()}
+        form = [{"number": i, "name": p_, "short": short_name(p_, own.get(p_)), "own": bool(own.get(p_))}
+                for i, p_ in enumerate(names, 1)]             # the page's form (0.50.0)
         v = ask("part (Enter = done)", "", key="short.part", kind="part", item=data.get("id"),
-                choices=[(str(i), p_) for i, p_ in enumerate(names, 1)])
+                choices=[(str(i), p_) for i, p_ in enumerate(names, 1)], data={"parts": form})
         if not v:
             return
         part = names[int(v) - 1] if v.isdigit() and 1 <= int(v) <= len(names) else (

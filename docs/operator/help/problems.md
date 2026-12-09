@@ -97,7 +97,7 @@ screens: cues.part, cues.cue
 
 Add a cue: press <kbd>u</kbd>, pick the part, then type `3=97-98` for the music of part 3 in bars 97 to 98, or `"Canto"=97` for a word. Build with <kbd>r</kbd> and look at the part. The advanced guide lists the options (size, fit, sync).
 
-do.web: Choose Cues: another voice above a rest, pick the part, and type the entry. Then choose Build the parts.
+do.web: Choose Cues: another voice above a rest and pick the part. The form shows its long rests: choose Cue in these bars, choose the part that the cue shows, then choose Add the cue. Then choose Build the parts.
 
 ## The range printed before the first system is wrong {#part.range}
 
@@ -106,7 +106,7 @@ screens: ambitus.part, ambitus.value
 
 Press <kbd>k</kbd>, pick the part, and type its range (`F3-A4`), `auto` to read it again from the notes, or `off` for none. Then build with <kbd>r</kbd>.
 
-do.web: Choose Ambitus (lowest and highest note), and give the range of the part. Then choose Build the parts.
+do.web: Choose Ambitus (lowest and highest note), and give the range of the part, or choose "from the notes" or "no ambitus" in the list beside it. Then choose Build the parts.
 
 ## A part file does not show my change {#part.not-built}
 

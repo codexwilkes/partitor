@@ -89,19 +89,28 @@ def remove_cue(data: dict, target: str, n: int) -> str:
     return ""
 
 
-def rest_table(item, data: dict, target: str) -> list[str]:
-    """rest_table -> the lines of the table of long rests of a built part: bar range, length, and a
-    letter that stands inside the rest."""
+def rest_rows(item, data: dict, target: str) -> "list[dict] | None":
+    """rest_rows -> the long rests of a built part: [{first, last, n, letters}] (letters: 'B at
+    bar 40' for a rehearsal letter inside the rest); None when the part has no built systems."""
     from .lines import lines_path, load_lines          # (loads the image packages: only when the table is shown)
     try:
         strips = load_lines(lines_path(item / "lines", target))["strips"]
     except (ValueError, OSError):
-        return [f"{DIM}(no built systems of {target} yet: rebuild, then the long rests are listed){RST}"]
+        return None
     marks = cues.letter_bars(data)
-    out = []
-    for first, last, n in cues.long_rests(strips, LONG_REST_BARS):
-        inside = [f"{m} at bar {b}" for b, m in sorted(marks.items()) if first < b <= last]
-        out.append(f"  bars {first}-{last}  ({n} bars)" + (f"   {YLW}holds letter {', '.join(inside)}{RST}" if inside else ""))
+    return [{"first": first, "last": last, "n": n,
+             "letters": [f"{m} at bar {b}" for b, m in sorted(marks.items()) if first < b <= last]}
+            for first, last, n in cues.long_rests(strips, LONG_REST_BARS)]
+
+
+def rest_table(item, data: dict, target: str) -> list[str]:
+    """rest_table -> the lines of the table of long rests of a built part: bar range, length, and a
+    letter that stands inside the rest."""
+    rows = rest_rows(item, data, target)
+    if rows is None:
+        return [f"{DIM}(no built systems of {target} yet: rebuild, then the long rests are listed){RST}"]
+    out = [f"  bars {r['first']}-{r['last']}  ({r['n']} bars)"
+           + (f"   {YLW}holds letter {', '.join(r['letters'])}{RST}" if r["letters"] else "") for r in rows]
     return out or [f"{DIM}(no rest of {LONG_REST_BARS} bars or more){RST}"]
 
 
@@ -134,7 +143,7 @@ def cmd_cues(a: argparse.Namespace) -> int:
             if target is None:
                 _warn(f"cues:  no part {v}")
                 continue
-            _edit_target(data, item, target)
+            _edit_target(data, item, target, loop=True)
             target = None
         else:
             _edit_target(data, item, target)
@@ -149,8 +158,11 @@ def cmd_cues(a: argparse.Namespace) -> int:
     return saved(item, a, start)
 
 
-def _edit_target(data: dict, item, target: str) -> None:
+def _edit_target(data: dict, item, target: str, loop: bool = False) -> None:
+    """_edit_target: the cue menu of one part. loop: the part list (cues.part) is asked after it,
+    so a page can give the same cue to other parts (data `others`, 0.50.0)."""
     parts = data.get("parts") or []
+    err = ""
     while True:
         _head(f"Cues of {target}")
         print("  parts:  " + "  ".join(f"{i} {p}" for i, p in enumerate(parts, 1) if p != "-"))
@@ -163,7 +175,11 @@ def _edit_target(data: dict, item, target: str) -> None:
             print(f"   {i}  {cues.entry_text(e)}")
         print("  VOICE=BARS  e.g. 3=97-98 or Canto=97   \"word\"=97   d N remove   Enter = done")
         print(CUE_OPTIONS)
-        ans = ask("cue", "", key="cues.cue", item=data.get("id"))
+        rests = rest_rows(item, data, target)            # the page's form (0.50.0)
+        ans = ask("cue", "", key="cues.cue", item=data.get("id"),
+                  data={"target": target, "parts": [{"number": i, "name": p} for i, p in enumerate(parts, 1) if p != "-"],
+                        "rests": rests or [], "cues": [{"n": i, "text": cues.entry_text(e)} for i, e in enumerate(mine, 1)],
+                        "others": [t for t in _targets(data) if t != target] if loop else [], "error": err})
         if not ans:
             return
         if answers.forms_of("cues.cue", ans) is None:      # no form: refused as before, nothing changes

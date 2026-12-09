@@ -83,7 +83,13 @@ def cmd_new(a: argparse.Namespace) -> int:
         src = pdfs[k - 1]
         npages = pymupdf.open(src).page_count
         _head(f"Source: {src.name}  ({npages} page{'s' * (npages != 1)})")
-        rng = ask("pages (Enter = all; a range such as 8-9)", f"1-{npages}", key="new.pages", kind="range")
+        found: "list[dict] | None" = None
+        while True:
+            rng = ask("pages (Enter = all; a range such as 8-9)", f"1-{npages}", key="new.pages", kind="range",
+                      data={"pieces": found} if found is not None else None)
+            if answers.forms_of("new.pages", rng) != ["pieces"]:
+                break
+            found = new_pieces(src, npages)                  # pieces: read the PDF, then ask again (0.50.0)
         if answers.forms_of("new.pages", rng) is None:             # refused as parse_pages refused it
             raise ValueError(f"bad page range: {rng}")
         parse_pages(rng, npages)
@@ -697,6 +703,38 @@ def pages_table(nm: str, rows: list[dict]) -> int:
     return bad
 
 
+def page_rows(rows: list[dict]) -> list[dict]:
+    """page_rows -> the rows of pages_table as data (pages.move, 0.50.0): page, bars, systems,
+    room at the foot (in systems), the turn after it, manual or pinned end, and `move`: a turn
+    while playing that a move of the last system to the next page may mend."""
+    out = []
+    for k, r in enumerate(rows):
+        word = _turn_word(r["turn"])
+        bars = f"{r['first']}-{r['last']}" if r["first"] is not None and r["last"] is not None else (
+            f"{r['first']}-" if r["first"] is not None else "?")
+        room = k + 1 < len(rows) and rows[k + 1]["free"] >= 1.0
+        out.append({"page": r["page"], "bars": bars, "systems": r["systems"], "room": round(r["free"], 1),
+                    "turn": word, "manual": bool(r["manual"]), "pin": bool(r.get("pin")),
+                    "move": word == "PLAYING" and r["systems"] > 1 and room})
+    return out
+
+
+def new_pieces(src: Path, npages: int) -> list[dict]:
+    """new_pieces -> [{from, to, title}] (pages from 1) of a PDF of the inbox, as partitor pieces
+    finds them, with one line each; the time first (answer `pieces` of new.pages, 0.50.0)."""
+    from .build import find_pieces
+    _note(f"pieces:  reading {npages} page(s) at 200 dpi, without text recognition; "
+          "a long PDF takes some minutes")
+    pieces, _ = find_pieces(src)
+    out = [{"from": p0 + 1, "to": p1 + 1, "title": title or ""} for p0, p1, title in pieces]
+    for k, p in enumerate(out, 1):
+        rng = f"{p['from']}" if p["from"] == p["to"] else f"{p['from']}-{p['to']}"
+        _ok(f"{k:2d}  pages {rng:7s}  {p['title'] or '(no title found)'}")
+    if not out:
+        _warn("pieces:  no page of music found")
+    return out
+
+
 @locks_item
 def cmd_pages(a: argparse.Namespace) -> int:
     """pages <id> <part> [--move PAGE=N ...] [--clear]: the pages of a built part, one line each: bars,
@@ -829,6 +867,8 @@ def cmd_pages(a: argparse.Namespace) -> int:
             rows = report()
     print(f"{BOLD}partitor {VERSION} — pages: {nm}{RST}")
     bad = pages_table(nm, rows)
+    if getattr(a, "rows_out", None) is not None:          # the page's form of pages.move (0.50.0)
+        a.rows_out[:] = page_rows(rows)
     spare = [r for r in rows[:-1] if r["free"] >= 1.0]
     print(f"     {len(rows)} pages, {bad} turn(s) while playing" + (
         f"; room for a system on page(s) {', '.join(r['page'] for r in spare)}" if spare else ""))

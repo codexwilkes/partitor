@@ -1851,6 +1851,22 @@ Policy of the maintainer (keep it):
   value, default, kind choice|number|text, choices, min, max, part, set, text) and `parts` (name,
   values set for it) (`cli_common.settings_data`). `new.build` (the
   question "Build now?" of `new`) gives `problems`, as `item.menu` does.
+  Since 0.50.0 (forms in place of typed answers): `ambitus.check` gives `part`, `range`,
+  `suggest`, `doubts` and `place` (the part's first staff); the page shows the `from` of
+  `ambitus.part` as a list, and `ambitus.value` gets `auto`, `on` or `off` from it. `bars.menu` gives `systems` (n, id, where,
+  first bar, pickup, incipit, movement, fixed; for `p N`, `i N`, `f N=B`) and `completes` (cmd
+  `s N:I`, system, bar, on: the bars after a repeat sign). `bars.add_barline` and `bars.split`
+  give `system` and `at` (`cli_bars.bar_place`: the bar, or a line at its percent),
+  `bars.keep_printed` the `system` and its `view`, `parts.drop_above` the `systems` and their
+  `views` (`proof.system_view`, the box of `parts.staff_numbers` too). `cues.cue` gives `target`,
+  `parts`, `rests` (`cli_cues.rest_rows`: first, last, n, letters), `cues` (n, text), `others` (the
+  other parts, only when the part list `cues.part` follows) and `error`. `pages.move` gives `part`
+  and `pages` (`cli_items.page_rows`: page, bars, systems, room, turn, manual, pin, move) and takes
+  `clear` (as `pages --clear`). `short.part` gives `parts` (number, name, short, own).
+  `parts.names` gives `joins` (cut, where) and takes `unjoin p5:4` (`cli_parts.unjoin_systems`:
+  the time, `analyse.again`, then the join is taken back and the score analysed again).
+  `new.pages` takes `pieces` (`cli_items.new_pieces`, with `build.find_pieces` as `partitor
+  pieces`: 200 dpi, no label OCR) and asks again with data `pieces` (from, to, title).
   `console.event(kind, **data)` sends progress and state to `event_handler`; on Linux it does
   nothing. The events: `progress` (text: every progress line), `analysis` (page, step, steps,
   saved: one source page of `detect` or `build`; saved is true when the stage cache has it), `stage`

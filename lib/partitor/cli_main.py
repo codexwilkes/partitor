@@ -206,13 +206,17 @@ def item_menu(item: Path) -> None:
                 elif k == "m":
                     part = rest.strip() or ask_part(data)
                     if part:
-                        cmd_pages(argparse.Namespace(id=data["id"], part=part, move=[], clear=False, dry_run=False))
-                        mv = ask("move (PAGE=N, e.g. 26=1; Enter = no)", "", key="pages.move", item=iid).strip()
-                        # one form (PAGE=N); an answer of no form goes to pages, which refuses it
-                        # with its own text, as before (answers.forms_of gives None for it)
+                        rows: list[dict] = []
+                        cmd_pages(argparse.Namespace(id=data["id"], part=part, move=[], clear=False, dry_run=False,
+                                                     rows_out=rows))
+                        mv = ask("move (PAGE=N, e.g. 26=1; Enter = no)", "", key="pages.move", item=iid,
+                                 data={"part": part, "pages": rows}).strip()
+                        # PAGE=N, or clear (0.50.0: as pages --clear); an answer of no form goes to
+                        # pages, which refuses it with its own text, as before
                         if mv:
-                            cmd_pages(argparse.Namespace(id=data["id"], part=part, move=[mv], clear=False,
-                                                         dry_run=False))
+                            clear = answers.forms_of("pages.move", mv) == ["clear"]
+                            cmd_pages(argparse.Namespace(id=data["id"], part=part, move=[] if clear else [mv],
+                                                         clear=clear, dry_run=False))
                 elif k == "v":
                     cmd_show(ns)
                 elif k == "o":
