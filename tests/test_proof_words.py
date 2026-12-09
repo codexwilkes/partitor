@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Nathan Wilkes and partitor contributors
 """0.51.0: the proof legend in plain words (R1 to R3)."""
 
 import os
