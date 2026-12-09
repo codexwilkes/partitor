@@ -149,6 +149,15 @@ def export_item(folder: str) -> bytes:
     return page.export_item(_library(), str(folder))
 
 
+def delete_item(folder: str) -> str:
+    """delete_item(folder) -> JSON {} or {error} (page.delete_item; the worker syncs after it)."""
+    try:
+        page.delete_item(_library(), str(folder))
+    except ValueError as e:
+        return json.dumps({"error": str(e)})
+    return json.dumps({})
+
+
 def import_item(paths, datas, replace: bool = False) -> str:
     """import_item(paths, datas) -> JSON {folder, notice} or {error, exists}. notice: the warning
     of the engine for an item that a newer partitor saved, '' when none. paths and datas: one entry a

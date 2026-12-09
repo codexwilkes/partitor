@@ -65,10 +65,11 @@ ANSWERS: dict[str, tuple[Form, ...]] = {
         Form("no-extract", r"\d+\s*=\s*-", "do not extract part N", "3=-", "form"),
         Form("extract", r"\d+\s*=\s*\+", "extract part N again", "3=+", "form"),
         Form("rename", r"\d+\s*=\s*.+", "give part N a new name", "1=Soprano", "form"),
-        Form("join", r"\d+\s*\+\s*\d+", "part N goes into part M: one part on two staves", "2+1", "fold",
-             "P6 (0.49.0) adds the list Same part as"),
+        Form("join", r"\d+\s*\+\s*\d+", "part N goes into part M: one part on two staves", "2+1", "form"),
         Form("keep-staff", r"\d+\s*/\s*(\d+|last)", "of a part on two staves, keep only staff k", "1/last",
-             "fold", "P6 (0.49.0) adds the list Keep only staff"),
+             "form"),
+        Form("ask-system", r"s\s+\S+", "ask system S again after the names (an id such as p7.s1, or its "
+             "number)", "s p1.s1", "form"),
         Form("all-names", r"[^=+/]*[^=+/\s][^=+/]*", "a comma list: a new name for each part", "A,T,B",
              "fold", "the name fields of the form do the same"),
     ),
@@ -76,11 +77,12 @@ ANSWERS: dict[str, tuple[Form, ...]] = {
         Form(f"key-{k}", rf"{k}(\s+.*)?", f"menu key {k}", k,
              "n/a" if k == "o" else "button",
              "the page shows the problems already" if k == "o" else "")
-        for k in ITEM_KEYS if k not in _ITEM_WORDS) + (
-        Form("with-parts", r"[rx]\s+.+", "build or repage only these parts", "r 1", "n/a",
-             "P2 (0.49.0) adds Build some parts"),
+        for k in ITEM_KEYS if k not in _ITEM_WORDS + "z") + (
+        Form("take-back-n", r"z\s+\d+", "take back change N of the history", "z 1", "form"),
+        Form("key-z", r"z(\s+.*)?", "menu key z: take back the last change", "z", "button"),
+        Form("with-parts", r"[rx]\s+.+", "build or repage only these parts", "r 1", "form"),
         Form("plan-option", r"f\s+.+\s+\d+", "set a page-turn option of a part", "f A 1", "n/a",
-             "P1 (0.49.0) adds the form Page turns of a part"),
+             "the page sends f PART, then the number of the row at plan.option"),
         Form("plan-table", r"f\s+.+", "the page-turn plan of one part", "f A", "button"),
         Form("with-part", r"[lecum]\s+.+", "the key for one part", "l A", "n/a",
              "the page sends the key alone; the engine then asks part.pick or cues.part"),
@@ -145,9 +147,8 @@ ANSWERS: dict[str, tuple[Form, ...]] = {
              "Q6 (0.50.0) adds a form"),
     ),
     "item.set": (
-        Form("part-pairs", r"[^=]*:[^=]*=.*", "a setting of one part", "A:gap=11", "text",
-             "P5 (0.49.0) adds the form Settings"),
-        Form("pairs", r".*=.*", "settings as key=value", "gap=11", "text", "P5 (0.49.0) adds the form Settings"),
+        Form("part-pairs", r"[^=]*:[^=]*=.*", "a setting of one part", "A:gap=11", "form"),
+        Form("pairs", r".*=.*", "settings as key=value", "gap=11", "form"),
     ),
     "new.pages": (
         Form("all", r"all", "all pages", "all", "form"),
@@ -167,6 +168,9 @@ ANSWERS: dict[str, tuple[Form, ...]] = {
         Form("neither", r"n.*", "neither", "n", "button"),
         Form("pickup", r".*", "a pickup (also any other answer, as before)", "p", "button"),
     ),
+    "plan.option": (
+        Form("number", r"\d+", "the number (#) of a row: set that option", "1", "form"),
+    ),
     "layout.paper": (
         Form("paper", r".+", "a paper size", "a4", "button"),
     ),
@@ -183,7 +187,7 @@ SPLIT: dict[str, str] = {"parts.names": ";"}      # keys whose answer holds seve
 # the keys whose parser checks forms_of first (DESIGN.md §12.6); the others the console reads
 GATED = ("item.menu", "library.menu", "bars.menu", "parts.staff_numbers", "parts.names",
          "parts.new_name", "groups.change", "ambitus.check", "ambitus.value", "cues.cue", "pages.move",
-         "item.set", "new.pages", "layout.pages", "bars.pickup", "new.pdf")
+         "item.set", "new.pages", "layout.pages", "bars.pickup", "new.pdf", "plan.option")
 
 _RE: dict[str, list[tuple[str, re.Pattern]]] = {}
 

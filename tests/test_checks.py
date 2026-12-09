@@ -315,8 +315,10 @@ class FormDataTest(unittest.TestCase):
     def test_the_names_and_groups_form_data(self):
         d = score(groups={"Low": ["B"]}, skip=["A"])
         f = pt.parts_data(d, "not understood: x")
-        self.assertEqual(f["parts"], [{"number": 1, "name": "A", "clef": "G2", "skip": True, "place": None},
-                                      {"number": 2, "name": "B", "clef": "F4", "skip": False, "place": None}])
+        self.assertEqual(f["parts"], [{"number": 1, "name": "A", "clef": "G2", "skip": True, "place": None, "staves": 1},
+                                      {"number": 2, "name": "B", "clef": "F4", "skip": False, "place": None,
+                                       "staves": 1}])
+        self.assertEqual([x["id"] for x in f["systems"]], [e["id"] for e in d["systems"]])     # 0.49.0
         self.assertEqual((f["groups"], f["error"]), ({"Low": [2]}, "not understood: x"))
 
 

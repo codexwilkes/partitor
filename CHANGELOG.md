@@ -8,6 +8,41 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.49.0 — 2026-12-09
+
+### Added
+
+- Item menu `f PART`: after the table of the page-turn options, partitor asks which option to set
+  (`plan.option`; Enter sets none). A number sets it as `partitor plan ID PART N` does.
+  `partitor plan` itself still does not ask.
+- Item menu `z N`: take back change N of the history (it asks first, as `z` does for the last
+  change).
+- Part names: `s p7.s1` (or the number of the system) asks that system again after the names:
+  each staff gets `?`, the old map is the suggestion; a system that was left out is put back.
+- Item menu `s` shows the settings first, as `partitor set ID` does.
+- Musician page:
+  - **Fix page turns** and the fix of a page turn while the part plays open the form **Page turns
+    of** the part: each option with its paper, staff size, pages and turns; **Use this option**.
+  - Under **All commands**: **Build some parts…** and **Page turns where the part rests, some
+    parts…** (a list of the parts to tick).
+  - **History of changes**: the last 20 saved changes, each with **Take back**.
+  - Part names: **Same part as…** (join two parts on two staves), **Keep only staff…** (for a part
+    on two staves or more), and the fold **Systems** with **Give the parts of this system again**.
+  - **Settings** (menu `s`): a form for all parts or one part; **Save settings**.
+  - **Delete this piece…** under **More** on each card: the dialog offers **Save zip first** and
+    **Delete**. The piece stays gone after a reload.
+- Question protocol (DESIGN.md §12.6): item.menu data `outputs` and `history`, `history_count`;
+  `plan.option` data; item.set data `keys` and `parts`; parts.names data `systems` and the
+  `staves` of each part.
+- The parity test checks that each item-menu key that takes words has a page path.
+
+### Changed
+
+- Item-menu help: `z  take back the last change  (z N)`.
+- Help entry "A page turn of a part comes while the part plays": the steps of `f PART` and of
+  **Fix page turns**.
+- The test count rises from 1860 to 1883.
+
 ## 0.48.0 — 2026-12-08
 
 ### Added

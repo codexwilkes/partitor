@@ -441,10 +441,10 @@ class MusicianPageStyleTests(unittest.TestCase):
     def test_the_markup_that_the_style_block_needs(self):
         js = self.html[self.html.index("<script>"):]
         rows = js[js.index("function partRows"):js.index("function namesForm")]
-        self.assertIn("function partRows(d, extra, cls) {", rows)
+        self.assertIn("function partRows(d, extra, cls, cols = 3) {", rows)
         self.assertIn('g.className = "rows" + (cls ? " " + cls : "");', rows)
         names = js[js.index("function namesForm"):js.index("function groupsForm")]
-        self.assertIn('return [t, cl]; }, "names"));', names)
+        self.assertIn('return [t, cl, join, ...(keep ? [keep] : [])]; }, "names", 2));', names)
         self.assertIn(".rows.names { grid-template-columns: fit-content(15rem) minmax(8rem, 1fr) max-content; }",
                       self.css)
         self.assertNotIn('class="note"', self.html)
@@ -659,6 +659,97 @@ class NewPartPageTests(unittest.TestCase):
     def test_the_fix_of_a_system_passes_the_names_form(self):
         self.assertIn('if (f.in === "parts.staff_numbers")             // menu p: Enter passes the names, then the systems are asked\n'
                       '    then({key: "parts.names", answer: ""});', self.html)
+
+
+class ActionsPageTests(unittest.TestCase):
+    """0.49.0: every CLI action of the score process on the musician page (P1 to P6, P8)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.html = (ROOT / "platforms" / "browser" / "web" / "index.html").read_text(encoding="utf-8")
+        cls.js = cls.html[cls.html.index("<script>\n"):]
+
+    def part(self, start, end):
+        return self.js[self.js.index(start):self.js.index(end)]
+
+    def test_p1_the_page_turn_options_of_a_part(self):
+        plan = self.part("function planForm", "const shq")
+        self.assertIn('sendAnswer("plan.option", "number", String(o.n))', plan)
+        self.assertIn("if (o.ok && !o.now)", plan)                  # not possible: its note, no button
+        self.assertIn('" (as built now)"', plan)
+        self.assertIn('"plan.option": [d => `Page turns of ${d.part}`, planForm]', self.js)
+        fix = self.part("function fixProblem", "// Problems of one kind")
+        self.assertIn('p.kind === "turn.playing" && p.place && outputNumber(q, p.place.part)', fix)
+        self.assertIn("() => fixProblem(f, q, p),", self.js)
+
+    def test_p2_some_parts_under_all_commands(self):
+        self.assertIn('someParts(q, "Build some parts…", "r", "Build these parts", all)', self.js)
+        some = self.part("function someParts", "// The parts of the last build")
+        self.assertIn("(q.data.outputs || []).filter(o => o.extracted)", some)
+        self.assertIn('say.textContent = "Tick a part."', some)
+
+    def test_p3_the_history_fold(self):
+        h = self.part("function historyFold", "// Some parts")
+        self.assertIn("`History of changes (${q.data.history_count})`", h)
+        self.assertIn("if (!e.analysis)", h)
+        self.assertEqual(self.js.count("...historyFold(q)"), 2)       # with problems and without
+
+    def test_p4_p6_the_names_form_asks_a_system_again_and_joins_staves(self):
+        names = self.part("function namesForm", "function planForm")
+        self.assertIn('sendAnswer("parts.names", "ask-system", `s ${x.id}`)', names)
+        self.assertIn('"(left out)"', names)
+        self.assertIn('op("parts.names", "join", `${p.number}+${join.value}`)', names)
+        self.assertIn('op("parts.names", "keep-staff", `${p.number}/${keep.value}`)', names)
+        self.assertIn("most > 1 ?", names)                            # only a part on two staves or more
+
+    def test_p5_the_settings_form_quotes_as_shlex_reads(self):
+        form = self.part("function settingsForm", "function groupsForm")
+        self.assertIn('[["", "All parts"], ...d.parts.map(p => [p.name, p.name])]', form)
+        self.assertIn('sendAnswer("item.set", "part-pairs", p.join(" "))', form)
+        self.assertIn("if (k.kind === \"choice\")", form)
+        self.assertIn("""const shq = t => /^[\\w@%+=:,./-]+$/.test(t)""", self.js)
+
+    def test_p8_delete_a_piece_is_a_dialog_and_not_the_main_action(self):
+        self.assertIn('del.append(button("Delete this piece…", () => deletePiece(it)));', self.js)
+        cards = self.part("function showList", "function deletePiece")
+        self.assertNotIn("row(button(", cards)            # `row` is the card's own div there, not row()
+        d = self.part("function deletePiece", "function openItem")
+        self.assertIn('["Save zip first", () => start({exportItem: it.folder}', d)
+        self.assertIn('["Delete", () => start({deleteItem: it.folder}', d)
+        self.assertIn('.className = "danger"', d)
+        self.assertIn("button.danger { color: var(--proof); border-color: var(--proof); }", self.html)
+        worker = (ROOT / "platforms" / "browser" / "web" / "worker.js").read_text(encoding="utf-8")
+        self.assertIn("entry.delete_item(data.deleteItem)", worker)
+        self.assertLess(worker.index("entry.delete_item"), worker.index("await sync(py, false);\n    jclear();"))
+
+
+class DeleteItemTests(Tmp):
+    """P8: delete_item removes the folder of one piece and nothing else."""
+
+    def test_the_folder_goes_and_the_others_stay(self):
+        lib = self.lib
+        for n in ("2026-10-0001-a", "2026-10-0002-b"):
+            (lib / n / "parts").mkdir(parents=True)
+            (lib / n / "parts" / "x.pdf").write_bytes(b"x")
+        page.delete_item(lib, "2026-10-0001-a")
+        self.assertEqual(sorted(p.name for p in lib.iterdir()), ["2026-10-0002-b"])
+        self.assertTrue((lib / "2026-10-0002-b" / "parts" / "x.pdf").is_file())
+        with mock.patch.object(entry, "_library", return_value=lib):
+            self.assertEqual(json.loads(entry.delete_item("2026-10-0009-none")),
+                             {"error": "no item folder 2026-10-0009-none"})
+            self.assertEqual(json.loads(entry.delete_item("2026-10-0002-b")), {})
+        self.assertEqual(list(lib.iterdir()), [])
+
+    def test_a_name_with_a_path_is_refused(self):
+        lib = self.lib
+        (lib / "2026-10-0001-a").mkdir(parents=True)
+        (self.d / "2026-10-0003-out").mkdir()
+        for bad in ("../2026-10-0003-out", "2026-10-0001-a/..", "2026-10-0001-a/parts", "x", ""):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    page.delete_item(lib, bad)
+        self.assertTrue((self.d / "2026-10-0003-out").is_dir())
+        self.assertTrue((lib / "2026-10-0001-a").is_dir())
 
 
 if __name__ == "__main__":

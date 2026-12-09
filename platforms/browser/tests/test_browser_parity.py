@@ -129,6 +129,29 @@ class MenuAndFixTest(unittest.TestCase):
         self.assertEqual(sorted(targets - js_object_keys("MENU_FOR")), [])
 
 
+# P7 (0.49.0): each item-menu key that takes words, and the page path that sends them or asks for
+# them (the engine then asks part.pick, cues.part or layout questions for a key sent alone)
+WORD_KEYS = {
+    "r": 'sendAnswer("item.menu", "with-parts", `${key} ${n.join(" ")}`)',     # Build some parts…
+    "x": 'someParts(q, "Page turns where the part rests, some parts…", "x"',
+    "f": 'sendAnswer("item.menu", "plan-table", `f ${part}`)',                  # the fix of turn.playing
+    "z": 'sendAnswer("item.menu", "take-back-n", `z ${e.n}`)',                 # History of changes
+    "e": 'sendAnswer(q.key, "choice", v)',                                        # then part.pick
+    "c": 'sendAnswer(q.key, "choice", v)',
+    "l": 'sendAnswer(q.key, "choice", v)',
+    "u": 'sendAnswer(q.key, "choice", v)',                                        # then cues.part
+    "m": 'sendAnswer(q.key, "choice", v)',
+}
+
+
+class WordKeyTest(unittest.TestCase):
+    def test_every_item_menu_key_that_takes_words_has_a_page_path(self):
+        self.assertEqual(set(WORD_KEYS), set(answers._ITEM_WORDS) | {"z"})
+        for k, path in WORD_KEYS.items():
+            with self.subTest(key=k):
+                self.assertIn(path, HTML)
+
+
 class AnswerFormTest(unittest.TestCase):
     """N9.5 of the 0.48.0 spec: the Forms of the answer list and the page."""
 

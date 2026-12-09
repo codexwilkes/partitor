@@ -229,10 +229,24 @@ and the bottom line comes last. **Stop**, **Later** and **Next problem** say in 
   review as partitor prints it in a fold; when a problem must be fixed, **No** is the default. **No**
   opens the item menu of the new piece when the wizard ends, for the edits before the build.
 - **Your parts** (after a build, under the problems; open after a build): each part file with its pages and page turns;
-  a part that turns while it plays has **Fix page turns** (menu key **f** with the part: the
-  page-turn planner).
+  a part that turns while it plays has **Fix page turns** (menu key **f** with the number of the
+  part). The form **Page turns of** the part shows each option of the planner (paper, staff size,
+  pages, turns while the part plays; the one as built marked); **Use this option** sets it
+  (`plan.option`), an option that is not possible shows its note. The fix of the problem "A page
+  turn of a part comes while the part plays" opens the same form.
+- **All commands** also has **Build some parts…** and **Page turns where the part rests, some
+  parts…**: a list of the parts to tick (`r 2 5`, `x 2 5`). **History of changes** lists the last
+  20 saved changes, newest first, each with **Take back** (`z N`; partitor asks first).
+- **Settings** (menu **s**): for all parts or one part, a row a setting (a list for a choice, a
+  number field with its range, a text field); **Save settings** sends the changed pairs as `set`
+  reads them (`'Chor I:gap=12'`).
+- **Delete this piece…** (under **More** on each card, never the main action): the dialog names
+  the piece, offers **Save zip first**, and **Delete**. The worker removes the folder and syncs:
+  the piece is gone from the browser, also after a reload.
 - **Part names, groups and ambitus** show as forms: a name field and **extract** for each part
-  (**Save names** answers `1=Canto;3=-`), the groups with **Delete** and a new group from the part
+  (**Save names** answers `1=Canto;3=-`; **Same part as…** joins two parts on two staves, `2+1`,
+  and **Keep only staff…** keeps one staff of a part on two or more, `4/last`; the fold **Systems**
+  lists every system with **Give the parts of this system again**, `s p7.s1`), the groups with **Delete** and a new group from the part
   boxes (`Low=2,3`), the ambitus of each part with **Set** and the suggested range. **Done** saves
   what is typed and not saved yet (names, a new group, changed ranges), then closes the form; an
   answer the engine refuses keeps the form open with its error. **Save names** and **Make the
@@ -290,7 +304,7 @@ form was rated good on a score where no system had more staves than the referenc
 | `new.title` | the title | text (plain words) | `text` | Magnificat, 0.48.0 (Enter) |
 | `new.composer` | the composer, full name | text (plain words) | `text` | Magnificat, 0.48.0 (Enter) |
 | `new.composer_short` | the composer, short form | text (plain words) | `text` | Magnificat, 0.48.0 (Enter) |
-| `parts.names` | the names of the parts | form (`namesForm`) | `no-extract`, `extract`, `rename` | Magnificat, 0.48.0 (rename, the fold `5+4`, Done) |
+| `parts.names` | the names of the parts | form (`namesForm`: names, Same part as, Keep only staff, Systems) | `no-extract`, `extract`, `rename`, `join`, `keep-staff`, `ask-system` | Magnificat, 0.48.0 (rename, the fold `5+4`, Done); 0.49.0 (`s p7.s2`) |
 | `parts.redetect` | another number of names: analyse again? | yes/no | `yes`, `no` | not yet |
 | `parts.drop_above` | leave out the systems above a title? | yes/no | `yes`, `no` | not yet |
 | `parts.staff_numbers` | the part of each staff of a system | form (`systemForm`) | `numbers`, `new-part`, `back`, `join-below`, `drop-system` | Magnificat, 0.48.0 (numbers, new part, suggestion) |
@@ -301,9 +315,9 @@ form was rated good on a score where no system had more staves than the referenc
 | `bars.remove_barline` | remove a doubtful barline? | yes/no | `yes`, `no` | not yet |
 | `bars.add_barline` | add a barline that the printed numbers ask for? | yes/no | `yes`, `no` | not yet |
 | `bars.keep_printed` | keep the printed numbers? | yes/no | `yes`, `no` | not yet |
-| `new.build` | build the parts now? | yes/no | `yes`, `no` | not yet |
+| `new.build` | build the parts now? | yes/no | `yes`, `no` | Magnificat, 0.49.0 (Yes) |
 | `library.menu` | the library: which piece | auto (the cards of Your pieces) | `open` | Magnificat, 0.48.0 (Continue: open) |
-| `item.menu` | the item menu | buttons (the problems, the steps, All commands) | `key-t`, `key-p`, `key-b`, `key-g`, `key-k`, `key-h`, `key-s`, `key-a`, `key-v`, `key-z`, `plan-table`, `key-l`, `key-e`, `key-c`, `key-u`, `key-m`, `key-r`, `key-x`, `key-f` | Magnificat, 0.48.0 (fix, step, Build, `a`) |
+| `item.menu` | the item menu | buttons (the problems, the steps, All commands, History of changes, Build some parts) | `key-t`, `key-p`, `key-b`, `key-g`, `key-k`, `key-h`, `key-s`, `key-a`, `key-v`, `take-back-n`, `key-z`, `with-parts`, `plan-table`, `key-l`, `key-e`, `key-c`, `key-u`, `key-m`, `key-r`, `key-x`, `key-f` | Magnificat, 0.48.0 (fix, step, Build, `a`); 0.49.0 (`f Orgel`, `with-parts`, `z 21`, `s`) |
 | `meta.` | title, subtitle, composer (menu t) | text | `text` | not yet |
 | `meta.composer_short` | the short composer (menu t) | text | `text` | not yet |
 | `item.rename` | rename the folder after the title? | yes/no | `yes`, `no` | not yet |
@@ -314,14 +328,15 @@ form was rated good on a score where no system had more staves than the referenc
 | `short.part` | short names: which part | buttons | `part` | not yet |
 | `short.value` | the short name of a part | text | `text` | not yet |
 | `part.pick` | which part | buttons | `part` | not yet |
+| `plan.option` | a page-turn option of one part (menu `f PART`) | form (`planForm`) | `number` | Magnificat, 0.49.0 (Orgel, option 12) |
 | `layout.paper` | the paper | buttons | `paper` | not yet |
 | `layout.pages` | the number of pages | text | `auto`, `pages` | not yet |
-| `item.set` | a setting as key=value | text | — | not yet |
+| `item.set` | a setting as key=value | form (`settingsForm`) | `part-pairs`, `pairs` | Magnificat, 0.49.0 (Save settings) |
 | `pages.move` | move the last systems of a page | text | — | not yet |
 | `cues.part` | cues: which part | buttons | `part` | not yet |
 | `cues.cue` | a cue, or remove one | text | — | not yet |
 | `analyse.again` | analyse again? | yes/no | `yes`, `no` | Magnificat, 0.48.0 (Yes) |
-| `history.back` | take the change back? | yes/no (also the Undo after a fix) | `yes`, `no` | not yet |
+| `history.back` | take the change back? | yes/no (also the Undo after a fix) | `yes`, `no` | Magnificat, 0.49.0 (`yes`, change 21) |
 
 ## Use the test page
 

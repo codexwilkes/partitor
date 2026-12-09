@@ -2028,6 +2028,7 @@ class TestLibrary(unittest.TestCase):
             if len(asked) > 40:
                 raise AssertionError(f"too many questions: {asked[-5:]}")
             return answers.pop(q.key, "")                      # once each; then Enter
+        from partitor import cli_main, cli_review
         events, menu_data, build_data = [], [], []
         ui = dict(console._UI)
         console._UI["ask"] = handler
@@ -2069,7 +2070,8 @@ class TestLibrary(unittest.TestCase):
         self.assertEqual(events[-1], ("problems", {"id": iid, "problems": probs}))
         self.assertEqual(menu_data, [{"problems": probs, "steps": pt.job_steps(data, probs),
                                       "built": pt.built_parts(data), "change": pt.last_change(item),
-                                      "said": ""}])
+                                      "said": "", "outputs": cli_main.menu_outputs(data),
+                                      **cli_review.history_data(item)}])
         self.assertEqual(build_data, [{"problems": probs}])
 
     def test_the_item_lock_survives_the_rename_of_the_folder(self):

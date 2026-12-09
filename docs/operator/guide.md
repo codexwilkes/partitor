@@ -123,14 +123,14 @@ Open it at any time: run `partitor`, then type the number of the item. The statu
 | Key | Edit (saved, not built) |
 |---|---|
 | <kbd>t</kbd> | title, subtitle, composer |
-| <kbd>p</kbd> | part names, then the systems that need their parts |
+| <kbd>p</kbd> | part names (`s p7.s1`: ask a system again), open systems |
 | <kbd>b</kbd> | bar numbers and rehearsal marks |
 | <kbd>g</kbd> | groups |
 | <kbd>k</kbd> | ambitus of a part |
 | <kbd>h</kbd> | short names of staves in a group score |
 | <kbd>l</kbd> | layout: paper (Letter, A4, Ledger), then number of pages. <kbd>Enter</kbd> keeps each value |
 | <kbd>e</kbd> / <kbd>c</kbd> | larger / smaller staff size |
-| <kbd>s</kbd> | any setting as `key=value` |
+| <kbd>s</kbd> | the settings, then any setting as `key=value` |
 
 <kbd>l</kbd>, <kbd>e</kbd> and <kbd>c</kbd> act on one part or all. Type the part after the key (`l Trombones`). Without one, partitor asks.
 
@@ -139,13 +139,13 @@ Open it at any time: run `partitor`, then type the number of the item. The statu
 | <kbd>a</kbd> | analyse again. Asks first. Names, groups, settings and the parts of each system that still fit stay |
 | <kbd>v</kbd> | review (stage 4) |
 | <kbd>o</kbd> | open problems: where each one is and what to do |
-| <kbd>z</kbd> | take back the last change. Asks first |
+| <kbd>z</kbd> | take back the last change (`z 12`: change 12). Asks first |
 | <kbd>r</kbd> | build (stage 5) |
 
 | Key | Advanced |
 |---|---|
 | <kbd>u</kbd> | cues |
-| <kbd>f</kbd> | fit: paper and staff size for the best page turns |
+| <kbd>f</kbd> | fit: paper and staff size for the best page turns (`f Canto`: then set one) |
 | <kbd>m</kbd> | move page turns: the pages of a built part, then a move |
 | <kbd>x</kbd> | repage: new page breaks, no new analysis. Later builds keep this way of turning |
 | <kbd>Enter</kbd> | back to the list |

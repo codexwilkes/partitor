@@ -245,12 +245,39 @@ def parts_data(data: dict, err: str = "") -> dict:
     of the last answer."""
     clefs, skip, parts = part_clefs(data), set(data.get(SKIP_KEY) or []), data.get("parts") or []
     pages = _proof_pages(data)
+    systems, dropped = data.get("systems") or [], set(data.get("systems_drop") or [])
+    most = {p: max([(e.get("map") or []).count(p) for e in systems] or [0]) for p in parts}
     return {"parts": [{"number": i, "name": p, "clef": clefs.get(p, "?"), "skip": p in skip,
-                       "place": staff_place(data, p, pages)}
+                       "place": staff_place(data, p, pages), "staves": most[p]}
                       for i, p in enumerate(parts, 1)],
             "groups": {g: [parts.index(x) + 1 for x in ps if x in parts]
                        for g, ps in (data.get("groups") or {}).items()},
+            "systems": [{"id": e["id"], "where": system_where(data, e),
+                         "staves": int(e.get("staves") or len(e.get("map") or [])),
+                         "map": list(e.get("map") or []), "dropped": e["id"] in dropped} for e in systems],
             "error": err}
+
+
+def ask_system_again(data: dict, word: str) -> str:
+    """ask_system_again -> '' or an error (0.49.0): names answer `s SYSTEM` (an id such as p7.s1,
+    or the number of the system in the list). The system gets '?' for each staff, and its map
+    becomes the suggestion; a system that was left out is put back (drop_systems). After the
+    names, choose_maps asks it (cmd_parts)."""
+    systems = data.get("systems") or []
+    w = word.strip().lower()
+    e = next((x for x in systems if x.get("id", "").lower() == w), None)
+    if e is None and w.isdigit() and 1 <= int(w) <= len(systems):
+        e = systems[int(w) - 1]
+    if e is None:
+        return f"no system {word.strip()} (p1.s1, or 1-{len(systems)})"
+    if e["id"] in (data.get("systems_drop") or []):
+        drop_systems(data, [e["id"]], on=False)
+        return ""
+    old, parts = list(e.get("map") or []), set(data.get("parts") or []) | {"-"}
+    e["map"] = ["?"] * int(e.get("staves") or len(old))
+    if old and "?" not in old and all(x in parts for x in old):
+        e["suggest"] = old
+    return ""
 
 
 def show_parts(data: dict, new: list[str] | None = None) -> None:
@@ -721,8 +748,17 @@ def rename_parts(item: Path, again_pages: int = 0) -> list[str] | None:
                   context=screen.getvalue().strip("\n"), data=form)
         if not ans:
             break
-        if answers.forms_of("parts.names", ans) is None:   # no form of the answer list: refused as before
+        form_ = answers.forms_of("parts.names", ans)
+        if form_ is None:                   # no form of the answer list: refused as before
             err = apply_part_ops(copy.deepcopy(data), ans) or f"not understood: {ans} (N=name, N=-, N+M, N/k)"
+            continue
+        if "ask-system" in form_:           # s SYSTEM: ask that system again after the names (0.49.0)
+            err = "give s SYSTEM alone" if len(form_) > 1 else ask_system_again(data, ans.strip()[1:])
+            if err:
+                data = load_item(item)
+                continue
+            save_item(item, data)
+            err = f"{ans.strip()[1:].strip()}: asked again after the names (Enter)"
             continue
         if any(c in ans for c in "=+/"):
             err = apply_part_ops(data, ans)

@@ -1,0 +1,253 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+"""Every CLI action of the score process as data of the question protocol (0.49.0, DESIGN.md
+§12.6): the page-turn options of `f PART` (plan.option), the outputs and the history of the item
+menu (`r 2 5`, `z N`), a system asked again from the names (`s p7.s1`), and the settings of
+menu `s` (item.set)."""
+import argparse
+import contextlib
+import io
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+from support import needs_deps, pt, setUpModule, tearDownModule  # noqa: E402,F401
+from test_answers import _item  # noqa: E402
+
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
+
+
+class _Ask:
+    """The question protocol's handler: scripted answers; each Question is kept. EOF at the end."""
+
+    def __init__(self, lib: Path, answers_):
+        self.lib, self.left, self.asked = lib, list(answers_), []
+
+    def run(self, fn, *args):
+        from partitor import console
+        ui, buf = dict(console._UI), io.StringIO()
+
+        def reply(q):
+            self.asked.append(q)
+            if not self.left:
+                raise EOFError
+            return self.left.pop(0)
+        console._reset_counts()
+        console._UI["ask"] = reply
+        try:
+            with mock.patch.dict(os.environ, {"PARTITOR_LIBRARY": str(self.lib)}), \
+                    contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+                try:
+                    fn(*args)
+                except (SystemExit, pt.Abort):
+                    pass
+        finally:
+            console._UI.update(ui)
+        return buf.getvalue()
+
+    def q(self, key):
+        return [q for q in self.asked if q.key == key]
+
+
+class _Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.lib = Path(self.tmp.name)
+        (self.lib / "inbox").mkdir()
+        self.item = _item(self.lib)
+        self.iid = pt.load_item(self.item)["id"]
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def ask(self, answers_):
+        return _Ask(self.lib, answers_)
+
+
+class PlanOptionTest(_Base):
+    ROW = {"n": 2, "paper": "letter", "staff_mm": 6.0, "pages": 3, "turns": 2, "bad_turns": 0, "ok": True,
+           "note": "best", "now": False}
+
+    def plan(self, words, answers_):
+        from partitor import cli_items, cli_main
+        calls = []
+
+        def fake(a):
+            calls.append(list(a.words))
+            if getattr(a, "rows_out", None) is not None:
+                a.rows_out["A"] = [self.ROW]
+            return 0
+        s = self.ask(answers_)
+        with mock.patch.object(cli_items, "cmd_plan", side_effect=fake):
+            out = s.run(cli_main.plan_menu, self.iid, words)
+        return s, calls, out
+
+    def test_f_part_asks_an_option_with_the_rows_as_data_and_sets_it_as_plan_does(self):
+        s, calls, _ = self.plan(["A"], ["2"])
+        q = s.q("plan.option")
+        self.assertEqual(len(q), 1)
+        self.assertEqual(q[0].data, {"part": "A", "options": [self.ROW]})
+        self.assertEqual(q[0].prompt.split(" (")[0], "option to set for A")
+        self.assertEqual(calls, [["A"], ["A", "2"]])           # the table, then plan ID A 2
+
+    def test_enter_sets_nothing(self):
+        _, calls, _ = self.plan(["A"], [""])
+        self.assertEqual(calls, [["A"]])
+
+    def test_f_alone_and_f_with_a_number_do_not_ask(self):
+        for words in ([], ["A", "2"]):
+            with self.subTest(words=words):
+                s, calls, _ = self.plan(words, ["1"])
+                self.assertEqual(s.q("plan.option"), [])
+                self.assertEqual(calls, [words])
+
+    def test_an_answer_that_is_no_number_is_refused(self):
+        _, calls, out = self.plan(["A"], ["two"])
+        self.assertIn("plan:  option two: give the number of a row (#)", out)
+        self.assertEqual(calls, [["A"]])
+
+    def test_plan_options_are_the_rows_that_the_table_prints(self):
+        from partitor import cli_items, partplan
+        rows = [partplan.Option("letter", 6.0, True, n=1, pages=2), partplan.Option("ledger", 8.0, False, "too wide", n=2)]
+        with mock.patch.object(partplan, "best_rows", return_value={1}), \
+                mock.patch.object(partplan, "as_built", side_effect=lambda o, old, lay: o.n == 1):
+            got = cli_items.plan_options(rows, {}, {}, show_all=True)
+            short = cli_items.plan_options(rows, {}, {}, show_all=False)
+        self.assertEqual(got[0], {"n": 1, "paper": "letter", "staff_mm": 6.0, "pages": 2, "turns": 0, "bad_turns": 0,
+                                  "ok": True, "note": "best", "now": True})
+        self.assertEqual(got[1]["ok"], False)
+        self.assertEqual(got[1]["note"], "too wide")
+        self.assertIsNone(got[1]["pages"])
+        self.assertEqual([r["n"] for r in short], [1])          # as plan_rows: built and best rows only
+
+
+@needs_deps
+class ItemMenuDataTest(_Base):
+    def menu(self, answers_, **patch):
+        from partitor import cli_main
+        s = self.ask(answers_)
+        with mock.patch.multiple(cli_main, **patch) if patch else contextlib.nullcontext():
+            out = s.run(cli_main.item_menu, self.item)
+        return s, out
+
+    def test_the_menu_sends_the_outputs_and_the_history(self):
+        data = pt.load_item(self.item)
+        data["groups"] = {"Low": ["B", "C"]}
+        data["skip"] = ["C"]
+        pt.save_item(self.item, data)
+        s, _ = self.menu([""])
+        d = s.q("item.menu")[0].data
+        self.assertEqual(d["outputs"], [
+            {"number": 1, "name": "A", "extracted": True, "group": False},
+            {"number": 2, "name": "B", "extracted": True, "group": False},
+            {"number": 3, "name": "C", "extracted": False, "group": False},
+            {"number": 4, "name": "Low", "extracted": True, "group": True}])
+        self.assertGreaterEqual(d["history_count"], 1)
+        self.assertEqual(d["history"][0]["n"], d["history_count"])     # newest first
+        self.assertTrue(d["history"][0]["line"].startswith(str(d["history_count"])))
+        self.assertLessEqual(len(d["history"]), 20)
+
+    def test_z_n_takes_back_change_n_after_the_question(self):
+        data = pt.load_item(self.item)
+        before = data["parts"]
+        data["parts"] = ["A", "B2", "C"]
+        pt.save_item(self.item, data)
+        from partitor.history import read_history
+        from partitor.library import HISTORY_NAME, item_file
+        entry = read_history(item_file(self.item, HISTORY_NAME))[-1]["n"]
+        data = pt.load_item(self.item)
+        data["title"] = "Other"
+        pt.save_item(self.item, data)
+        s, out = self.menu([f"z {entry}", "y", ""])
+        self.assertIn(f"change {entry}:", out)
+        self.assertEqual(len(s.q("history.back")), 1)
+        self.assertEqual(pt.load_item(self.item)["parts"], before)
+        self.assertEqual(pt.load_item(self.item)["title"], "Other")            # a later change stays
+
+    def test_z_n_of_no_entry_says_so_and_z_alone_takes_back_the_last(self):
+        _, out = self.menu(["z 99", ""])
+        self.assertIn("history:  no change 99", out)
+        from partitor import cli_main
+        with mock.patch.object(cli_main, "take_back_last") as last:
+            self.menu(["z", ""])
+        self.assertEqual(last.call_count, 1)
+
+    def test_menu_s_prints_the_settings_and_sends_them_as_data(self):
+        data = pt.load_item(self.item)
+        pt.apply_set(data, ["A:gap=11"])
+        pt.save_item(self.item, data)
+        s, out = self.menu(["s", "", ""])
+        self.assertIn("accepts", out)                              # settings_lines, as set ID prints
+        d = s.q("item.set")[0].data
+        keys = {k["key"]: k for k in d["keys"]}
+        self.assertEqual(keys["paper"]["kind"], "choice")
+        self.assertEqual(keys["paper"]["choices"], ["letter", "a4", "ledger"])
+        self.assertEqual((keys["gap"]["kind"], keys["gap"]["min"], keys["gap"]["max"]), ("number", 1.0, 40.0))
+        self.assertTrue(keys["gap"]["part"])
+        self.assertFalse(keys["large"]["part"])
+        self.assertEqual(keys["pages"]["kind"], "text")
+        self.assertNotIn("title", keys)                            # the t menu has the metadata
+        self.assertEqual(d["parts"][0], {"name": "A", "values": {"gap": 11.0}})
+
+    def test_the_answer_of_the_settings_form_is_taken_by_set(self):
+        self.menu(["s", "'A:gap=12' paper=a4", ""])
+        data = pt.load_item(self.item)
+        self.assertEqual(data["layout"]["paper"], "a4")
+        self.assertEqual(data["layout"][pt.PART_LAYOUT_KEY]["A"]["gap"], 12.0)
+
+
+@needs_deps
+class AskSystemAgainTest(_Base):
+    def names(self, answers_):
+        from partitor import cli_parts
+        s = self.ask(answers_)
+        out = s.run(cli_parts.cmd_parts, argparse.Namespace(id=self.iid, build=False))
+        return s, out
+
+    def test_s_system_asks_it_again_after_the_names_with_its_map_as_the_suggestion(self):
+        data = pt.load_item(self.item)
+        data["systems"][1]["map"] = ["A", "C"]
+        data["systems"][1].pop("suggest", None)
+        pt.save_item(self.item, data)
+        s, out = self.names(["s p1.s1", "", "1 2 3", ""])
+        self.assertIn("p1.s1: asked again after the names (Enter)", out)
+        sysq = s.q("parts.staff_numbers")
+        self.assertEqual([q.data["system"] for q in sysq[:1]], ["p1.s1"])
+        self.assertEqual([st["suggest"] for st in sysq[0].data["staves"]], ["1", "2", "3"])
+        self.assertEqual(pt.load_item(self.item)["systems"][0]["map"], ["A", "B", "C"])
+
+    def test_s_takes_the_number_of_the_system_and_puts_a_dropped_system_back(self):
+        from partitor import cli_parts
+        from partitor.library import drop_systems
+        data = pt.load_item(self.item)
+        drop_systems(data, ["p1.s1"])
+        self.assertEqual(cli_parts.ask_system_again(data, "1"), "")
+        self.assertNotIn("p1.s1", data.get("systems_drop") or [])
+        self.assertEqual(data["systems"][0]["map"], ["?", "?", "?"])
+
+    def test_an_unknown_system_and_s_with_other_items_are_refused(self):
+        from partitor import cli_parts
+        data = pt.load_item(self.item)
+        self.assertEqual(cli_parts.ask_system_again(data, "p9.s9"), "no system p9.s9 (p1.s1, or 1-2)")
+        _, out = self.names(["s p1.s1;1=X", ""])
+        self.assertIn("give s SYSTEM alone", out)
+        self.assertEqual(pt.load_item(self.item)["parts"], ["A", "B", "C"])
+
+    def test_the_names_data_has_the_systems_and_the_staves_of_each_part(self):
+        from partitor import cli_parts
+        data = pt.load_item(self.item)
+        data["systems"][1]["map"] = ["A", "A"]
+        d = cli_parts.parts_data(data)
+        self.assertEqual([p["staves"] for p in d["parts"]], [2, 1, 1])
+        self.assertEqual(d["systems"][0], {"id": "p1.s1", "where": cli_parts.system_where(data, data["systems"][0]),
+                                           "staves": 3, "map": ["A", "B", "C"], "dropped": False})
+
+
+if __name__ == "__main__":
+    unittest.main()

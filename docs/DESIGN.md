@@ -1826,7 +1826,11 @@ Policy of the maintainer (keep it):
   that every Form with web `form` or `button` has its path on the page. `parts.names` and `groups.change` give each part (number, name, clef,
   extracted or not), the groups by part numbers and the error of the last answer
   and the place of each part's first staff on the proof (`proof.staff_place`, also in the
-  `parts.name` problem) (`cli_parts.parts_data`); `ambitus.part` gives each part with its
+  `parts.name` problem) (`cli_parts.parts_data`), since 0.49.0 also each part's `staves` (the most
+  staves it has in one system) and `systems` (id, where, staves, map, dropped); the answer
+  `s SYSTEM` (an id or the number in that list) asks that system again after the names
+  (`cli_parts.ask_system_again`: `?` for each staff, the old map as the suggestion; a system left
+  out is put back); `ambitus.part` gives each part with its
   ambitus, its doubts, a suggestion and the place of its first staff. `item.menu` gives `problems` and `steps` (`checks.job_steps`: id, label, menu key,
   problem kinds, count of open problems; build: 1 while the parts are not built as set) and
   `built` (`checks.built_parts`: each part file of the last build with pages, page turns, turns
@@ -1835,7 +1839,17 @@ Policy of the maintainer (keep it):
   none; a page compares it before and after a fix, and says "changed" only when it rose) and
   `said` (the last 30 lines that the menu command before printed after its last answer, its
   `ERROR:` lines too, from `console.said()`; empty before the first key). So a key that only
-  prints (`f`, `v`, `o`) or stops with an error shows its result on a page. `new.build` (the
+  prints (`f`, `v`, `o`) or stops with an error shows its result on a page. Since 0.49.0 also
+  `outputs` (`cli_main.menu_outputs`: number, name, extracted, group, from `library.build_names`;
+  a page asks some of them and answers `r 2 5` or `x 2 5`) and `history` (`cli_review.history_data`:
+  the last 20 entries newest first, n, the line of `history`, analysis or not) with
+  `history_count`; the answer `z N` takes back entry N after `history.back`, as `z` does for the
+  last one. `f PART` prints the table of `plan`, then asks `plan.option` (data: `part`, `options`:
+  n, paper, staff_mm, pages, turns, bad_turns, ok, note, now; `cli_items.plan_options`, the rows that
+  the table prints); a row number sets it as `plan ID PART N`; `partitor plan` itself does not
+  ask. Menu `s` prints the settings as `set ID` does, then asks `item.set` with data `keys` (key,
+  value, default, kind choice|number|text, choices, min, max, part, set, text) and `parts` (name,
+  values set for it) (`cli_common.settings_data`). `new.build` (the
   question "Build now?" of `new`) gives `problems`, as `item.menu` does.
   `console.event(kind, **data)` sends progress and state to `event_handler`; on Linux it does
   nothing. The events: `progress` (text: every progress line), `analysis` (page, step, steps,

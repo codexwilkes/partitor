@@ -190,6 +190,20 @@ def export_item(lib: Path, folder: str) -> bytes:
     return buf.getvalue()
 
 
+def delete_item(lib: Path, folder: str) -> None:
+    """delete_item: remove one item folder from the library of the page (0.49.0, web only: on
+    Linux the operator deletes the folder). Only a folder of the library that is named as an
+    item (an id first); a name with '/', '\\' or '..' is refused. Nothing else changes."""
+    folder = str(folder)
+    if (not item_id(folder) or Path(folder).name != folder or "/" in folder or "\\" in folder
+            or ".." in folder):
+        raise ValueError(f"no item folder {folder}")
+    src = Path(lib) / folder
+    if not src.is_dir():
+        raise ValueError(f"no item folder {folder}")
+    shutil.rmtree(src)
+
+
 def _clean(rel: str) -> PurePosixPath:
     p = PurePosixPath(rel.replace("\\", "/"))
     if p.is_absolute() or not p.parts or any(x in ("", ".", "..") for x in p.parts):

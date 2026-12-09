@@ -526,6 +526,26 @@ def plan_rows(opts_list: list, old: dict, lay: dict, show_all: bool = True) -> l
     return out
 
 
+def plan_options(opts_list: list, old: dict, lay: dict, show_all: bool = True) -> list[dict]:
+    """plan_options -> the rows that plan_rows prints, as data for the question plan.option
+    (DESIGN.md §12.6): number, paper, staff size, pages, turns, turns while the part plays,
+    whether it is possible (else its note) and whether it is the option as built (now)."""
+    from .partplan import as_built, best_rows
+    best = best_rows(opts_list)
+    out = []
+    for o in opts_list:
+        now = bool(as_built(o, old, lay))
+        if not show_all and not now and o.n not in best:
+            continue
+        c = o.counts
+        out.append({"n": o.n, "paper": o.paper, "staff_mm": round(float(o.staff_mm), 1),
+                    "pages": o.pages if o.ok else None, "turns": sum(c.values()) if o.ok else None,
+                    "bad_turns": c.get("bad", 0) + c.get("bridge", 0) if o.ok else None,
+                    "ok": bool(o.ok), "note": o.note if not o.ok else ("best" if o.n in best else ""),
+                    "now": now})
+    return out
+
+
 def trial_data(data: dict, specs: list[str]) -> tuple[dict, list[str]]:
     """trial_data -> (data for a temporary copy of the item, the names of the trial
     groups). specs: 'Name=Alto,Tenor' (part names or numbers, top staff first).
@@ -865,6 +885,8 @@ def cmd_plan(a: argparse.Namespace) -> int:
     eg = None                                   # a part and the number of its best row, for the hint
     for nm in names:
         rows = plan_table(item, data, built, nm, show_all=getattr(a, 'all', False))
+        if rows and getattr(a, "rows_out", None) is not None:      # plan_menu asks an option of them
+            a.rows_out[nm] = plan_options(rows, built[nm], part_layout(data, nm), getattr(a, 'all', False))
         if rows and eg is None:
             from .partplan import best_rows
             good = sorted(best_rows(rows))

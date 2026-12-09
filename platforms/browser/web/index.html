@@ -157,6 +157,7 @@
   ul.built { margin: var(--sp-1) 0; } ul.built li { margin: var(--sp-1) 0; }
   ul.built li > button { display: block; margin: var(--sp-1) 0 0; }   /* "Fix page turns" under its line, not inside the sentence */
   .prob { border-left: var(--bw-3) solid var(--muted); padding: 0 0 0 var(--sp-2); margin: var(--sp-3) 0; }
+  button.danger { color: var(--proof); border-color: var(--proof); }   /* Delete a piece: not the main action */
   .prob.blocks { border-color: var(--proof); } .prob.harm { border-color: var(--warn); }
   .prob > p:first-child { font: 600 var(--fs-text)/var(--lh-display) var(--display); font-variant-caps: all-small-caps;
            text-transform: lowercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 var(--sp-1); }
@@ -332,8 +333,19 @@ function showList(items) {                      // one card a piece, newest firs
     if (it.parts) add("Download parts", () => start({partsZip: it.folder}, "Making the zip of the parts…"), main === "download");
     add("Save zip", () => start({exportItem: it.folder}, "Making the zip of the piece…"));
     add("Show proof", () => start({focus: it.folder}, "Drawing the proof…"));
-    c.append(row); return c;
+    const more = el("details"), del = el("div"); del.className = "row";   // never the main action (P8)
+    del.append(button("Delete this piece…", () => deletePiece(it))); more.append(el("summary", "More"), del);
+    c.append(row, more); return c;
   }));
+}
+// Delete a piece (P8, web only): the dialog names the piece, offers its zip first; Delete is not
+// the main action. The worker removes the folder, then syncs: IndexedDB loses it too.
+function deletePiece(it) {
+  const name = it.title || it.folder;
+  ask2(`Delete ${name} from this browser? Its parts and its answers go too. Save its zip first to keep a copy.`,
+       [["Save zip first", () => start({exportItem: it.folder}, "Making the zip of the piece…")],
+        ["Delete", () => start({deleteItem: it.folder}, `Deleting ${name}…`)], ["Cancel", () => {}]], false);
+  [...$("pick").querySelectorAll("button")].find(b => b.textContent === "Delete").className = "danger";
 }
 function openItem(it) {                          // the item menu: the library menu gets the id, then q
   auto = [{key: "library.menu", form: "open", answer: it.id}, {key: "library.menu", answer: "q"}];
@@ -479,7 +491,9 @@ const MENU_FOR = {"bars.menu": "b", "parts.staff_numbers": "p", "parts.names": "
                   "ambitus.part": "k", "layout.pages": "f"};
 const SEV = {blocks: "Must be fixed", harm: "May make the parts wrong", look: "Look at it once"};
 let probAt = 0, probItem = "", probLater = new Set(), fixFrom = null;     // fixFrom: {label, item, change}
-function fixProblem(f, q) {
+// The number of an output (item.menu data.outputs, library.build_names): a name may have a space.
+const outputNumber = (q, name) => { const o = (q.data.outputs || []).find(x => x.name === name); return o && o.number; };
+function fixProblem(f, q, p) {
   const key = MENU_FOR[f.in];
   if (!key) return;
   if (f.answer && f.in === "bars.menu") then({key: "bars.menu", answer: f.answer}, {key: "bars.menu", answer: ""});
@@ -487,7 +501,10 @@ function fixProblem(f, q) {
     then({key: "ambitus.part", answer: f.part}, {key: "ambitus.value", form: "clef", answer: f.answer}, {key: "ambitus.part", answer: ""});
   if (f.in === "parts.staff_numbers")             // menu p: Enter passes the names, then the systems are asked
     then({key: "parts.names", answer: ""});
-  fixFrom = {label: f.label, item: q.item, change: q.data.change}; sendAnswer("item.menu", "choice", key);
+  fixFrom = {label: f.label, item: q.item, change: q.data.change};
+  const part = p && p.kind === "turn.playing" && p.place && outputNumber(q, p.place.part);
+  if (part) { sendAnswer("item.menu", "plan-table", `f ${part}`); return; }     // P1: the options of that part
+  sendAnswer("item.menu", "choice", key);
 }
 // Problems of one kind whose fixes all open the same form ("Staff 2 has no name", "Staff 3 ...")
 // are one card: one form answers them all. A fix with its own answer keeps its problem alone.
@@ -545,7 +562,7 @@ function problemPanel(q) {
         button("Undo", () => { then({key: "history.back", answer: "y"}); answer("z"); }));
       u.className = "row undo"; box.append(u);
     } else box.append(el("p", "No change was saved.")); }
-  if (!open.length) { box.append(...builtList(q)); if (probs.length) box.append(row(button("Show all problems again",
+  if (!open.length) { box.append(...builtList(q), ...historyFold(q)); if (probs.length) box.append(row(button("Show all problems again",
       () => { probLater = new Set(); showQuestion(q, ""); }))); return box; }
   const c = open[probAt % open.length], p = c.p, h = HELP[p.help] || {};
   const card = el("div"); card.className = `prob ${p.severity}`;
@@ -555,7 +572,7 @@ function problemPanel(q) {
   if (h.why) card.append(el("p", `Why: ${h.why}`));
   if (h.check) card.append(el("p", `Check: ${h.check}`));
   const fixes = p.fixes.filter(f => MENU_FOR[f.in]);
-  const acts = fixes.map(f => button(f.answer ? f.label : `${f.label}…`, () => fixProblem(f, q),
+  const acts = fixes.map(f => button(f.answer ? f.label : `${f.label}…`, () => fixProblem(f, q, p),
     !f.keep && f === fixes[0] && !(afterBuild && built)));          // after a build, Download parts is the main action
   const later = button("Later", () => { c.list.forEach(x => probLater.add(x.id)); showQuestion(q, ""); });
   later.title = "Put this aside until you open the piece again"; acts.push(later);
@@ -563,7 +580,7 @@ function problemPanel(q) {
     nx.title = "Show the next problem; this one stays in the list"; acts.push(nx); }
   card.append(row(...acts));
   if (h.steps && !fixes.length) card.append(el("p", h.steps.web));
-  box.append(card, ...builtList(q));
+  box.append(card, ...builtList(q), ...historyFold(q));
   const b = p.place && p.place.box;
   if (b && p.place.page !== null) { const m = {...b, page: p.place.page, cls: "mark",
       whole: ["system.parts", "clef.odd", "parts.name"].includes(p.kind)}; setMarks([m]); showMark(m, true); }
@@ -591,12 +608,12 @@ function stepBar(q) {
 function frameStaff(place) { if (!place) return; const m = {...place, cls: "mark", whole: true}; setMarks([m]); showMark(m, true); }
 const savedNote = text => { const p = el("p", text); p.setAttribute("role", "status"); p.className = "saved"; return p; };
 // One row for each part: its number and clef, then the items of `extra`, in one grid (.rows): the
-// first three items each have a column, the rest share the last one.
-function partRows(d, extra, cls) {
+// first `cols` items (three) each have a column, the rest share a line under them.
+function partRows(d, extra, cls, cols = 3) {
   const g = el("div"); g.className = "rows" + (cls ? " " + cls : "");
   g.append(...d.parts.map(p => { const lab = el("label"), span = el("span", `${p.number}. ${p.clef ? `(${clefName(p.clef)})` : ""}`);
-    span.className = "lab"; const items = extra(p), rest = el("span"); rest.className = "rest"; rest.append(...items.slice(3));
-    lab.append(span, ...items.slice(0, 3), ...(items.length > 3 ? [rest] : [])); lab.addEventListener("focusin", () => frameStaff(p.place));
+    span.className = "lab"; const items = extra(p), rest = el("span"); rest.className = "rest"; rest.append(...items.slice(cols));
+    lab.append(span, ...items.slice(0, cols), ...(items.length > cols ? [rest] : [])); lab.addEventListener("focusin", () => frameStaff(p.place));
     return lab; }));
   return [g];
 }
@@ -608,15 +625,71 @@ function namesForm(d) {
     const t = el("input"); t.type = "text"; t.value = p.name; t.setAttribute("aria-label", `Name of part ${p.number}`);
     const c = el("input"); c.type = "checkbox"; c.checked = !p.skip;
     const cl = el("label"); cl.className = "inline"; cl.append(c, " extract");
-    fields.push({p, t, c}); return [t, cl]; }, "names"));
-  const ops = () => fields.flatMap(({p, t, c}) => [
+    // P6: one part on two staves (N+M), and of a part on more staves, only one of them (N/k)
+    const join = picker(`Same part as (part ${p.number})`, [["", "Same part as…"],
+      ...d.parts.filter(x => x.number !== p.number).map(x => [String(x.number), `same part as ${x.number} · ${x.name}`])]);
+    const most = p.staves || 0, keep = most > 1 ? picker(`Keep only staff (part ${p.number})`, [["", "Keep only staff…"],
+      ...Array.from({length: most}, (_, i) => [String(i + 1), `keep only staff ${i + 1}`]), ["last", "keep only the lowest staff"]]) : null;
+    fields.push({p, t, c, join, keep}); return [t, cl, join, ...(keep ? [keep] : [])]; }, "names", 2));
+  const ops = () => fields.flatMap(({p, t, c, join, keep}) => [
     ...(t.value.trim() && t.value.trim() !== p.name ? [op("parts.names", "rename", `${p.number}=${t.value.trim()}`)] : []),
     ...(c.checked === p.skip ? [c.checked ? op("parts.names", "extract", `${p.number}=+`)
-                                          : op("parts.names", "no-extract", `${p.number}=-`)] : [])]);
+                                          : op("parts.names", "no-extract", `${p.number}=-`)] : []),
+    ...(join.value ? [op("parts.names", "join", `${p.number}+${join.value}`)] : []),
+    ...(keep && keep.value ? [op("parts.names", "keep-staff", `${p.number}/${keep.value}`)] : [])]);
+  if ((d.systems || []).length) {                 // P4: one system asked again after the names
+    const fold = el("details"), ul = el("ul"); ul.className = "systems";
+    ul.append(...d.systems.map(x => { const li = el("li", `${places(x.id)}: ${x.dropped ? "(left out)"
+        : `${x.staves} staves: ${x.map.join(", ")}`} `);
+      li.append(button("Give the parts of this system again", () => sendAnswer("parts.names", "ask-system", `s ${x.id}`)));
+      return li; }));
+    fold.append(el("summary", `Systems (${d.systems.length})`), ul); out.push(fold); }
   if (formSaved === "parts.names" && !d.error) out.push(savedNote("Names saved."));
   out.push(row(button("Save names", () => { const o = ops(); if (o.length) { formSaved = "parts.names"; sendAnswer("parts.names", "rename", o.join(";")); } else answer(""); }, true),
                button("Done", () => { const o = ops(); if (o.length) saveThenLeave("parts.names", "rename", o.join(";"));
                  else answer(""); })));
+  return out;
+}
+// The page-turn options of one part (plan.option data, P1): a row an option; one that is not
+// possible shows its note and no button. Use this option sends the number of its row.
+function planForm(d) {
+  const out = [el("p", "Each row is a way to print this part: the paper, the staff size, the pages and the page "
+    + "turns. The option you choose is saved; the next build uses it.")];
+  const ul = el("ul"); ul.className = "plan";
+  ul.append(...d.options.map(o => { const li = el("li", `${o.paper}, staff ${o.staff_mm} mm: ` + (o.ok
+      ? `${o.pages} page(s), ${o.turns} page turn(s), ${o.bad_turns} while the part plays` : o.note)
+      + (o.now ? " (as built now)" : o.ok && o.note ? ` (${o.note})` : "") + " ");
+    if (o.ok && !o.now) li.append(button("Use this option", () => sendAnswer("plan.option", "number", String(o.n))));
+    return li; }));
+  out.push(ul, row(button("Keep it as it is", () => answer(""))));
+  return out;
+}
+// The settings of the piece (item.set data, P5): for all parts or one part, a row a key; Save
+// settings sends the changed pairs as `set` reads them (shlex: quoted where needed).
+const shq = t => /^[\w@%+=:,./-]+$/.test(t) ? t : `'${t.replace(/'/g, "'\"'\"'")}'`;
+function settingsForm(d) {
+  const out = [el("p", "The settings of the layout of the parts. A changed value is saved; the next build uses it.")];
+  const who = picker("Settings for", [["", "All parts"], ...d.parts.map(p => [p.name, p.name])]);
+  const rows = el("div"); rows.className = "rows two";
+  let fields = [];
+  const draw = () => { const part = d.parts.find(p => p.name === who.value);
+    fields = d.keys.filter(k => !part || k.part).map(k => {
+      const now = part && k.key in part.values ? part.values[k.key] : k.value;
+      let f;
+      if (k.kind === "choice") { f = picker(k.key, k.choices.map(c => [c, c])); f.value = String(now); }
+      else { f = el("input"); f.type = k.kind === "number" ? "number" : "text";
+        if (k.kind === "number") { f.step = "any"; if (k.min !== null) f.min = k.min; if (k.max !== null) f.max = k.max; }
+        f.value = now === null || now === undefined ? "" : String(now); f.setAttribute("aria-label", k.key); }
+      return {k, f, was: f.value}; });
+    rows.replaceChildren(...fields.map(({k, f}) => { const l = el("label"), lab = el("span", `${k.key} (${k.text})`);
+      lab.className = "lab"; l.append(lab, f); return l; })); };
+  who.onchange = draw; draw();
+  const pairs = () => fields.filter(x => x.f.value !== x.was && x.f.value.trim())
+    .map(x => shq(`${who.value ? who.value + ":" : ""}${x.k.key}=${x.f.value.trim()}`));
+  out.push(row(el("span", "Settings for"), who), rows, row(button("Save settings", () => { const p = pairs();
+    if (!p.length) answer(""); else if (who.value) sendAnswer("item.set", "part-pairs", p.join(" "));
+    else sendAnswer("item.set", "pairs", p.join(" ")); }, true),
+    button("Cancel", () => answer(""))));
   return out;
 }
 function groupsForm(d) {
@@ -661,6 +734,33 @@ function ambitusForm(d) {
     sendAnswer("ambitus.part", "part", String(ch[0][0].number)); }, true)));
   return out;
 }
+// The history of the piece (item.menu data.history, newest first; P3): Take back sends z N, and
+// the engine asks "Take it back?" with what changes. An analysis cannot be taken back.
+function historyFold(q) {
+  const h = q.data.history || [];
+  if (!h.length) return [];
+  const fold = el("details"), ul = el("ul"); ul.className = "history";
+  ul.append(...h.map(e => { const li = el("li", e.line);
+    if (!e.analysis) li.append(" ", button("Take back", () => sendAnswer("item.menu", "take-back-n", `z ${e.n}`)));
+    return li; }));
+  fold.append(el("summary", `History of changes (${q.data.history_count})`), ul);
+  return [fold];
+}
+// Some parts (P2): a list of the outputs to tick; the answer is the menu key with the numbers (r 2 5).
+function someParts(q, label, key, go, fold) {
+  return button(label, () => {
+    fold.querySelectorAll(".some").forEach(x => x.remove());
+    const box = el("div"); box.className = "some";
+    const ticks = (q.data.outputs || []).filter(o => o.extracted).map(o => {
+      const c = el("input"); c.type = "checkbox"; c.value = o.number;
+      const l = el("label"); l.className = "inline"; l.append(c, ` ${o.name}`); return [c, l]; });
+    const say = el("p"); say.setAttribute("role", "alert");
+    box.append(el("p", label.replace(/…$/, ":")), ...ticks.map(([, l]) => l), say, row(button(go, () => {
+      const n = ticks.filter(([c]) => c.checked).map(([c]) => c.value);
+      if (n.length) sendAnswer("item.menu", "with-parts", `${key} ${n.join(" ")}`); else say.textContent = "Tick a part."; }),
+      button("Cancel", () => box.remove())));
+    fold.append(box); });
+}
 // The parts of the last build (data.built of item.menu): pages, page turns, and a way to the
 // page-turn planner (menu key f with the part) for a part that turns while it plays.
 function builtList(q) {
@@ -669,7 +769,8 @@ function builtList(q) {
   const list = el("ul"); list.className = "built";
   list.append(...parts.map(p => { const li = el("li", `${p.part}: ${p.pages} page(s), ${p.turns} page turn(s)`
       + (p.bad_turns ? `, ${p.bad_turns} while the part plays ` : " "));
-    if (p.bad_turns) li.append(button("Fix page turns", () => sendAnswer("item.menu", "plan-table", `f ${p.part}`)));
+    if (p.bad_turns) li.append(button("Fix page turns", () => sendAnswer("item.menu", "plan-table",
+      `f ${outputNumber(q, p.part) || p.part}`)));
     return li; }));
   const fold = el("details");
   fold.open = menuKey === "r" || (!(q.data.problems || []).length && parts.some(p => p.bad_turns));
@@ -763,11 +864,12 @@ function showQuestion(q, context) {
   const bars = q && q.key === "bars.menu" && q.data;
   const sys = q && q.key === "parts.staff_numbers" && q.data;
   const FORMS = {"parts.names": ["Part names", namesForm], "groups.change": ["Groups", groupsForm],
-                 "ambitus.part": ["Ambitus", ambitusForm]};
-  const form = q && q.data && q.data.parts && FORMS[q.key];
+                 "ambitus.part": ["Ambitus", ambitusForm], "item.set": ["Settings", settingsForm],
+                 "plan.option": [d => `Page turns of ${d.part}`, planForm]};
+  const form = q && q.data && (q.data.parts || q.data.options) && FORMS[q.key];
   $("qrow").hidden = !!(bars || sys || form || yn || menu);
   $("form").replaceChildren(...(form ? form[1](q.data) : [])); formSaved = "";
-  if (form) { $("qt").textContent = form[0]; $("qnotes").replaceChildren(); $("qch").replaceChildren();
+  if (form) { $("qt").textContent = typeof form[0] === "function" ? form[0](q.data) : form[0]; $("qnotes").replaceChildren(); $("qch").replaceChildren();
     const all = el("details"); all.append(el("summary", "For experts: type a partitor command"), $("qc").cloneNode(true));
     all.lastChild.removeAttribute("id"); all.lastChild.className = "cmds";
     const cmd = el("input"); cmd.type = "text"; cmd.setAttribute("aria-label", "Command");
@@ -808,6 +910,8 @@ function showQuestion(q, context) {
     const all = el("details"), keep = ["r", ""];
     all.append(el("summary", "All commands"), row(...[...$("qch").children].filter(b => !keep.includes(b.dataset.v)
       && b.textContent !== "Stop")));
+    if ((q.data.outputs || []).length) all.append(row(someParts(q, "Build some parts…", "r", "Build these parts", all),
+      someParts(q, "Page turns where the part rests, some parts…", "x", "Repage these parts", all)));
     $("qch").append(all);
   }
   if (gap) { $("qhint").textContent = "The barline is framed on the proof."; $("qhint").hidden = false; showMark(gap); }

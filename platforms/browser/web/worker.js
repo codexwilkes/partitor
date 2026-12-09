@@ -10,7 +10,7 @@
 // for a run without it. partitorEvent(kind, data JSON) passes the engine's events to the page.
 // Messages from the page: {sab} once; then one of {pdf, name} (the file goes to the inbox, then
 // `new` for it), {line} (a command line), {args} (one command), {importItem: {paths, datas},
-// replace}, {exportItem: folder}, {partsZip: folder} (the part PDFs as a zip), {focus: folder}
+// replace}, {exportItem: folder}, {deleteItem: folder}, {partsZip: folder} (the part PDFs as a zip), {focus: folder}
 // (show the proof of an item).
 // Messages to the page: {out}, {ask, context, question?}, {event: {kind, data}}, {ready, ocr, version,
 // recovered (the label of a command that a reload stopped, its work put back from the journal)},
@@ -167,6 +167,9 @@ onmessage = async ({data}) => {
         const z = entry.parts_zip(data.partsZip);
         res.zip = z.toJs(); z.destroy(); res.folder = data.partsZip; res.parts = true; transfer = [res.zip.buffer];
       } catch (e) { out(String(e).split("\n").filter(Boolean).pop() + "\n"); rc = 1; }
+    } else if (data.deleteItem) {                 // P8: the folder goes; the sync below removes it from IndexedDB
+      const r = JSON.parse(entry.delete_item(data.deleteItem));
+      if (r.error) { out(r.error + "\n"); rc = 1; } else res.deleted = data.deleteItem;
     } else if (data.focus) {
       entry.focus_item(data.focus);
     }

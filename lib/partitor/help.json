@@ -628,14 +628,15 @@
    "screens": [
     "layout.paper",
     "layout.pages",
-    "pages.move"
+    "pages.move",
+    "plan.option"
    ],
    "see": "A page turn of a part comes while the part plays.",
    "why": "The part has no rest where its page ends.",
    "check": "The page turns of the part.",
    "steps": {
-    "cli": "Press `f` to compare paper, staff size and fold-outs, or `m` to move a system to the next page.",
-    "web": "Choose Fit: paper, staff size, page turns, or Move page turns. Then choose Build the parts."
+    "cli": "Press `f` and the part (`f Canto`) to compare paper, staff size and fold-outs; then give the number of the option to set. Or press `m` to move a system to the next page.",
+    "web": "Choose Fix page turns: each option of the part shows its paper, staff size, pages and turns; choose Use this option. Or choose Move page turns. Then choose Build the parts."
    }
   },
   "bars.unchecked": {

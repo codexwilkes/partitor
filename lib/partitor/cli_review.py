@@ -208,3 +208,28 @@ def take_back_last(item: Path) -> None:
     print(f"  last change: {history_line(entries[-1])}")
     if yes("Take it back?", False, key="history.back", item=data.get("id")):
         cmd_history(argparse.Namespace(id=data.get("id"), back=entries[-1]["n"]))
+
+
+HISTORY_SHOWN = 20          # item.menu data `history`: the last entries (0.49.0)
+
+
+def history_data(item: Path) -> dict:
+    """history_data -> item.menu data (0.49.0): `history`, the last HISTORY_SHOWN entries newest
+    first ({n, line, analysis}, the line as `history` prints it), and `history_count`."""
+    entries = read_history(item_file(item, HISTORY_NAME))
+    return {"history": [{"n": e["n"], "line": history_line(e).strip(), "analysis": e.get("what") == "analysis"}
+                        for e in reversed(entries[-HISTORY_SHOWN:])],
+            "history_count": len(entries)}
+
+
+def take_back_entry(item: Path, n: int) -> None:
+    """take_back_entry: menu answer `z N` (0.49.0): entry N of the history, then "Take it back?"
+    (key history.back), as z does for the last one; yes takes it back as `history --back N`."""
+    data = load_item(item)
+    e = next((x for x in read_history(item_file(item, HISTORY_NAME)) if x["n"] == n), None)
+    if e is None:
+        _note(f"history:  no change {n}")
+        return
+    print(f"  change {n}: {history_line(e).strip()}")
+    if yes("Take it back?", False, key="history.back", item=data.get("id")):
+        cmd_history(argparse.Namespace(id=data.get("id"), back=n))

@@ -14,17 +14,18 @@ import yaml
 
 from . import VERSION, answers, cli_items, console, hooks, library, outfile, record, runlog
 from .cli_bars import cmd_bars
-from .cli_common import _lib_or_die, cmd_set, record_warning
+from .cli_common import _lib_or_die, cmd_set, record_warning, settings_data, settings_lines
 from .checks import built_parts, job_steps, problems
 from .cli_review import (
-    cmd_check, cmd_help, cmd_history, cmd_show, last_change, show_problems, take_back_last)
+    cmd_check, cmd_help, cmd_history, cmd_show, history_data, last_change, show_problems, take_back_entry,
+    take_back_last)
 from .cli_items import (
     cmd_analyse, cmd_contract, cmd_expand, cmd_list, cmd_meta, cmd_new, cmd_proof, cmd_reid,
     cmd_pages, cmd_plan, cmd_rename, cmd_repage, item_matches, list_page_size,
 )
 from .cli_cues import CUE_OPTIONS, cmd_cue, cmd_cues
 from .cli_parts import ambitus_menu, ask_part, cmd_groups, cmd_parts, short_menu
-from .config import LAYOUT_DEFAULTS, PAGE_HEADER_SP, PAPER, PART_LAYOUT_KEY
+from .config import LAYOUT_DEFAULTS, PAGE_HEADER_SP, PAPER, PART_LAYOUT_KEY, SKIP_KEY
 from .console import Abort, BOLD, DIM, RST, YLW, _die, _note, _warn, ask, columns
 from .library import (
     SET_KEYS, _id_parts, find_item, id_order, inbox_pdfs, item_dirs, item_id, item_line,
@@ -50,7 +51,7 @@ _ITEM_RIGHT = [
     "a  analyse again",
     "v  review",
     "o  open problems",
-    "z  take back the last change",
+    "z  take back the last change  (z N)",
     "r  build  (r Trombones, r 2-4)",
     "",
     "ADVANCED",
@@ -65,6 +66,14 @@ ITEM_MENU_HELP = (columns(_ITEM_LEFT, _ITEM_RIGHT)
 # The keys of the help as (key, label) for the question protocol (a page shows buttons); "" = Enter.
 ITEM_MENU_CHOICES = tuple((ln[0], ln[3:].split("  (")[0]) for ln in _ITEM_LEFT + _ITEM_RIGHT
                           if len(ln) > 3 and ln[0].islower() and ln[1:3] == "  ") + (("", "back"),)
+
+
+def menu_outputs(data: dict) -> list[dict]:
+    """menu_outputs -> the outputs of the item (library.build_names) for item.menu data
+    `outputs` (0.49.0): number, name, extracted, group. A page asks some of them for r and x."""
+    skip, nparts = set(data.get(SKIP_KEY) or []), len(data.get("parts") or [])
+    return [{"number": n, "name": nm, "extracted": nm not in skip, "group": n > nparts}
+            for n, nm in library.build_names(data) if nm != "-"]
 
 
 def menu_part(data: dict, text: str) -> tuple[bool, str | None]:
@@ -136,7 +145,8 @@ def item_menu(item: Path) -> None:
             raw = ask(">", key="item.menu", kind="menu", item=iid, choices=ITEM_MENU_CHOICES,
                       data={"problems": probs, "steps": job_steps(data, probs),
                             "built": built_parts(data), "change": last_change(item),
-                            "said": said}, help=[pr["help"] for pr in probs]).strip()
+                            "said": said, "outputs": menu_outputs(data), **history_data(item)},
+                      help=[pr["help"] for pr in probs]).strip()
         except Abort:
             return
         k, _, rest = raw.partition(" ")             # r Trombones: a key and its words
@@ -162,7 +172,10 @@ def item_menu(item: Path) -> None:
                 elif k == "h":
                     short_menu(data)
                 elif k == "s":
-                    v = ask("key=value (e.g. gap=11 title=\"…\")", "", key="item.set", item=iid)
+                    for ln in settings_lines(data):      # as `set ID` prints them (0.49.0)
+                        print(ln)
+                    v = ask("key=value (e.g. gap=11 title=\"…\")", "", key="item.set", item=iid,
+                            data=settings_data(data))
                     # an answer of no form (no key=value): set refuses it, as before
                     if v:
                         try:
@@ -189,7 +202,7 @@ def item_menu(item: Path) -> None:
                 elif k == "x":
                     cmd_repage(argparse.Namespace(id=data["id"], parts=rest.split()))
                 elif k == "f":
-                    cmd_plan(plan_args([str(data["id"]), *rest.split()]))
+                    plan_menu(str(data["id"]), rest.split())
                 elif k == "m":
                     part = rest.strip() or ask_part(data)
                     if part:
@@ -205,7 +218,10 @@ def item_menu(item: Path) -> None:
                 elif k == "o":
                     show_problems(item, data, probs)
                 elif k == "z":
-                    take_back_last(item)
+                    if rest.strip().isdigit():          # z N: change N of the history (0.49.0)
+                        take_back_entry(item, int(rest))
+                    else:
+                        take_back_last(item)
                 else:
                     _warn(f"menu:  no key {k}")
             except SystemExit:            # _die inside a command: stay in the menu
@@ -398,6 +414,27 @@ def plan_parser() -> argparse.ArgumentParser:
 def plan_args(argv: list[str]) -> argparse.Namespace:
     """plan_args -> the arguments of `partitor plan`."""
     return plan_parser().parse_args(argv)
+
+
+def plan_menu(iid: str, words: list[str]) -> None:
+    """plan_menu: item-menu key f (0.49.0). The table as `plan` prints it; for one part named
+    (`f PART`), then the question plan.option: a row number sets that option as `plan ID PART N`
+    does. `partitor plan` itself does not ask (G0, scripts)."""
+    a = plan_args([iid, *words])
+    a.rows_out = {}
+    cli_items.cmd_plan(a)
+    named = words and not (len(words) >= 2 and words[-1].isdigit())
+    if not named or len(a.rows_out) != 1:
+        return
+    nm, opts = next(iter(a.rows_out.items()))
+    v = ask(f"option to set for {nm} (Enter = none)", "", key="plan.option", item=iid,
+            data={"part": nm, "options": opts}).strip()
+    if not v:
+        return
+    if answers.forms_of("plan.option", v) is None:          # no form of the answer list
+        _warn(f"plan:  option {v}: give the number of a row (#)")
+        return
+    cli_items.cmd_plan(plan_args([iid, *words, v]))
 
 
 STOPPED_EXIT = 130          # Ctrl-C: the shell code of SIGINT (128 + 2)

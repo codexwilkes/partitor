@@ -555,7 +555,8 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
         nothing changed (and Undo then took back an older change). data.change of item.menu
         (cli_review.last_change) must rise."""
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
-        self.assertIn('fixFrom = {label: f.label, item: q.item, change: q.data.change}; sendAnswer("item.menu", "choice", key);', html)
+        self.assertIn('fixFrom = {label: f.label, item: q.item, change: q.data.change};', html)
+        self.assertIn('  sendAnswer("item.menu", "choice", key);\n}', html)
         self.assertIn("Number.isInteger(q.data.change) && q.data.change > f.change", html)
         self.assertIn("No change was saved.", html)
         self.assertNotIn("lastFix", html)
@@ -654,7 +655,7 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
     def test_musician_page_lists_the_built_parts_with_a_way_to_fix_a_turn(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         self.assertIn("const parts = q.data.built || [];", html)
-        self.assertIn('sendAnswer("item.menu", "plan-table", `f ${p.part}`)', html)
+        self.assertIn('sendAnswer("item.menu", "plan-table",\n      `f ${outputNumber(q, p.part) || p.part}`)', html)
         for text in ("Your parts", "Fix page turns", "while the part plays"):
             self.assertIn(text, html)
 
@@ -791,7 +792,7 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
         js = html[html.index("<script>"):]
         rows = js[js.index("function partRows"):js.index("function namesForm")]
         self.assertIn('g.className = "rows"', rows)
-        self.assertIn("items.slice(0, 3)", rows)                                  # three columns, the rest share one
+        self.assertIn("items.slice(0, cols)", rows)                                  # three columns (cols), the rest share a line
         form = js[js.index("function systemForm"):js.index("function barForms")]
         self.assertIn('rows.className = "rows two"', form)
         self.assertIn('lab.className = "lab"', form)

@@ -209,6 +209,18 @@ class GateTest(unittest.TestCase):
                                argparse.Namespace(n=None))
                 except RuntimeError as e:
                     return f"[stopped: {e}]"
+        if key == "plan.option":                 # 0.49.0: menu f PART, then the option
+            calls = []
+
+            def plan(a):
+                calls.append(list(a.words))
+                if getattr(a, "rows_out", None) is not None:
+                    a.rows_out["A"] = [{"n": 1, "paper": "letter", "staff_mm": 6.0, "pages": 2, "turns": 1,
+                                        "bad_turns": 0, "ok": True, "note": "best", "now": True}]
+                return 0
+            with mock.patch.object(cli_items, "cmd_plan", side_effect=plan):
+                out = run(cli_main.plan_menu, [text], pt.load_item(item)["id"], ["A"])
+            return out + "".join(f"\n[plan {c}]" for c in calls)
         raise AssertionError(f"no runner for {key}")
 
     # the text that 0.47.3 prints for an answer of no form, with one such answer
@@ -227,6 +239,7 @@ class GateTest(unittest.TestCase):
         "new.pages": ("zz", "bad page range: zz"),
         "layout.pages": ("zz", "set: invalid literal for int() with base 10: 'zz'"),
         "new.pdf": ("zz", "invalid literal for int() with base 10: 'zz'"),
+        "plan.option": ("zz", "plan:  option zz: give the number of a row (#)"),     # new in 0.49.0
     }
     # keys whose every answer is a form (the parser takes any text, as in 0.47.3)
     TAKES_ALL = {"parts.new_name": "any name is a form; part_name_error checks it",

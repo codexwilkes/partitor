@@ -89,15 +89,15 @@ do.web: If the note is wrong, choose Ambitus (lowest and highest note) and give 
 ## A page turn of a part comes while the part plays. {#turn.playing}
 
 asked: page turn while playing; bad page turn; turn in the middle of a phrase; no rest at the page end
-screens: layout.paper, layout.pages, pages.move
+screens: layout.paper, layout.pages, pages.move, plan.option
 
 why: The part has no rest where its page ends.
 
 check: The page turns of the part.
 
-do.cli: Press `f` to compare paper, staff size and fold-outs, or `m` to move a system to the next page.
+do.cli: Press `f` and the part (`f Canto`) to compare paper, staff size and fold-outs; then give the number of the option to set. Or press `m` to move a system to the next page.
 
-do.web: Choose Fit: paper, staff size, page turns, or Move page turns. Then choose Build the parts.
+do.web: Choose Fix page turns: each option of the part shows its paper, staff size, pages and turns; choose Use this option. Or choose Move page turns. Then choose Build the parts.
 
 ## After a split bar, the printed numbers are not compared with the count. {#bars.unchecked}
 

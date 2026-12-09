@@ -15,8 +15,8 @@ from . import hooks, record
 from .config import LAYOUT_DEFAULTS, PART_LAYOUT_KEY
 from .console import _die, _head, _note, _ok, _summary, _warn
 from .library import (
-    SET_KEYS, SET_RANGES, ItemBusy, apply_set, find_item, folder_name, item_id, item_lock, item_status,
-    library_root, load_item, mark_pending, record_notice, save_item, step_size,
+    PART_SET_KEYS, SET_KEYS, SET_RANGES, ItemBusy, apply_set, find_item, folder_name, item_id, item_lock,
+    item_status, library_root, load_item, mark_pending, record_notice, save_item, step_size,
 )
 from .proof import annotate_proof
 
@@ -131,6 +131,34 @@ def settings_lines(data: dict) -> list[str]:
         if pairs:
             out.append(f"  {part}: {', '.join(pairs)}")
     return out
+
+
+def settings_data(data: dict) -> dict:
+    """settings_data -> item.set data (0.49.0, DESIGN.md §12.6): each key of settings_lines with
+    its value, its default, its kind (choice, number, text), its choices or range, whether a
+    single part takes it (PART_SET_KEYS) and what it accepts as text; the parts with the keys
+    set for them. A page sends the changed pairs as `set` reads them."""
+    lay = {k: v for k, v in (data.get("layout") or {}).items() if k != PART_LAYOUT_KEY}
+    own = (data.get("layout") or {}).get(PART_LAYOUT_KEY) or {}
+    keys, back = [], {}
+    for name, (lk, how) in SET_KEYS.items():
+        if lk is None:
+            continue
+        back[lk] = name
+        d = LAYOUT_DEFAULTS.get(lk)
+        kind = "choice" if isinstance(how, tuple) else "number" if how is float else "text"
+        lo, hi = SET_RANGES.get(name, (None, None))
+        keys.append({"key": name, "value": lay.get(lk, d), "default": d, "kind": kind,
+                     "choices": list(how) if kind == "choice" else [], "min": lo, "max": hi,
+                     "part": name in PART_SET_KEYS, "set": lk in lay,
+                     "text": " | ".join(how) if kind == "choice" else
+                     (f"{lo:g}-{hi:g}" if lo is not None else "number") if kind == "number" else
+                     ACCEPTS.get(how, str(how))})
+    parts = [{"name": p, "values": {back.get(k, k): v for k, v in (own.get(p) or {}).items() if k in back}}
+             for p in data.get("parts") or []]
+    parts += [{"name": g, "values": {back.get(k, k): v for k, v in (own.get(g) or {}).items() if k in back}}
+              for g in data.get("groups") or {}]
+    return {"keys": keys, "parts": parts}
 
 
 @locks_item
