@@ -10,6 +10,11 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## 0.51.1 — 2026-12-09
 
+### Added
+
+- `docs/CLI-WEB-PARITY.md`: each function of the command line compared with the web app (the view
+  by function; the browser README keeps the view by question).
+
 ### Changed
 
 - Browser README, the parity table: seven more questions are run in a browser on real scores
