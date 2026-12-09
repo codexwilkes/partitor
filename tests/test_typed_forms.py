@@ -100,6 +100,20 @@ class PlacesTest(_Base):
         self.assertEqual(len(q), 1)
         self.assertEqual(q[0].data, {"system": "p1.s1", "at": cli_bars.bar_place(data, data["systems"], {}, "p1.s1", 2)})
 
+    def test_the_pickup_question_sends_the_place_of_the_first_bar(self):
+        from partitor import cli_bars
+        data = pt.load_item(self.item)
+        data["bar_rules"] = {"pickup": ["p1.s1"], "split": [], "fix": {}}
+        data.pop("bar_rules_status", None)
+        pt.save_item(self.item, data)
+        s = self.ask(["i"])
+        s.run(cli_bars.confirm_bar_rules, self.item)
+        q = s.q("bars.pickup")
+        self.assertEqual(len(q), 1)
+        self.assertEqual(q[0].data, {"system": "p1.s1", "at": cli_bars.bar_place(data, data["systems"], {}, "p1.s1", 1)})
+        self.assertIsNotNone(q[0].data["at"])
+        self.assertEqual(pt.load_item(self.item)["bar_rules"]["incipit"], ["p1.s1"])   # the answer works as before
+
     def test_system_view_is_the_system_with_a_margin(self):
         from partitor import cli_parts
         from partitor.proof import system_view

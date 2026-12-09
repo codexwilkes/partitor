@@ -8,6 +8,24 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.51.1 — 2026-12-09
+
+### Changed
+
+- Browser README, the parity table: seven more questions are run in a browser on real scores
+  (`parts.redetect`, `parts.drop_above`, `bars.pickup`, `bars.split`, `bars.remove_barline`,
+  `bars.keep_printed`, `item.rename`). One row is still not run: `bars.add_barline` (no score at hand
+  asks it).
+
+### Fixed
+
+- Web: the question about a short first bar is in plain words ("page 1, system 1: the first bar is
+  short. Is it a pickup …, an incipit …, or neither?"), its buttons say **Pickup**, **Incipit** and
+  **Neither** (not "p: pickup"), and the first bar is framed on the proof. The question sends the
+  place of the bar (`at`); the prompt of the command line is the same.
+- Web: after a resize (a phone that turns) the proof scrolls to the framed place again.
+- The test count rises from 1925 to 1928.
+
 ## 0.51.0 — 2026-12-09
 
 ### Changed

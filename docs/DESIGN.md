@@ -1857,8 +1857,8 @@ Policy of the maintainer (keep it):
   `suggest`, `doubts` and `place` (the part's first staff); the page shows the `from` of
   `ambitus.part` as a list, and `ambitus.value` gets `auto`, `on` or `off` from it. `bars.menu` gives `systems` (n, id, where,
   first bar, pickup, incipit, movement, fixed; for `p N`, `i N`, `f N=B`) and `completes` (cmd
-  `s N:I`, system, bar, on: the bars after a repeat sign). `bars.add_barline` and `bars.split`
-  give `system` and `at` (`cli_bars.bar_place`: the bar, or a line at its percent),
+  `s N:I`, system, bar, on: the bars after a repeat sign). `bars.add_barline`, `bars.split` and
+  (since 0.51.1) `bars.pickup` (its first bar) give `system` and `at` (`cli_bars.bar_place`: the bar, or a line at its percent),
   `bars.keep_printed` the `system` and its `view`, `parts.drop_above` the `systems` and their
   `views` (`proof.system_view`, the box of `parts.staff_numbers` too). `cues.cue` gives `target`,
   `parts`, `rests` (`cli_cues.rest_rows`: first, last, n, letters), `cues` (n, text), `others` (the

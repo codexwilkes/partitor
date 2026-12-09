@@ -310,7 +310,9 @@ const QWORDS = {"new.pages": "Which pages of the PDF are the score? Leave the bo
   "meta.composer": "Composer, full name (as on the first page)",
   "meta.composer_short": "Composer, short form (printed on the inner pages)",
   "item.rename": "Name the files of this piece after the new title?",
-  "short.value": "Short name of the part (printed on the inner pages). auto: by the rule"};
+  "short.value": "Short name of the part (printed on the inner pages). auto: by the rule",
+  "bars.pickup": q => `${places(q.data && q.data.system || "")}: the first bar is short. Is it a pickup (bar 0, the next bar is 1), `
+    + "an incipit (the original notation, kept in the part without a number; the next bar is 1), or neither?"};
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const STATE = {"built": "built", "ready to build": "ready", "changes not built": "ready"};
 
@@ -407,6 +409,8 @@ function propose(text, label, fn) {                   // a tap on the proof asks
 // the question loads its pages one by one, and each page that loads moves the ones below it.
 let markFocus = null;               // {m, narrow}
 function showMark(m, narrow) { markFocus = {m, narrow}; scrollToMark(true); }
+let resized = null;              // a resize (a phone that turns) moves the pages: scroll to the framed place again
+addEventListener("resize", () => { clearTimeout(resized); resized = setTimeout(() => scrollToMark(false), 200); });
 function scrollToMark(smooth) {
   if (!markFocus) return;
   const {m, narrow} = markFocus, box = $("proof").children[m.page], behavior = smooth ? "smooth" : "auto";
@@ -976,7 +980,7 @@ function showQuestion(q, context) {
   $("qc").textContent = menu ? "" : words(context);         // the buttons show the menu: no copy of its text
   const said = q ? pageText(q.prompt) : "answer";      // Yes and No are buttons: no [y/N] after the text
   const ask = splitQuestion(yn ? said.replace(/\s*\[[yn]\/[yn]\]\s*$/i, "") : said);
-  const plain = q && QWORDS[q.key];
+  const plain = q && (typeof QWORDS[q.key] === "function" ? QWORDS[q.key](q) : QWORDS[q.key]);
   $("qt").textContent = menu ? "Choose what to do next:" : plain || places(ask.head);
   $("qnotes").replaceChildren(...(menu || plain ? [] : ask.notes).map(t => {
     const li = document.createElement("li"); li.textContent = t; return li; }));
@@ -993,6 +997,7 @@ function showQuestion(q, context) {
   $("qch").replaceChildren(...(q ? q.choices : []).filter(([v]) => !(im && MENU_HIDE.has(v))).map(([v, label]) => {
     const b = document.createElement("button"); b.type = "button";
     b.textContent = yn ? label[0].toUpperCase() + label.slice(1) : im && MENU_WORDS[v] !== undefined ? MENU_WORDS[v]
+      : only && label !== v ? label[0].toUpperCase() + label.slice(1)     // the choices are the answers: no code
       : (v && label !== v ? `${v}: ${pageText(label)}` : pageText(label));
     if (v === q.default) b.className = "def";
     b.dataset.v = v; b.onclick = () => sendAnswer(q.key, "choice", v);

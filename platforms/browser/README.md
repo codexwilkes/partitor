@@ -269,7 +269,8 @@ and the bottom line comes last. **Stop**, **Later** and **Next problem** say in 
   - Groups: **Change** puts the name and the parts of a group in the fields; a group of the same
     name replaces it.
   - The questions about one place frame it on the proof: a barline to add (`at`), a bar that
-    completes the bar before it (`at`), the system whose printed numbers may be kept (`view`), the
+    completes the bar before it (`at`), a short first bar (`at`, 0.51.1: in plain words, with the
+    buttons **Pickup**, **Incipit**, **Neither**), the system whose printed numbers may be kept (`view`), the
     systems above a title (`views`).
   - **Pages of** a part (menu **m**, `pages.move`): a line for each page with its turn; **Move the last
     systems to the next page** (a page and a number), **Clear the manual page breaks** (`clear`).
@@ -292,7 +293,8 @@ and the bottom line comes last. **Stop**, **Later** and **Next problem** say in 
   (and the question about a doubtful barline) stands over the proof column; the offer to continue
   after a reload stays in the middle. The question about a doubtful
   barline frames it on the proof, and the question about a system frames the system. The proof
-  column keeps the framed place in view while the pages of a proof drawn just before still load.
+  column keeps the framed place in view while the pages of a proof drawn just before still load,
+  and scrolls to it again after a resize (a phone that turns; 0.51.1).
 - **Progress:** a spinner with the seconds, and during the analysis "Analysing page n of N" with a
   bar that shows half of the page that runs ("Page n of N: from the saved analysis" when the page comes from the page cache), then "Writing the
   parts" during a build. The proof column shows the score, then the proof of the piece the engine works on.
@@ -331,22 +333,22 @@ form was rated good on a score where no system had more staves than the referenc
 | `new.composer` | the composer, full name | text (plain words) | `text` | Magnificat, 0.48.0 (Enter) |
 | `new.composer_short` | the composer, short form | text (plain words) | `text` | Magnificat, 0.48.0 (Enter) |
 | `parts.names` | the names of the parts | form (`namesForm`: names, Same part as, Keep only staff, Systems, Joined systems) | `no-extract`, `extract`, `rename`, `join`, `keep-staff`, `unjoin`, `ask-system` | Magnificat, 0.48.0 (rename, the fold `5+4`, Done); 0.49.0 (`s p7.s2`); 0.50.0 (Take back the join) |
-| `parts.redetect` | another number of names: analyse again? | yes/no | `yes`, `no` | not yet |
-| `parts.drop_above` | leave out the systems above a title? | yes/no (the systems framed: `views`) | `yes`, `no` | not yet |
+| `parts.redetect` | another number of names: analyse again? | yes/no | `yes`, `no` | Riccio, Canzon La Finetta, 0.51.0 (two names typed for 4 parts: the question, then No) |
+| `parts.drop_above` | leave out the systems above a title? | yes/no (the systems framed: `views`) | `yes`, `no` | Riccio, Canzon La Finetta, 0.51.0 (the two systems framed; Yes) |
 | `parts.staff_numbers` | the part of each staff of a system | form (`systemForm`) | `numbers`, `new-part`, `back`, `join-below`, `drop-system` | Magnificat, 0.48.0 (numbers, new part, suggestion) |
 | `parts.new_name` | the name of a new part | form (`systemForm`: the box under the rows; a refused name comes back as text) | `name` | Magnificat, 0.48.0 (Add the part) |
 | `ambitus.check` | the ambitus of a part with a doubtful note | form (`ambitusCheckForm`) | `keep`, `off`, `range` | Magnificat, 0.48.0 (Enter); 0.50.0 (the form for Orgel: Use, Keep, No ambitus, Set this range; the staff framed) |
-| `bars.pickup` | a short first bar: pickup, incipit or neither | buttons (no text box: the choices are the answers) | `incipit`, `neither`, `pickup` | not yet |
-| `bars.split` | a bar after a repeat completes the bar before it? | yes/no (the bar framed: `at`) | `yes`, `no` | not yet |
-| `bars.remove_barline` | remove a doubtful barline? | yes/no | `yes`, `no` | not yet |
+| `bars.pickup` | a short first bar: pickup, incipit or neither | buttons (no text box: the choices are the answers; the bar framed: `at`) | `incipit`, `neither`, `pickup` | Riccio, Canzon La Rubina, 0.51.0 (i: incipit) |
+| `bars.split` | a bar after a repeat completes the bar before it? | yes/no (the bar framed: `at`) | `yes`, `no` | Schein, Maria, gegrüßet seist du, 0.51.0 (the bar framed; Yes) |
+| `bars.remove_barline` | remove a doubtful barline? | yes/no | `yes`, `no` | Schein, Maria, gegrüßet seist du, 0.51.0 (the barline framed; No once, then Yes 4 times) |
 | `bars.add_barline` | add a barline that the printed numbers ask for? | yes/no (the place framed: `at`) | `yes`, `no` | not yet |
-| `bars.keep_printed` | keep the printed numbers? | yes/no (the system framed: `view`) | `yes`, `no` | not yet |
+| `bars.keep_printed` | keep the printed numbers? | yes/no (the system framed: `view`) | `yes`, `no` | Schein, Maria, gegrüßet seist du, 0.51.0 (after a No to the remove: the system framed; Yes) |
 | `new.build` | build the parts now? | yes/no | `yes`, `no` | Magnificat, 0.49.0 (Yes) |
 | `library.menu` | the library: which piece | auto (the cards of Your pieces) | `open` | Magnificat, 0.48.0 (Continue: open) |
 | `item.menu` | the item menu | buttons (the problems, the steps, All commands, History of changes, Build some parts) | `key-t`, `key-p`, `key-b`, `key-g`, `key-k`, `key-h`, `key-s`, `key-a`, `key-v`, `take-back-n`, `key-z`, `with-parts`, `plan-table`, `key-l`, `key-e`, `key-c`, `key-u`, `key-m`, `key-r`, `key-x`, `key-f` | Magnificat, 0.48.0 (fix, step, Build, `a`); 0.49.0 (`f Orgel`, `with-parts`, `z 21`, `s`) |
 | `meta.` | title, subtitle, composer (menu t) | text (plain words: `QWORDS`) | `text` | Magnificat, 0.50.0 (menu t: plain words for title, subtitle, composer) |
 | `meta.composer_short` | the short composer (menu t) | text (plain words: `QWORDS`) | `text` | Magnificat, 0.50.0 (menu t: plain words) |
-| `item.rename` | rename the folder after the title? | yes/no (plain words: `QWORDS`) | `yes`, `no` | not yet |
+| `item.rename` | rename the folder after the title? | yes/no (plain words: `QWORDS`) | `yes`, `no` | Riccio, Canzon La Finetta, 0.51.0 (menu t, a new title; Yes) |
 | `bars.menu` | the bar menu | form (`barForms`, `barNumberForms`) | `delete-barline`, `add-barline`, `undo`, `real`, `keep-printed`, `pickup`, `incipit`, `completes`, `first-bar`, `letters`, `draw`, `leave` | Magnificat, 0.48.0 (a tap on a doubtful barline: real; Done); 0.50.0 (Pickup on and off, Set the number, Set the letters, Discard changes; the section of the bars after a repeat sign does not show, as the score has none) |
 | `groups.change` | make, change or delete a group | form (`groupsForm`: Change fills the fields) | `delete`, `make` | Magnificat, 0.50.0 (Change, then Delete) |
 | `ambitus.part` | the ambitus menu: which part | form (`ambitusForm`: a range field and a list by hand / from the notes / none) | `part` | Magnificat, 0.50.0 (menu k, the list beside each range) |

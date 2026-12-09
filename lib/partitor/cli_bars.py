@@ -175,7 +175,8 @@ def confirm_bar_rules(item: Path) -> None:
                       "i = an incipit (the original notation: kept in the part, no number, "
                       "the next bar is 1); n = neither  [P/i/n]", "p", key="bars.pickup", kind="choice",
                       item=data.get("id"),
-                      choices=[("p", "pickup"), ("i", "incipit"), ("n", "neither")]).lower()
+                      choices=[("p", "pickup"), ("i", "incipit"), ("n", "neither")],
+                      data={"system": sid, "at": bar_place(data, data.get("systems") or [], rules, sid, 1)}).lower()
             form = (answers.forms_of("bars.pickup", ans) or ["pickup"])[0]
             if form == "incipit":
                 keep_i.append(sid)

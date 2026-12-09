@@ -734,6 +734,17 @@ class TypedFormsPageTests(unittest.TestCase):
     def part(self, start, end):
         return self.js[self.js.index(start):self.js.index(end)]
 
+    def test_the_pickup_question_in_plain_words(self):
+        # 0.51.1: the question names the place in words, the buttons say Pickup, Incipit, Neither
+        # (no "p: pickup"), and the first bar is framed (data.at, as bars.split).
+        self.assertIn('"bars.pickup": q => `${places(q.data && q.data.system || "")}: the first bar is short.', self.html)
+        self.assertIn("const plain = q && (typeof QWORDS[q.key] === \"function\" ? QWORDS[q.key](q) : QWORDS[q.key]);", self.html)
+        self.assertIn("only && label !== v ? label[0].toUpperCase() + label.slice(1)", self.html)
+
+    def test_the_frame_comes_back_after_a_resize(self):
+        # 0.51.1: a resize (a phone that turns) scrolls the proof to the framed place again.
+        self.assertIn('addEventListener("resize", () => { clearTimeout(resized); resized = setTimeout(() => scrollToMark(false), 200); });', self.html)
+
     def test_a_bar_number_field_is_narrow_in_the_bar_menu(self):
         # The bar-number field of the bar menu is in #bars, not in #form: at 390 px it went 48 px past the page.
         self.assertRegex(self.html, r"#form input\.bar, #bars input\.bar \{ width: 5em; \}")
