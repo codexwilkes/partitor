@@ -37,7 +37,7 @@
 4 partplan    test_partplan.py
 4 library     test_library.py,test_analysis.py,test_bars.py,test_clef.py,test_layout.py,test_parallel.py,test_render.py
 5 build       test_library.py,test_analysis.py,test_layout.py,test_mapping.py,test_render.py,test_typed_forms.py
-5 proof       test_bars.py,test_library.py,test_typed_forms.py
+5 proof       test_bars.py,test_library.py,test_typed_forms.py,test_proof_words.py
 6 checks      test_checks.py
 6 cli_common  test_cli.py,test_library.py,test_bars.py,test_clef.py,test_layout.py,test_render.py,test_menu_actions.py
 7 cli_bars    test_cli.py,test_library.py,test_bars.py,test_typed_forms.py

@@ -209,6 +209,29 @@ def proof_bars(page, e: dict, ef: dict, rules: dict, f: float, sts: list, prev_l
         end = x + lw
 
 
+def proof_head(pno: int, need: int, plain: bool) -> str:
+    """The line at the top of a proof page, in plain words: the source page, the systems whose parts
+    must be chosen, and what the marks of the bars mean. plain: no barline of the score has a stroke
+    between the staves, so none is marked orange. The line is not longer than the line of 0.50.0 for
+    the same page (it is scaled to the page width: a longer line has a smaller font)."""
+    marks = "no barline is marked: none has a stroke" if plain else "orange ?: maybe no barline"
+    return (f"source page {pno}"
+            + (f"  ·  {need} system{'s' if need != 1 else ''}: choose the parts (red)" if need else "")
+            + f"  |  bar numbers in magenta (red: not as printed)  ·  {marks}  ·  letter in a box: rehearsal letter")
+
+
+def ambitus_line(amb: dict) -> str:
+    """The line of page 1: the lowest and highest note of each part (not the parts with ambitus off)."""
+    return "range: " + "  ·  ".join(
+        f"{p_} {a_.get('range') or 'none'}" + (" (by hand)" if a_.get("from") == "operator" else "")
+        for p_, a_ in amb.items() if a_.get("from") != "off")
+
+
+def ambitus_label(part: str, which: str, pitch: str, bar) -> str:
+    """The label of a ringed lowest or highest note. It stands on its system: no system id."""
+    return f"{part} {which} {pitch}" + (f", bar {bar}" if bar else "")
+
+
 def annotate_proof(item: Path, data: dict | None = None) -> None:
     """Redraw proof.pdf from its page images with labels from score.yaml:
     a header per page (source page), each system's name (p8.s2) in blue,
@@ -231,8 +254,6 @@ def annotate_proof(item: Path, data: dict | None = None) -> None:
     renumber(data)                      # bar numbers and letters follow the bar rules
     eff_ = {e["id"]: e for e in effective_systems(data.get("systems") or [], rules_)}
     plain = unstroked_score(data.get("systems") or [])
-    ticks = ("no barline has a stroke between the staves: none is marked" if plain
-             else "orange tick, ?: no stroke between the staves")
     src = pymupdf.open(proof)
     pages = _proof_pages(data)
     out = pymupdf.open()
@@ -250,9 +271,7 @@ def annotate_proof(item: Path, data: dict | None = None) -> None:
             continue
         for sid, kk, which, xx, d in part_extremes(data, part):
             ext.setdefault((sid, kk), []).append((part, which, xx, d))
-    amb_line = "ambitus: " + "  ·  ".join(
-        f"{p_} {a_.get('range') or 'none'}" + (" (by hand)" if a_.get("from") == "operator" else "")
-        for p_, a_ in amb.items() if a_.get("from") != "off")
+    amb_line = ambitus_line(amb)
     prev_last: dict[str, int] = {}              # system id -> the last number of the system before it (same movement)
     last = None
     for e in data.get("systems") or []:
@@ -273,9 +292,7 @@ def annotate_proof(item: Path, data: dict | None = None) -> None:
         page.insert_image(page.rect, pixmap=pix)
         pno = pages[k] if k < len(pages) else k + 1
         need = [e for e in by_page.get(pno, []) if "?" in (e.get("map") or [])]
-        head = (f"source page {pno}" + (f"  -  {len(need)} system(s) to choose (red)"
-                                         if need else "")
-                + f"  |  bars: magenta numbers (red: not the printed number; {ticks}), boxed letters")
+        head = proof_head(pno, len(need), plain)
         hw = pymupdf.get_text_length(head, fontname="hebo", fontsize=HEAD_FS)
         hfs = min(HEAD_FS, HEAD_FS * (page.rect.width - 16) / max(hw, 1.0))
         page.insert_text((8, 18), head, fontsize=hfs, fontname="hebo",
@@ -332,8 +349,7 @@ def annotate_proof(item: Path, data: dict | None = None) -> None:
                     rad = max(3.0, 0.22 * (b - t))
                     page.draw_circle((cx, cy), rad, color=(0, 0.55, 0), width=1.5)
                     bn = extreme_bar(data, e["id"], st_, which)
-                    lbl = (f"{part} {which} {pitch_name(d)}" + (f", bar {bn}" if bn else "")
-                           + f" ({e['id']})")
+                    lbl = ambitus_label(part, which, pitch_name(d), bn)
                     ly = cy + rad + AMBITUS_FS if which == "low" else cy - rad - 3
                     lw_ = pymupdf.get_text_length(lbl, fontname="helv", fontsize=AMBITUS_FS)
                     page.draw_rect(pymupdf.Rect(cx - 1, ly - AMBITUS_FS, cx + lw_ + 3, ly + 2),

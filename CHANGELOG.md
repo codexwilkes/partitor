@@ -8,6 +8,21 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.51.0 — 2026-12-09
+
+### Changed
+
+- The proof says what its marks mean in plain words (Linux and the browser). The header of each
+  proof page: `source page 7  ·  2 systems: choose the parts (red)  |  bar numbers in magenta (red:
+  not as printed)  ·  orange ?: maybe no barline  ·  letter in a box: rehearsal letter`. One
+  system: `1 system: choose the parts (red)`. A score whose barlines have no stroke between the
+  staves: `no barline is marked: none has a stroke` in place of the orange part. The new line is
+  not longer than the old one, so its font is not smaller.
+- The label of a ringed lowest or highest note has no system id: `Canto high G5, bar 12` (it stands
+  on its system).
+- The line of page 1 of the proof: `range: Canto C4-F5 (by hand)  ·  …` in place of `ambitus: …`.
+- The test count rises from 1916 to 1925.
+
 ## 0.50.0 — 2026-12-09
 
 ### Added

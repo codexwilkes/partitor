@@ -1468,7 +1468,7 @@ class TestLibrary(unittest.TestCase):
         item = self.item_with_choice()
         pt.proof_from_preview(item)
         text = pymupdf.open(pt.item_file(item, "proof.pdf"))[0].get_text()
-        for want in ("source page 3", "1 system(s) to choose", "p3.s1", "p3.s2", "Alto",
+        for want in ("source page 3", "1 system: choose the parts (red)", "p3.s1", "p3.s2", "Alto",
                      "? Tenor", "? Bass"):
             self.assertIn(want, text)
         _, out = self.quiet_input(["1 0"], pt.choose_maps, item)
@@ -1477,7 +1477,7 @@ class TestLibrary(unittest.TestCase):
         self.assertIn("(= 2 3)", out)
         self.assertIn("Tenor  (C4 clef)", out)
         text = pymupdf.open(pt.item_file(item, "proof.pdf"))[0].get_text()   # redrawn
-        self.assertNotIn("to choose", text)
+        self.assertNotIn("choose the parts", text)
         self.assertIn("(left out)", text)
 
     def test_proof_labels_are_large(self):

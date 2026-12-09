@@ -1302,8 +1302,10 @@ Details:
      (0.8.64);
      `analyse --all` analyses every library item that way (after an engine
      update); one failure does not stop the rest. The proof rings each part's
-     lowest and highest note in green, named with bar, page and system, and page
-     1 lists every part's ambitus. A failed analysis still turns its preview into
+     lowest and highest note in green, named with its bar (the label stands on
+     its system: no system id since 0.51.0), and page 1 lists every part's
+     range (`range: Canto C4-F5 (by hand)  ·  …`). The header of each proof page
+     says in plain words what the marks mean (`proof.proof_head`, 0.51.0). A failed analysis still turns its preview into
      the proof (the gate marks in red), so the proof PDF is the one place to
      look. G2 and G8 count as one clef for the part mapping.
   2. Edit, any order, as often as needed: every edit (`set`, `parts`, `groups`,

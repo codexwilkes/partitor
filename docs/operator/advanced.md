@@ -56,9 +56,11 @@ A system is its number in the list of the menu, or its name on the proof: `b p8.
 | `?` | help, with an example |
 | <kbd>v</kbd> | draw the proof with the edits. Open it, then press <kbd>Enter</kbd> to save |
 
-The proof shows barline ticks, bar numbers (magenta) and rehearsal letters (boxed), and beside each system how many bars partitor counts in it (under its top staff). A number is red where the count and the source disagree: `78 (printed 75)` where the source prints another number at that bar, `5 (after 6)` where a system does not follow the number the system before it ended with. A red number usually means a false barline: look at the ticks of that system and delete the barline with `d`.
+The proof shows barline ticks, bar numbers (magenta) and rehearsal letters (in a box), and beside each system how many bars partitor counts in it (under its top staff). A number is red where the count and the source disagree: `78 (printed 75)` where the source prints another number at that bar, `5 (after 6)` where a system does not follow the number the system before it ended with. A red number usually means a false barline: look at the ticks of that system and delete the barline with `d`.
 
-A tick is orange and its number has a `?` where the barline has no stroke through the gaps between the staves: a note stem, a time-signature digit or the edge of a clef that stands at one place on several staves looks the same. Most orange ticks are real barlines, but a false one is nearly always orange. When no barline of the score has such a stroke, none is orange; the page header says so. `partitor proof 12` draws it again from the saved file.
+A tick is orange and its number has a `?` where the barline has no stroke through the gaps between the staves: a note stem, a time-signature digit or the edge of a clef that stands at one place on several staves looks the same. Most orange ticks are real barlines, but a false one is nearly always orange. When no barline of the score has such a stroke, none is orange.
+
+The header of each proof page says what the marks mean, for example `source page 7  ·  2 systems: choose the parts (red)  |  bar numbers in magenta (red: not as printed)  ·  orange ?: maybe no barline  ·  letter in a box: rehearsal letter`; for a score without such strokes, `no barline is marked: none has a stroke`. Page 1 lists the range of each part (`range: Canto C4-F5 (by hand)  ·  …`). `partitor proof 12` draws it again from the saved file.
 
 ## Groups {#groups eyebrow="Menu key g"}
 

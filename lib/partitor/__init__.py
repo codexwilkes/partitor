@@ -7,4 +7,4 @@ starts it. This file holds only `VERSION`. It must stay free of imports:
 every start of the engine reads it.
 """
 
-VERSION = "0.50.0"
+VERSION = "0.51.0"

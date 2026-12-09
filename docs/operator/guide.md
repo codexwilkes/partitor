@@ -175,7 +175,7 @@ Press <kbd>v</kbd> in the item menu, or run `partitor show ID`. The wizard shows
 
 Check the parts, the groups and the title. `problems` counts what partitor is not sure of: `partitor check ID` lists each one, worst first, with its place and the answers that fix it. If something is wrong, go back to stage 3. Nothing is built yet.
 
-**Ambitus.** The lowest and highest note of each part, printed before the first system. The proof rings them in green, with bar, page and system. Check them. Fix a wrong value with <kbd>k</kbd>.
+**Ambitus.** The lowest and highest note of each part, printed before the first system. The proof rings them in green, with the bar. Check them. Fix a wrong value with <kbd>k</kbd>.
 
 | Status | Means | Next |
 |---|---|---|
