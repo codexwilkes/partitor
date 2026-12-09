@@ -9,6 +9,7 @@ import io
 import time
 from pathlib import Path
 
+from . import answers
 from .bars import (
     _boundaries, _flat_bars, _movements, bar_edits_by_system, bar_evidence, bar_mismatches, barline_edits, barline_now, confirmed_barlines, doubtful_barlines, edited_labels, format_bar_real,
     effective_systems, format_bar_edit, possible_barlines, unchecked_after_split, unchecked_text,
@@ -156,9 +157,10 @@ def confirm_bar_rules(item: Path) -> None:
                       "the next bar is 1); n = neither  [P/i/n]", "p", key="bars.pickup", kind="choice",
                       item=data.get("id"),
                       choices=[("p", "pickup"), ("i", "incipit"), ("n", "neither")]).lower()
-            if ans.startswith("i"):
+            form = (answers.forms_of("bars.pickup", ans) or ["pickup"])[0]
+            if form == "incipit":
                 keep_i.append(sid)
-            elif not ans.startswith("n"):
+            elif form != "neither":             # p, and any other answer, as before
                 keep_p.append(sid)
         for key in ask_s:
             answered.append(key)
@@ -483,6 +485,10 @@ def cmd_bars(a: argparse.Namespace) -> int:
                                      _proof_pages(data)), qhelp=False).strip()
             if not cmd:
                 break
+            if answers.forms_of("bars.menu", cmd) is None:      # no form of the answer list
+                out.enter_context(contextlib.redirect_stdout(buf))
+                print(f"     {YLW}unknown: {cmd}   (? = help){RST}")
+                continue
             if cmd == "x":
                 if changed:
                     annotate_proof(item)            # `v` may have drawn the edits: the saved proof again

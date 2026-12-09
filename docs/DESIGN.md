@@ -1491,7 +1491,8 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | 0 | `outfile` | Writes of output files with one clear error when permission is denied (§12.6) |
 | 0 | `typography` | Fonts and text measure; cut and fold guides; fold-out assembly text |
 | 0 | `hbars` | The H-bar of a multi-bar rest: its look (`rest_bar`), its drawing, the merged measure |
-| 0 | `mapping` | Staff label to part map, accent folding (`fold_accents`) |
+| 0 | `mapping` | Staff label to part map, accent folding (`fold_accents`); `reference_key` (0.48.0) |
+| 0 | `answers` | The answer list: the Forms of each question, `forms_of` (§12.6, 0.48.0) |
 | 0 | `bars` | Bar numbers, bar marks, barline edits |
 | 1 | `console` | Output primitives, colours, counters, prompts, `Abort`; the help ids of a question (`helptext`) |
 | 1 | `vision` | Page render, tracking, dewarp, staff and system detect, OCR |
@@ -1812,7 +1813,17 @@ Policy of the maintainer (keep it):
   (`cli_bars.menu_data`). Each bar has its place on the proof (`proof.proof_places`), so that a
   page can offer the edits on the picture; `bars.remove_barline` gives the place of its bar. `bars.remove_barline` and `bars.keep_printed` give `count` (`excess`, `doubtful`, `why`; `proves`: `remove`, `keep` or empty). A `yes` without a default (`console.yes(prompt, None, why=...)`, 0.45.0) sends the default `""`: the page marks and focuses no button; Enter or any answer other than y or n asks again. `parts.staff_numbers` gives the staves with their clefs and suggested part
   numbers, the parts, whether a join is possible, whether an answer can be taken back (`b`) and the place of the system on the proof
-  (`cli_parts.system_data`). `parts.names` and `groups.change` give each part (number, name, clef,
+  (`cli_parts.system_data`); from 0.48.0 also `new` (the parts made in this question with the
+  answer `n`) and, for each staff, `was` (a name of its map or suggestion that is not a part now,
+  else `""`). The answer `n` asks `parts.new_name` (data: `system`, `parts`, `error`: the reason
+  when the last name was refused, from `cli_parts.part_name_error`), then the same system again.
+  **The answer list** (`lib/partitor/answers.py`, level 0, 0.48.0) is part of the protocol: each
+  question key has its Forms (an id, a pattern, the words, an example, how the musician page sends
+  it: `form`, `button`, `text`, `fold` or `n/a`, and why when the page does not). A question with
+  more than one form checks its answer with `answers.forms_of` first, and refuses an answer of no
+  form with the text it printed before (the keys in `answers.GATED`). A page can rely on it: the
+  engine takes no answer outside the list. `platforms/browser/tests/test_browser_parity.py` checks
+  that every Form with web `form` or `button` has its path on the page. `parts.names` and `groups.change` give each part (number, name, clef,
   extracted or not), the groups by part numbers and the error of the last answer
   and the place of each part's first staff on the proof (`proof.staff_place`, also in the
   `parts.name` problem) (`cli_parts.parts_data`); `ambitus.part` gives each part with its
@@ -1878,7 +1889,7 @@ Severity: `blocks` (the parts are wrong until it is answered), `harm` (the parts
 
 | Kind | Basis | Severity | From |
 |---|---|---|---|
-| `system.parts` | uncertain | blocks | a staff whose part is `?` in `map` |
+| `system.parts` | uncertain | blocks | a staff whose part is `?` in `map`, or (0.48.0) whose name in `map` is not in `parts` (the build would lose its music: it stops); one problem a system |
 | `bars.count` | conflict | blocks | `bars.bar_mismatches`; fixes: the doubtful barlines in the span (`d`), keep (`k`) |
 | `bars.kept` | conflict | harm | a kept count difference (`bars_ack`) with doubtful barlines before it |
 | `bars.doubtful` | uncertain | harm | a barline without a stroke between the staves (`weak`, not confirmed) outside a count difference; fixes `d`, `r`. look when a printed number later in the movement checks it (the count agrees there). None in a score without strokes |
@@ -1955,7 +1966,9 @@ when the file is read. The file is in the item folder, so a copy or a zip of the
 draws the proof again. Menu key `z` takes back the last change that is not an analysis, after
 "Take it back?" (`history.back`). It refuses when a key changed again after entry N (it names the later
 entry), when N is an analysis, when a system of the entry is not in the score now, and when the
-number of part names would change (that needs an analysis).
+number of part names would change and a map would then name a part that is not in the part list
+(that needs an analysis). A new part made in a system question (answer `n`, 0.48.0) is saved in
+one entry with the map of that system, so `z` takes both back together.
 
 ### 12.10 The item record across versions (`record`)
 

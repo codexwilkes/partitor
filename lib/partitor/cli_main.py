@@ -12,7 +12,7 @@ from pathlib import Path
 
 import yaml
 
-from . import VERSION, cli_items, console, hooks, library, outfile, record, runlog
+from . import VERSION, answers, cli_items, console, hooks, library, outfile, record, runlog
 from .cli_bars import cmd_bars
 from .cli_common import _lib_or_die, cmd_set, record_warning
 from .checks import built_parts, job_steps, problems
@@ -102,6 +102,8 @@ def layout_menu(data: dict, part: str | None) -> None:
            "pages": ask("pages (auto or 1-99)", now["pages"], key="layout.pages", item=data.get("id"))}
     pre = f"{part}:" if part else ""
     pairs = [f"{pre}{k}={v.lower()}" for k, v in new.items() if v.lower() != now[k]]
+    if answers.forms_of("layout.pages", new["pages"]) is None:     # set refuses it, as before
+        pairs = [f"{pre}pages={new['pages'].lower()}"]
     if pairs:
         cmd_set(argparse.Namespace(id=data["id"], pairs=pairs, build=False))
 
@@ -144,7 +146,9 @@ def item_menu(item: Path) -> None:
             try:
                 if not k:                              # Enter: back
                     return
-                if k in ("e", "c", "l"):
+                if answers.forms_of("item.menu", raw) is None:      # no form of the answer list
+                    _warn(f"menu:  no key {k}")
+                elif k in ("e", "c", "l"):
                     ok, part = menu_part(data, rest.strip())
                     if not ok:                     # its warning is the said text
                         pass
@@ -159,8 +163,14 @@ def item_menu(item: Path) -> None:
                     short_menu(data)
                 elif k == "s":
                     v = ask("key=value (e.g. gap=11 title=\"…\")", "", key="item.set", item=iid)
+                    # an answer of no form (no key=value): set refuses it, as before
                     if v:
-                        cmd_set(argparse.Namespace(id=data["id"], pairs=shlex.split(v), build=False))
+                        try:
+                            pairs = shlex.split(v)
+                        except ValueError as e:         # a quote not closed (it stopped the menu)
+                            _warn(f"set:  {e}: {v}")
+                        else:                           # (forms_of None: set refuses it itself)
+                            cmd_set(argparse.Namespace(id=data["id"], pairs=pairs, build=False))
                 elif k == "b":
                     cmd_bars(ns)
                 elif k == "p":
@@ -185,6 +195,8 @@ def item_menu(item: Path) -> None:
                     if part:
                         cmd_pages(argparse.Namespace(id=data["id"], part=part, move=[], clear=False, dry_run=False))
                         mv = ask("move (PAGE=N, e.g. 26=1; Enter = no)", "", key="pages.move", item=iid).strip()
+                        # one form (PAGE=N); an answer of no form goes to pages, which refuses it
+                        # with its own text, as before (answers.forms_of gives None for it)
                         if mv:
                             cmd_pages(argparse.Namespace(id=data["id"], part=part, move=[mv], clear=False,
                                                          dry_run=False))
@@ -286,6 +298,9 @@ def cmd_menu(a: argparse.Namespace) -> int:
             k = ask(">", "q", key="library.menu", kind="menu").strip()
         except Abort:
             return 0
+        if answers.forms_of("library.menu", k) is None:      # no form of the answer list
+            _warn(f"menu:  no item {k}")
+            continue
         if k.startswith("/"):
             words, page = k[1:].strip(), 0
             continue

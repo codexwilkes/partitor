@@ -4,9 +4,10 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import time
 
-from . import cues
+from . import answers, cues
 from .cli_common import _item_or_die, locks_item, saved
 from .console import Abort, DIM, RST, YLW, _die, _head, _note, _ok, _warn, ask
 from .library import load_item, mark_pending, part_names, save_item
@@ -165,7 +166,9 @@ def _edit_target(data: dict, item, target: str) -> None:
         ans = ask("cue", "", key="cues.cue", item=data.get("id"))
         if not ans:
             return
-        if ans.startswith("d "):
+        if answers.forms_of("cues.cue", ans) is None:      # no form: refused as before, nothing changes
+            err = add_cue(copy.deepcopy(data), target, ans) or 'use 3=97-98 (a voice and its bars) or "Canto"=97 (a word at a bar)'
+        elif ans.startswith("d "):
             err = remove_cue(data, target, int(ans[2:]) if ans[2:].strip().isdigit() else 0)
         else:
             err = add_cue(data, target, ans)

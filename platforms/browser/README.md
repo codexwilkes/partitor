@@ -190,6 +190,15 @@ and the bottom line comes last. **Stop**, **Later** and **Next problem** say in 
   each staff with the suggestion chosen, **Accept the suggestion** (or **Use these parts**), **Back
   to the system before** (from the second one on), **Join
   with the system below**, **Leave the whole system out** (it asks first) and **Stop for now**.
+  The rows are named Top staff, Second staff … Twelfth staff (not "Staff 4", which is the name
+  that detect gives a part without a label). Each list has **New part…** (0.48.0): a box opens
+  under the rows with the name field, **Add the part** (not the main action) and **Cancel**; the
+  page answers `n`, then the name (`parts.new_name`), and the engine asks the same system again
+  with the new part in the list, marked "(new part)"; the lists keep what was chosen. A name that
+  the engine refuses (a part or a group has it) comes back as a question with the reason. A staff
+  whose map names a part that is not in the part list says "was Bass Trombone, not a part now".
+  Under the rows of a system with two staves or more: choose the same part for both to print two
+  staves as one part.
 - **Help for this screen** (a fold under each question): the help entries that the engine names
   for the question (`Question.help`, the same entries as `?` in the terminal; DESIGN.md §12.8), and
   a box that searches the help (`help-search.js` with MiniSearch, the search of partitor.ca;
@@ -262,6 +271,57 @@ and the bottom line comes last. **Stop**, **Later** and **Next problem** say in 
   they stop at the first question that differs. For a new score it opens the piece: its analysed pages are
   in the page cache, and its answers saved so far are kept. A browser without sync access handles keeps
   no journal; it still offers to run the command again.
+
+### What the page shows for each question
+
+Every question of the engine, what the page shows for it and the answers that the page can send
+(the Forms of `lib/partitor/answers.py` with web `form` or `button`; the other Forms are sent by the
+typed text of the expert folds, or the page does not need them, and the list says why). *The page
+shows*: `form` (page controls in plain words), `buttons`, `yes/no`, `text` (a text box), `auto` (the
+page answers it itself). *Exercised in a browser run*: the score and the run that reached it, or
+`not yet`. A form that no run has reached is not marked good (lesson of the 0.48.0 spec: the system
+form was rated good on a score where no system had more staves than the reference).
+`platforms/browser/tests/test_browser_parity.py` checks the table against the engine and the page.
+
+| Question key | What it asks | The page shows | Answers the page can send | Exercised in a browser run |
+|---|---|---|---|---|
+| `new.pdf` | which PDF of the inbox | auto (the file picker gives the PDF) | — | Magnificat, 0.48.0 (the file picker) |
+| `new.pages` | the pages of the score | text (plain words: `QWORDS`) | `all`, `range`, `pages` | Magnificat, 0.48.0 (Enter) |
+| `new.title` | the title | text (plain words) | `text` | Magnificat, 0.48.0 (Enter) |
+| `new.composer` | the composer, full name | text (plain words) | `text` | Magnificat, 0.48.0 (Enter) |
+| `new.composer_short` | the composer, short form | text (plain words) | `text` | Magnificat, 0.48.0 (Enter) |
+| `parts.names` | the names of the parts | form (`namesForm`) | `no-extract`, `extract`, `rename` | Magnificat, 0.48.0 (rename, the fold `5+4`, Done) |
+| `parts.redetect` | another number of names: analyse again? | yes/no | `yes`, `no` | not yet |
+| `parts.drop_above` | leave out the systems above a title? | yes/no | `yes`, `no` | not yet |
+| `parts.staff_numbers` | the part of each staff of a system | form (`systemForm`) | `numbers`, `new-part`, `back`, `join-below`, `drop-system` | Magnificat, 0.48.0 (numbers, new part, suggestion) |
+| `parts.new_name` | the name of a new part | form (`systemForm`: the box under the rows; a refused name comes back as text) | `name` | Magnificat, 0.48.0 (Add the part) |
+| `ambitus.check` | the ambitus of a part with a doubtful note | text | — | Magnificat, 0.48.0 (Enter) |
+| `bars.pickup` | a short first bar: pickup, incipit or neither | buttons | `incipit`, `neither`, `pickup` | not yet |
+| `bars.split` | a bar after a repeat completes the bar before it? | yes/no | `yes`, `no` | not yet |
+| `bars.remove_barline` | remove a doubtful barline? | yes/no | `yes`, `no` | not yet |
+| `bars.add_barline` | add a barline that the printed numbers ask for? | yes/no | `yes`, `no` | not yet |
+| `bars.keep_printed` | keep the printed numbers? | yes/no | `yes`, `no` | not yet |
+| `new.build` | build the parts now? | yes/no | `yes`, `no` | not yet |
+| `library.menu` | the library: which piece | auto (the cards of Your pieces) | `open` | Magnificat, 0.48.0 (Continue: open) |
+| `item.menu` | the item menu | buttons (the problems, the steps, All commands) | `key-t`, `key-p`, `key-b`, `key-g`, `key-k`, `key-h`, `key-s`, `key-a`, `key-v`, `key-z`, `plan-table`, `key-l`, `key-e`, `key-c`, `key-u`, `key-m`, `key-r`, `key-x`, `key-f` | Magnificat, 0.48.0 (fix, step, Build, `a`) |
+| `meta.` | title, subtitle, composer (menu t) | text | `text` | not yet |
+| `meta.composer_short` | the short composer (menu t) | text | `text` | not yet |
+| `item.rename` | rename the folder after the title? | yes/no | `yes`, `no` | not yet |
+| `bars.menu` | the bar menu | form (`barForms`) | `delete-barline`, `add-barline`, `undo`, `real`, `keep-printed`, `draw`, `leave` | Magnificat, 0.48.0 (a tap on a doubtful barline: real; Done) |
+| `groups.change` | make or delete a group | form (`groupsForm`) | `delete`, `make` | not yet |
+| `ambitus.part` | the ambitus menu: which part | form (`ambitusForm`) | `part` | not yet |
+| `ambitus.value` | the ambitus of one part | auto (the ambitus form and the clef fix answer it) | `clef`, `range` | not yet |
+| `short.part` | short names: which part | buttons | `part` | not yet |
+| `short.value` | the short name of a part | text | `text` | not yet |
+| `part.pick` | which part | buttons | `part` | not yet |
+| `layout.paper` | the paper | buttons | `paper` | not yet |
+| `layout.pages` | the number of pages | text | `auto`, `pages` | not yet |
+| `item.set` | a setting as key=value | text | — | not yet |
+| `pages.move` | move the last systems of a page | text | — | not yet |
+| `cues.part` | cues: which part | buttons | `part` | not yet |
+| `cues.cue` | a cue, or remove one | text | — | not yet |
+| `analyse.again` | analyse again? | yes/no | `yes`, `no` | Magnificat, 0.48.0 (Yes) |
+| `history.back` | take the change back? | yes/no (also the Undo after a fix) | `yes`, `no` | not yet |
 
 ## Use the test page
 

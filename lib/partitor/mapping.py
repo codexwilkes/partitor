@@ -84,6 +84,17 @@ CONTINUO_RE = re.compile(r"continuo|\bb\.?\s*c\.?\b|organ|cembalo|harpsichord|"
 # =============================================================================
 # Part mapping (per system)
 # =============================================================================
+def reference_key(rec: dict, index: int) -> tuple[int, int, int]:
+    """reference_key -> the sort key of the reference system (the largest wins): the count
+    of printed labels, then of staves, then the first. One key for `build_reference` (the
+    records of an analysis: "labels", "staves" a list) and for `cli_parts.reference_names`
+    (the entries of score.yaml: "labels" may be missing, "staves" a count), so that the names
+    an analysis again passes fit the system that takes them (0.48.0)."""
+    st = rec.get("staves")
+    n = len(st) if isinstance(st, (list, tuple)) else int(st or len(rec.get("map") or []))
+    return (sum(1 for x in rec.get("labels") or [] if x and str(x).strip()), n, -index)
+
+
 def build_reference(sysrecs: list[dict], parts: list[str]) -> tuple[list[str], list[str], dict]:
     """build_reference -> (slot names, slot clefs, reference system record).
 
@@ -96,8 +107,7 @@ def build_reference(sysrecs: list[dict], parts: list[str]) -> tuple[list[str], l
     # the system with the most printed labels (page 1 names every part),
     # then the most staves: a stray system with an extra staff (score A p53,
     # small systems joined) no longer names the parts (0.3.0-dev.21)
-    ref = max(sysrecs, key=lambda r: (sum(1 for x in r["labels"] if x.strip()),
-                                      len(r["staves"]), -sysrecs.index(r)))
+    ref = max(sysrecs, key=lambda r: reference_key(r, sysrecs.index(r)))
     n = len(ref["staves"])
     if parts and len(parts) == n:
         names = list(parts)

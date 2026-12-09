@@ -171,7 +171,10 @@ def cmd_history(a: argparse.Namespace) -> int:
         new = take_back(entries, a.back, data)
     except ValueError as e:
         _die(f"history: {e}", f"partitor history {data.get('id')}")
-    if len(new.get("parts") or []) != len(data.get("parts") or []):
+    named = set(new.get("parts") or []) | {"-", "?"}
+    if len(new.get("parts") or []) != len(data.get("parts") or []) and any(
+            x not in named for e in new.get("systems") or [] for x in e.get("map") or []):
+        # a new part of a system (0.48.0) goes back with its map: the score stays whole
         _die("history: the take-back changes the number of part names; the analysis would run "
              "again", "Change the part names with p (part names) instead")
     entry = next(e for e in entries if e["n"] == a.back)

@@ -93,6 +93,12 @@ def _checked_by_print(eff: list[dict], rules: dict) -> set[tuple[str, int]]:
     return out
 
 
+def _and(nums: list[int]) -> str:
+    """'2', '2 and 4', '2, 3 and 4'."""
+    t = [str(x) for x in nums]
+    return t[0] if len(t) == 1 else ", ".join(t[:-1]) + " and " + t[-1]
+
+
 def problems(data: dict) -> list[dict]:
     """problems -> the open problems of the score data, blocks first, then harm, then look; in
     each, in the order of the score. data: as load_item gives it (not changed)."""
@@ -113,12 +119,19 @@ def problems(data: dict) -> list[dict]:
         out.append(p)
         order.append((PROBLEM_SEVERITY.index(p["severity"]), pos.get(sid, len(systems)), at, len(out)))
 
+    known = set(data.get("parts") or []) | {"-", "?"}
     for e in systems:                                  # system.parts
-        if "?" in (e.get("map") or []):
-            k = [j + 1 for j, x in enumerate(e["map"]) if x == "?"]
+        m = e.get("map") or []
+        k = [j + 1 for j, x in enumerate(m) if x == "?"]
+        stale = [j + 1 for j, x in enumerate(m) if x not in known]     # a name that is not a part (0.48.0)
+        if k or stale:
+            text = (f"{e['id']}: the part of staff {', '.join(map(str, k))} is not known." if k else
+                    f"{e['id']}: staff {_and(stale)} name{'s' * (len(stale) == 1)} "
+                    f"{'a part' if len(stale) == 1 else 'parts'} that "
+                    f"{'is' if len(stale) == 1 else 'are'} not in the part list "
+                    f"({', '.join(dict.fromkeys(m[j - 1] for j in stale))}).")
             add(_problem("system.parts", e["id"], _place(e["id"], box=_system_box(boxes[e["id"]])),
-                         f"{e['id']}: the part of staff {', '.join(map(str, k))} is not known.",
-                         [_fix("Give the part of each staff", "", "parts.staff_numbers")]), e["id"])
+                         text, [_fix("Give the part of each staff", "", "parts.staff_numbers")]), e["id"])
 
     in_span: set[str] = set()
     ack = set(rules.get("bars_ack") or [])

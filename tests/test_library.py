@@ -467,6 +467,57 @@ class TestPartialBuildReal(unittest.TestCase):
 
 
 @needs_deps
+@needs_deps
+class TestLatePartReal(unittest.TestCase):
+    """The real engine on a score whose fullest system is not the label reference (0.48.0): the
+    warning of the names that detect does not use, a new part from the later system, an analysis
+    again that keeps it, and a build that stops on a map name that is not a part."""
+
+    def answer(self, fn, answers, *args):
+        left, buf = list(answers), io.StringIO()
+        ui = dict(console._UI)
+        console._UI["ask"] = lambda q: left.pop(0) if left else (_ for _ in ()).throw(EOFError)
+        try:
+            with contextlib.redirect_stdout(buf):
+                rc = fn(*args)
+        finally:
+            console._UI.update(ui)
+        self.assertEqual(left, [])
+        return rc, buf.getvalue()
+
+    def test_a_new_part_from_a_later_system_survives_an_analysis_again(self):
+        from support import make_late_part_pdf
+        with tempfile.TemporaryDirectory() as tmp:
+            item = Path(tmp, "2026-10-0001-c-t")
+            item.mkdir()
+            make_late_part_pdf(str(item / "2026-10-0001-source.pdf"))
+            pt.save_item(item, {"id": "2026-10-0001", "slug": "c-t", "created": "2026-10-30"})
+            rc, out = self.answer(pt.run_detect, [], item, None, "T", "C", "S1,S2,S3,S4,S5")
+            self.assertEqual(rc, 0)
+            self.assertIn("parts:  5 names given; the reference system p1.s1 has 3 staves; "
+                          "names taken from labels", out)
+            data = pt.load_item(item)
+            self.assertEqual(data["parts"], ["Alto", "Tenor", "Bass"])
+            self.assertEqual(data["systems"][1]["map"], ["?"] * 5)
+            rc, out = self.answer(pt.choose_maps, ["n", "Chor", "1 2 3 4 4"], item)
+            self.assertTrue(rc)
+            self.assertEqual(pt.load_item(item)["parts"], ["Alto", "Tenor", "Bass", "Chor"])
+            rc, out = self.answer(pt.reanalyse, [], item)
+            self.assertEqual(rc, 0)
+            self.assertNotIn("names given", out)                 # the names of p1.s1 are used
+            data = pt.load_item(item)
+            self.assertEqual(data["parts"], ["Alto", "Tenor", "Bass", "Chor"])
+            self.assertEqual((data["systems"][1]["map"], data["systems"][1]["why"]),
+                             (["Alto", "Tenor", "Bass", "Chor", "Chor"], "earlier answer"))
+            self.assertEqual(cli_parts.open_systems(data), [])
+            data["systems"][1]["map"][3] = "Gone"
+            pt.save_item(item, data)
+            rc, out = self.answer(build.run_build, [], item)
+            self.assertNotEqual(rc, 0)
+            self.assertIn("map:  p2.s1  (staff 4: 'Gone' is not a part)", out)
+            self.assertFalse(list((item / "parts").glob("*.pdf")) if (item / "parts").is_dir() else [])
+
+
 class TestLibrary(unittest.TestCase):
     """Library model and CLI (DESIGN.md §2, §3, §6)."""
 
@@ -1038,6 +1089,209 @@ class TestLibrary(unittest.TestCase):
         maps = [s["map"] for s in pt.load_item(item)["systems"]]
         # same clefs: the answer; other clefs: its own suggestion
         self.assertEqual(maps, [["A", "B"], ["A", "B"], ["C", "B"]])
+
+    # 0.48.0: a new part from a system (answer n), and map names that are not parts
+    def late_item(self, systems=1, **kw):
+        """Parts Canto, Tenore, Orgel; `systems` open systems of 5 staves (more than the parts)."""
+        item = self.share / "library" / "2026-005-late"
+        item.mkdir()
+        sysm = lambda i: {"id": f"p7.s{i}", "staves": 5, "map": ["?"] * 5,     # noqa: E731
+                          "clefs": ["G2", "C4", "G2", "F4", "F4"],
+                          "why": "more staves than the reference (3)"}
+        pt.save_item(item, {"id": "2026-005", "slug": "late", "parts": ["Canto", "Tenore", "Orgel"],
+                            "groups": {"Tutti": ["Canto", "Tenore"]},
+                            "systems": [sysm(i) for i in range(1, systems + 1)], **kw})
+        return item
+
+    def choose(self, item, answers, fn=None):
+        """-> (result, output, questions) of choose_maps (or fn) with these answers; EOF after them."""
+        seen, left, buf = [], list(answers), io.StringIO()
+
+        def reply(q):
+            seen.append(q)
+            if not left:
+                raise EOFError
+            return left.pop(0)
+        ui = dict(console._UI)
+        console._UI["ask"] = reply
+        try:
+            with contextlib.redirect_stdout(buf), mock.patch.dict(os.environ, {"PARTITOR_LIBRARY": str(self.share)}):
+                try:
+                    res = (fn or pt.choose_maps)(item)
+                except pt.Abort:
+                    res = "abort"
+        finally:
+            console._UI.update(ui)
+        return res, buf.getvalue(), seen
+
+    def test_choose_maps_n_makes_a_new_part_in_score_order(self):
+        item = self.late_item()
+        res, out, seen = self.choose(item, ["n", "Chor I", "1 2 4 3 3"])
+        self.assertTrue(res)
+        data = pt.load_item(item)
+        self.assertEqual(data["parts"], ["Canto", "Tenore", "Chor I", "Orgel"])    # after Tenore, above Orgel
+        self.assertEqual(data["systems"][0]["map"], ["Canto", "Tenore", "Chor I", "Orgel", "Orgel"])
+        self.assertIn("part names", data["pending"])
+        self.assertIn("5 staves, 3 parts: answer n to make a new part", out)
+        self.assertIn("new part 4: Chor I (saved with the answer for this system)", out)
+        self.assertIn("parts: 3 Chor I (new); the numbers of the parts after them moved up", out)
+        self.assertEqual([q.key for q in seen], ["parts.staff_numbers", "parts.new_name", "parts.staff_numbers"])
+        self.assertEqual(seen[1].data, {"system": "p7.s1", "parts": ["Canto", "Tenore", "Orgel"], "error": ""})
+        again = seen[2].data                                  # the same system, with the new part
+        self.assertEqual((again["system"], again["new"]), ("p7.s1", ["Chor I"]))
+        self.assertEqual(again["parts"][-1]["name"], "Chor I")
+
+    def test_choose_maps_new_part_below_every_old_part_goes_last(self):
+        item = self.late_item()
+        self.choose(item, ["n", "Chor", "1 2 3 4 4"])
+        self.assertEqual(pt.load_item(item)["parts"], ["Canto", "Tenore", "Orgel", "Chor"])
+
+    def test_choose_maps_n_then_enter_changes_nothing(self):
+        item = self.late_item()
+        res, out, seen = self.choose(item, ["n", ""])
+        self.assertEqual(res, "abort")
+        self.assertEqual([q.key for q in seen], ["parts.staff_numbers", "parts.new_name", "parts.staff_numbers"])
+        self.assertEqual(pt.load_item(item)["parts"], ["Canto", "Tenore", "Orgel"])
+
+    def test_choose_maps_new_part_name_rules(self):
+        item = self.late_item()
+        res, out, seen = self.choose(item, ["n", "Canto", "Tutti", " Tenore ", ""])
+        self.assertIn("Canto is a part already (part 1)", out)
+        self.assertIn("Tutti is a group name", out)
+        errs = [q.data["error"] for q in seen if q.key == "parts.new_name"]
+        self.assertEqual(errs, ["", "Canto is a part already (part 1)", "Tutti is a group name",
+                                "Tenore is a part already (part 2)"])
+        # "?" alone is the help of the question (console.ask); the rule is for a page and for a rename
+        self.assertEqual(cli_parts.part_name_error(pt.load_item(item), "?"), "? is not a name")
+        self.assertEqual(cli_parts.part_name_error(pt.load_item(item), "  "), "a part needs a name")
+        self.assertEqual(cli_parts.part_name_error(pt.load_item(item), "Canto", own="Canto"), "")
+        self.assertEqual(pt.load_item(item)["parts"], ["Canto", "Tenore", "Orgel"])
+
+    def test_choose_maps_an_unused_new_part_is_gone_when_the_answer_is_saved(self):
+        item = self.late_item()
+        self.choose(item, ["n", "Chor I", "1 2 3 3 3"])
+        data = pt.load_item(item)
+        self.assertEqual(data["parts"], ["Canto", "Tenore", "Orgel"])
+        self.assertNotIn("part names", data.get("pending") or [])
+
+    def test_choose_maps_b_after_a_new_part_takes_it_back(self):
+        item = self.late_item(systems=2)
+        res, out, _ = self.choose(item, ["n", "Chor I", "1 2 4 3 3", "b", "1 2 3 3 3", ""])
+        self.assertTrue(res)
+        data = pt.load_item(item)
+        self.assertEqual(data["parts"], ["Canto", "Tenore", "Orgel"])
+        self.assertEqual([e["map"] for e in data["systems"]], [["Canto", "Tenore", "Orgel", "Orgel", "Orgel"]] * 2)
+
+    def test_choose_maps_q_or_d_after_n_saves_no_new_part(self):
+        for stop in ("q", "d"):
+            with self.subTest(stop=stop):
+                item = self.late_item()
+                self.choose(item, ["n", "Chor I", stop])
+                data = pt.load_item(item)
+                self.assertEqual(data["parts"], ["Canto", "Tenore", "Orgel"])
+                self.assertEqual(data["systems"][0]["map"], ["?"] * 5 if stop == "q" else ["-"] * 5)
+                shutil.rmtree(item)
+
+    def test_choose_maps_the_new_part_is_the_suggestion_of_the_next_system(self):
+        item = self.late_item(systems=2)
+        res, out, seen = self.choose(item, ["n", "Chor I", "1 2 4 3 3", ""])
+        self.assertTrue(res)
+        self.assertEqual(seen[-1].data["staves"][2]["suggest"], "3")          # Chor I, now part 3
+        self.assertEqual([e["map"] for e in pt.load_item(item)["systems"]],
+                         [["Canto", "Tenore", "Chor I", "Orgel", "Orgel"]] * 2)
+
+    def test_z_takes_back_the_new_part_and_the_map_together(self):
+        item = self.late_item()
+        self.choose(item, ["n", "Chor I", "1 2 4 3 3"])
+        self.choose(item, ["y"], fn=pt.take_back_last)
+        data = pt.load_item(item)
+        self.assertEqual((data["parts"], data["systems"][0]["map"]), (["Canto", "Tenore", "Orgel"], ["?"] * 5))
+
+    def test_system_data_marks_a_name_that_is_not_a_part(self):
+        data = {"parts": ["A", "B"], "systems": []}
+        e = {"id": "p2.s1", "staves": 3, "map": ["Bass Trombone", "A", "?"], "suggest": ["A", "B", "Continuo"],
+             "clefs": ["F4", "G2", "F4"]}
+        d = pt.system_data(data, e, 1, 1, new=["B", "Gone"])
+        self.assertEqual([s["was"] for s in d["staves"]], ["Bass Trombone", "", "Continuo"])
+        self.assertEqual([s["suggest"] for s in d["staves"]], ["1", "2", ""])
+        self.assertEqual(d["new"], ["B"])
+
+    def test_a_map_name_that_is_not_a_part_is_asked_and_enter_does_not_take_it(self):
+        item = self.share / "library" / "2026-006-stale"
+        item.mkdir()
+        stale = ["Bass Trombone", "Canto"]
+        pt.save_item(item, {"id": "2026-006", "slug": "stale", "parts": ["Canto", "Basso"],
+                            "systems": [{"id": "p2.s1", "staves": 2, "map": stale, "suggest": stale,
+                                         "clefs": ["F4", "G2"]},
+                                        {"id": "p2.s2", "staves": 2, "map": ["Basso", "Canto"], "clefs": ["F4", "G2"]}]})
+        self.assertEqual([e["id"] for e in cli_parts.open_systems(pt.load_item(item))], ["p2.s1"])
+        res, out, seen = self.choose(item, ["", "2 1"])
+        self.assertTrue(res)
+        self.assertIn("staff 1: Bass Trombone is not a part now", out)
+        self.assertIn("the suggestion names parts that are not in the part list: Bass Trombone; "
+                      "give a number for each staff", out)
+        self.assertIsNone(seen[0].default or None)                 # no suggestion offered for Enter
+        self.assertEqual(pt.load_item(item)["systems"][0]["map"], ["Basso", "Canto"])
+
+    def test_partitor_parts_asks_an_open_system_after_the_names(self):
+        item = self.late_item()
+        res, out, seen = self.choose(item, ["", "1 2 3 3 3"],
+                                     fn=lambda it: cli_parts.cmd_parts(argparse.Namespace(id="2026-005", build=False)))
+        self.assertEqual([q.key for q in seen], ["parts.names", "parts.staff_numbers"])
+        self.assertEqual(pt.load_item(item)["systems"][0]["map"], ["Canto", "Tenore", "Orgel", "Orgel", "Orgel"])
+
+    def test_rename_to_a_group_name_or_to_a_question_mark_is_refused(self):
+        data = {"parts": ["A", "B"], "groups": {"Low": ["A", "B"]}, "systems": []}
+        self.assertEqual(pt.apply_part_ops(data, "1=Low"), "Low is a group name")
+        self.assertEqual(pt.apply_part_ops(data, "1=?"), "? is not a name")
+        self.assertEqual(pt.apply_part_ops(data, "1=B"), "B is a part already (part 2)")
+        self.assertEqual(pt.apply_part_ops(data, "1=X;2=X"), "two parts would have the same name")
+        self.assertEqual(pt.apply_part_ops(data, "1=B;2=A"), "")          # a swap is still one line
+        self.assertEqual(data["parts"], ["B", "A"])
+
+    def test_merge_again_keeps_an_earlier_answer_that_still_fits(self):
+        item = self.share / "library" / "2026-007-again"
+        item.mkdir()
+        e = lambda i, n, m, cl, **kw: {"id": i, "staves": n, "map": m, "clefs": cl, **kw}     # noqa: E731
+        new = {"id": "2026-007", "parts": ["Canto", "Basso"],
+               "systems": [e("p1.s1", 2, ["Canto", "Basso"], ["G2", "F4"], why="reference"),
+                           e("p2.s1", 3, ["?"] * 3, ["G2", "F4", "F4"], suggest=["Canto", "Basso", "Basso"]),
+                           e("p3.s1", 3, ["Canto", "Basso", "Basso"], ["G2", "F4", "F4"], why="labels/clefs"),
+                           e("p4.s1", 3, ["?"] * 3, ["G2", "F4", "F4"]),
+                           e("p5.s1", 3, ["?"] * 3, ["G2", "F4", "F4"]),
+                           e("p6.s1", 3, ["?"] * 3, ["G2", "F4", "F4"])]}
+        pt.save_item(item, new)
+        old = {"id": "2026-007", "parts": ["Canto", "Basso", "Chor"],
+               "systems": [e("p1.s1", 2, ["Canto", "Basso"], ["G2", "F4"]),
+                           e("p2.s1", 3, ["Canto", "Chor", "Basso"], ["G2", "?", "F4"]),     # fits
+                           e("p3.s1", 3, ["Canto", "Chor", "Chor"], ["G2", "F4", "F4"]),      # certain now, fits
+                           e("p4.s1", 3, ["Canto", "Chor", "Basso"], ["C3", "F4", "F4"]),     # other clefs
+                           e("p5.s1", 3, ["Canto", "Trombone", "Basso"], ["G2", "F4", "F4"]),  # not a part
+                           e("p6.s1", 2, ["Canto", "Chor"], ["G2", "F4"])]}                   # other staves
+        with contextlib.redirect_stdout(io.StringIO()):
+            got = pt.merge_item_keys(item, old, again=True)
+        by = {s["id"]: s for s in got["systems"]}
+        self.assertEqual(got["parts"], ["Canto", "Basso", "Chor"])
+        self.assertEqual((by["p2.s1"]["map"], by["p2.s1"]["why"]), (["Canto", "Chor", "Basso"], "earlier answer"))
+        self.assertNotIn("suggest", by["p2.s1"])
+        self.assertEqual((by["p3.s1"]["map"], by["p3.s1"]["why"]), (["Canto", "Chor", "Chor"], "earlier answer"))
+        self.assertEqual(by["p1.s1"]["why"], "reference")                   # the same map: unchanged
+        self.assertEqual(by["p4.s1"]["map"], ["?"] * 3)
+        self.assertEqual(by["p4.s1"]["suggest"], ["Canto", "Chor", "Basso"])   # still the suggestion
+        self.assertEqual(by["p5.s1"]["map"], ["?"] * 3)
+        self.assertNotIn("suggest", by["p5.s1"])                            # Trombone is not a part
+        self.assertEqual(by["p6.s1"]["map"], ["?"] * 3)
+
+    def test_reference_names_takes_the_system_with_the_most_labels(self):
+        data = {"parts": ["Canto", "Basso", "Orgel"], "systems": [
+            {"id": "p1.s1", "staves": 3, "map": ["Canto", "Basso", "Orgel"], "labels": ["Canto", "Basso", ""]},
+            {"id": "p7.s1", "staves": 5, "map": ["Canto", "Basso", "Chor", "Chor", "Orgel"]}]}
+        self.assertEqual(cli_parts.reference_names(data), "Canto,Basso,Orgel")
+        data["systems"][0]["map"] = ["?", "Basso", "Orgel"]                 # no map there: the fullest
+        self.assertEqual(cli_parts.reference_names(data), "Canto,Basso,Chor,Chor,Orgel")
+        import inspect
+        self.assertIn("reference_key", inspect.getsource(cli_parts.reference_names))
+        self.assertIn("reference_key", inspect.getsource(pt.build_reference))
 
     def test_rename_item(self):
         lib = self.share / "library"

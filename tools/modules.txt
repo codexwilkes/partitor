@@ -10,6 +10,7 @@
 0 bars        test_bars.py
 0 config      *
 0 mapping     test_mapping.py
+0 answers     test_answers.py,test_library.py,test_cli.py
 0 model       *
 0 hooks       test_hooks.py
 0 helptext    test_helptext.py,test_checks.py

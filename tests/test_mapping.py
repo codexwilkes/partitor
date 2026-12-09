@@ -190,6 +190,23 @@ class TestMapping(unittest.TestCase):
         names, _, _ = pt.build_reference([r], ["A", "B", "C"])
         self.assertEqual(names, ["A", "B", "C"])
 
+    def test_names_for_a_fuller_system_do_not_make_it_the_reference(self):
+        # 0.48.0: build_reference is not changed; the measured 9-slot reference mapped 9 of 29
+        # systems wrongly and with certainty (SPEC N3, E5)
+        lab = self.rec("p1.s1", ["Canto", "Tenore", "Basso"], ["G", "C4", "F"])
+        full = self.rec("p7.s1", ["", "", "", "", ""], ["G", "C4", "F", "G", "F"])
+        names, _, ref = pt.build_reference([lab, full], ["A", "B", "C", "D", "E"])
+        self.assertIs(ref, lab)
+        self.assertEqual(names, ["Canto", "Tenore", "Basso"])
+        names, _, ref = pt.build_reference([lab, full], ["A", "B", "C"])
+        self.assertEqual((names, ref), (["A", "B", "C"], lab))
+
+    def test_reference_key_is_the_key_of_the_records_and_of_the_saved_systems(self):
+        lab = self.rec("p1.s1", ["Canto", "", "Basso"], ["G", "C4", "F"])
+        self.assertEqual(pt.reference_key(lab, 0), (2, 3, 0))
+        self.assertEqual(pt.reference_key({"staves": 5, "map": ["?"] * 5}, 3), (0, 5, -3))
+        self.assertEqual(pt.reference_key({"map": ["A", "B"], "labels": ["A", None]}, 1), (1, 2, -1))
+
     def test_reduced_system_by_labels(self):
         full = self.rec("p1.s1", ["Canto", "Alto", "Tenore", "Basso"], ["G", "C3", "C4", "F"])
         red = self.rec("p1.s2", ["Alto", "Basso"], ["C3", "F"])

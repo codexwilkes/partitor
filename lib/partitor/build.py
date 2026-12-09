@@ -41,7 +41,7 @@ from .lines import (
     coalesce_rest_lines, count_bad_turns, finish_lines, label_column, lines_path, merge_rest_bars, save_lines, turn_where,
 )
 from .partplan import read_source
-from .mapping import assign_maps
+from .mapping import assign_maps, reference_key
 from .model import PageResult, RestRun, Strip
 from .typography import missing_fonts
 from .parallel import RENDER_WORKER_GB, job_count, page_worker_gb, worker_memory
@@ -337,10 +337,12 @@ def cmd_detect(a: argparse.Namespace) -> int:
     if bar_rules["pickup"] or bar_rules.get("incipit") or bar_rules["split"]:
         _note(f"printed numbers in the source: {scheme} count. Change: bar_rules in "
               "the layout (partitor bars <id> in the library)")
-    ref_n = max(len(r["staves"]) for r in sysrecs)
-    if parts and len(parts) != ref_n:
-        _warn(f"parts:  {len(parts)} names given, fullest system has {ref_n} staves; "
-              "names taken from labels")
+    # the names are used only when their count is the staff count of the reference
+    # (mapping.build_reference): say so exactly when they are not used (0.48.0)
+    ref = max(sysrecs, key=lambda r: reference_key(r, sysrecs.index(r)))
+    if parts and len(parts) != len(ref["staves"]):
+        _warn(f"parts:  {len(parts)} names given; the reference system {ref.get('id', '?')} has "
+              f"{len(ref['staves'])} staves; names taken from labels")
     _ok(f"parts:  {', '.join(names)}")
     unresolved = [e["id"] for e in entries if "?" in e["map"]]
     _head("Output")
@@ -488,6 +490,11 @@ def cmd_build(a: argparse.Namespace) -> int:
         if m is None or len(m) != srec["staves"] or "?" in m:
             _fail(f"map:  {srec['id']}  ({srec['staves']} staves, map {m})")
             bad = True
+        else:                            # a name that is not a part: its music would be lost (0.48.0)
+            for k, name in enumerate(m, 1):
+                if name != "-" and name not in (lay.get("parts") or []):
+                    _fail(f"map:  {srec['id']}  (staff {k}: '{name}' is not a part)")
+                    bad = True
         sysmaps[srec["id"]] = m
     if bad:
         _note(f"Fix: edit {lay_path}")

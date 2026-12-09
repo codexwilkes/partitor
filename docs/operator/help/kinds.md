@@ -10,16 +10,16 @@ kind: problem
 
 ## A staff of a system has no part. {#system.parts}
 
-asked: staff has no part; which part plays this staff; red frame on proof; unknown staff
+asked: staff has no part; which part plays this staff; red frame on proof; unknown staff; part not in the part list
 screens: parts.staff_numbers
 
-why: partitor could not tell from the staff names, the clefs or the systems around it which part plays on that staff.
+why: partitor could not tell from the staff names, the clefs or the systems around it which part plays on that staff. Or the system names a part that is not in the part list (an older answer): the build would lose the music of that staff, so it stops.
 
 check: The system on the proof, framed in red.
 
-do.cli: Press `p` and give the part of each staff of that system. `0` leaves a staff out.
+do.cli: Press `p`, Enter at the names, then give the part of each staff of that system. `0` leaves a staff out; `n` makes a new part.
 
-do.web: In the form “Which parts are these?” beside the proof, give the part of each staff.
+do.web: Choose Part names, then give the part of each staff in the form “Which parts are these?”. For a staff whose part is not in the list, pick New part… in its list.
 
 ## The barlines give another bar number than the number printed in the score. {#bars.count}
 

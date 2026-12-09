@@ -8,6 +8,67 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.48.0 — 2026-12-08
+
+### Added
+
+- A new part from a system: a choir or an instrument that starts later in the score. In the
+  question of a system, the answer `n` asks the name of the new part, then asks the same system
+  again with the new part in the list. The new part is saved with the answer for that system, in
+  score order (after the part of the staff above it; the part numbers after it move up by one),
+  and all parts are built again. A new part that no staff uses is not saved; `b`, `d`, `j` and `q`
+  leave none. The next systems with the same staves and clefs get it as their suggestion, and `z`
+  takes the new part and the map back together. A line before the question says when a system has
+  more staves than there are parts.
+- Musician page: each staff list of "Which parts are these?" has **New part…**: a box with the
+  name, **Add the part** and **Cancel**. A refused name comes back with the reason. A staff whose
+  map names a part that is not in the part list says so. The rows are Top staff … Twelfth staff,
+  not "Staff 4" (the name that a part without a label gets). A note says how to print two staves
+  as one part.
+- The answer list (`lib/partitor/answers.py`, new module of level 0): every form that the answer
+  of each question can take, with its meaning, an example and how the musician page sends it. A
+  question with more than one form checks its answer there first, and refuses an answer of no
+  form with the text it printed before. The browser README has the table "What the page shows for
+  each question", and a new parity test checks the table, the menu keys, the fixes of the problems
+  and the answer forms against the page.
+
+### Changed
+
+- A map name that is not a part (an older answer, or a suggestion taken as it was) is a problem
+  that must be fixed (`system.parts`), the system is asked again, `Enter` does not take such a
+  suggestion, and the build stops before it writes a part. Before, the build wrote the parts
+  without the music of that staff. An analysis again copies an old map into the suggestion only
+  when each of its names is a part.
+- An analysis again keeps the parts of each system that still fit (same staves, clefs that fit,
+  every name a part), also where the new analysis is sure of another map; `why` is then
+  `earlier answer`. It passes the names of the system with the most printed labels to the
+  analysis, the system that the analysis takes as its reference: before, it passed the names of
+  the fullest system, which the analysis dropped on a score where a choir starts later, so every
+  name and new part was lost.
+- The warning "names given" comes exactly when the given names are not used, and names the
+  reference system: `parts:  9 names given; the reference system p1.s1 has 5 staves; names taken
+  from labels`. Before, it compared with the fullest system: silent when names were dropped,
+  and given when they were used.
+- Menu `p` (and `partitor parts ID`) asks the systems that need their parts after the names. The
+  fix "Give the part of each staff" and the step "Parts and names" thus reach the systems; on the
+  musician page the fix passes the names form for this.
+- One name check for a new part and a rename: not empty, not `?`, not the name of another part
+  or of a group. A rename to a group name is refused now (two outputs would have one name).
+- Before "Analyse again?" a line says that the parts of each system that still fit are kept.
+- Take back (`z`, `history --back`): a change of the part count is taken back when every map
+  then names only parts of the list (a new part with its map). It is still refused otherwise.
+
+### Fixed
+
+- Item menu `s`: a value with a quote that is not closed (`title="A`) stopped the menu with an
+  error trace; it is now a warning.
+
+### Item record
+
+- No new key. `why: earlier answer` is a new value of a derived key (`docs/SCORE-YAML.md`).
+
+- The test count rises from 1809 to 1860.
+
 ## 0.47.3 — 2026-12-08
 
 ### Fixed

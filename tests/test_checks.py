@@ -254,7 +254,12 @@ class ProblemsTest(unittest.TestCase):
                 self.assertIn(sev, pt.PROBLEM_SEVERITY)
 
     def test_the_steps_count_their_open_problems(self):
+        stale = score(parts=["A", "Staff 2"])          # the maps name B, which is not a part (0.48.0)
+        steps = {s["id"]: s for s in pt.job_steps(stale, pt.problems(stale))}
+        self.assertEqual(steps["parts"]["open"], 4)    # 3 systems name B, and Staff 2 has no name
         d = score(parts=["A", "Staff 2"])
+        for e in d["systems"]:
+            e["map"] = ["A", "Staff 2"]
         ps = pt.problems(d)
         steps = {s["id"]: s for s in pt.job_steps(d, ps)}
         self.assertEqual(list(steps), ["parts", "bars", "clefs", "groups", "layout", "build"])
@@ -267,6 +272,21 @@ class ProblemsTest(unittest.TestCase):
         self.assertEqual(pt.job_steps(d, ps)[-1]["open"], 1)
         kinds = [k for s in steps.values() for k in s["kinds"]]
         self.assertEqual(sorted(kinds), sorted(pt.PROBLEM_KINDS))       # every kind has a step
+
+    def test_a_map_name_that_is_not_a_part_blocks(self):
+        d = score()
+        d["systems"][1]["map"] = ["Bass Trombone", "Continuo"]
+        d["systems"][2]["map"] = ["A", "Continuo"]
+        ps = [p for p in pt.problems(d) if p["kind"] == "system.parts"]
+        self.assertEqual([(p["id"], p["severity"]) for p in ps],
+                         [("system.parts:p1.s2", "blocks"), ("system.parts:p2.s1", "blocks")])
+        self.assertEqual(ps[0]["text"], "p1.s2: staff 1 and 2 name parts that are not in the part list "
+                                        "(Bass Trombone, Continuo).")
+        self.assertEqual(ps[1]["text"], "p2.s1: staff 2 names a part that is not in the part list (Continuo).")
+        self.assertEqual([f["in"] for f in ps[0]["fixes"]], ["parts.staff_numbers"])
+        d["systems"][1]["map"] = ["?", "Continuo"]                 # one problem a system: ? first
+        ps = [p for p in pt.problems(d) if p["id"] == "system.parts:p1.s2"]
+        self.assertEqual([p["text"] for p in ps], ["p1.s2: the part of staff 1 is not known."])
 
     def test_lines_and_count(self):
         self.assertEqual(pt.problem_lines([]), ["  no open problems"])

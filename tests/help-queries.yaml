@@ -52,6 +52,8 @@
 - {q: Staff 2 instead of the name, id: parts.name}
 - {q: the part is called Violin but it is a viola, id: part.name-wrong}
 - {q: rename a part, id: part.name-wrong}
+- {q: the choir starts on page 7, id: part.new}
+- {q: a system has more staves than parts, id: part.new}
 - {q: the notes are too small to read, id: part.small}
 - {q: bigger staff for an old player, id: part.small}
 - {q: player gets lost after a long rest, id: part.cue}

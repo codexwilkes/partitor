@@ -12,25 +12,34 @@ from pathlib import Path
 from .clef import CLEF_NAMES as VALID_CLEFS, ambitus_report, part_clefs
 from .cli_common import _item_or_die, cmd_set, locks_item, note_time, saved
 from .config import PART_LAYOUT_KEY, SKIP_KEY
-from .console import Abort, DIM, RST, YLW, _die, _fail, _head, _note, _ok, _reset_counts, _warn, ask, block, yes
+from . import answers
+from .console import Abort, DIM, GRN, RST, YLW, _die, _fail, _head, _note, _ok, _reset_counts, _warn, ask, block, yes
 from .bars import system_dropped
 from .library import (
     build_names, drop_systems, item_file, load_item, mark_pending, merge_item_keys, part_names, save_item,
 )
-from .mapping import clefs_compatible
+from .mapping import clefs_compatible, reference_key
 from .proof import _proof_pages, annotate_proof, proof_from_preview, staff_place
 
 
 def reference_names(data: dict) -> str:
     """reference_names -> --parts for detect: one name per staff of the
-    fullest system, from its map ('-' for a staff left out, a name twice
+    reference system, from its map ('-' for a staff left out, a name twice
     for a two-staff part). The parts list alone has fewer names when a
     staff is left out or joined, and detect then fell back to the printed
     labels (score C: "Canto I Yoce"; the operator's names, groups lost). A dropped
     system (`system_dropped`) is never the reference: its '-' for every staff
-    would name every staff '-' and an analysis again would leave all systems out (0.8.69)."""
+    would name every staff '-' and an analysis again would leave all systems out (0.8.69).
+    The reference is the system that detect takes (mapping.reference_key: the most printed
+    labels, then the most staves): detect uses the names only when their count is its staff
+    count. The fullest system can have more staves (a choir that starts later), and its names
+    were then dropped (0.48.0). Without a map there: the fullest map; else the part list."""
     systems = [e for e in data.get("systems") or [] if not system_dropped(e)]
     if systems:
+        ref = max(systems, key=lambda e: reference_key(e, systems.index(e)))
+        m = ref.get("map") or []
+        if m and "?" not in m:
+            return ",".join(m)
         ref = max(systems, key=lambda e: (len(e.get("map") or []), -systems.index(e)))
         m = ref.get("map") or []
         if m and "?" not in m:
@@ -213,9 +222,10 @@ def confirm_ambitus(item: Path) -> None:
             print(f"     suggested: {sug}  ({rep_['why']})")
             v = ask(f"Enter = {sug}, k = keep {rng}, or the range (e.g. G3-E5), off", "",
                     key="ambitus.check", item=data.get("id"), _shown=sug)
-            if not v:
+            form = answers.forms_of("ambitus.check", v)     # None: the setting below refuses it
+            if form is not None and not v:
                 v = sug
-            elif v.lower() == "k":
+            elif form is not None and v.lower() == "k":
                 continue
         else:
             v = ask("Enter = accept, or the range (e.g. G3-E5), off", "", key="ambitus.check",
@@ -243,12 +253,39 @@ def parts_data(data: dict, err: str = "") -> dict:
             "error": err}
 
 
-def show_parts(data: dict) -> None:
+def show_parts(data: dict, new: list[str] | None = None) -> None:
+    """The part list, numbered; a part made in this question (new) has no clef yet."""
     clefs = part_clefs(data)
     skip = set(data.get(SKIP_KEY) or [])
     for i, p in enumerate(data.get("parts") or [], 1):
         note = f"  {DIM}— not extracted{RST}" if p in skip else ""
-        print(f"     {i}  {p}  ({clefs.get(p, '?')} clef){note}")
+        print(f"     {i}  {p}  " + ("(new part)" if p in (new or []) and p not in clefs
+                                    else f"({clefs.get(p, '?')} clef)") + note)
+
+
+def part_name_error(data: dict, name: str, own: str | None = None) -> str:
+    """part_name_error -> '' when name is good for a part (a new part, or a rename of the part
+    own), else the reason: not empty, not ?, not the name of another part or of a group (two
+    outputs would have one name; 0.48.0)."""
+    name = (name or "").strip()
+    if not name:
+        return "a part needs a name"
+    if name == "?":
+        return "? is not a name"
+    parts = data.get("parts") or []
+    if name in parts and name != own:
+        return f"{name} is a part already (part {parts.index(name) + 1})"
+    if name in (data.get("groups") or {}):
+        return f"{name} is a group name"
+    return ""
+
+
+def open_systems(data: dict) -> list[dict]:
+    """open_systems -> the systems to ask: a staff with '?', or with a name that is not in the
+    part list (an older answer, a suggestion taken as it was; the build would drop its music)."""
+    parts = set(data.get("parts") or []) | {"-"}
+    return [e for e in data.get("systems") or []
+            if any(x == "?" or x not in parts for x in e.get("map") or [])]
 
 
 def system_where(data: dict, e: dict) -> str:
@@ -263,12 +300,14 @@ def system_where(data: dict, e: dict) -> str:
     return f"source page {pno}, system {sno} of {n_on} from the top{pp}"
 
 
-def system_data(data: dict, e: dict, k: int, of: int, back: bool = False) -> dict:
+def system_data(data: dict, e: dict, k: int, of: int, back: bool = False,
+                new: list[str] | None = None) -> dict:
     """system_data -> what a page needs to ask about the parts of one system with its own form
     (DESIGN.md §12.6): the staves and their clefs, the parts, the suggestion as one part number
     per staff ('' unknown, '0' left out), whether a system below can be joined, and where the
     system stands on the proof (page from 0; top and bottom as fractions of the page height;
-    None without positions)."""
+    None without positions). 0.48.0: `new`, the parts made in this question (answer n), and for
+    each staff `was`, a name of its map or suggestion that is not a part now ('' else)."""
     parts = data.get("parts") or []
     clefs, sug, pclefs = e.get("clefs") or [], e.get("suggest") or [], part_clefs(data)
     n = int(e["staves"])
@@ -282,9 +321,15 @@ def system_data(data: dict, e: dict, k: int, of: int, back: bool = False) -> dic
         view = {"page": pages.index(pno) if pno in pages else pno - 1,
                 "top": round(max(0.0, (float(st[0][1]) - 2.2 * hgt) / h), 4),
                 "bottom": round(min(1.0, (float(st[-1][2]) + 2.2 * hgt) / h), 4)}
+    mp = e.get("map") or []
+    stale = lambda x: x not in ("?", "-") and x not in parts        # noqa: E731
+    was = [next((x for x in (mp[j] if j < len(mp) else "", sug[j] if j < len(sug) else "") if stale(x)), "")
+           for j in range(n)]
     return {"system": e["id"], "number": k, "of": of, "where": system_where(data, e),
-            "staves": [{"clef": clefs[j] if j < len(clefs) else "?", "suggest": nums[j]} for j in range(n)],
+            "staves": [{"clef": clefs[j] if j < len(clefs) else "?", "suggest": nums[j], "was": was[j]}
+                       for j in range(n)],
             "parts": [{"number": str(i), "name": p, "clef": pclefs.get(p, "?")} for i, p in enumerate(parts, 1)],
+            "new": [p for p in new or [] if p in parts],
             "join": bool(system_cut(data, e["id"])), "back": back, "view": view}
 
 
@@ -363,10 +408,13 @@ def choose_maps(item: Path) -> bool:
 
 def _choose_maps(item: Path) -> bool | None:
     """One round of choose_maps: True when all are set; None when the
-    operator joined two systems and the analysis ran again."""
+    operator joined two systems and the analysis ran again. A staff whose
+    map names a part that is not in the part list is asked too (0.48.0).
+    Answer n makes a new part (its name is asked); it is saved with the
+    answer for the system, in score order, and goes when no staff uses it."""
     data = load_item(item)
-    parts = data.get("parts") or []
-    todo = [s_ for s_ in data.get("systems", []) if "?" in s_.get("map", [])]
+    data["parts"] = list(data.get("parts") or [])
+    todo = open_systems(data)
     if not todo:
         return True
     _head(f"Choices: {len(todo)} system(s) need their parts")
@@ -385,37 +433,59 @@ def _choose_maps(item: Path) -> bool | None:
         labels = [x for x in (s_.get("labels") or []) if x]
         back = False
         was = copy.deepcopy(data)
+        made: list[str] = []                # new parts of this question (n), saved with the answer
         while True:
+            parts = data["parts"]
             offer = None                    # the suggestion as numbers, for a page's input field
             print(f"\n  [{k}/{len(todo)}] {s_['id']}: {system_where(data, s_)}")
             print(f"     {n} staves, clefs top to bottom: {' '.join(clefs) or '?'}"
                   + (f"; printed labels: {', '.join(labels)}" if labels else ""))
+            for j, x in enumerate(s_.get("map") or []):
+                if x not in ("?", "-") and x not in parts:
+                    print(f"     staff {j + 1}: {x} is not a part now")
+            nums = []
             if len(sug) == n:
                 nums = [str(parts.index(x) + 1) if x in parts else ("0" if x == "-" else "?")
                         for x in sug]
                 shown = ["(left out)" if x == "-" else x for x in sug]
                 print(f"     suggestion: {', '.join(shown)}  (= {' '.join(nums)})")
                 offer = " ".join(nums) if "?" not in nums else None
+            if n > len(parts) or len(sug) != n or "?" in nums:
+                print(f"     {n} staves, {len(parts)} parts: answer n to make a new part "
+                      "(for example a choir that starts here).")
             ans = ask(f"part number for each of the {n} staves, top first "
                       "(Enter = suggestion; 0 = leave out; same number twice = "
                       "one part on two staves; j = join with the system below; "
                       "d = leave the whole system out; "
                       + ("b = back to the system before; " if before else "")
                       + "q = stop, continue later with rebuild)", key="parts.staff_numbers",
-                      item=data.get("id"), data=system_data(data, s_, k, len(order), bool(before)),
+                      item=data.get("id"), data=system_data(data, s_, k, len(order), bool(before), made),
                       _shown=offer)
             words_ = ans.replace(",", " ").split()
-            if ans.strip().lower() == "b":
+            low = ans.strip().lower()
+            form = answers.forms_of("parts.staff_numbers", ans)
+            if form is not None and low == "n":
+                name = _new_part_name(data, s_)
+                if name:
+                    parts.append(name)
+                    made.append(name)
+                    print(f"     {GRN}✔{RST} new part {len(parts)}: {name} (saved with the answer for this system)")
+                    show_parts(data, made)
+                continue
+            if form is not None and low == "b":
                 if not before:
                     print(f"     {YLW}no answer before this one{RST}")
                     continue
                 back = True
                 break
-            if ans.strip().lower() == "d" or (len(words_) == n and set(words_) == {"0"}):
+            if form is not None and (low == "d" or (len(words_) == n and set(words_) == {"0"})):
+                for x in made:                      # no staff uses them: not saved
+                    parts.remove(x)
+                made = []
                 drop_systems(data, [s_["id"]])      # no part reads it: dropped, kept by every analysis
                 _ok(f"drop:  {s_['id']} is left out (undo: partitor analyse <id> --undrop {s_['id']})")
                 break
-            if ans.strip().lower() == "j":
+            if form is not None and low == "j":
                 cut = system_cut(data, s_["id"])
                 if not cut:
                     print(f"     {YLW}no system below {s_['id']} on its page to join{RST}")
@@ -429,11 +499,16 @@ def _choose_maps(item: Path) -> bool | None:
                 if reanalyse(item):
                     raise Abort()
                 return None
-            if not ans and len(sug) == n:
+            if form is not None and not ans and len(sug) == n:
+                bad = [x for x in dict.fromkeys(sug) if x not in parts and x not in ("-", "?")]
+                if bad:
+                    print(f"     the suggestion names parts that are not in the part list: "
+                          f"{', '.join(bad)}; give a number for each staff")
+                    continue
                 s_["map"] = list(sug)
                 break
             nums = ans.replace(",", " ").split()
-            if len(nums) == n and all(x.isdigit() and int(x) <= len(parts) for x in nums):
+            if form is not None and len(nums) == n and all(x.isdigit() and int(x) <= len(parts) for x in nums):
                 s_["map"] = [parts[int(x) - 1] if int(x) else "-" for x in nums]
                 break
             sn = [str(parts.index(x) + 1) if x in parts else ("0" if x == "-" else "?")
@@ -447,6 +522,8 @@ def _choose_maps(item: Path) -> bool | None:
             k -= 1
             continue
         before.append(was)
+        if made:
+            _place_new_parts(data, s_.get("map") or [], made)
         # the answer becomes the suggestion for the systems still to come
         # with the same staff count and clefs (operator request 2026-10-24: they kept
         # the wrong suggestion)
@@ -454,10 +531,56 @@ def _choose_maps(item: Path) -> bool | None:
             for later in todo[k:]:
                 if later["staves"] == n and clefs_compatible(later.get("clefs") or [], clefs):
                     later["suggest"] = list(s_["map"])
-        save_item(item, data)
+        save_item(item, data)               # one history entry: the parts and the map together
         k += 1
     annotate_proof(item)
     return True
+
+
+def _new_part_name(data: dict, e: dict) -> str:
+    """The name of a new part (answer n): '' on Enter (cancel). A name that part_name_error
+    refuses is asked again with the reason."""
+    err = ""
+    while True:
+        name = ask("name of the new part (Enter = cancel)", "", key="parts.new_name", item=data.get("id"),
+                   data={"system": e["id"], "parts": list(data.get("parts") or []), "error": err})
+        if answers.forms_of("parts.new_name", name) is None or not name.strip():
+            return ""
+        err = part_name_error(data, name)
+        if not err:
+            return name.strip()
+        print(f"     {YLW}{err}{RST}")
+
+
+def _place_new_parts(data: dict, m: list[str], made: list[str]) -> None:
+    """The new parts of one answer go into score order (D2 of the 0.48.0 spec): a part that no
+    staff of the system uses goes; a used one stands after the part of the nearest staff above
+    it (and after the new parts already placed there), else before the part of the nearest
+    staff below, else at the end. The parts are built again (pending: part names)."""
+    old = [p for p in data["parts"] if p not in made]
+    used = sorted((x for x in made if x in m), key=m.index)
+    out, placed = list(old), set()
+    for x in used:
+        j = m.index(x)
+        above = next((m[i] for i in range(j - 1, -1, -1) if m[i] in old), None)
+        below = next((m[i] for i in range(j + 1, len(m)) if m[i] in old), None)
+        if above is not None:
+            pos = out.index(above) + 1
+            while pos < len(out) and out[pos] in placed:
+                pos += 1
+        elif below is not None:
+            pos = out.index(below)
+        else:
+            pos = len(out)
+        out.insert(pos, x)
+        placed.add(x)
+    data["parts"] = out
+    if not used:
+        return
+    moved = any(out.index(p) != i for i, p in enumerate(old))
+    print(f"     {GRN}✔{RST} parts: " + ", ".join(f"{out.index(x) + 1} {x}" for x in sorted(used, key=out.index))
+          + " (new)" + ("; the numbers of the parts after them moved up" if moved else ""))
+    mark_pending(data, "part names")
 
 
 PART_OPS = re.compile(r"^\s*(\d+)\s*(?:(\+)\s*(\d+)|/\s*(\d+|last)|=\s*(.+?))\s*$", re.IGNORECASE)
@@ -510,6 +633,13 @@ def apply_part_ops(data: dict, line: str) -> str:
         return "a part joined into another has no staff to choose"
     keep = [k for k in range(len(parts)) if k not in join]
     new_name = {k: ren.get(k, parts[k]) for k in keep}
+    for k, name in ren.items():             # one name check for a rename and a new part (0.48.0)
+        others = [new_name.get(i, parts[i]) for i in range(len(parts)) if i != k and i not in ren]
+        err = part_name_error({**data, "parts": others}, name)
+        if err:
+            if name in others:              # the number as the list is now
+                err = f"{name} is a part already (part {parts.index(name) + 1})" if name in parts else err
+            return err
     if len(set(new_name.values())) != len(new_name):
         return "two parts would have the same name"
     skipped = {k for k in keep if parts[k] in set(data.get(SKIP_KEY) or [])}
@@ -591,6 +721,9 @@ def rename_parts(item: Path, again_pages: int = 0) -> list[str] | None:
                   context=screen.getvalue().strip("\n"), data=form)
         if not ans:
             break
+        if answers.forms_of("parts.names", ans) is None:   # no form of the answer list: refused as before
+            err = apply_part_ops(copy.deepcopy(data), ans) or f"not understood: {ans} (N=name, N=-, N+M, N/k)"
+            continue
         if any(c in ans for c in "=+/"):
             err = apply_part_ops(data, ans)
             if err:
@@ -637,11 +770,21 @@ def cmd_parts(a: argparse.Namespace) -> int:
              "Rename with number=name; a different number of parts needs "
              "partitor rebuild after detect (new item).")
     data = load_item(item)
-    if data.get("parts") == before.get("parts") and data.get(SKIP_KEY) == before.get(SKIP_KEY):
+    named = data.get("parts") != before.get("parts") or data.get(SKIP_KEY) != before.get(SKIP_KEY)
+    if named:
+        mark_pending(data, "part names")
+        save_item(item, data)
+        _ok(f"parts:  {', '.join(data['parts'])}")
+    if open_systems(data):                  # then the systems that need their parts (0.48.0)
+        try:
+            choose_maps(item)
+        except Abort:
+            pass
+        after = load_item(item)
+        if after.get("systems") != data.get("systems") or after.get("parts") != data.get("parts"):
+            named = True
+    if not named:
         return 0
-    mark_pending(data, "part names")
-    save_item(item, data)
-    _ok(f"parts:  {', '.join(data['parts'])}")
     return saved(item, a, start)
 
 
@@ -695,7 +838,10 @@ def cmd_groups(a: argparse.Namespace) -> int:
             ans = ask("change", "", key="groups.change", item=data.get("id"), data=parts_data(data, err))
             if not ans:
                 break
-            err = apply_group_op(data, ans)
+            if answers.forms_of("groups.change", ans) is None:   # refused as before
+                err = apply_group_op(copy.deepcopy(data), ans) or "use Name=4,5,6 (or Name= to delete)"
+            else:
+                err = apply_group_op(data, ans)
             if err:
                 print(f"     {YLW}{err}{RST}")
     except Abort:
@@ -789,8 +935,8 @@ def ambitus_menu(data: dict) -> None:
                   "is right) (Enter = no change)", "", key="ambitus.value", item=data.get("id"))
         if not val:
             continue
-        m_ = CLEF_OK.match(val.strip())
-        if m_:
+        m_ = CLEF_OK.match(val.strip()) if answers.forms_of("ambitus.value", val) is not None else None
+        if m_:                              # (an answer of no form: the setting below refuses it)
             c_ = m_.group(1).upper()
             if c_ not in VALID_CLEFS:
                 _warn(f"ambitus:  no clef {c_} (G1, G2, G8, C1-C5, F3-F5)")

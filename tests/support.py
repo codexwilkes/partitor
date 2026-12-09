@@ -230,6 +230,19 @@ def make_score_pdf(path, systems=2, staves=3, curve=0.0, labels=("Alto", "Tenor"
     return tops
 
 
+def make_late_part_pdf(path):
+    """A score whose fullest system is not the label reference (0.48.0): page 1 has one system of
+    three labelled staves (Alto, Tenor, Bass), page 2 one system of five unlabelled staves (a part
+    on two staves joins later, as a choir does)."""
+    with tempfile.TemporaryDirectory() as d:
+        a, b = os.path.join(d, "a.pdf"), os.path.join(d, "b.pdf")
+        make_score_pdf(a, systems=1, staves=3)
+        make_score_pdf(b, systems=1, staves=5, labels=(), title="")
+        doc = pymupdf.open(a)
+        doc.insert_pdf(pymupdf.open(b))
+        doc.save(path)
+
+
 def rasterize(src, dst, dpi=200, angle=0.0, curve_px=0):
     """Raster copy of a PDF (scan simulation): grey image, optional
     rotation and vertical sine bend, JPEG-free (PNG) for determinism."""

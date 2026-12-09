@@ -148,7 +148,7 @@ class ProtocolTest(unittest.TestCase):
 
     def test_screen_help_is_in_page_order(self):
         ids = pt.screen_help("parts.staff_numbers")
-        self.assertEqual(ids, ["part.missing", "page.join", "system.parts"])
+        self.assertEqual(ids, ["part.missing", "part.new", "page.join", "system.parts"])   # part.new: 0.48.0
         self.assertEqual(pt.screen_help(None), [])
 
     def test_a_warning_is_an_event_with_its_help_id(self):

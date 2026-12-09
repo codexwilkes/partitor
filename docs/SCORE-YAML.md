@@ -100,7 +100,7 @@ One map per system, in page order. Detect writes all of them (`build.cmd_detect`
 | `staves` | int | `len(map)` | ≤0.4.0 | derived | |
 | `map` | list of part, `-` or `?` | needed | ≤0.4.0 | mixed | part per staff; `?` = open question; the history records it |
 | `suggest` | list of part | no suggestion | ≤0.4.0 | derived | best guess for a `?` map; also the previous answer after an analysis again |
-| `why` | str | none | ≤0.4.0 | derived | reason of the map |
+| `why` | str | none | ≤0.4.0 | derived | reason of the map; `earlier answer` (0.48.0): an analysis again kept the operator's map of that system (same staves, clefs that fit, every name a part) |
 | `labels` | list of str | none | ≤0.4.0 | derived | OCR text left of each staff |
 | `clefs` | list of str | none | ≤0.4.0 | derived | |
 | `bar` | int | needed | ≤0.4.0 | derived | first bar number (`bars.renumber`) |

@@ -83,7 +83,7 @@ The names come from the printed staff labels. Type one change at a time. Press <
 | `7+8` | joins part 7 into part 8: one part on two staves |
 | `7=-; 8=Continuo` | several changes in one entry |
 
-A list such as `Canto, Alto, Basso` replaces all names. With a different number of names, `new` asks before it analyses the pages again (default: no).
+A list such as `Canto, Alto, Basso` replaces all names. With a different number of names, `new` asks before it analyses the pages again (default: no). A name must be new: not the name of another part or of a group, and not `?`.
 
 ### Choices for the red systems
 
@@ -103,7 +103,10 @@ For each uncertain system the wizard shows its position, its clefs and labels, a
 | <kbd>j</kbd> | joins this system with the one below |
 | <kbd>d</kbd> | drops the whole system |
 | <kbd>b</kbd> | takes back the last answer and asks that system again (from the second system on) |
+| <kbd>n</kbd> | makes a new part (a choir or an instrument that starts in this system): give its name, then the part of each staff |
 | <kbd>q</kbd> | stops. Continue with <kbd>r</kbd> in the item menu |
+
+A new part goes into score order with the answer; no staff, no part. A system that names a part not in the list is asked again.
 
 A corrected answer becomes the suggestion for the next systems with the same clefs. The proof is drawn again after each answer. More: [Advanced](advanced.md).
 
@@ -120,7 +123,7 @@ Open it at any time: run `partitor`, then type the number of the item. The statu
 | Key | Edit (saved, not built) |
 |---|---|
 | <kbd>t</kbd> | title, subtitle, composer |
-| <kbd>p</kbd> | part names |
+| <kbd>p</kbd> | part names, then the systems that need their parts |
 | <kbd>b</kbd> | bar numbers and rehearsal marks |
 | <kbd>g</kbd> | groups |
 | <kbd>k</kbd> | ambitus of a part |
@@ -133,7 +136,7 @@ Open it at any time: run `partitor`, then type the number of the item. The statu
 
 | Key | Check and build |
 |---|---|
-| <kbd>a</kbd> | analyse again. Asks first. Names, groups and settings stay |
+| <kbd>a</kbd> | analyse again. Asks first. Names, groups, settings and the parts of each system that still fit stay |
 | <kbd>v</kbd> | review (stage 4) |
 | <kbd>o</kbd> | open problems: where each one is and what to do |
 | <kbd>z</kbd> | take back the last change. Asks first |

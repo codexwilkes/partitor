@@ -28,7 +28,7 @@ Yes, as an experimental public beta at [app.partitor.ca](https://app.partitor.ca
 
 ## What licence does partitor use? {#general.licence}
 
-asked: license; is it free; AGPL; can I use it for my ensemble; open source; commercial use
+asked: license; is it free; AGPL; can I use it for my ensemble; open source; commercial use; sell the parts
 
 partitor is licensed under the AGPL-3.0-or-later. That licence applies to partitor only. It lets you run, copy, study, and change partitor at no cost, on your own computer or NAS. Using it for yourself or your ensemble needs nothing else.
 

@@ -384,7 +384,7 @@ class WebFileTests(unittest.TestCase):
         self.assertNotRegex(rest, r"https?://")                              # every file from the same origin
         self.assertNotIn("innerHTML = `<h3>${it", html)                       # titles go through esc()
         self.assertIn("${esc(it.title || it.folder)}", html)
-        self.assertIn('auto = [{key: "library.menu", answer: it.id}, {key: "library.menu", answer: "q"}];', html)
+        self.assertIn('auto = [{key: "library.menu", form: "open", answer: it.id}, {key: "library.menu", answer: "q"}];', html)
         self.assertIn("if (auto.length && q && auto[0].key === q.key && (auto[0].prompt === undefined || auto[0].prompt === q.prompt)) {", html)
         self.assertIn("answer(auto.shift().answer); return; }", html)
         self.assertIn('$("stop").onclick = () => answer("q");', html)
@@ -531,17 +531,17 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
                      "For experts: type a partitor command", '"parts.names": ["Part names", namesForm]',
                      '"groups.change": ["Groups", groupsForm]', '"ambitus.part": ["Ambitus", ambitusForm]'):
             self.assertIn(text, html)
-        self.assertIn("answer(o.length ? o.join(\";\") : \"\")", html)        # the typed command of the menu
-        self.assertIn('then({key: "ambitus.value", answer: t.value.trim()}); answer(String(p.number));', html)
+        self.assertIn('sendAnswer("parts.names", "rename", o.join(";")); } else answer("");', html)        # the typed command of the menu
+        self.assertIn('then({key: "ambitus.value", form: "range", answer: t.value.trim()}); sendAnswer("ambitus.part", "part", String(p.number));', html)
         self.assertIn('<div id="form"></div>', html)
 
     def test_musician_page_done_saves_what_is_typed(self):
         """UX diagnostic A1: Done on a form lost the typed values. Done now answers the typed
         command first, then Enter; an answer the engine refuses (data.error) keeps the form."""
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
-        self.assertIn('if (o.length) saveThenLeave("parts.names", o.join(";"));', html)
-        self.assertIn('if (op) saveThenLeave("groups.change", op);', html)
-        self.assertIn('then({key, answer: "", ok: q => !(q.data && q.data.error)}); answer(op); }', html)
+        self.assertIn('if (o.length) saveThenLeave("parts.names", "rename", o.join(";"));', html)
+        self.assertIn('if (g) saveThenLeave("groups.change", "make", g);', html)
+        self.assertIn('then({key, answer: "", ok: q => !(q.data && q.data.error)}); sendAnswer(key, form, text); }', html)
         self.assertIn("Tick the parts of the group", html)        # half a new group: said, not dropped
         self.assertIn("Give the new group a name.", html)
         self.assertIn('{key: "ambitus.part", answer: ""});', html)      # ambitus: each changed range, then Enter
@@ -555,7 +555,7 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
         nothing changed (and Undo then took back an older change). data.change of item.menu
         (cli_review.last_change) must rise."""
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
-        self.assertIn("fixFrom = {label: f.label, item: q.item, change: q.data.change}; answer(key);", html)
+        self.assertIn('fixFrom = {label: f.label, item: q.item, change: q.data.change}; sendAnswer("item.menu", "choice", key);', html)
         self.assertIn("Number.isInteger(q.data.change) && q.data.change > f.change", html)
         self.assertIn("No change was saved.", html)
         self.assertNotIn("lastFix", html)
@@ -625,7 +625,7 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
         self.assertIn("const form = p.fixes.length && p.fixes.every(f => !f.answer);", html)   # a fix with its answer stays alone
         self.assertIn("problems of one kind:", html)
         self.assertIn("c.list.forEach(x => probLater.add(x.id));", html)        # Later: the whole card
-        self.assertIn("const b = button(stepLabel(s), () => answer(s.key));", html)
+        self.assertIn('const b = button(stepLabel(s), () => sendAnswer("item.menu", "choice", s.key));', html)
         self.assertIn('"Build: not built yet"', html)
         for gone in ("probStep", "Open: ${s.label}"):
             self.assertNotIn(gone, html)
@@ -654,7 +654,7 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
     def test_musician_page_lists_the_built_parts_with_a_way_to_fix_a_turn(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         self.assertIn("const parts = q.data.built || [];", html)
-        self.assertIn("answer(`f ${p.part}`)", html)
+        self.assertIn('sendAnswer("item.menu", "plan-table", `f ${p.part}`)', html)
         for text in ("Your parts", "Fix page turns", "while the part plays"):
             self.assertIn(text, html)
 
@@ -663,8 +663,8 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
         self.assertIn('const bars = q && q.key === "bars.menu" && q.data;', html)
         for text in ("Combine two bars", "Split a bar", "Changes not saved", "Save changes", "For experts: the bar commands as text"):
             self.assertIn(text, html)
-        self.assertIn("answer(j.cmd)", html)
-        self.assertIn('answer("x")', html)
+        self.assertIn('sendAnswer("bars.menu", "delete-barline", j.cmd)', html)
+        self.assertIn('sendAnswer("bars.menu", "leave", "x")', html)
         self.assertIn('$("qrow").hidden = !!(bars || sys || form || yn || menu);', html)   # no bare command field
 
     def test_musician_page_changes_bars_by_a_tap_on_the_proof(self):
@@ -672,7 +672,7 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
         self.assertIn("let marks = bars ? barSpots(q.data) : [];", html)
         for text in ("Remove the barline", "Split the bar", "Cancel", "tap a barline to remove it"):
             self.assertIn(text, html)
-        self.assertIn("answer(`${b.cmd} ${pct}`)", html)
+        self.assertIn('sendAnswer("bars.menu", "add-barline", `${b.cmd} ${pct}`)', html)
         self.assertIn('q.key === "bars.remove_barline"', html)
         self.assertIn("setMarks([]); $(\"q\").hidden = true;", html)      # no stale tap places
 
@@ -690,7 +690,7 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
                      "Yes, it is real", "Later", "Confirmed barlines", "Ask again"):
             self.assertIn(text, html)
         self.assertIn("() => checkBarline(d, j)", html)             # a button asks before it changes
-        self.assertIn("reply(j.real)", html)
+        self.assertIn('reply("real", j.real)', html)
         self.assertNotIn("Mend the bars", html)
 
     def test_musician_page_yes_no_has_no_letters_and_stop_comes_last(self):
@@ -801,7 +801,7 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
         # clef.odd: "The clef is correct" chooses the part in menu k, answers "clef G2", leaves the menu
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         self.assertIn('"ambitus.part": "k"', html)
-        self.assertIn('then({key: "ambitus.part", answer: f.part}, {key: "ambitus.value", answer: f.answer}, '
+        self.assertIn('then({key: "ambitus.part", answer: f.part}, {key: "ambitus.value", form: "clef", answer: f.answer}, '
                       '{key: "ambitus.part", answer: ""});', html)
 
     def test_text_size_buttons_keep_the_size_between_12_and_28_px(self):

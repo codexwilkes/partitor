@@ -13,7 +13,7 @@ from pathlib import Path
 
 import yaml
 
-from . import VERSION
+from . import VERSION, answers
 from .cli_bars import confirm_bar_rules
 from .cli_common import _cmd_step, _item_or_die, _lib_or_die, locks_item, note_time, saved
 from . import cli_parts
@@ -73,14 +73,19 @@ def cmd_new(a: argparse.Namespace) -> int:
             _head(f"Inbox ({len(pdfs)})")
             for i, p in enumerate(pdfs, 1):
                 print(f"     {i}  {p.name}")
-            k = int(ask("which PDF", "1", key="new.pdf", kind="choice",
-                        choices=[(str(i), p.name) for i, p in enumerate(pdfs, 1)]) or 1)
+            v = ask("which PDF", "1", key="new.pdf", kind="choice",
+                    choices=[(str(i), p.name) for i, p in enumerate(pdfs, 1)])
+            if answers.forms_of("new.pdf", v) is None:           # refused as int() refused it
+                raise ValueError(f"invalid literal for int() with base 10: {v!r}")
+            k = int(v or 1)
         if not 1 <= k <= len(pdfs):
             _die(f"no inbox PDF {k} (1-{len(pdfs)})")
         src = pdfs[k - 1]
         npages = pymupdf.open(src).page_count
         _head(f"Source: {src.name}  ({npages} page{'s' * (npages != 1)})")
         rng = ask("pages (Enter = all; a range such as 8-9)", f"1-{npages}", key="new.pages", kind="range")
+        if answers.forms_of("new.pages", rng) is None:             # refused as parse_pages refused it
+            raise ValueError(f"bad page range: {rng}")
         parse_pages(rng, npages)
     except Abort:
         _warn("new:  stopped; the PDF stays in the inbox")
@@ -391,6 +396,9 @@ def cmd_analyse(a: argparse.Namespace) -> int:
     data = load_item(item)
     if data.get("systems") and not quiet and not edits:
         note_time(item, data)
+    if data.get("systems") and not quiet and not edits:
+        # the prompt text stays (0.48.0 keeps every prompt); this line says what is kept now
+        print("     The parts of each system that still fit the new analysis are kept; the others are asked again.")
     try:
         if data.get("systems") and not quiet and not edits and not yes(
                 "Analyse again? Names, groups and settings are kept; choices and "

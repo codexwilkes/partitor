@@ -42,6 +42,11 @@ Ubuntu LTS on x86-64 with systemd. Other platforms are best effort.
   `192.0.2.x` or `example.net` for examples.
 - **Section numbers** in `docs/DESIGN.md` are stable: the code cites them. Add
   new text as a new subsection.
+- **A new answer to a question** (a new branch in its parser, a new menu key) needs a Form in
+  `answers.ANSWERS` (`lib/partitor/answers.py`) with its page path (`form`, `button`) or the
+  reason (`text`, `fold`, `n/a`). A question with more than one form refuses an answer of no form,
+  so a branch without its Form is never reached; `platforms/browser/tests/test_browser_parity.py`
+  then asks for the page path, and the README table of the browser pack lists it.
 - Keep English plain and short.
 
 ## Add a choice (a user setting)
@@ -135,6 +140,7 @@ name. The modules and their import levels (`tools/modules.txt`):
 | 0 | `typography` | Fonts, text measure |
 | 0 | `hbars` | H-bar of a multi-bar rest: look, drawing, merged measure |
 | 0 | `mapping` | Staff label to part map |
+| 0 | `answers` | The answer list: every form of the answer of each question |
 | 0 | `bars` | Bar numbers, barline edits |
 | 1 | `console` | Output, colours, prompts, help ids of a question |
 | 1 | `vision` | Page render, staff and system detect, OCR |

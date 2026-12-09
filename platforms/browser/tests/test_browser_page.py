@@ -623,5 +623,43 @@ class EntryPageTests(Tmp):
         self.assertEqual(entry._bytes(bytearray(b"x")), b"x")
 
 
+
+class NewPartPageTests(unittest.TestCase):
+    """0.48.0: New part… in the system form, the name question, the fix of system.parts."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.html = (ROOT / "platforms" / "browser" / "web" / "index.html").read_text(encoding="utf-8")
+        js = cls.html[cls.html.index("<script>\n"):]
+        cls.form = js[js.index("function systemForm"):js.index("function barForms")]
+
+    def test_each_staff_list_offers_a_new_part_after_the_parts(self):
+        self.assertIn('["n", "New part…"], ["0", "leave this staff out"]]', self.form)
+        self.assertIn('isNew.has(p.name) ? "new part" : clefName(p.clef)', self.form)
+
+    def test_add_the_part_chains_the_name_and_is_not_the_main_action(self):
+        self.assertIn('button("Add the part", () =>', self.form)
+        add = self.form[self.form.index('button("Add the part"'):self.form.index('const cancel')]
+        self.assertNotIn(", true)", add)                       # not primary
+        self.assertIn('then({key: "parts.new_name", form: "name", answer: n, ok: q => !(q.data && q.data.error)});', add)
+        self.assertIn('pendingPicks = {system: d.system, picks: picks.map(s => s.value), staff, name: n};', add)
+        self.assertIn("pendingPicks && pendingPicks.system === d.system", self.form)
+        self.assertIn('use.disabled = picks.some(s => !s.value || s.value === "n")', self.form)
+
+    def test_the_rows_name_the_staves_in_words_and_say_a_stale_part(self):
+        self.assertIn('"Twelfth staff"]', self.html)
+        self.assertIn("`: was ${st.was}, not a part now`", self.form)
+        self.assertIn("To print two staves as one part (for example an organ), choose the same part for both.", self.form)
+
+    def test_the_name_question_has_words_and_shows_the_error(self):
+        self.assertIn('"parts.new_name": "Name of the new part"', self.html)
+        self.assertIn('if (q && q.key === "parts.new_name" && q.data && q.data.error) $("qnotes").append(el("li", q.data.error));',
+                      self.html)
+
+    def test_the_fix_of_a_system_passes_the_names_form(self):
+        self.assertIn('if (f.in === "parts.staff_numbers")             // menu p: Enter passes the names, then the systems are asked\n'
+                      '    then({key: "parts.names", answer: ""});', self.html)
+
+
 if __name__ == "__main__":
     unittest.main()

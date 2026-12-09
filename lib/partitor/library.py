@@ -706,11 +706,22 @@ def merge_item_keys(item: Path, keep: dict, again: bool = False,
         if old_parts and set(named) <= set(keep["parts"]):
             data["parts"] = list(keep["parts"])      # the operator's order and names
         old = {e["id"]: e for e in keep.get("systems") or []}
+        named = set(data.get("parts") or []) | {"-"}
         for e in data.get("systems") or []:
             o = old.get(e["id"])
-            if o and "?" in (e.get("map") or []) and len(o.get("map") or []) == len(e["map"]) \
-                    and "?" not in o["map"]:
-                e["suggest"] = list(o["map"])        # Enter takes the previous answer
+            om = (o or {}).get("map") or []
+            if not o or "?" in om or not set(om) <= named or len(om) != len(e.get("map") or []):
+                continue                             # only a map that names parts of the new list
+            if e["map"] == om:
+                continue                             # the same map: nothing to keep
+            if e.get("staves") == o.get("staves") and not system_dropped(o) \
+                    and clefs_compatible(e.get("clefs") or [], o.get("clefs") or []):
+                # the operator's answer still fits: it is kept, also where the new analysis
+                # is certain of another map (D7, 0.48.0)
+                e["map"], e["why"] = list(om), "earlier answer"
+                e.pop("suggest", None)
+            elif "?" in e["map"]:
+                e["suggest"] = list(om)              # Enter takes the previous answer
         if keep.get("ambitus"):
             data["ambitus"] = {p: dict(v) for p, v in keep["ambitus"].items()}
     if keep.get("systems_drop"):         # dropped systems stay dropped (the ids of the new analysis)

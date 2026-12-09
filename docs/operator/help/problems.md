@@ -45,6 +45,13 @@ screens: parts.staff_numbers, parts.redetect, parts.drop_above, analyse.again
 
 Check the red systems on the proof; correct with <kbd>p</kbd> or analyse again with <kbd>a</kbd>.
 
+## A choir or an instrument starts later in the score {#part.new}
+
+asked: new part; choir starts later; more staves than parts; instrument enters later; a staff that is no part
+screens: parts.staff_numbers, parts.new_name
+
+A system with more staves than the part list has parts: answer <kbd>n</kbd> in the question of that system and give the name of the new part (for example Chor I), then give the part of each staff. The same part on two staves is one part on two staves. The new part goes into score order and is saved with the answer for that system; the next systems with the same staves get it as their suggestion. In the browser: choose New part… in the list of a staff. A name must be new: not the name of another part or of a group.
+
 ## A page shows two systems (for example 4 and 13 staves) where the score has one {#page.join}
 
 asked: two systems on one page; system split in two; join systems
@@ -67,7 +74,7 @@ Normal: those bars become one multi-bar rest with the count (for example 14), so
 
 ## The name on a part is wrong {#part.name-wrong}
 
-asked: wrong part name; misread staff name; rename a part; part has the name of another instrument; join two parts
+asked: wrong part name; misread staff name; rename a part; part has the name of another instrument; join two parts; the part is called the wrong instrument
 screens: parts.names
 
 Press <kbd>p</kbd> and type `7=Organ` to rename part 7. `7+8` joins part 7 into part 8: one part on two staves. `7=-` makes no file for part 7. Then build with <kbd>r</kbd>.

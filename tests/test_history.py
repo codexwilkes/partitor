@@ -177,12 +177,23 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(pt.last_change(self.item), 3)                 # the take-back is a change too
 
     def test_a_take_back_that_changes_the_number_of_part_names_is_refused(self):
+        # refused when a map would then name a part that is not in the part list (0.48.0: a new
+        # part saved with its map goes back with it, tests/test_library.py)
         d = pt.load_item(self.item)
         d["parts"] = ["A", "B", "C"]
+        pt.save_item(self.item, d)
+        d["systems"][0]["map"] = ["A", "C"][:len(d["systems"][0]["map"])]
         pt.save_item(self.item, d)
         with self.assertRaises(SystemExit):
             self.run_history(back=1)
         self.assertEqual(pt.load_item(self.item)["parts"], ["A", "B", "C"])
+
+    def test_a_take_back_of_a_part_that_no_map_uses_is_taken(self):
+        d = pt.load_item(self.item)
+        d["parts"] = ["A", "B", "C"]
+        pt.save_item(self.item, d)
+        self.run_history(back=1)
+        self.assertEqual(pt.load_item(self.item)["parts"], ["A", "B"])
 
 
 @contextlib.contextmanager
