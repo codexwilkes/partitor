@@ -301,8 +301,9 @@ def item_info(lib: Path) -> list[dict]:
     """item_info -> one dict a piece, newest first: folder, id, title, composer, status (as the
     menu says it), parts (the number of part PDFs), large (how many of them are large-print
     copies) and analyse: the time of the analysis a build
-    needs first, in words, or "" when every page is in the saved analysis (0.31.0). A folder whose
-    score file cannot be read has the status 'unreadable'."""
+    needs first, in words, or "" when every page is in the saved analysis (0.31.0); find: the words
+    that `list WORDS` matches (find_words), for the filter of the musician page (0.53.0). A folder
+    whose score file cannot be read has the status 'unreadable'."""
     from partitor.cli_common import analysis_estimate, time_text
     from partitor.library import item_status, load_item
     out = []
@@ -321,8 +322,18 @@ def item_info(lib: Path) -> list[dict]:
                     "composer": str(data.get("composer") or ""), "status": status,
                     "parts": len(list((d / "parts").glob("*.pdf"))),
                     "large": sum(1 for f in (d / "parts").glob("*.pdf") if LARGE_RE.search(f.name)),
-                    "analyse": time_text(todo, total, secs).split(": ", 1)[1] if todo else ""})
+                    "analyse": time_text(todo, total, secs).split(": ", 1)[1] if todo else "",
+                    "find": find_words(name, data)})
     return out
+
+
+def find_words(folder: str, data: dict) -> str:
+    """find_words -> the text that cli_items.item_matches searches, lower case: the folder name,
+    id, composer, short composer, title, subtitle and parts. The page shows a piece when every word
+    of its filter is in it, as `list WORDS` does."""
+    return " ".join([folder, str(data.get("id", "")), str(data.get("composer", "")),
+                     str(data.get("composer_short", "")), str(data.get("title", "")),
+                     str(data.get("subtitle", ""))] + [str(p) for p in data.get("parts") or []]).lower()
 
 
 def parts_zip(lib: Path, folder: str) -> bytes:
@@ -338,3 +349,25 @@ def parts_zip(lib: Path, folder: str) -> bytes:
         for p in pdfs:
             z.write(p, p.name)
     return buf.getvalue()
+
+
+LOGO_LIMIT = 1024 * 1024          # bytes: the largest logo file the page takes (0.53.0)
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+
+
+def logo_error(data: bytes) -> str:
+    """logo_error -> why a file cannot be the library logo, '' when it can: a PNG of at most
+    LOGO_LIMIT bytes that PyMuPDF reads (the build reads it the same way, render.logo_width; a
+    file it cannot read gives no logo and one warning, DESIGN.md §5.5)."""
+    if len(data) > LOGO_LIMIT:
+        return f"The file has {len(data) / 1048576:.1f} MiB; a logo can have 1 MiB at most."
+    if not data.startswith(PNG_MAGIC):
+        return "The logo must be a PNG file."
+    try:
+        import pymupdf
+        pix = pymupdf.Pixmap(data)
+        if pix.width < 1 or pix.height < 1:
+            raise ValueError("empty image")
+    except Exception:                          # noqa: BLE001 - mupdf raises its own error classes
+        return "partitor cannot read this PNG file."
+    return ""

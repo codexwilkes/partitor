@@ -12,11 +12,12 @@
 // the page's Stop writes 2 there while the engine works, and Python stops as at Ctrl-C, exit code 130); then one of {pdf, name} (the file goes to the inbox, then
 // `new` for it), {line} (a command line), {args} (one command), {importItem: {paths, datas},
 // replace}, {exportItem: folder}, {deleteItem: folder}, {partsZip: folder} (the part PDFs as a zip), {focus: folder}
-// (show the proof of an item).
+// (show the proof of an item), {logoPut: bytes} (the library logo, /partitor/logo.png), {logoRemove: true}.
 // Messages to the page: {out}, {ask, context, question?}, {event: {kind, data}}, {ready, ocr, version,
 // recovered (the label of a command that a reload stopped, its work put back from the journal)},
 // {proof: {title, pages, pdf}},
-// {done, items, info, zip?, parts?, folder?, importError?, exists?}, {error}. info: one dict a
+// {done, items, info, zip?, parts?, folder?, importError?, exists?, logo?, logoError?}, {error}. ready and the
+// answer to a logo message carry logo: the bytes of the library logo, or null. info: one dict a
 // piece (title, composer, status, parts) for the musician page (index.html).
 "use strict";
 const V = self.location.search;   // ?v=<build token> (dev.html): no old copy of the files of partitor
@@ -53,6 +54,12 @@ function jpoint() {                            // before each question and each 
   } catch (e) { out(`(journal off: ${e})\n`); jh = null; }
 }
 function jclear() { if (jh) { jh.truncate(0); jh.flush(); } jat = 0; known = null; }
+// logoNow(entry) -> the bytes of the library logo (a copy), or null
+function logoNow(entry) {
+  const b = entry.logo_bytes();
+  if (b === undefined || b === null) return null;
+  const out = b.toJs(); b.destroy(); return out;
+}
 const sync = (py, populate) => new Promise((ok, no) => py.FS.syncfs(populate, e => e ? no(e) : ok()));
 
 // waitAnswer(msg) -> the answer of the page to the question in msg, or null without a page.
@@ -132,7 +139,7 @@ sys.path[:0] = ["/engine/lib", "/engine/platforms/browser"]
   });
   const lib = JSON.parse(entry.after_command());
   postMessage({ready: ((performance.now() - t0) / 1000).toFixed(1), ocr, version: build.version,
-               items: lib.items, info: lib.info, recovered});
+               items: lib.items, info: lib.info, logo: logoNow(entry), recovered});
   return {py, entry};
 })();
 ready.catch(e => postMessage({error: String(e)}));
@@ -179,6 +186,10 @@ onmessage = async ({data}) => {
       if (r.error) { out(r.error + "\n"); rc = 1; } else res.deleted = data.deleteItem;
     } else if (data.focus) {
       entry.focus_item(data.focus);
+    } else if (data.logoPut || data.logoRemove) {   // G16: the library logo
+      const r = JSON.parse(data.logoPut ? entry.logo_put(new Uint8Array(data.logoPut)) : entry.logo_remove());
+      if (r.error) { res.logoError = r.error; rc = 1; }
+      res.logo = logoNow(entry);
     }
     if (intr) intr[0] = 0;
     await sync(py, false);

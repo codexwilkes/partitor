@@ -8,6 +8,30 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.53.0 — 2026-12-09
+
+### Added
+
+- Web version, controls of the musician page for functions that only the command line had:
+  - **Pages of** a part: **Bring the first systems of the next page up** (`pages --move PAGE=-N`;
+    C54: Yes; G4 closed).
+  - The cue form: **More options** with the size, the bar whose left barline meets the part's, and
+    the note to align without fit (`size=`, `anchor=`, `align=`). The page refuses what the parser
+    refuses, in its words (M46, M47, M48: Yes; G8 closed).
+  - **More** on a card: **Draw the proof again** (`proof ID`; C57: Yes; G9 closed) and **Name the
+    files after the title** (`rename ID`; C16: Yes; G14 closed).
+  - **Find a piece** above the cards: the same fields as `list words` (C03, C05: Yes; G11 closed).
+  - **Save the Log**: the Log of the visit as a text file; nothing is uploaded. The browser keeps no
+    run logs, by decision (C17, E06 stay Partial; G12 closed).
+  - **Logo on the parts**: give a PNG (1 MiB at most) or remove it. It is the library logo of the
+    browser, `/partitor/logo.png`, where the build finds it as on Linux; `logo=off` still turns it
+    off. **Save zip** holds one piece, not the logo (S24: Yes; E07: N/A; G16 closed).
+  - **Open a folder…** opens an item folder, also one of a Linux library (B08: Yes; G17 closed).
+
+### Changed
+
+- The test count rises from 1954 to 1964.
+
 ## 0.52.0 — 2026-12-09
 
 ### Added

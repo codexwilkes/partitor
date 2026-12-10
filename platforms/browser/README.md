@@ -203,8 +203,20 @@ While the engine works, **Stop** stands at the end of the status line (a questio
   (`rebuild <id>`), **Download parts** (a zip of the part PDFs), **Save zip** (the whole piece,
   to keep) and **Show proof**. One main action on the screen (a filled button): on the first card
   (the newest piece) only, **Build parts** when it waits for a build, **Download parts** when it is
-  built, else **Continue**.
-- **New score from a PDF** starts the wizard `new` (the main action only when the list is empty). **Open a saved zip** brings a piece back.
+  built, else **Continue**. **More** on a card: **Draw the proof again** (`proof <id>`; the proof
+  column shows the new proof), **Name the files after the title** (`rename <id>`) and **Delete this
+  piece…**. With two pieces or more, **Find a piece** above the cards shows the pieces that have
+  every word in their id, folder name, composer, short composer, title, subtitle or parts
+  (`page.find_words`, the fields that `list WORDS` matches, `cli_items.item_matches`).
+- **New score from a PDF** starts the wizard `new` (the main action only when the list is empty). **Open a saved zip** brings a piece back;
+  **Open a folder…** opens an item folder (`webkitdirectory`), also one of a Linux library.
+- **Logo on the parts** (a fold under the pieces): **Choose a PNG…** makes a PNG of 1 MiB at most the
+  library logo, `/partitor/logo.png` beside `inbox/` and `library/`, where a build finds it
+  (`library.library_logo`, as `logo.png` in the library folder on Linux). The page shows it and has
+  **Remove the logo**. A file that is not a PNG that PyMuPDF reads is refused with the reason
+  (`page.logo_error`). The setting `logo=off` of a piece still leaves it off. **Save zip** holds one
+  piece, not the logo: a zip opened in another browser has no logo there. `PARTITOR_LOGO` does not
+  exist in a browser.
 - **Questions** come as forms from the engine's data: the lines the question is about, the
   question (a long explanation in brackets shows as a short list under it), a field with the default in grey italic (an empty field and **OK** takes it; the page
   says "blank" where the engine says "Enter"), a button for each
@@ -289,7 +301,10 @@ While the engine works, **Stop** stands at the end of the status line (a questio
     (`s N:I`).
   - **Cues of** a part (`cues.cue`): its long rests (**Cue in these bars** fills the bars), its cues with
     **Remove** (`d N`), and a cue to add: the part (or a word), the bars, **fit to the bars**, **no
-    clef**, **no name**, another name, the note over the part's first note (`sync`). **Also for these
+    clef**, **no name**, another name, the note over the part's first note (`sync`); **More options**:
+    the size (`size=`, 0.3 to 1), the bar whose left barline meets the part's (`anchor=`), and, without
+    fit, the note over the part's first note when the cue moves as it is (`align=`). The page refuses
+    what the parser refuses (`cues.parse_cue_line`), in its words. **Also for these
     parts** gives the same cue to each part ticked, then the form of the first part comes back.
   - Groups: **Change** puts the name and the parts of a group in the fields; a group of the same
     name replaces it.
@@ -298,7 +313,9 @@ While the engine works, **Stop** stands at the end of the status line (a questio
     buttons **Pickup**, **Incipit**, **Neither**), the system whose printed numbers may be kept (`view`), the
     systems above a title (`views`).
   - **Pages of** a part (menu **m**, `pages.move`): a line for each page with its turn; **Move the last
-    systems to the next page** (a page and a number), **Clear the manual page breaks** (`clear`).
+    systems to the next page** (a page and a number), **Bring the first systems of the next page up**
+    (`PAGE=-N`: a page that has a next page, at most the systems of that page less one; the engine
+    says when there is no room), **Clear the manual page breaks** (`clear`).
   - Plain words for the title and composer questions of menu **t**, the rename of the files, and
     the short name; a question whose choices are its only answers (paper, pickup) shows no text box.
     **Short names** (menu **h**): a field a part with **Set**, and **By the rule** for a name set by hand.
@@ -326,7 +343,8 @@ While the engine works, **Stop** stands at the end of the status line (a questio
 - **An error or a stop** (a browser too old, a page without the isolation headers, "Something went
   wrong", "Stopped") has a red rule beside the status line; the next work removes it.
 - **Log** (closed; it opens when a command fails) holds what partitor writes, as a terminal shows
-  it.
+  it. **Save the Log** downloads it as a text file, to send with a problem report; nothing is
+  uploaded. The browser keeps no run logs (`partitor log` of Linux).
 - **Leaving the page** during a command asks first (Safari on an iPhone or iPad does not show this
   question).
 - **Resume after a reload.** IndexedDB gets the library only when a command ends: during a question the

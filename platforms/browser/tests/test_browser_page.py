@@ -324,9 +324,28 @@ class PiecesTests(Tmp):
         self.assertEqual([i["folder"] for i in got], ["2026-12-0002-b", "2026-11-0001-a"])
         self.assertEqual(got[1], {"folder": "2026-11-0001-a", "id": "2026-11-0001", "title": "Canzon",
                                   "composer": "G. B. Grillo", "status": "not analysed", "parts": 1,
-                                  "large": 0, "analyse": ""})
+                                  "large": 0, "analyse": "",
+                                  "find": "2026-11-0001-a 2026-11-0001 g. b. grillo  canzon "})
         self.assertEqual(got[0]["status"], "unreadable")                     # the list still shows it
         self.assertEqual(page.item_info(self.lib / "none"), [])
+
+    def test_the_filter_words_match_as_list_words_does(self):
+        """G11 (0.53.0): the filter of the page shows a piece when every word is in `find`; that
+        gives the same pieces as cli_items.item_matches (`list WORDS`)."""
+        from partitor import cli_items
+        a = self.item("2026-11-0001-a")
+        (a / "2026-11-0001-score.yaml").write_text(
+            "id: 2026-11-0001\ntitle: Canzon la Rubina\nsubtitle: a 4\ncomposer: Giovanni Battista Riccio\n"
+            "composer_short: Riccio\nparts: [Cornetto, Trombone]\n", encoding="utf-8")
+        b = self.item("2026-12-0002-magnificat")
+        (b / "2026-12-0002-score.yaml").write_text("title: Magnificat\ncomposer: Schein\n", encoding="utf-8")
+        info = page.item_info(self.lib)
+        for words in ("rubina", "RICCIO trombone", "a 4", "0001", "magnificat", "schein canzon", "cornetto",
+                      "2026-12", "x", ""):
+            with self.subTest(words=words):
+                page_hits = {i["folder"] for i in info if all(w in i["find"] for w in words.lower().split())}
+                cli_hits = {d.name for d in (a, b) if cli_items.item_matches(d, words)}
+                self.assertEqual(page_hits, cli_hits)
 
     def test_item_info_says_the_time_of_the_analysis_a_build_needs(self):
         a = self.item("2026-11-0001-a")
@@ -498,7 +517,7 @@ class MusicianPageScriptTests(unittest.TestCase):
             at = self.js.index(text)
             self.assertIn(add, self.js[at:self.js.index("throw new Error", at)], text)
         self.assertIn('working(false, "Something went wrong: " + d.error);\n    ' + add, self.js)
-        done = self.part("  if (d.done) {", "if (d.done.rc && d.done.rc !== STOPPED && !d.importError)")
+        done = self.part("  if (d.done) {", "if (d.done.rc && d.done.rc !== STOPPED && !d.importError && !d.logoError)")
         self.assertIn("if (d.done.rc) " + add, done)
         self.assertLess(done.index("working(false, d.done.rc"), done.index("if (d.done.rc) " + add))
         self.assertIn('$("status").classList.remove("stop");', self.part("function working(on, text)", "working(true);"))
@@ -710,7 +729,7 @@ class ActionsPageTests(unittest.TestCase):
         self.assertIn("""const shq = t => /^[\\w@%+=:,./-]+$/.test(t)""", self.js)
 
     def test_p8_delete_a_piece_is_a_dialog_and_not_the_main_action(self):
-        self.assertIn('del.append(button("Delete this piece…", () => deletePiece(it)));', self.js)
+        self.assertIn('      button("Delete this piece…", () => deletePiece(it)));', self.js)
         cards = self.part("function showList", "function deletePiece")
         self.assertNotIn("row(button(", cards)            # `row` is the card's own div there, not row()
         d = self.part("function deletePiece", "function openItem")
@@ -893,7 +912,7 @@ class StopPageTests(unittest.TestCase):
     def test_a_stop_says_what_stays_and_opens_no_log(self):
         done = self.part("  if (d.done) {", "const next = afterDone")
         self.assertIn('d.done.rc === STOPPED ? "Stopped. What partitor saved before stays;', done)
-        self.assertIn("if (d.done.rc && d.done.rc !== STOPPED && !d.importError)", done)
+        self.assertIn("if (d.done.rc && d.done.rc !== STOPPED && !d.importError && !d.logoError)", done)
         self.assertIn("const STOPPED = 130;", self.js)
         sys.path.insert(0, str(ROOT / "lib"))
         from partitor import cli_main
@@ -990,6 +1009,122 @@ const tick = () => new Promise(r => setTimeout(r, 0));
         self.assertEqual(got["secondBefore"], ["blocked"])
         self.assertEqual(got["second"], ["blocked", "start"])
         self.assertEqual(got["first"], ["start", "lost"])
+
+
+
+class PageControlsTests(unittest.TestCase):
+    """Release 0.53.0: controls of the musician page for gaps G4, G8, G9, G11, G12, G14, G16, G17 of
+    docs/CLI-WEB-PARITY.md. Each sends an answer that the engine takes, runs a command line, or is
+    page code."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.html = (ROOT / "platforms" / "browser" / "web" / "index.html").read_text(encoding="utf-8")
+        cls.js = cls.html[cls.html.index('<script>\n"use strict";'):]
+
+    def part(self, start, end):
+        return self.js[self.js.index(start):self.js.index(end)]
+
+    def test_g4_bring_the_first_systems_of_the_next_page_up(self):
+        from partitor import answers
+        f = self.part("function pagesForm", "// The pieces of the PDF")
+        self.assertIn('sendAnswer("pages.move", "move", `${pu.value}=-${v}`)', f)
+        self.assertIn('"Bring the first systems of the next page up"', f)
+        self.assertIn("d.pages.slice(0, -1).map((r, k) => ({r, max: d.pages[k + 1].systems - 1}))", f)
+        self.assertEqual(answers.forms_of("pages.move", "3=-2"), ["move"])
+
+    def test_g8_the_cue_options_with_the_words_of_the_parser(self):
+        from partitor import cues
+        f = self.part("function cuesForm", "// The pages of one built part")
+        self.assertIn(f"const CUE_SIZE = [{cues.CUE_SIZE_RANGE[0]}, {cues.CUE_SIZE_RANGE[1]}];", self.js)
+        for tok in ('`size=${size.value}`', '`anchor=${anchor.value}`', '`align=${align.value}`', 'el("summary", "More options")'):
+            self.assertIn(tok, f)
+        parts = ["Alto", "Tenor"]
+        # the parser's words, which the page repeats (its templates in optError)
+        self.assertEqual(cues.parse_cue_line(parts, "1=3-4 size=2")[1], "size 2.0: from 0.3 to 1.0")
+        self.assertIn("return `size ${fmt(Number(size.value))}: from ${CUE_SIZE[0]} to ${fmt(CUE_SIZE[1])}`;", f)
+        self.assertEqual(cues.parse_cue_line(parts, "1=3-4 anchor=9")[1], "anchor=9: a bar of the cue, 3 to 4")
+        self.assertIn("return `anchor=${anchor.value}: a bar of the cue, ${f} to ${l}`;", f)
+        msg = "align moves the cue as it is; it does not go with fit or sync"
+        self.assertEqual(cues.parse_cue_line(parts, "1=3-4 fit align=2")[1], msg)
+        self.assertIn(f'return "{msg}";', f)
+        entry_, err = cues.parse_cue_line(parts, "1=3-4 size=0.5 anchor=4 align=2")   # what the form sends
+        self.assertEqual(err, "")
+        self.assertEqual((entry_["size"], entry_["anchor"], entry_["align"]), (0.5, 4, 2))
+        self.assertIn('opts.hidden = voice.value === "word";', f)              # a word takes no options
+
+    def test_g9_g14_proof_and_rename_under_more(self):
+        from partitor import cli_main
+        f = self.part("function showList(items)", "function applyFind()")
+        self.assertIn('button("Draw the proof again", () => start({line: `proof ${it.id}`}', f)
+        self.assertIn('button("Name the files after the title", () => start({line: `rename ${it.id}`}', f)
+        sub = next(a for a in cli_main.build_parser()._actions if hasattr(a, "choices") and a.choices and "proof" in a.choices)
+        self.assertIn("rename", sub.choices)
+
+    def test_g11_the_filter_above_the_cards(self):
+        self.assertIn('<input type="search" id="find"', self.html)
+        f = self.part("function applyFind()", '$("find").oninput')
+        self.assertIn('words.every(w => c.dataset.find.includes(w))', f)
+        self.assertIn('c.dataset.find = it.find || "";', self.js)
+        self.assertIn('$("find").hidden = items.length < 2;', self.js)
+
+    def test_g12_save_the_log_downloads_the_text_and_uploads_nothing(self):
+        self.assertIn('id="logsave"', self.html)
+        f = self.part('$("logsave").onclick', "// G16")
+        self.assertIn('new Blob([partitorLog.join("")], {type: "text/plain"})', f)
+        self.assertNotIn("fetch(", f)
+
+    def test_g16_the_logo_control_and_its_messages(self):
+        for tok in ('id="logoin" accept="image/png"', 'id="logooff"', "Save zip</b> holds one piece, not the logo"):
+            self.assertIn(tok, self.html)
+        self.assertIn('start({logoPut: await file.arrayBuffer()}, "Saving the logo…")', self.js)
+        self.assertIn('start({logoRemove: true}, "Removing the logo…")', self.js)
+        self.assertIn("const LOGO_LIMIT = 1024 * 1024;", self.js)
+        self.assertEqual(page.LOGO_LIMIT, 1024 * 1024)
+        self.assertIn("showLogo(d.logo);", self.js)
+        worker = (ROOT / "platforms" / "browser" / "web" / "worker.js").read_text(encoding="utf-8")
+        self.assertIn("entry.logo_put(new Uint8Array(data.logoPut))", worker)
+        self.assertIn("entry.logo_remove()", worker)
+        self.assertIn("logo: logoNow(entry)", worker)
+
+    def test_g17_open_a_folder(self):
+        self.assertIn('<input type="file" id="dirin" webkitdirectory hidden>', self.html)
+        f = self.part('$("dirin").onchange', "// G12")
+        self.assertIn("f.webkitRelativePath || f.name", f)
+        self.assertIn('start({importItem: lastImport}, "Opening the folder…")', f)
+
+
+class LogoTests(Tmp):
+    """G16 (0.53.0): the library logo of the browser, /partitor/logo.png (pack.LIBRARY)."""
+
+    def png(self, w=20, h=10) -> bytes:
+        pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, w, h), False)
+        return pix.tobytes("png")
+
+    @unittest.skipIf(pymupdf is None, "needs PyMuPDF")
+    def test_logo_error_takes_a_readable_png_of_1_mib_at_most(self):
+        self.assertEqual(page.logo_error(self.png()), "")
+        self.assertEqual(page.logo_error(b"GIF89a" + b"x" * 20), "The logo must be a PNG file.")
+        self.assertEqual(page.logo_error(page.PNG_MAGIC + b"broken"), "partitor cannot read this PNG file.")
+        big = page.PNG_MAGIC + b"x" * page.LOGO_LIMIT
+        self.assertIn("a logo can have 1 MiB at most", page.logo_error(big))
+
+    @unittest.skipIf(pymupdf is None, "needs PyMuPDF")
+    def test_put_and_remove_where_the_build_finds_it(self):
+        root = self.d / "partitor"
+        root.mkdir()
+        with mock.patch.object(entry.pack, "LIBRARY", str(root)):
+            self.assertIsNone(entry.logo_bytes())
+            self.assertEqual(json.loads(entry.logo_put(b"not a png")), {"error": "The logo must be a PNG file."})
+            self.assertIsNone(library.library_logo(root))
+            b = self.png()
+            self.assertEqual(json.loads(entry.logo_put(b)), {})
+            self.assertEqual(library.library_logo(root), root / "logo.png")       # what build.py and cli_items read
+            self.assertEqual(entry.logo_bytes(), b)
+            self.assertEqual(sorted(p.name for p in root.iterdir()), ["logo.png"])  # no temporary file left
+            self.assertEqual(json.loads(entry.logo_remove()), {})
+            self.assertIsNone(library.library_logo(root))
+            self.assertEqual(json.loads(entry.logo_remove()), {})                 # none: no error
 
 
 if __name__ == "__main__":

@@ -172,3 +172,36 @@ def import_item(paths, datas, replace: bool = False) -> str:
     except page.ItemImportError as e:
         return json.dumps({"error": str(e), "exists": e.exists})
     return json.dumps({"folder": folder, "notice": page.import_notice(_library(), folder)})
+
+
+# The library logo (G16, 0.53.0): logo.png in the library root (/partitor, beside inbox/ and
+# library/), where library.library_logo finds it for a build, as on Linux. The worker syncs
+# IndexedDB after each call.
+def _logo_file() -> Path:
+    return Path(pack.LIBRARY) / library.LOGO_FILE
+
+
+def logo_bytes():
+    """logo_bytes -> the bytes of the library logo, or None when there is none."""
+    p = _logo_file()
+    return p.read_bytes() if p.is_file() else None
+
+
+def logo_put(data) -> str:
+    """logo_put(bytes) -> JSON {} or {error}: the file becomes the library logo when
+    page.logo_error accepts it (written to a temporary name, then renamed)."""
+    b = _bytes(data)
+    err = page.logo_error(b)
+    if err:
+        return json.dumps({"error": err})
+    dst = _logo_file()
+    tmp = dst.with_name(dst.name + ".tmp")
+    tmp.write_bytes(b)
+    os.replace(tmp, dst)
+    return json.dumps({})
+
+
+def logo_remove() -> str:
+    """logo_remove -> JSON {}: the library has no logo (no error when it had none)."""
+    _logo_file().unlink(missing_ok=True)
+    return json.dumps({})

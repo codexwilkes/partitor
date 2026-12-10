@@ -88,6 +88,10 @@
   /* boxes: one look (website details.setup): --card, 1 px --line, radius 6 px */
   .card, #q, .crop, #pick { background: var(--card); border: var(--bw) solid var(--line); border-radius: var(--r); }
   .card { padding: var(--sp-2); margin: var(--sp-2) 0; }
+  #find { width: 100%; max-width: 30rem; margin: 0 0 var(--sp-1); }
+  #find[hidden], #nofind[hidden], #logooff[hidden] { display: none; }
+  #logofold { margin: var(--sp-3) 0 0; }
+  img.logo { display: block; max-height: 4rem; max-width: 100%; margin: var(--sp-1) 0; }
   .card h3 { font: 600 var(--fs-display)/var(--lh-display) var(--display); font-variant-caps: normal; text-transform: none;
              letter-spacing: 0; margin: 0; text-wrap: balance; }
   .card .who { font-size: var(--fs-small); color: var(--muted); margin: var(--sp-1) 0 0; }
@@ -220,13 +224,22 @@
   <div class="row">
     <label class="btn primary">New score from a PDF…<input type="file" id="f" accept="application/pdf" hidden></label>
     <label class="btn">Open a saved zip…<input type="file" id="zipin" accept=".zip,application/zip" hidden></label>
+    <label class="btn">Open a folder…<input type="file" id="dirin" webkitdirectory hidden></label>
   </div>
   <p class="lede">Your scores stay on this computer: nothing is uploaded. The browser keeps your pieces,
   but it can clear them: use <b>Save zip</b> to keep a copy, and <b>Open a saved zip</b> to bring it back.
   The analysis takes time, and how long depends on your processor: for a scanned page, about half a minute
   on an older laptop, and less on a recent phone. Keep this page open while partitor works.</p>
   <h2>Your pieces</h2>
+  <input type="search" id="find" autocomplete="off" placeholder="Find a piece: title, composer, part" aria-label="Find a piece" hidden>
   <div id="list"><p class="meta">No piece yet.</p></div>
+  <details id="logofold"><summary>Logo on the parts</summary>
+    <p class="meta">A PNG file (1 MiB at most) that the parts show on the title page and the last page, for
+    each piece you build after this. <b>Settings</b> of a piece can turn it off (logo off). The logo stays
+    in this browser: <b>Save zip</b> holds one piece, not the logo.</p>
+    <div id="logoshow"></div>
+    <div class="row"><label class="btn">Choose a PNG…<input type="file" id="logoin" accept="image/png" hidden></label>
+      <button type="button" id="logooff" hidden>Remove the logo</button></div></details>
 </section>
 
 <form id="q" hidden><pre id="qc"></pre><b id="qt"></b><ul id="qnotes"></ul>
@@ -239,7 +252,8 @@
     <input type="search" id="hq" autocomplete="off" placeholder="Ask: for example, bar numbers are wrong"
       aria-label="Search the help"><div id="hhits"></div></details></form>
 
-<details id="logbox"><summary>Log</summary><pre id="log"></pre></details>
+<details id="logbox"><summary>Log</summary><pre id="log"></pre>
+  <div class="row"><button type="button" id="logsave" title="A text file of what partitor wrote during this visit. Nothing is uploaded.">Save the Log</button></div></details>
 <a id="dl" hidden></a>
 <div id="pick" role="dialog" aria-label="Change on the proof" hidden></div>
 <footer>partitor <span id="ver">…</span> ·
@@ -294,7 +308,7 @@ working(true);
 function setBusy(b) {
   busy = b;
   $("home").hidden = b;
-  for (const el of document.querySelectorAll("#home input, #list button")) el.disabled = b;
+  for (const el of document.querySelectorAll("#home input, #home button")) el.disabled = b;
 }
 // Plain words for the codes of the engine (UX diagnostic B1-B3): places (p1.s1), clefs (G2), the
 // menu keys and the first questions of a new score. The engine's text stays in the Log.
@@ -327,9 +341,10 @@ function showList(items) {                      // one card a piece, newest firs
   if (!items) return;
   info = items;
   $("f").parentElement.classList.toggle("primary", !items.length);   // one main action: New score only when empty
+  $("find").hidden = items.length < 2;            // G11: a filter when there is more than one piece
   if (!items.length) { $("list").innerHTML = '<p class="meta">No piece yet.</p>'; return; }
   $("list").replaceChildren(...items.map((it, i) => {
-    const c = document.createElement("div"); c.className = "card";
+    const c = document.createElement("div"); c.className = "card"; c.dataset.find = it.find || "";
     c.title = `Piece ${it.id}`;                   // the id stays out of the text (B3), for a tooltip only
     c.innerHTML = `<h3>${esc(it.title || it.folder)}</h3><p class="who">${it.composer ? esc(it.composer) + " · " : ""}
       <span class="state ${STATE[it.status] || ""}">${esc(it.status)}</span>` +
@@ -349,10 +364,25 @@ function showList(items) {                      // one card a piece, newest firs
     add("Save zip", () => start({exportItem: it.folder}, "Making the zip of the piece…"));
     add("Show proof", () => start({focus: it.folder}, "Drawing the proof…"));
     const more = el("details"), del = el("div"); del.className = "row";   // never the main action (P8)
-    del.append(button("Delete this piece…", () => deletePiece(it))); more.append(el("summary", "More"), del);
+    const name = it.title || it.id;
+    del.append(button("Draw the proof again", () => start({line: `proof ${it.id}`}, `Drawing the proof of ${name} again…`)),
+      button("Name the files after the title", () => start({line: `rename ${it.id}`}, `Naming the files of ${name}…`)),
+      button("Delete this piece…", () => deletePiece(it)));
+    more.append(el("summary", "More"), del);
     c.append(row, more); return c;
-  }));
+  }), Object.assign(el("p", "No piece has these words."), {className: "meta", id: "nofind", hidden: true}));
+  applyFind();
 }
+// G11: the filter above the cards. A piece shows when every word is in its find text (page.find_words:
+// the fields that `list WORDS` matches, cli_items.item_matches).
+function applyFind() {
+  const words = $("find").value.toLowerCase().split(/\s+/).filter(Boolean);
+  let shown = 0;
+  for (const c of $("list").querySelectorAll(".card")) {
+    c.hidden = !words.every(w => c.dataset.find.includes(w)); if (!c.hidden) shown++; }
+  if ($("nofind")) $("nofind").hidden = shown > 0;
+}
+$("find").oninput = applyFind;
 // Delete a piece (P8, web only): the dialog names the piece, offers its zip first; Delete is not
 // the main action. The worker removes the folder, then syncs: IndexedDB loses it too.
 function deletePiece(it) {
@@ -809,6 +839,7 @@ function shortForm(d) {
 }
 // The cues of one part (cues.cue data, Q3): its long rests, its cues, and a cue to add. Also for
 // these parts: the same line for each part ticked (cues.part, then cues.cue), then back here.
+const CUE_SIZE = [0.3, 1.0];                      // cues.CUE_SIZE_RANGE
 function cuesForm(d) {
   const out = [el("p", "A cue prints another part in small notes over a long rest, so that the player can count in.")];
   if (d.error) { const e = el("p", d.error); e.setAttribute("role", "alert"); out.push(e); }
@@ -826,7 +857,7 @@ function cuesForm(d) {
   const voice = picker("Cue from the part", [...d.parts.filter(p => p.name !== d.target).map(p => [String(p.number), p.name]),
     ["word", "a word (such as Tutti)"]]);
   const word = el("input"); word.type = "text"; word.placeholder = "Tutti"; word.setAttribute("aria-label", "Word"); word.hidden = true;
-  voice.onchange = () => { word.hidden = voice.value !== "word"; };
+  voice.onchange = () => { word.hidden = voice.value !== "word"; opts.hidden = voice.value === "word"; };
   const tick = (label, title) => { const c = el("input"); c.type = "checkbox"; const l = el("label"); l.className = "inline";
     l.append(c, ` ${label}`); l.title = title; return [c, l]; };
   const [fit, fitL] = tick("fit to the bars", "stretch the cue so that its barlines meet the part's");
@@ -835,16 +866,35 @@ function cuesForm(d) {
   const label = el("input"); label.type = "text"; label.placeholder = "another name"; label.setAttribute("aria-label", "Name above the cue");
   const sync = el("input"); sync.type = "number"; sync.min = "1"; sync.className = "bar"; sync.setAttribute("aria-label", "Note over the first note of the part");
   const also = (d.others || []).map(n => tick(n, `the same cue for ${n}`));
+  // G8: size=, anchor=, align= (cues.parse_cue_line); the page refuses what the parser refuses, in its words
+  const num = (label, min, step) => { const f = el("input"); f.type = "number"; f.min = min; if (step) f.step = step;
+    f.className = "bar"; f.setAttribute("aria-label", label); return f; };
+  const size = num("Size of the cue", String(CUE_SIZE[0]), "0.05"); size.max = String(CUE_SIZE[1]); size.placeholder = "0.6";
+  const anchor = num("Bar whose left barline meets the part's", "1"), align = num("Note over the part's first note, without fit", "1");
+  const opts = el("details"); opts.append(el("summary", "More options"),
+    row(el("span", "size (staff = 1):"), size), row(el("span", "bar whose left barline meets the part's:"), anchor),
+    row(el("span", "without fit, move the cue sideways: its note over the part's first note:"), align));
+  const fmt = x => Number.isInteger(x) ? x.toFixed(1) : String(x);        // as Python prints a float
+  const optError = () => { const f = Number(from.value), l = Number(to.value || from.value);
+    if (size.value && !(CUE_SIZE[0] <= Number(size.value) && Number(size.value) <= CUE_SIZE[1]))
+      return `size ${fmt(Number(size.value))}: from ${CUE_SIZE[0]} to ${fmt(CUE_SIZE[1])}`;
+    if (anchor.value && !(f <= Number(anchor.value) && Number(anchor.value) <= l)) return `anchor=${anchor.value}: a bar of the cue, ${f} to ${l}`;
+    if (align.value && Number(align.value) < 1) return `align=${align.value}: the number of a note of the cue bar, 1 or more`;
+    if (align.value && (fit.checked || sync.value)) return "align moves the cue as it is; it does not go with fit or sync";
+    return ""; };
   const say = el("p"); say.setAttribute("role", "alert");
   const line = () => { const f = from.value.trim(), l = to.value.trim();
     if (!f) { say.textContent = "Give the first bar of the cue."; return ""; }
     if (voice.value === "word" && !word.value.trim()) { say.textContent = "Give the word."; return ""; }
+    if (voice.value !== "word" && optError()) { say.textContent = optError(); return ""; }
     const bars = l && l !== f ? `${f}-${l}` : f;
     const head = voice.value === "word" ? `"${word.value.trim().replace(/"/g, "")}"=${f}` : `${voice.value}=${bars}`;
     return [head, fit.checked ? "fit" : "", noclef.checked ? "noclef" : "", nolabel.checked ? "nolabel" : "",
-      label.value.trim() ? shq(`label=${label.value.trim()}`) : "", sync.value ? `sync=${sync.value}` : ""].filter(Boolean).join(" "); };
+      label.value.trim() ? shq(`label=${label.value.trim()}`) : "", sync.value ? `sync=${sync.value}` : "",
+      ...(voice.value === "word" ? [] : [size.value ? `size=${size.value}` : "", anchor.value ? `anchor=${anchor.value}` : "",
+          align.value ? `align=${align.value}` : ""])].filter(Boolean).join(" "); };
   out.push(el("h4", "Add a cue"), row(voice, word), row(el("span", "bars"), from, el("span", "to"), to),
-    row(fitL, noclefL, nolabelL), row(label, el("span", "note over the part's first note:"), sync),
+    row(fitL, noclefL, nolabelL), row(label, el("span", "note over the part's first note:"), sync), opts,
     ...(also.length ? [el("p", "Also for these parts:"), row(...also.map(([, l]) => l))] : []), say,
     row(button("Add the cue", () => { const L = line(); if (!L) return;
       const more = also.filter(([c]) => c.checked).map(([, l]) => l.textContent.trim());
@@ -859,7 +909,7 @@ function cuesForm(d) {
 // systems of a page to the next page; Clear the manual page breaks.
 function pagesForm(d) {
   const out = [el("p", "Each page of the part with its bars and the page turn after it. A turn while the part plays is "
-    + "better at a rest: move the last systems of the page to the next page.")];
+    + "better at a rest: move the last systems of the page to the next page, or bring the first systems of the next page up.")];
   const ul = el("ul"); ul.className = "pages";
   ul.append(...d.pages.map(r => el("li", `page ${r.page}: bars ${r.bars}, ${r.systems} system(s), turn after it: `
     + (r.turn === "PLAYING" ? "while the part plays" : r.turn) + (r.manual ? " (page end set by hand)" : r.pin ? " (page end kept)" : "")
@@ -871,6 +921,19 @@ function pagesForm(d) {
     const first = movable.find(r => r.move); if (first) pg.value = String(first.page).split("/")[0];
     const n = el("input"); n.type = "number"; n.min = "1"; n.value = "1"; n.className = "bar"; n.setAttribute("aria-label", "Systems to move");
     out.push(row(pg, n, button("Move the last systems to the next page", () => sendAnswer("pages.move", "move", `${pg.value}=${n.value || 1}`))));
+  }
+  // G4: bring the first systems of the next page up (pages --move PAGE=-N). A page that has a next
+  // page; at most the systems of that page less one (cmd_pages: a page keeps at least one system).
+  // The engine checks the room and says why when there is none.
+  const up = d.pages.slice(0, -1).map((r, k) => ({r, max: d.pages[k + 1].systems - 1})).filter(x => x.max >= 1);
+  if (up.length) {
+    const pu = picker("Page", up.map(x => [String(x.r.page).split("/")[0], `page ${x.r.page}`]));
+    const nu = el("input"); nu.type = "number"; nu.min = "1"; nu.value = "1"; nu.className = "bar"; nu.setAttribute("aria-label", "Systems to bring up");
+    const lim = () => { nu.max = String(up.find(x => String(x.r.page).split("/")[0] === pu.value).max); };
+    pu.onchange = lim; lim();
+    out.push(row(pu, nu, button("Bring the first systems of the next page up", () => {
+      const v = Math.min(Number(nu.max), Math.max(1, Number(nu.value) || 1));
+      sendAnswer("pages.move", "move", `${pu.value}=-${v}`); })));
   }
   out.push(row(...(d.pages.some(r => r.manual || r.pin) ? [button("Clear the manual page breaks", () => sendAnswer("pages.move", "clear", "clear"))] : []),
     button("Done", () => answer(""), true)));
@@ -1249,7 +1312,7 @@ function onWorker({data: d}) {
     if (kind === "stage") { $("pg").hidden = true; $("s").textContent = `${data.text}…`; }
     if (kind === "item") itemFolder = data.folder;
   }
-  if (d.ready) { $("ver").textContent = d.version || "?"; setBusy(false); showList(d.info); working(false, "Ready. Start with a new score, or continue a piece.");
+  if (d.ready) { $("ver").textContent = d.version || "?"; setBusy(false); showList(d.info); showLogo(d.logo); working(false, "Ready. Start with a new score, or continue a piece.");
     const rec = stored(); if (rec) offerResume(rec, d.recovered); }
   if (d.ask !== undefined) showQuestion(d.question, d.context);
   if (d.error) { resume = null; remember(null); running = false; afterDone = null; halt(false); setMarks([]); $("q").hidden = true; $("logbox").open = true; auto = []; setBusy(false); working(false, "Something went wrong: " + d.error);
@@ -1261,7 +1324,9 @@ function onWorker({data: d}) {
       : d.done.rc ? "Stopped. The Log below shows what partitor wrote."
       : lastLabel ? `Finished: ${lastLabel[0].toLowerCase()}${lastLabel.slice(1).replace(/…$/, "")}.` : "Finished.");
     if (d.done.rc) $("status").classList.add("stop");
-    if (d.done.rc && d.done.rc !== STOPPED && !d.importError) $("logbox").open = true;
+    if (d.done.rc && d.done.rc !== STOPPED && !d.importError && !d.logoError) $("logbox").open = true;
+    if ("logo" in d) { showLogo(d.logo); $("s").textContent = d.logoError ? "Not used: " + d.logoError
+      : d.logo ? "Logo saved. The next build puts it on the parts." : "Logo removed."; }
     if (d.importError) {
       if (d.exists && lastImport && confirm(d.importError + "\n\nReplace the piece in this browser?")) {
         start({importItem: lastImport, replace: true}, "Opening the zip…"); return;
@@ -1302,5 +1367,29 @@ $("f").onchange = async e => { const file = e.target.files[0]; if (!file) return
 $("zipin").onchange = async e => { const file = e.target.files[0]; if (!file) return; e.target.value = "";
   lastImport = {paths: [file.name], datas: [new Uint8Array(await file.arrayBuffer())]};
   start({importItem: lastImport}, "Opening the zip…"); };
+// G17: an item folder (also one of a Linux library), as Open folder… of the developer page.
+$("dirin").onchange = async e => { const files = [...e.target.files]; e.target.value = ""; if (!files.length) return;
+  lastImport = {paths: files.map(f => f.webkitRelativePath || f.name),
+                datas: await Promise.all(files.map(async f => new Uint8Array(await f.arrayBuffer())))};
+  start({importItem: lastImport}, "Opening the folder…"); };
+// G12: the text of the Log as a file. Nothing is uploaded.
+$("logsave").onclick = () => {
+  const a = $("dl"); a.href = URL.createObjectURL(new Blob([partitorLog.join("")], {type: "text/plain"}));
+  a.download = `partitor-log-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-")}.txt`; a.click();
+  $("s").textContent = "Saved " + a.download + "."; };
+// G16: the library logo (logo.png beside the library in this browser): see it, give a PNG, remove it.
+let logoUrl = "";
+function showLogo(bytes) {
+  if (logoUrl) URL.revokeObjectURL(logoUrl);
+  logoUrl = bytes ? URL.createObjectURL(new Blob([bytes], {type: "image/png"})) : "";
+  const img = el("img"); if (logoUrl) { img.src = logoUrl; img.alt = "The logo on the parts"; img.className = "logo"; }
+  $("logoshow").replaceChildren(logoUrl ? img : el("p", "No logo: the parts have none."));
+  $("logooff").hidden = !logoUrl;
+}
+const LOGO_LIMIT = 1024 * 1024;                     // page.LOGO_LIMIT
+$("logoin").onchange = async e => { const file = e.target.files[0]; e.target.value = ""; if (!file) return;
+  if (file.size > LOGO_LIMIT) { $("s").textContent = `Not used: the file has ${(file.size / 1048576).toFixed(1)} MiB; a logo can have 1 MiB at most.`; return; }
+  start({logoPut: await file.arrayBuffer()}, "Saving the logo…"); };
+$("logooff").onclick = () => start({logoRemove: true}, "Removing the logo…");
 </script>
 </html>
