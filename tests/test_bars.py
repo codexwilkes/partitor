@@ -506,6 +506,28 @@ class TestProofBars(unittest.TestCase):
             self.assertIn("9", p2.split())
             self.assertNotIn("B", p2.split())                    # the automatic letter was dropped
 
+    def test_a_ring_label_at_the_right_edge_stays_on_the_page(self):
+        """S-39 (0.58.2): a ring near the right edge gets its label moved left; a ring with
+        room keeps the label just right of it."""
+        from partitor import proof
+        with tempfile.TemporaryDirectory() as d:
+            item = self.make_item(d, {})
+            data = pt.load_item(item)
+            data["ambitus"] = {"A": {"range": "C4-F5", "from": "auto"}}
+            data["systems"][0]["steps"] = [[0, 8, 1500, 3300]]
+            f = 840 / 4678                                   # page pt per image px (geom h)
+            ext = [("p1.s1", 0, "high", 3300, 40), ("p1.s1", 0, "low", 1500, 30)]
+            with mock.patch.object(proof, "part_extremes", side_effect=lambda dt, part: ext):
+                pt.annotate_proof(item, data)
+            pg = pymupdf.open(pt.item_file(item, "proof.pdf"))[0]
+            spans = {s["text"].split(",")[0]: s["bbox"] for b in pg.get_text("dict")["blocks"]
+                     for ln in b.get("lines", []) for s in ln["spans"] if s["text"].startswith("A ")}
+            self.assertIn("A high A5", spans, "the page edge cuts the label")   # before: only "A" was on the page
+            high, low = spans["A high A5"], spans["A low E4"]
+            self.assertLessEqual(high[2], pg.rect.width - 4)                 # inside the page
+            self.assertLess(high[0], 3300 * f)                               # moved left of the ring
+            self.assertAlmostEqual(low[0], 1500 * f + 1, delta=0.5)          # room: as before
+
     def test_a_number_that_differs_from_the_printed_one_is_red(self):
         with tempfile.TemporaryDirectory() as d:
             item = self.make_item(d, {})

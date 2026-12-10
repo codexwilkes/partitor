@@ -227,6 +227,19 @@ def ambitus_line(amb: dict) -> str:
         for p_, a_ in amb.items() if a_.get("from") != "off")
 
 
+RING_EDGE = 4.0    # pt: the white box of a ring label stays this far inside the page edge
+
+
+def ring_label_at(cx: float, ly: float, width: float, page_w: float, page_h: float) -> tuple[float, float]:
+    """ring_label_at -> (x, baseline y) of the label of a ringed note. The label starts just
+    right of the ring centre and stands below (low) or above (high) the ring; near an edge of
+    the page it moves in, so that the text and its white box stay inside the page (S-39).
+    width: the text width at AMBITUS_FS."""
+    x = max(RING_EDGE + 2.0, min(cx + 1.0, page_w - RING_EDGE - 2.0 - width))
+    y = max(RING_EDGE + 1.2 * AMBITUS_FS, min(ly, page_h - RING_EDGE - 0.4 * AMBITUS_FS))
+    return x, y
+
+
 def ambitus_label(part: str, which: str, pitch: str, bar) -> str:
     """The label of a ringed lowest or highest note. It stands on its system: no system id."""
     return f"{part} {which} {pitch}" + (f", bar {bar}" if bar else "")
@@ -352,9 +365,10 @@ def annotate_proof(item: Path, data: dict | None = None) -> None:
                     lbl = ambitus_label(part, which, pitch_name(d), bn)
                     ly = cy + rad + AMBITUS_FS if which == "low" else cy - rad - 3
                     lw_ = pymupdf.get_text_length(lbl, fontname="helv", fontsize=AMBITUS_FS)
-                    page.draw_rect(pymupdf.Rect(cx - 1, ly - AMBITUS_FS, cx + lw_ + 3, ly + 2),
+                    lx, ly = ring_label_at(cx, ly, lw_, page.rect.width, page.rect.height)
+                    page.draw_rect(pymupdf.Rect(lx - 2, ly - AMBITUS_FS, lx + lw_ + 2, ly + 2),
                                    color=None, fill=(1, 1, 1), fill_opacity=0.85)
-                    page.insert_text((cx + 1, ly), lbl, fontsize=AMBITUS_FS, fontname="helv",
+                    page.insert_text((lx, ly), lbl, fontsize=AMBITUS_FS, fontname="helv",
                                      color=(0, 0.45, 0))
     tmp = proof.with_name(proof.name + ".tmp")
     out.save(tmp, garbage=3, deflate=True)

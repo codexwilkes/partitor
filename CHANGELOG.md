@@ -8,6 +8,14 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.58.2 — 2026-12-10
+
+### Fixed
+
+- The proof: the label of a ringed lowest or highest note near the right edge of the page ran past the edge and was
+  cut (for example `Bass Trombone low E2, bar 8`). It now moves left, under or over its ring, so the whole label
+  stays on the page. A label at the top or bottom edge moves in the same way. Other labels stand where they stood.
+
 ## 0.58.1 — 2026-12-10
 
 ### Added
