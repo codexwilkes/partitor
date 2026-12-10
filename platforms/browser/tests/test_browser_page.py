@@ -498,7 +498,7 @@ class MusicianPageScriptTests(unittest.TestCase):
             at = self.js.index(text)
             self.assertIn(add, self.js[at:self.js.index("throw new Error", at)], text)
         self.assertIn('working(false, "Something went wrong: " + d.error);\n    ' + add, self.js)
-        done = self.part("  if (d.done) {", "if (d.done.rc && !d.importError)")
+        done = self.part("  if (d.done) {", "if (d.done.rc && d.done.rc !== STOPPED && !d.importError)")
         self.assertIn("if (d.done.rc) " + add, done)
         self.assertLess(done.index("working(false, d.done.rc"), done.index("if (d.done.rc) " + add))
         self.assertIn('$("status").classList.remove("stop");', self.part("function working(on, text)", "working(true);"))
@@ -849,6 +849,147 @@ class DeleteItemTests(Tmp):
                     page.delete_item(lib, bad)
         self.assertTrue((self.d / "2026-10-0003-out").is_dir())
         self.assertTrue((lib / "2026-10-0001-a").is_dir())
+
+
+
+class StopPageTests(unittest.TestCase):
+    """G2 (0.52.0): Stop while the engine works. The page writes 2 into a shared byte that the
+    worker gives to Pyodide as its interrupt buffer; the engine stops as at Ctrl-C (130). A stopped
+    command ends as any command: the worker syncs and clears the journal, and the page forgets the
+    resume record, so a reload offers no "Continue where you stopped?"."""
+
+    @classmethod
+    def setUpClass(cls):
+        web = ROOT / "platforms" / "browser" / "web"
+        cls.html = (web / "index.html").read_text(encoding="utf-8")
+        cls.js = cls.html[cls.html.index('<script>\n"use strict";'):]
+        cls.worker = (web / "worker.js").read_text(encoding="utf-8")
+
+    def part(self, start, end):
+        return self.js[self.js.index(start):self.js.index(end)]
+
+    def test_the_button_is_in_the_status_line_and_hidden_at_first(self):
+        status = self.html[self.html.index('<div id="status"'):self.html.index("</div>", self.html.index('<div id="status"'))]
+        self.assertIn('<button type="button" id="halt" hidden', status)
+        self.assertIn(">Stop</button>", status)
+        self.assertIn("#halt[hidden]", self.html)                        # the button style must not show it
+
+    def test_the_button_writes_2_into_the_shared_byte_and_says_stopping(self):
+        self.assertIn("const intr = new Int8Array(new SharedArrayBuffer(1));", self.js)
+        click = self.part('$("halt").onclick', "function onWorker")
+        self.assertIn("Atomics.store(intr, 0, 2);", click)
+        self.assertIn('$("halt").disabled = true;', click)
+        self.assertIn('"Stopping… A step that runs now ends first."', click)
+        self.assertNotIn("confirm(", click)                              # no dialog, as the Stop of a question
+        self.assertIn("w.postMessage({sab, intr});", self.part("function startWorker", "function logLine"))
+
+    def test_it_shows_while_the_engine_works_and_not_at_a_question(self):
+        self.assertIn("halt(true); w.postMessage(msg);", self.part("function start(", "let menuKey"))
+        self.assertIn('working(true, "Working…"); halt(true);', self.part("function answer(", "function then("))
+        self.assertIn("halt(false);", self.part("function showQuestion(", "const yn = q &&"))
+        self.assertIn("halt(false);", self.part("  if (d.error) {", "  if (d.done) {"))
+        self.assertIn("halt(false);", self.part("  if (d.done) {", "const next = afterDone"))
+
+    def test_a_stop_says_what_stays_and_opens_no_log(self):
+        done = self.part("  if (d.done) {", "const next = afterDone")
+        self.assertIn('d.done.rc === STOPPED ? "Stopped. What partitor saved before stays;', done)
+        self.assertIn("if (d.done.rc && d.done.rc !== STOPPED && !d.importError)", done)
+        self.assertIn("const STOPPED = 130;", self.js)
+        sys.path.insert(0, str(ROOT / "lib"))
+        from partitor import cli_main
+        self.assertEqual(cli_main.STOPPED_EXIT, 130)
+
+    def test_a_stopped_command_leaves_no_resume_offer(self):
+        done = self.part("  if (d.done) {", "const next = afterDone")
+        self.assertIn("resume = null; remember(null);", done)             # for every exit code
+        run = self.worker[self.worker.index("onmessage = async"):]
+        self.assertIn("rc = entry.run(", run)
+        after = run[run.index("rc = entry.run("):]
+        self.assertIn("await sync(py, false);\n    jclear();", after)    # no branch on rc before it
+        self.assertNotIn("if (rc", after[:after.index("jclear();")])
+
+    def test_the_worker_sets_the_buffer_and_clears_it_around_each_command(self):
+        self.assertIn("py.setInterruptBuffer(intr)", self.worker)
+        run = self.worker[self.worker.index("onmessage = async"):]
+        self.assertLess(run.index("if (intr) intr[0] = 0;"), run.index("rc = entry.run("))
+        self.assertEqual(run.count("if (intr) intr[0] = 0;"), 2)
+        self.assertIn("{sab, intr}", self.worker[:self.worker.index('"use strict"')])   # the message list
+
+
+class OneTabTests(unittest.TestCase):
+    """G3 (0.52.0): one tab only, with an escape. Both pages hold the same Web Lock (onetab.js)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.web = ROOT / "platforms" / "browser" / "web"
+        cls.onetab = (cls.web / "onetab.js").read_text(encoding="utf-8")
+
+    def test_both_pages_load_it_and_start_the_worker_only_through_it(self):
+        for name in ("index.html", "dev.html"):
+            html = (self.web / name).read_text(encoding="utf-8")
+            with self.subTest(page=name):
+                self.assertIn('<script src="onetab.js?v=__BUILD__"></script>', html)
+                self.assertIn("partitorOneTab({start: startWorker,", html)
+                self.assertEqual(html.count('new Worker("worker.js?v=__BUILD__")'), 1)
+                self.assertIn('new Worker("worker.js?v=__BUILD__")', html[html.index("function startWorker"):])
+                self.assertIn("Use this tab anyway", html)
+                self.assertIn("w.terminate();", html[html.index("lost: () =>"):])
+
+    def test_the_lock_name_is_one_and_the_requests_are_as_planned(self):
+        self.assertIn('const LOCK_NAME = "partitor-library";', self.onetab)
+        self.assertIn("{steal: true} : {ifAvailable: true}", self.onetab)
+        self.assertIn('e.name === "AbortError"', self.onetab)
+
+    def test_the_build_copies_it(self):
+        spec = importlib.util.spec_from_file_location("bb_onetab", ROOT / "platforms" / "browser" / "build-browser.py")
+        bb = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(bb)
+        self.assertIn("onetab.js", bb.WEB_FILES)
+
+    @unittest.skipIf(shutil.which("node") is None, "needs node")
+    def test_the_lock_in_node_with_a_stub_of_navigator_locks(self):
+        """Each path of onetab.js with a stub lock manager: no Web Locks and a failed request start
+        the page (fail open); a held lock blocks, and Use this tab anyway steals it; a steal by
+        another tab calls lost."""
+        import subprocess
+        script = r"""
+const src = require("fs").readFileSync(process.argv[1], "utf8");
+const run = (locks, steps) => {
+  const ev = [];
+  Object.defineProperty(globalThis, "navigator", {value: locks === undefined ? {} : {locks}, configurable: true, writable: true});   // Node 21+ has its own navigator
+  globalThis.self = globalThis;
+  new Function(src)();
+  self.partitorOneTab({start: () => ev.push("start"), blocked: use => { ev.push("blocked"); steps.use = use; },
+                       lost: () => ev.push("lost"), log: t => ev.push("log")});
+  return ev;
+};
+const tick = () => new Promise(r => setTimeout(r, 0));
+(async () => {
+  const out = {};
+  out.none = run(undefined, {}); await tick();
+  out.fails = run({request: () => Promise.reject(new TypeError("x"))}, {}); await tick();
+  let held = null;                                   // a stub: ifAvailable gets null while another tab holds it
+  const mgr = {request: (name, opt, cb) => {
+    if (opt.ifAvailable && held) return Promise.resolve(cb(null));
+    if (held && opt.steal) held.reject(Object.assign(new Error("stolen"), {name: "AbortError"}));
+    return new Promise((ok, no) => { held = {reject: no}; Promise.resolve(cb({name})).then(ok, no); });
+  }};
+  const first = run(mgr, {}); await tick();
+  const steps = {}; const second = run(mgr, steps); await tick();
+  out.secondBefore = [...second];
+  steps.use(); await tick(); await tick();
+  out.first = first; out.second = second;
+  console.log(JSON.stringify(out));
+})();
+"""
+        r = subprocess.run(["node", "-e", script, str(self.web / "onetab.js")], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        got = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertEqual(got["none"], ["log", "start"])
+        self.assertEqual(got["fails"], ["log", "start"])
+        self.assertEqual(got["secondBefore"], ["blocked"])
+        self.assertEqual(got["second"], ["blocked", "start"])
+        self.assertEqual(got["first"], ["start", "lost"])
 
 
 if __name__ == "__main__":

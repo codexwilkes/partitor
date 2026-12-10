@@ -8,6 +8,30 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.52.0 — 2026-12-09
+
+### Added
+
+- Web version: **Stop** while partitor works (B03: Yes; gap G2 closed). The button stands at the
+  end of the status line during an analysis or a build. The page writes one byte of shared memory
+  that Pyodide reads as its interrupt buffer, and the engine stops as at Ctrl-C (exit code 130).
+  A step inside a library (OpenCV, PyMuPDF, Tesseract) ends first, so the page says "Stopping…"
+  until then. What partitor saved before stays; a build that stops leaves the parts as they were.
+  A stopped command ends as any command, so the page offers no **Continue where you stopped?**
+  after it. At a question the form keeps its own **Stop**.
+- Web version: one tab only (B04: Yes; gap G3 closed). The musician page and `/dev` hold one Web
+  Lock (`web/onetab.js`). A second tab of the same browser does not start partitor; it says that
+  partitor is open in another tab and offers **Use this tab anyway**, which moves partitor to it.
+  The first tab then stops as if it were closed, and the new tab offers **Continue where you
+  stopped?** for a command that ran there. Without Web Locks the page starts as before and says why
+  in the **Log**.
+
+### Changed
+
+- `platforms/browser/tests/node-run.mjs` can stop the engine at the Nth event of one kind, as the
+  page's **Stop** does (a test of the browser pack).
+- The test count rises from 1943 to 1954.
+
 ## 0.51.2 — 2026-12-09
 
 ### Added

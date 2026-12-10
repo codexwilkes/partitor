@@ -100,6 +100,7 @@ engine draws one, and changes when the engine draws it again.</p><div id="proof"
 </div>
 <script data-probe>self.partitorSyntaxOk = class { static { } };  // Safari before 16.4 cannot read this line (class static block); Pyodide needs it</script>
 <script src="ask.js?v=__BUILD__"></script>
+<script src="onetab.js?v=__BUILD__"></script>
 <script>
 "use strict";
 const $ = i => document.getElementById(i);
@@ -111,8 +112,8 @@ if (!self.crossOriginIsolated) {
   $("s").textContent = "Stopped: this page needs the COOP and COEP headers (see _headers).";
   throw new Error("not cross-origin isolated");
 }
-const w = new Worker("worker.js?v=__BUILD__");       // build-browser.py puts its build token here
-const sab = new SharedArrayBuffer(8 + 4096); w.postMessage({sab});
+let w = null;                                // started when this tab holds the lock (onetab.js, below)
+const sab = new SharedArrayBuffer(8 + 4096);
 const flag = new Int32Array(sab, 0, 2), enc = new TextEncoder();
 const CONTROLS = ["f", "line", "run", "list", "items", "show", "save", "dir", "zipin"];
 const busy = b => CONTROLS.forEach(i => $(i).disabled = b || (["show", "save"].includes(i) && !$("items").value));
@@ -158,7 +159,7 @@ function start(msg, label) {
   busy(true); logText = ""; $("log").textContent = ""; $("dl").hidden = true; $("pg").hidden = true;
   $("s").textContent = label || "Working…"; t0 = Date.now(); working(true); w.postMessage(msg);
 }
-w.onmessage = ({data: d}) => {
+function onWorker({data: d}) {
   if (d.out !== undefined) {                     // keep the newest line in view, unless the user scrolled up
     const l = $("log"), atEnd = l.scrollTop + l.clientHeight >= l.scrollHeight - 24;
     logText += d.out; l.textContent = logText; partitorLog.push(d.out); if (atEnd) l.scrollTop = l.scrollHeight;
@@ -188,7 +189,19 @@ w.onmessage = ({data: d}) => {
     if (d.zip) { const a = $("dl"); a.href = URL.createObjectURL(new Blob([d.zip], {type: "application/zip"}));
       a.download = d.folder + ".zip"; a.textContent = "Download " + d.folder + ".zip"; a.hidden = false; a.click(); }
   }
-};
+}
+function startWorker() {
+  w = new Worker("worker.js?v=__BUILD__");       // build-browser.py puts its build token here
+  w.onmessage = onWorker; w.postMessage({sab});
+}
+// One tab only (G3): the same lock as the musician page (onetab.js); they share the library.
+partitorOneTab({start: startWorker, log: t => { logText += t + "\n"; $("log").textContent = logText; $("log").hidden = false; },
+  blocked: useAnyway => { working(false); $("s").textContent = "partitor is open in another tab of this browser. ";
+    const b = document.createElement("button"); b.type = "button"; b.textContent = "Use this tab anyway";
+    b.onclick = () => { b.remove(); $("s").textContent = "Loading engine…"; t0 = Date.now(); working(true); useAnyway(); };
+    $("s").append(b); },
+  lost: () => { if (w) w.terminate(); w = null; busy(true); working(false); $("q").hidden = true;
+    $("s").textContent = "partitor is open in another tab now, so it stopped here. Reload this tab to use partitor here."; }});
 // The question protocol (DESIGN.md §12.6): the engine's events and the question as data.
 function onEvent({kind, data}) {
   const pg = $("pg");

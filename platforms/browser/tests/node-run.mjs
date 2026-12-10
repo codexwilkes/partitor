@@ -9,7 +9,8 @@
 // PARTITOR_ANSWERS (JSON {key: answer}) turns on the question protocol as in web/worker.js: each
 // question goes to globalThis.partitorAsk, which prints "ASK <key> <kind> <item>" and answers from
 // the table once per key (then Enter); each event prints "EVENT <kind> <data>". PARTITOR_LIBRARY
-// is passed to the engine (a library folder under /work).
+// is passed to the engine (a library folder under /work). PARTITOR_STOP_AT=KIND:N writes 2 into the
+// interrupt buffer of Pyodide at the Nth event KIND, as the Stop button of the page does (G2).
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
@@ -39,6 +40,17 @@ if (process.env.PARTITOR_ANSWERS) {
     return a;
   };
   globalThis.partitorEvent = (kind, json) => console.log(`EVENT ${kind} ${json}`);
+}
+if (process.env.PARTITOR_STOP_AT) {
+  const [kind, nth] = process.env.PARTITOR_STOP_AT.split(":");
+  const intr = new Int8Array(new SharedArrayBuffer(1));
+  py.setInterruptBuffer(intr);
+  const prev = globalThis.partitorEvent;
+  let seen = 0;
+  globalThis.partitorEvent = (k, json) => {
+    if (prev) prev(k, json); else console.log(`EVENT ${k} ${json}`);
+    if (k === kind && ++seen === Number(nth)) { console.log("STOP"); intr[0] = 2; }
+  };
 }
 if (process.env.PARTITOR_LIBRARY) {
   py.globals.set("LIB", process.env.PARTITOR_LIBRARY);

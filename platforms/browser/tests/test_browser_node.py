@@ -94,6 +94,23 @@ class NodeDetectTests(unittest.TestCase):
         self.assertIn("systems", a)
         self.assertEqual(a, b)
 
+    def test_a_stop_after_the_first_page_ends_detect_with_130(self):
+        """G2: the Stop button of the page writes 2 into the interrupt buffer of Pyodide; Python
+        raises KeyboardInterrupt, and cli_main stops as at Ctrl-C (STOPPED_EXIT, 130)."""
+        sys.path.insert(0, str(ROOT / "lib"))
+        from partitor import cli_main
+        work = self.work
+        env = dict(os.environ, PARTITOR_STOP_AT="analysis:1")
+        web = subprocess.run([NODE, str(PACK / "tests" / "node-run.mjs"), str(DIST), str(work / "engine.zip"),
+                              str(work), "detect", "/work/score.pdf", "--out", "/work/stopped", "--force"],
+                             capture_output=True, text=True, timeout=900, env=env)
+        self.assertEqual(web.returncode, 0, web.stdout[-2000:] + web.stderr[-2000:])
+        self.assertIn("STOP", web.stdout.splitlines())
+        self.assertEqual(web.stdout.splitlines()[-1], f"RC {cli_main.STOPPED_EXIT}", web.stdout[-2000:])
+        self.assertIn("stopped (Ctrl-C).", web.stdout + web.stderr)
+        self.assertFalse((work / "stopped" / "layout.yaml").exists())
+
+
 @unittest.skipIf(_skip_reason(), _skip_reason())
 class NodeQuestionTests(unittest.TestCase):
     """The question protocol in Pyodide: `new` asks through partitorAsk (as in web/worker.js), not

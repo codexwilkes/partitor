@@ -33,15 +33,19 @@ Targets: desktop browsers on Windows and macOS. Not iPad. A phone is not a targe
 - **It is slower than the Linux version, and the speed depends on your processor.** For a 12-page
   scan: about 7 minutes on an older laptop (partitor 0.45.5). A recent phone was more than twice as
   fast as that laptop in an earlier test. Extra processor cores do not help.
-  Keep the tab open while partitor works. If the page closes or reloads, partitor keeps the pages
-  analysed and the answers saved so far, and asks **Continue where you stopped?** when you open it again.
+  Keep the tab open while partitor works. **Stop** beside the status line stops what partitor does
+  now: what it saved before stays, and a build that stops leaves the parts as they were. If the page
+  closes or reloads, partitor keeps the pages analysed and the answers saved so far, and asks
+  **Continue where you stopped?** when you open it again.
   Before a long step (analyse again, build) partitor says how many pages it must analyse and about how
   long that takes on this computer.
 - **Check the staff names.** The text recognition can read a name differently from the Linux
   version. Correct it in the questions.
 - **Save a copy.** The browser keeps your pieces, but clearing the browser's data removes them, and
   a private window keeps nothing. Use **Save zip** for each piece you want to keep.
-- **One tab.** Do not open partitor in two tabs at the same time.
+- **One tab.** partitor runs in one tab of a browser at a time. A second tab says that partitor is open
+  in another tab and waits; **Use this tab anyway** moves partitor to it, and the first tab stops as if
+  it were closed.
 
 The full list, for developers, is the section "Limits" of `platforms/browser/README.md`.
 
@@ -115,7 +119,25 @@ opened the test site, analysed an 8-page score in about 5 minutes and asked its 
   reads from 16.4 (Chrome 94, Firefox 93, Edge 94). An older Safari stops at
   `SyntaxError: Unexpected token '{'` in `pyodide.asm.js`. Before the engine starts, both pages run a
   one-line script with that syntax; when it does not run, the page says the browser is too old.
-- **No item lock.** WebAssembly has no `fcntl`. Do not run two pages with the same library.
+- **One tab, not an item lock.** WebAssembly has no `fcntl`. Instead, both pages (`index.html` and
+  `dev.html`) hold one Web Lock, `partitor-library` (`web/onetab.js`), while they are open: a second tab of
+  the same browser does not start the worker and offers **Use this tab anyway**, which takes the lock
+  (`steal`); the first tab then ends its worker (`terminate`), as a close of the tab does, and a command
+  that ran there is put back from the journal in the new tab (**Continue where you stopped?**). It fails
+  open: without `navigator.locks`, or when a request fails for another reason, the page starts as before
+  and writes the reason to the **Log**. Safari has Web Locks from 15.4. Two browsers (or a private
+  window) have two libraries, so they need no lock.
+- **Stop while the engine works.** The page gives the worker one byte of shared memory (`{sab, intr}`),
+  and the worker gives it to Pyodide (`setInterruptBuffer`). **Stop** writes 2 there; Python raises
+  `KeyboardInterrupt` at its next check, and the engine stops as at Ctrl-C (`stopped (Ctrl-C)`, exit
+  code 130). A call into a library (OpenCV, PyMuPDF, Tesseract) ends first, so the page says
+  "Stopping…" until then. A stopped command ends as any command: the worker syncs IndexedDB and clears
+  the journal, so no **Continue where you stopped?** follows. What a stop leaves (checked in Node on a
+  3-page score, 0.52.0): during the analysis of `new` or `analyse`, the pages analysed before and an
+  unchanged `score.yaml`; during a build, `parts/` as it was (the build writes `parts.new/`). The
+  stage cache and `score.yaml` are written to a temporary name and renamed, so a stop leaves no half
+  written file. At a question the worker waits in `Atomics.wait`; there the form's own **Stop** (the
+  answer `q`) stops.
 
 ## How it works
 
@@ -128,9 +150,10 @@ native integer (WebAssembly has 32 bits).
 |---|---|
 | `partitor_browser/pack.py` | The hooks: OCR through `js.partitorOcr`, `ocr_id` from `js.partitorOcrVersion`, library `/partitor`, a fixed memory value (2 GiB; the page cannot read free memory, and the value only caps the job count), no console set-up, the setup hint; the question protocol: `ask_handler` sends each question as JSON to `js.partitorAsk`, `event_handler` sends each event to `js.partitorEvent` (`BEFORE_ASK` and `ON_EVENT`: the entry's proof column). |
 | `partitor_browser/entry.py` | `run(*args)`: sets `PARTITOR_JOBS=1`, calls `hooks.install(pack)`, runs one command, returns the exit code. |
-| `web/worker.js` | The Web Worker: loads Pyodide, the packages, `engine.zip` and the OCR; mounts the library at `/partitor` (IDBFS; not `/lib`, which hides the packages of Pyodide); waits for the page's answer (`SharedArrayBuffer` and `Atomics.wait`) to a question as data (`partitorAsk`), or to `input()` without it; passes the engine's events to the page (`partitorEvent`). |
+| `web/worker.js` | The Web Worker: loads Pyodide, the packages, `engine.zip` and the OCR; mounts the library at `/partitor` (IDBFS; not `/lib`, which hides the packages of Pyodide); waits for the page's answer (`SharedArrayBuffer` and `Atomics.wait`) to a question as data (`partitorAsk`), or to `input()` without it; passes the engine's events to the page (`partitorEvent`); gives the page's stop byte to Pyodide (`setInterruptBuffer`). |
 | `web/ocr-bridge.js` | Loads the WebAssembly Tesseract and gives `partitorOcr(bytes, width, height, digits)`: one line (page segmentation mode 7), digits 0-9 for bar numbers, as `tesseract --psm 7` on Linux. |
 | `partitor_browser/page.py` | For the test page: the proof to show (drawn as PNG pages with PyMuPDF, before each question, only when the file changed), an item folder into the library (folder or zip) and out (zip), the command line. |
+| `web/onetab.js` | `partitorOneTab`: one tab of the browser runs partitor (the Web Lock `partitor-library`); a second tab waits or takes it (see "Limits"). |
 | `web/ask.js` | `askContext`: the paragraph before a question of the engine (the suggestion, the staves), which the page shows with the question. |
 | `web/index.html` | The musician page (see "The musician page"): pieces, questions as forms, proof, parts. |
 | `web/vendor/` | Third-party files, unchanged (`web/vendor/README.md`): MiniSearch, and the 5 font files of the musician page with their licence texts. |
@@ -165,6 +188,7 @@ same place, and on a narrow form the label stands above its field. The bottom li
 line names the piece of the question ("Title: partitor asks") and what finished ("Finished:
 building the parts of …"). On a narrow screen (one column) the proof comes after the questions,
 and the bottom line comes last. **Stop**, **Later** and **Next problem** say in a tooltip what they do.
+While the engine works, **Stop** stands at the end of the status line (a question has its own **Stop**).
 
 - **Plain words:** the page names the menu keys in words (**Build the parts**, **Back to your
   pieces**; no letter before them, and no **o**: the problems show already), the clefs by name

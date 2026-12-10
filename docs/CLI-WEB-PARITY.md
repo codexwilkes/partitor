@@ -8,7 +8,7 @@ Both run the same engine, `lib/partitor/` (`DESIGN.md` §12.6). So a difference 
 to a function, not in what the engine does with it. The rule: the CLI and the web app are equal
 in function, and only the way you work differs; `score.yaml` is the master record of a piece.
 
-Checked against: partitor 0.51.2, 2026-12-09 (read from the code; the browser runs that are
+Checked against: partitor 0.52.0, 2026-12-09 (read from the code; the browser runs that are
 named come from `platforms/browser/README.md`).
 
 ## Scope and sources
@@ -53,10 +53,10 @@ not change; a row that goes away keeps its ID with the status of the time.
 
 | Status | Rows |
 |---|---|
-| Yes | 155 |
+| Yes | 157 |
 | Typed | 6 |
 | Partial | 10 |
-| No | 7 |
+| No | 5 |
 | Dev | 9 |
 | N/A | 24 |
 | Total | 211 |
@@ -65,9 +65,8 @@ The counts are of the rows of sections 1 to 6. Section 7 lists 9 functions of th
 
 The commands of the score process are all on the page (0.49.0, "every CLI action of the score
 process on the musician page"; 0.50.0, forms in place of typed answers). The gaps are at the
-edges: a command that runs cannot be stopped, two tabs can change one piece, some options of
-`plan`, `pages` and the cues have no control, and a few library tools are only on `/dev`. Section 9
-gives each gap with its rows.
+edges: some options of `plan`, `pages` and the cues have no control, and a few library tools are
+only on `/dev`. Section 9 gives each gap with its rows.
 
 ## 1 Commands and options
 
@@ -372,8 +371,8 @@ layout key as a list (a choice), a number field with its range, or a text field 
 |---|---|---|---|---|
 | B01 | Proof, parts, large-print copies, title page, fold-outs, multi-bar rests, cues | the engine | Yes | The same code. At the same library versions the output is equal (`platforms/browser/README.md`, "What works"). |
 | B02 | The same output as Linux on scans | the engine | Partial | The OCR (Tesseract 5.1.0 in tesseract.js-core, Linux 5.3.4) and the numpy and OpenCV versions differ. The browser stays experimental until its output equals Linux on the real-page set (`platforms/browser/README.md`, "Limits"). Work for the core and the pins, not for this table. |
-| B03 | Stop a command while it runs | Ctrl-C (exit 130; a build that stops leaves `parts/` as it was) | No | **Stop** shows only at a question. During an analysis or a build you can only close or reload the page; it then offers **Continue where you stopped?**. G2. |
-| B04 | One command at a time on an item (item lock) | `fcntl` lock of the item | No | WebAssembly has no `fcntl`. Two tabs can change the same piece; the README tells testers to use one tab. G3. |
+| B03 | Stop a command while it runs | Ctrl-C (exit 130; a build that stops leaves `parts/` as it was) | Yes | **Stop** at the end of the status line while the engine works (Pyodide's interrupt buffer; the engine stops as at Ctrl-C, exit 130); at a question, the form's own **Stop**. A call into a library ends first: the page says "Stopping…". G2. |
+| B04 | One command at a time on an item (item lock) | `fcntl` lock of the item | Yes | One tab of the browser runs partitor (the Web Lock `partitor-library`, `web/onetab.js`): a second tab waits, and **Use this tab anyway** moves partitor to it (the first tab stops as at a close). Without Web Locks the page starts as before. G3. |
 | B05 | The time of an analysis before it starts; progress a page | the text before a step; the progress text | Yes | The time before a step, on the card ("Build parts: …"), and "Analysing page n of N" with a bar. |
 | B06 | The page cache (pages analysed before) | `cache/` of the item | Yes | The same cache, at most 150 MiB; **Save zip** leaves it out. |
 | B07 | Speed | parallel workers | Partial | About 2.4 times slower than native on one core; one job. |
@@ -420,8 +419,8 @@ the operator's, 2026-12-09. A gap closed by a decision keeps its row here.
 | Gap | Rows | What is missing | Impact | Decision | Outline of a fix |
 |---|---|---|---|---|---|
 | G1 | all | No test keeps this table complete. `test_browser_parity.py` checks the question table, and at the level of answer forms only (M46 to M48 pass it). | High | Build. Closed in 0.51.2 (`test_cli_web_parity.py`). | A test that reads the sources of "Scope and sources" and needs a row, with a status of the legend, for each command, option, menu key, answer form, cue option, setting and environment variable. |
-| G2 | B03 | Stop a command that runs. | High | Build. | A **Stop** button while the engine works: Pyodide's interrupt buffer (`setInterruptBuffer`) raises `KeyboardInterrupt`, which the engine handles as Ctrl-C. The journal and the resume offer must stay right. |
-| G3 | B04 | A lock against two tabs. | High | Build, with an escape. | One tab only, with the Web Locks API (`navigator.locks`). A second tab says that partitor is open in another tab and does not start the engine; **Use this tab anyway** takes the lock (`steal`), and the first tab then stops its engine, as when it closes. Without Web Locks the page starts as before. |
+| G2 | B03 | Stop a command that runs. | High | Build. Closed in 0.52.0. | A **Stop** button while the engine works: Pyodide's interrupt buffer (`setInterruptBuffer`) raises `KeyboardInterrupt`, which the engine handles as Ctrl-C. The journal and the resume offer must stay right. |
+| G3 | B04 | A lock against two tabs. | High | Build, with an escape. Closed in 0.52.0. | One tab only, with the Web Locks API (`navigator.locks`). A second tab says that partitor is open in another tab and does not start the engine; **Use this tab anyway** takes the lock (`steal`), and the first tab then stops its engine, as when it closes. Without Web Locks the page starts as before. |
 | G4 | C54 | Bring the first systems of the next page up. | Medium | Build. | In the form **Pages of** the part: a control for a negative move, and the pages that it can apply to. |
 | G5 | C56 | Show the pages after a move, save nothing. | Low | Closed by decision: not on the page (C56 N/A). | None. |
 | G6 | C50 | Show every option of a part. | Medium | Build. | `plan.option` data with every row and a mark for the rows of the default view; the page shows the default view with **Show every option**. The printed table stays as it is (G0). |

@@ -79,7 +79,8 @@
   #s { margin: 0; }
   #spin { flex: none; width: 1.25rem; height: 1.25rem; box-sizing: border-box; border-radius: 50%;
           border: var(--bw-3) solid var(--accent-soft); border-top-color: var(--accent); animation: spin .9s linear infinite; }
-  #spin[hidden], #el:empty { display: none; }
+  #spin[hidden], #el:empty, #halt[hidden] { display: none; }
+  #halt { margin-left: auto; }                     /* Stop while the engine works: at the end of the status line */
   #el { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
   #pg { flex: 1 1 8rem; max-width: 18rem; height: 0.75rem; accent-color: var(--accent); }
   @keyframes spin { to { transform: rotate(360deg); } }
@@ -212,7 +213,8 @@
 <main id="left">
 <header><h1>partitor</h1><span class="beta">Beta</span></header>
 <div id="status" role="status"><span id="spin" aria-hidden="true" hidden></span><p id="s">Loading partitor…</p>
-  <span id="el"></span><progress id="pg" hidden aria-label="Pages analysed"></progress></div>
+  <span id="el"></span><progress id="pg" hidden aria-label="Pages analysed"></progress>
+  <button type="button" id="halt" hidden title="Stop what partitor does now. What it saved before stays; the parts stay as they were.">Stop</button></div>
 
 <section id="home" hidden>
   <div class="row">
@@ -251,6 +253,7 @@ systems, parts and bar numbers that partitor found.</p><div id="proof"></div></a
 </div>
 <script data-probe>self.partitorSyntaxOk = class { static { } };  // Safari before 16.4 cannot read this line (class static block); Pyodide needs it</script>
 <script src="ask.js?v=__BUILD__"></script>
+<script src="onetab.js?v=__BUILD__"></script>
 <script src="minisearch.js?v=__BUILD__"></script>
 <script src="help-search.js?v=__BUILD__"></script>
 <script>
@@ -266,8 +269,12 @@ if (!self.crossOriginIsolated) {
   $("status").classList.add("stop");
   throw new Error("not cross-origin isolated");
 }
-const w = new Worker("worker.js?v=__BUILD__");       // build-browser.py puts its build token here
-const sab = new SharedArrayBuffer(8 + 4096); w.postMessage({sab});
+// The worker starts when this tab holds the lock of the library (onetab.js, startWorker below).
+let w = null;
+const sab = new SharedArrayBuffer(8 + 4096);
+// Stop while the engine works (G2): the worker gives this byte to Pyodide (setInterruptBuffer);
+// the button Stop writes 2, and the engine stops as at Ctrl-C (exit code 130).
+const intr = new Int8Array(new SharedArrayBuffer(1));
 const flag = new Int32Array(sab, 0, 2), enc = new TextEncoder();
 window.partitorLog = [];
 let proofPages = [], proofPdf = "";
@@ -941,7 +948,7 @@ function start(msg, label) {
          : msg.pdf ? {label: `New score: ${msg.name}`, msg: null, answers: []} : null;
   if (resume) remember({...resume, label: resume.label.replace(/…$/, "")});
   lastLabel = label || ""; menuKey = ""; running = true; setBusy(true); $("dl").hidden = true; $("pg").hidden = true; t0 = Date.now(); working(true, label || "Working…");
-  w.postMessage(msg);
+  halt(true); w.postMessage(msg);
 }
 // What the page does after an answer, for the next screen: menuKey is the key sent to the item
 // menu (r: a build, so the next menu says it and offers the download); afterDone runs when the
@@ -954,7 +961,7 @@ function answer(text) {
     remember({...resume, label: resume.label.replace(/…$/, "")}); }
   const b = enc.encode(text).slice(0, 4096);
   new Uint8Array(sab, 8, b.length).set(b); Atomics.store(flag, 1, b.length); Atomics.store(flag, 0, 1);
-  Atomics.notify(flag, 0); setMarks([]); $("q").hidden = true; t0 = Date.now(); working(true, "Working…");
+  Atomics.notify(flag, 0); setMarks([]); $("q").hidden = true; t0 = Date.now(); working(true, "Working…"); halt(true);
 }
 // then(...): answers for the next questions of a form, before the answers that wait (openItem's q).
 // They answer only their own questions: another question (an error took the engine back to its
@@ -975,7 +982,7 @@ function showQuestion(q, context) {
     answer(auto.shift().answer); return; }
   if (auto.length && auto[0].prompt !== undefined) auto = [];   // resume: a question that differs stops the stored answers
   const piece = q && q.item && (info || []).find(x => x.id === q.item);     // the status names the piece (B5)
-  working(false, piece && piece.title ? `${piece.title}: partitor asks` : "partitor asks"); $("pg").hidden = true;
+  working(false, piece && piece.title ? `${piece.title}: partitor asks` : "partitor asks"); $("pg").hidden = true; halt(false);
   const yn = q && q.kind === "yesno", menu = q && q.kind === "menu" && q.choices.length;
   $("qc").textContent = menu ? "" : words(context);         // the buttons show the menu: no copy of its text
   const said = q ? pageText(q.prompt) : "answer";      // Yes and No are buttons: no [y/N] after the text
@@ -1222,8 +1229,13 @@ function barNumberForms(d) {
 }
 $("q").onsubmit = e => { e.preventDefault(); sendAnswer(lastQ ? lastQ.key : "", "box", $("a").value); };
 $("stop").onclick = () => answer("q");
+// Stop while the engine works (G2). At a question the form has its own Stop (the answer q). A call
+// into a library (OpenCV, PyMuPDF, Tesseract) ends first, so the status says "Stopping…" until then.
+function halt(show) { $("halt").hidden = !show; $("halt").disabled = false; }
+$("halt").onclick = () => { Atomics.store(intr, 0, 2); $("halt").disabled = true;
+  working(true, "Stopping… A step that runs now ends first."); };
 
-w.onmessage = ({data: d}) => {
+function onWorker({data: d}) {
   if (d.out !== undefined) {
     const l = $("log"), atEnd = l.scrollTop + l.clientHeight >= l.scrollHeight - 24;
     l.textContent += d.out; partitorLog.push(d.out); if (atEnd) l.scrollTop = l.scrollHeight;
@@ -1240,15 +1252,16 @@ w.onmessage = ({data: d}) => {
   if (d.ready) { $("ver").textContent = d.version || "?"; setBusy(false); showList(d.info); working(false, "Ready. Start with a new score, or continue a piece.");
     const rec = stored(); if (rec) offerResume(rec, d.recovered); }
   if (d.ask !== undefined) showQuestion(d.question, d.context);
-  if (d.error) { resume = null; remember(null); running = false; afterDone = null; setMarks([]); $("q").hidden = true; $("logbox").open = true; auto = []; setBusy(false); working(false, "Something went wrong: " + d.error);
+  if (d.error) { resume = null; remember(null); running = false; afterDone = null; halt(false); setMarks([]); $("q").hidden = true; $("logbox").open = true; auto = []; setBusy(false); working(false, "Something went wrong: " + d.error);
     $("status").classList.add("stop"); }
   if (d.done) {
-    resume = null; remember(null); running = false; $("q").hidden = true; $("pg").hidden = true; auto = []; setMarks([]);
+    halt(false); resume = null; remember(null); running = false; $("q").hidden = true; $("pg").hidden = true; auto = []; setMarks([]);
     setBusy(false); showList(d.info);
-    working(false, d.done.rc ? "Stopped. The Log below shows what partitor wrote."
+    working(false, d.done.rc === STOPPED ? "Stopped. What partitor saved before stays; a build that stops leaves the parts as they were."
+      : d.done.rc ? "Stopped. The Log below shows what partitor wrote."
       : lastLabel ? `Finished: ${lastLabel[0].toLowerCase()}${lastLabel.slice(1).replace(/…$/, "")}.` : "Finished.");
     if (d.done.rc) $("status").classList.add("stop");
-    if (d.done.rc && !d.importError) $("logbox").open = true;
+    if (d.done.rc && d.done.rc !== STOPPED && !d.importError) $("logbox").open = true;
     if (d.importError) {
       if (d.exists && lastImport && confirm(d.importError + "\n\nReplace the piece in this browser?")) {
         start({importItem: lastImport, replace: true}, "Opening the zip…"); return;
@@ -1263,7 +1276,24 @@ w.onmessage = ({data: d}) => {
       if (next.msg) start(next.msg, next.label);
       else { const it = (d.info || []).find(x => x.id === next.open); if (it) openItem(it); } }
   }
-};
+}
+const STOPPED = 130;                              // the exit code of a stop (cli_main.STOPPED_EXIT)
+function startWorker() {
+  w = new Worker("worker.js?v=__BUILD__");       // build-browser.py puts its build token here
+  w.onmessage = onWorker; w.postMessage({sab, intr});
+}
+// One tab only (G3, onetab.js): a second tab does not start the engine; it offers to take the
+// library from the other tab, which then stops its engine as at a close of the tab.
+function logLine(t) { $("log").textContent += t + "\n"; partitorLog.push(t + "\n"); }
+partitorOneTab({start: startWorker, log: logLine,
+  blocked: useAnyway => { working(false, "partitor is open in another tab of this browser."); $("status").classList.add("stop");
+    ask2("partitor is open in another tab of this browser. Two tabs can overwrite each other's work, so this tab waits. "
+      + "Use the other tab, or use this one: the other tab then stops.",
+      [["Use this tab anyway", () => { t0 = Date.now(); working(true, "Loading partitor…"); useAnyway(); }]], false); },
+  lost: () => { if (w) w.terminate(); w = null; running = false; auto = []; halt(false); setBusy(true);
+    $("q").hidden = true; $("pick").hidden = true; $("pg").hidden = true;
+    working(false, "partitor is open in another tab now, so it stopped here. Reload this tab to use partitor here.");
+    $("status").classList.add("stop"); }});
 // Leaving the page during a command loses the work after its last journal point (journal.js; the page
 // says so after a reload), and all of it in a browser without sync access handles (worker.js).
 addEventListener("beforeunload", e => { if (running) { e.preventDefault(); e.returnValue = ""; } });

@@ -767,9 +767,9 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
         html = (self.WEB / "dev.html").read_text(encoding="utf-8")
         self.assertIn('<span id="spin" aria-hidden="true" hidden></span>', html)   # no script: no spinner
         self.assertIn("@keyframes spin", html)
-        start = html[html.index("function start("):html.index("w.onmessage")]
+        start = html[html.index("function start("):html.index("function onWorker")]
         self.assertIn("working(true)", start)                                       # a command starts it
-        handler = html[html.index("w.onmessage"):html.index('$("q").onsubmit')]
+        handler = html[html.index("function onWorker"):html.index("function startWorker")]
         blocks = handler.split("\n  if ")                                          # one block a message kind
         for key in ("(d.ready)", "(d.ask !== undefined)", "(d.error)", "(d.done)"):
             block = next(b for b in blocks if b.startswith(key))

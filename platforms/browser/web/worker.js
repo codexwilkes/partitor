@@ -8,7 +8,8 @@
 // needs cross-origin isolation (the headers in _headers). They come as data (the question protocol,
 // DESIGN.md §12.6): the pack's ask_handler calls partitorAsk(question JSON); input() (stdin) stays
 // for a run without it. partitorEvent(kind, data JSON) passes the engine's events to the page.
-// Messages from the page: {sab} once; then one of {pdf, name} (the file goes to the inbox, then
+// Messages from the page: {sab, intr} once (intr: one byte of shared memory, Pyodide's interrupt buffer:
+// the page's Stop writes 2 there while the engine works, and Python stops as at Ctrl-C, exit code 130); then one of {pdf, name} (the file goes to the inbox, then
 // `new` for it), {line} (a command line), {args} (one command), {importItem: {paths, datas},
 // replace}, {exportItem: folder}, {deleteItem: folder}, {partsZip: folder} (the part PDFs as a zip), {focus: folder}
 // (show the proof of an item).
@@ -22,6 +23,7 @@ const V = self.location.search;   // ?v=<build token> (dev.html): no old copy of
 importScripts("pyodide.js", "tesseract-core-simd.js", "ocr-bridge.js" + V, "ask.js" + V, "journal.js" + V);
 const out = s => postMessage({out: s});
 let sab = null;            // Int32 [0] = flag, [1] = length; bytes from 8: the answer (UTF-8)
+let intr = null;           // Int8 [0]: the interrupt buffer of Pyodide (2 = stop); cleared before and after each command
 let pending = "";          // text after the last newline: the prompt of input()
 let since = "";            // output since the last answer: the context of the next question
 const dec = new TextDecoder();
@@ -136,12 +138,17 @@ sys.path[:0] = ["/engine/lib", "/engine/platforms/browser"]
 ready.catch(e => postMessage({error: String(e)}));
 
 onmessage = async ({data}) => {
-  if (data.sab) { sab = data.sab; return; }
+  if (data.sab) {
+    sab = data.sab;
+    if (data.intr) { intr = data.intr; ready.then(({py}) => py.setInterruptBuffer(intr), () => {}); }
+    return;
+  }
   try {
     const {py, entry} = await ready;
     const t = performance.now();
     const res = {};
     let rc = 0, transfer = [];
+    if (intr) intr[0] = 0;                        // a Stop that came after the last command ended
     if (data.pdf || data.line !== undefined || data.args)
       jstart(py.FS, data.pdf ? `new score: ${data.name}` : data.line !== undefined ? data.line : data.args.join(" "));
     if (data.pdf) {
@@ -173,8 +180,9 @@ onmessage = async ({data}) => {
     } else if (data.focus) {
       entry.focus_item(data.focus);
     }
+    if (intr) intr[0] = 0;
     await sync(py, false);
-    jclear();                                     // IndexedDB has the work now
+    jclear();                                     // IndexedDB has the work now; a stopped command too (no resume offer)
     const lib = JSON.parse(entry.after_command());
     res.items = lib.items; res.info = lib.info;
     res.done = {rc, secs: ((performance.now() - t) / 1000).toFixed(1),
