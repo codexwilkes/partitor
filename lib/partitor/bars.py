@@ -190,7 +190,8 @@ def number_bars(systems: list[dict], rules: dict | None) -> tuple[list[int], dic
     of the bar before it; endings count on (each printed bar its own
     number). Printed numbers that follow the plain count ('naive' source)
     are converted; numbers that already follow these rules ('standard')
-    are used as they are. `fix` {system id: n} sets a system's first bar;
+    are used as they are (in a score with a split bar a tie is 'standard',
+    0.59.0). `fix` {system id: n} sets a system's first bar;
     the systems after it in the movement follow. Marks: A, B, ... per
     movement at the first full bar after each repeat."""
     rules = rules or {}
@@ -225,7 +226,9 @@ def number_bars(systems: list[dict], rules: dict | None) -> tuple[list[int], dic
                         cn += int(a[1]) == b + 1
                         cs += int(a[1]) == b + 1 - off[b]
             per_seg.append((seg, flat, off, first, anc))
-        scheme = "standard" if cs > cn else "naive"
+        # a tie (no printed number after a split fits either count) in a score with a split bar:
+        # the halves are one bar, as the rule says (0.59.0; the check of bar_mismatches agrees)
+        scheme = "standard" if cs > cn or (cs == cn and split) else "naive"
         for seg, flat, off, first, anc in per_seg:
             num = [b + 1 - off[b] for b in range(len(flat))]
             # printed numbers resync the count from their system on
@@ -615,19 +618,43 @@ def edit_barlines(edits: list[dict], barlines: list[int], x0: int,
     return bl, [[i, k] for i, k in rp], mn, notes
 
 
+def split_offsets(systems: list[dict], seg: list[int], split: set[str]) -> list[int]:
+    """split_offsets -> per bar of the movement seg (in _flat_bars order) the number of split
+    bars up to it: a bar that completes a split bar keeps the number of the bar before it,
+    so the count of bar b is b + 1 - off[b] (as number_bars counts)."""
+    off, o = [], 0
+    for b, (k, i) in enumerate(_flat_bars(systems, seg)):
+        if b > 0 and f"{systems[k]['id']}:{i}" in split:
+            o += 1
+        off.append(o)
+    return off
+
+
+def printed_counts_halves(systems: list[dict], rules: dict | None) -> bool:
+    """printed_counts_halves -> the printed numbers count the two halves of a split bar as two
+    bars ('naive'): the anchor scheme of number_bars, so the check and the build agree. False
+    without a split bar rule."""
+    return bool((rules or {}).get("split")) and number_bars(systems, rules)[2] == "naive"
+
+
 def bar_mismatches(systems: list[dict], rules: dict | None) -> list[dict]:
     """bar_mismatches -> the places where the printed bar numbers of the
     source disagree with the count of barlines: [{id, prev, counted,
     printed, key}], one per change of the difference. systems: effective.
     A movement with a pickup or incipit rule is left out (all its numbers
-    differ from the count on purpose); in a movement with a split bar rule
-    the systems before the first split are checked. Answers already given
-    (bar_rules.bars_ack, the key of each) are left out, and so is a
-    system with a number set by hand (bar_rules.fix); the lines after it
-    follow that number, as in the build."""
+    differ from the count on purpose). In a movement with a split bar rule
+    the count takes the bar that completes a split bar as the bar before
+    it, as the build does, so the whole movement is checked; a proposed
+    split that is not answered yet counts the same (0.59.0: before, the
+    check stopped at the first split system and a false barline before it
+    was never asked). Printed numbers that count the two halves as two bars
+    (printed_counts_halves) are compared with the plain count. Answers
+    already given (bar_rules.bars_ack, the key of each) are left out, and
+    so is a system with a number set by hand (bar_rules.fix); the lines
+    after it follow that number, as in the build."""
     rules = rules or {}
     pick = zero_first(rules)
-    split = {str(k).split(":")[0] for k in rules.get("split") or []}
+    split = set() if printed_counts_halves(systems, rules) else {str(k) for k in rules.get("split") or []}
     recs = [{**e, "nbars": int(e.get("bars", e.get("nbars", 0)) or 0),
              "anchors": [(int(x[0]), int(x[1])) for x in e.get("anchors") or []]}
             for e in systems]
@@ -638,21 +665,29 @@ def bar_mismatches(systems: list[dict], rules: dict | None) -> list[dict]:
     for seg in _movements(systems):
         if any(systems[k]["id"] in pick for k in seg):
             continue
-        cut = next((j for j, k in enumerate(seg) if systems[k]["id"] in split), len(seg))
-        seg = seg[:cut]                       # from a split bar on the numbers differ from the count on purpose
+        off = split_offsets(systems, seg, split)
+        at = lambda b: off[min(b, len(off) - 1)] if off else 0       # noqa: E731
         plain, delta, shift = 1, 0, 0
+        ref = 0                               # splits up to the printed number the start of a line follows
         seen = 0                              # last line with a printed number
         for j, k in enumerate(seg):
             sid = systems[k]["id"]
+            b0 = plain - 1                    # flat index of the line's first bar
+            s0 = int(starts[k])               # as assign_bars gives it (before a fix shifts it)
+            implied = [b for b, n in sorted(recs[k]["anchors"]) if n - b == s0]
             if sid in fix:                  # `f N=B`: the operator set this number
-                shift = fix[sid] - int(starts[k])
+                shift = fix[sid] - s0
+                ref = at(b0)
+            elif implied:
+                ref = at(b0 + implied[0])
             starts[k] = int(starts[k]) + shift
-            d = int(starts[k]) - plain
+            d = int(starts[k]) - plain + ref
+            counted, printed = plain - at(b0), int(starts[k]) + ref - at(b0)
             if sid in fix:
                 delta = d                   # settled: later lines follow it
             elif d != delta:
                 m = {"id": systems[k]["id"], "prev": systems[seg[j - 1]]["id"] if j else None,
-                     "counted": plain, "printed": int(starts[k]),
+                     "counted": counted, "printed": printed,
                      "short": d - delta,
                      "span": [systems[i]["id"] for i in seg[seen:j]]}
                 m["key"] = f"{m['id']}:{m['counted']}:{m['printed']}"
@@ -661,6 +696,10 @@ def bar_mismatches(systems: list[dict], rules: dict | None) -> list[dict]:
                 delta = d
             if sid in fix or recs[k]["anchors"]:
                 seen = j
+            for b, n in sorted(recs[k]["anchors"], reverse=True):     # the next line follows this one
+                if sid not in fix and abs((n - b) - s0) <= 3:
+                    ref = at(b0 + b)
+                    break
             plain += recs[k]["nbars"]
     return out
 
@@ -896,30 +935,6 @@ def stale_edits(systems: list[dict], rules: dict | None) -> list[str]:
         if ed and raw.get(ed["sid"]) != ed["raw"]:
             out.append(t)
     return out
-
-
-def unchecked_after_split(systems: list[dict], rules: dict | None) -> list[tuple[str, list[str]]]:
-    """unchecked_after_split -> [(split system id, ids)] per movement with a
-    split bar rule: the lines from that system on that have a printed number,
-    which bar_mismatches does not check."""
-    split = {str(k).split(":")[0] for k in (rules or {}).get("split") or []}
-    pick = zero_first(rules or {})
-    out = []
-    for seg in _movements(systems):
-        if any(systems[k]["id"] in pick for k in seg):
-            continue
-        cut = next((j for j, k in enumerate(seg) if systems[k]["id"] in split), None)
-        if cut is None:
-            continue
-        ids = [systems[k]["id"] for k in seg[cut:] if systems[k].get("anchors")]
-        if ids:
-            out.append((systems[seg[cut]]["id"], ids))
-    return out
-
-
-def unchecked_text(sid: str, ids: list[str]) -> str:
-    return (f"split bar in {sid}: the printed numbers of {len(ids)} system(s) from there on "
-            f"({ids[0]} to {ids[-1]}) are not checked; compare them on the proof")
 
 
 def mismatch_text(m: dict) -> str:

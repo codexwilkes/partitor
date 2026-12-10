@@ -8,6 +8,26 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.59.0 — 2026-12-10
+
+### Changed
+
+- The check of the bar numbers (the count of barlines against the printed numbers) now goes on past a split bar
+  (the two short bars around a repeat that count as one). It counts the split bar as one bar, as the parts number
+  it, also while the split is only proposed and not yet answered. Before, the check stopped at the first line with
+  a split bar: a false barline before it was never asked about, and the lines after it could keep wrong numbers
+  (seen on a scan of 12 pages). When the printed numbers count the two halves as two bars, they are compared with the plain
+  count.
+- In a score with a split bar, printed numbers that fit neither way of counting (a false barline stands before
+  them) are now taken to count the split bar as one bar, as the split rule says; before, they were taken to count
+  the halves as two bars, and the lines after the split were one bar short. The parts and the check now count the
+  same way. A piece with a split bar gets these numbers at its next build.
+
+### Removed
+
+- The note "split bar in …: the printed numbers of … system(s) from there on are not checked" (problem
+  `bars.unchecked`, its help topic and its row in the operator guide): those numbers are now checked.
+
 ## 0.58.2 — 2026-12-10
 
 ### Fixed

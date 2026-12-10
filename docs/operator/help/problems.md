@@ -61,10 +61,10 @@ Answer <kbd>j</kbd> in the choices, or `partitor analyse ID --join p5:4`. The ba
 
 ## Bar numbers are off from some system on {#bars.off}
 
-asked: wrong bar numbers; bar count wrong; missing barline; extra barline; numbers drift
-screens: bars.menu, bars.add_barline, bars.remove_barline, bars.keep_printed, bars.pickup
+asked: wrong bar numbers; bar count wrong; missing barline; extra barline; numbers drift; split bar; short bar after a repeat
+screens: bars.menu, bars.add_barline, bars.remove_barline, bars.keep_printed, bars.pickup, bars.split
 
-Press <kbd>b</kbd>. If the printed number is ahead of the count, barlines are missing. The analysis adds them when its uncertain barlines (a time or mensuration sign close beside them) fit that number, and names them: check the proof, `u N` takes one back. If they do not fit, the choices ask about each one. `a N:I` adds a barline in bar I, `d N:I` deletes the misread one after bar I. `k N` keeps the printed number of system N but adds no barline. `f N=B` sets system N to bar B; the later systems count on.
+Press <kbd>b</kbd>. If the printed number is ahead of the count, barlines are missing. The analysis adds them when its uncertain barlines (a time or mensuration sign close beside them) fit that number, and names them: check the proof, `u N` takes one back. If they do not fit, the choices ask about each one. `a N:I` adds a barline in bar I, `d N:I` deletes the misread one after bar I. `k N` keeps the printed number of system N but adds no barline. `f N=B` sets system N to bar B; the later systems count on. `s N:I` counts the two short bars around a repeat as one bar.
 
 ## A part rests for whole systems {#part.rests}
 

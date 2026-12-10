@@ -10,7 +10,7 @@ import re
 
 from .bars import (
     bar_mismatches, doubtful_barlines, effective_systems, mismatch_text, renumber,
-    _movements, system_dropped, unchecked_after_split, unchecked_text, zero_first,
+    _movements, system_dropped, zero_first,
 )
 from .clef import ambitus_report, part_clefs
 from .proof import _proof_pages, proof_places, staff_place, unstroked_score
@@ -26,7 +26,6 @@ PROBLEM_KINDS = {
     "clef.odd": ("conflict", "harm"),
     "ambitus.doubt": ("uncertain", "harm"),
     "turn.playing": ("conflict", "harm"),
-    "bars.unchecked": ("missing", "look"),
     "parts.name": ("uncertain", "look"),
 }
 PROBLEM_SEVERITY = ("blocks", "harm", "look")
@@ -73,17 +72,15 @@ def _bar_name(e: dict, i: int) -> str:
 def _checked_by_print(eff: list[dict], rules: dict) -> set[tuple[str, int]]:
     """_checked_by_print -> {(system id, barline)} of the barlines (from 0) that a printed number
     later in their movement checks: bar_mismatches compares that number with the count, and no
-    difference means the barline counts right. Not in a movement with a pickup, nor from a split
-    bar on (those numbers are not compared)."""
+    difference means the barline counts right. Not in a movement with a pickup (those numbers
+    are not compared). A split bar does not stop it (0.59.0: the check counts split bars)."""
     pick, fix = zero_first(rules), {str(k) for k in (rules.get("fix") or {})}
-    split = {str(k).split(":")[0] for k in rules.get("split") or []}
     out: set[tuple[str, int]] = set()
     for seg in _movements(eff):
         if any(eff[k]["id"] in pick for k in seg):
             continue
-        cut = next((j for j, k in enumerate(seg) if eff[k]["id"] in split), len(seg))
         later = False
-        for k in reversed(seg[:cut]):
+        for k in reversed(seg):
             e = eff[k]
             at = [int(a[0]) for a in e.get("anchors") or []]
             for i in e.get("weak") or []:
@@ -181,10 +178,6 @@ def problems(data: dict) -> list[dict]:
                               _fix("It is a real barline", f"r {n}:{i + 1}", "bars.menu", keep=True)],
                              severity="look" if seen else ""), e["id"], i)
 
-    for sid, ids in unchecked_after_split(eff, rules):  # bars.unchecked
-        add(_problem("bars.unchecked", sid, _place(sid, box=_system_box(boxes.get(sid) or [])),
-                     unchecked_text(sid, ids)[0].upper() + unchecked_text(sid, ids)[1:] + "."), sid)
-
     usual = part_clefs(data)                           # clef.odd: one per run of systems
     runs: dict[tuple, list] = {}                       # (part, clef) -> [[first k, last k, staff]]
     amb = data.get("ambitus") or {}                    # clefs_ok: the operator said the clef is right
@@ -240,7 +233,7 @@ def problems(data: dict) -> list[dict]:
 
 # the steps of the work (a page shows them as a bar): id, label, item menu key, problem kinds
 JOB_STEPS = (("parts", "Parts and names", "p", ("system.parts", "parts.name")),
-             ("bars", "Bar numbers", "b", ("bars.count", "bars.kept", "bars.doubtful", "bars.unchecked")),
+             ("bars", "Bar numbers", "b", ("bars.count", "bars.kept", "bars.doubtful")),
              ("clefs", "Clefs and ambitus", "k", ("clef.odd", "ambitus.doubt")),
              ("groups", "Groups", "g", ()),
              ("layout", "Page turns", "f", ("turn.playing",)),

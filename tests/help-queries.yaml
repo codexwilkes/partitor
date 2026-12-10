@@ -47,7 +47,7 @@
 - {q: green ring, id: ambitus.doubt}
 - {q: page turn while playing, id: turn.playing}
 - {q: bad page turn, id: turn.playing}
-- {q: bar numbers after a split bar, id: bars.unchecked}
+- {q: bar numbers after a split bar, id: bars.off}
 - {q: part has no name, id: parts.name}
 - {q: Staff 2 instead of the name, id: parts.name}
 - {q: the part is called Violin but it is a viola, id: part.name-wrong}

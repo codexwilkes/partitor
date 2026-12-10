@@ -365,16 +365,19 @@
     "bar count wrong",
     "missing barline",
     "extra barline",
-    "numbers drift"
+    "numbers drift",
+    "split bar",
+    "short bar after a repeat"
    ],
    "screens": [
     "bars.menu",
     "bars.add_barline",
     "bars.remove_barline",
     "bars.keep_printed",
-    "bars.pickup"
+    "bars.pickup",
+    "bars.split"
    ],
-   "answer": "Press <kbd>b</kbd>. If the printed number is ahead of the count, barlines are missing. The analysis adds them when its uncertain barlines (a time or mensuration sign close beside them) fit that number, and names them: check the proof, `u N` takes one back. If they do not fit, the choices ask about each one. `a N:I` adds a barline in bar I, `d N:I` deletes the misread one after bar I. `k N` keeps the printed number of system N but adds no barline. `f N=B` sets system N to bar B; the later systems count on."
+   "answer": "Press <kbd>b</kbd>. If the printed number is ahead of the count, barlines are missing. The analysis adds them when its uncertain barlines (a time or mensuration sign close beside them) fit that number, and names them: check the proof, `u N` takes one back. If they do not fit, the choices ask about each one. `a N:I` adds a barline in bar I, `d N:I` deletes the misread one after bar I. `k N` keeps the printed number of system N but adds no barline. `f N=B` sets system N to bar B; the later systems count on. `s N:I` counts the two short bars around a repeat as one bar."
   },
   "part.rests": {
    "section": "problems",
@@ -637,27 +640,6 @@
    "steps": {
     "cli": "Press `f` and the part (`f Canto`) to compare paper, staff size and fold-outs; then give the number of the option to set. Or press `m` to move a system to the next page.",
     "web": "Choose Fix page turns: each option of the part shows its paper, staff size, pages and turns; choose Use this option. Or choose Move page turns, then Move the last systems to the next page. Then choose Build the parts."
-   }
-  },
-  "bars.unchecked": {
-   "section": "kinds",
-   "kind": "problem",
-   "title": "After a split bar, the printed numbers are not compared with the count.",
-   "asked": [
-    "split bar",
-    "numbers not checked",
-    "bar numbers after a split"
-   ],
-   "screens": [
-    "bars.menu",
-    "bars.split"
-   ],
-   "see": "After a split bar, the printed numbers are not compared with the count.",
-   "why": "A split bar changes the count on purpose, so the printed numbers after it cannot be checked.",
-   "check": "The bar numbers of those systems on the proof against the score.",
-   "steps": {
-    "cli": "Press `b` to correct a number.",
-    "web": "Choose Bar numbers to correct a number."
    }
   },
   "parts.name": {

@@ -21,7 +21,7 @@ from .analysis import (
 from .bars import (
     assign_bars, bar_edits_by_system, bar_mismatches, carry_bar_answers, effective_systems,
     edit_said, merge_bar_answers, mismatch_text, recover_barlines, reset_said, stale_edits, stale_reals,
-    unchecked_after_split, unchecked_text, propose_bar_rules, renumber,
+    propose_bar_rules, renumber,
 )
 from .clef import ambitus_for, refresh_ambitus
 from .config import (
@@ -333,8 +333,6 @@ def cmd_detect(a: argparse.Namespace) -> int:
         _note("Check the proof. The parts follow the source score unless you say "
               "otherwise: partitor bars <id> (k keeps the printed numbers; a / d mend "
               "a misread barline; f N=B sets the number of system N)")
-    for sid_, ids_ in unchecked_after_split(effective_systems(entries, bar_rules), bar_rules):
-        _warn(f"bars:  {unchecked_text(sid_, ids_)}", help="bars.unchecked")
     nrep = sum(len(e.get("repeats") or []) for e in entries)
     if nrep:
         _ok(f"repeats:  {nrep} repeat sign(s); rehearsal letters "

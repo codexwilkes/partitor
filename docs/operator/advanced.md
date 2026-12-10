@@ -181,7 +181,6 @@ Press <kbd>o</kbd> in the item menu, or run `partitor check ID`. partitor lists 
 | `clef.odd` | A staff has another clef than the usual clef of its part. | If the score changes the clef there, nothing is wrong: in `k`, pick the part and type `clef G2` (the clef that was read). The problem goes for every system where the part has that clef. If not, check the ambitus of the part with `k`. |
 | `ambitus.doubt` | The lowest or the highest note of a part may be a misread note. | If the note is wrong, give the ambitus with `k`. |
 | `turn.playing` | A page turn of a part comes while the part plays. | Press `f` and the part (`f Canto`) to compare paper, staff size and fold-outs; then give the number of the option to set. Or press `m` to move a system to the next page. |
-| `bars.unchecked` | After a split bar, the printed numbers are not compared with the count. | Press `b` to correct a number. |
 | `parts.name` | A part has no name. | Press `p` and give the name. The name is printed on the part and in its file name. |
 
 ## Help at a question {#ask-help eyebrow="Command line"}

@@ -99,19 +99,6 @@ do.cli: Press `f` and the part (`f Canto`) to compare paper, staff size and fold
 
 do.web: Choose Fix page turns: each option of the part shows its paper, staff size, pages and turns; choose Use this option. Or choose Move page turns, then Move the last systems to the next page. Then choose Build the parts.
 
-## After a split bar, the printed numbers are not compared with the count. {#bars.unchecked}
-
-asked: split bar; numbers not checked; bar numbers after a split
-screens: bars.menu, bars.split
-
-why: A split bar changes the count on purpose, so the printed numbers after it cannot be checked.
-
-check: The bar numbers of those systems on the proof against the score.
-
-do.cli: Press `b` to correct a number.
-
-do.web: Choose Bar numbers to correct a number.
-
 ## A part has no name. {#parts.name}
 
 asked: part has no name; Staff 2; name the part; file name of the part

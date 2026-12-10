@@ -13,7 +13,7 @@ from pathlib import Path
 from . import answers
 from .bars import (
     _boundaries, _flat_bars, _movements, bar_edits_by_system, bar_evidence, bar_mismatches, barline_edits, barline_now, confirmed_barlines, doubtful_barlines, edited_labels, format_bar_real,
-    effective_systems, format_bar_edit, possible_barlines, unchecked_after_split, unchecked_text,
+    effective_systems, format_bar_edit, possible_barlines,
     mismatch_text, parse_bar_edit, renumber, toggle_mark,
 )
 from .cli_common import _item_or_die, bar_summary, locks_item, saved
@@ -506,8 +506,6 @@ def cmd_bars(a: argparse.Namespace) -> int:
                     print("       k N  keep the printed numbers      f N=B  set the number of system N")
                     print("       a / d  mend a barline")
                     print("       s N:I  split bar: the halves get one number")
-                for sid_, ids_ in unchecked_after_split(eff, rules):
-                    _warn(f"bars:  {unchecked_text(sid_, ids_)}")
                 print(BARS_HELP, end="")
                 if cands:
                     places = []

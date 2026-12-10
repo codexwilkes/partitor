@@ -394,10 +394,17 @@ class TestHalfBarOverStub(unittest.TestCase):
         eff = pt.effective_systems(lay["systems"], lay["bar_rules"])
         self.assertEqual(pt.bar_mismatches(eff, lay["bar_rules"]), [])
 
-    def test_split_without_the_join_misnumbers(self):
-        # the stub counted as a bar: this is why s N:I asks for d first
+    def test_split_without_the_join_keeps_the_stub_and_the_check_says_so(self):
+        # the stub is counted as a bar: this is why s N:I asks for d first. Since 0.59.0 the
+        # printed numbers set the later lines right, and the check names the line (before: the
+        # next line was misnumbered, 8 9 10, and no difference was reported)
         lay = self.lay(split=["p2.s1:1"])
-        self.assertNotEqual(self.nums(lay)["p2.s2"], [9, 10, 11])
+        n = self.nums(lay)
+        self.assertEqual(n["p2.s1"], [6, 6, 7, 8])              # the stub is still a bar of its own
+        self.assertEqual(n["p2.s2"], [9, 10, 11])
+        eff = pt.effective_systems(lay["systems"], lay["bar_rules"])
+        self.assertEqual([(m["id"], m["counted"], m["printed"]) for m in pt.bar_mismatches(eff, lay["bar_rules"])],
+                         [("p2.s1", 7, 6)])
 
     def test_keeping_printed_numbers_also_closes_the_mismatch(self):
         lay = self.lay(bar_edits=["p2.s1:j1/4"])
@@ -1448,11 +1455,50 @@ class TestMissedBarlines(unittest.TestCase):
         rules = {"bar_edits": ["p1.s2:a3@32/6", "p1.s2:a3@32/5", "p9.s9:j1/3"]}
         self.assertEqual(pt.stale_edits(self.systems(), rules), ["p1.s2:a3@32/5", "p9.s9:j1/3"])
 
-    def test_a_split_bar_says_which_numbers_are_not_checked(self):
-        out = pt.unchecked_after_split(self.systems(), {"split": ["p1.s2:0"]})
-        self.assertEqual(out, [("p1.s2", ["p1.s2", "p2.s1"])])
-        self.assertIn("not checked", pt.unchecked_text(*out[0]))
-        self.assertEqual(pt.unchecked_after_split(self.systems(), {}), [])
+    @staticmethod
+    def split_score(false_barline=True, printed=10):
+        """One movement: p1.s1 bars 1-4 (printed 1); p1.s2 bars 5-8, with a false barline (5
+        bars counted, the third barline weak); p1.s3: bar 9 split around a repeat (bar
+        indexes 0 and 1), then 10 (printed at index 2) and 11."""
+        return [{"id": "p1.s1", "bars": 4, "anchors": [[0, 1]], "restart": True},
+                {"id": "p1.s2", "bars": 5 if false_barline else 4, "weak": [2] if false_barline else []},
+                {"id": "p1.s3", "bars": 4, "anchors": [[2, printed]]}]
+
+    def test_a_false_barline_before_a_split_bar_is_found(self):
+        """0.59.0 (P-615): the check counts the split bar as the build does and no longer stops at
+        the split system; before, this false barline was never asked."""
+        rules = {"split": ["p1.s3:1"]}
+        ms = pt.bar_mismatches(self.split_score(), rules)
+        self.assertEqual([(m["id"], m["short"], m["counted"], m["printed"]) for m in ms],
+                         [("p1.s3", -1, 10, 9)])
+        self.assertEqual(ms[0]["span"], ["p1.s1", "p1.s2"])
+        self.assertEqual(pt.doubtful_barlines(self.split_score(), rules, ms[0]), [("p1.s2", 3)])
+
+    def test_a_split_bar_alone_is_no_difference(self):
+        self.assertEqual(pt.bar_mismatches(self.split_score(false_barline=False), {"split": ["p1.s3:1"]}), [])
+
+    def test_printed_numbers_that_count_the_halves_are_compared_with_the_plain_count(self):
+        sy = self.split_score(false_barline=False, printed=11)
+        self.assertTrue(pt.printed_counts_halves(sy, {"split": ["p1.s3:1"]}))
+        self.assertEqual(pt.bar_mismatches(sy, {"split": ["p1.s3:1"]}), [])
+        self.assertFalse(pt.printed_counts_halves(self.split_score(false_barline=False), {"split": ["p1.s3:1"]}))
+
+    def test_a_tie_of_the_printed_numbers_takes_the_halves_as_one_bar(self):
+        """0.59.0: no printed number after the split fits either count (a false barline before
+        it): the build numbers as the check counts, the split bar as one bar."""
+        sy, rules = self.split_score(), {"split": ["p1.s3:1"]}
+        starts, _, scheme = pt.number_bars(sy, rules)
+        self.assertEqual((scheme, starts[2]), ("standard", 9))     # before: naive, 8
+        self.assertFalse(pt.printed_counts_halves(sy, rules))
+        starts, _, scheme = pt.number_bars(sy, {})                  # no split: not this rule
+        self.assertEqual(scheme, "none")
+
+    def test_without_a_split_the_check_is_as_before(self):
+        ms = pt.bar_mismatches(self.split_score(printed=11), {})
+        self.assertEqual([(m["id"], m["short"], m["counted"], m["printed"]) for m in ms],
+                         [("p1.s3", -1, 10, 9)])
+        self.assertEqual(pt.split_offsets(self.split_score(), [0, 1, 2], {"p1.s3:1"}),
+                         [0] * 10 + [1] * 3)
 
     def test_the_bars_menu_names_an_added_barline(self):
         with tempfile.TemporaryDirectory() as d:

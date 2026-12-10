@@ -278,7 +278,7 @@ notehead, slur or word goes whole to one owner.
      (consecutive).
    - Printed source numbers: when they follow the plain count they are
      converted; when they already follow these rules they are used as they
-     are.
+     are (on a tie in a score with a split bar: as they are, 0.59.0).
    - The CLI asks about each proposal (`new`): a pickup (Enter), an incipit
      (`i`) or neither (`n`), and Y/n for a split bar. `partitor bars ID`
      corrects by hand: pickup on/off (`p N`), incipit on/off (`i N`), split on/off (`s N:I`), line start fixed
@@ -292,6 +292,16 @@ notehead, slur or word goes whole to one owner.
      barline stands in the stretch. Missing bars, or a short bar after a repeat that the operator did not
      join (`answered`, not `split`) in the stretch: no default. Without a default Enter asks again with the
      reason. Accepting both old defaults (no, then yes) left false barlines hidden behind a kept number.
+   - Count check and split bars (0.59.0): `bars.bar_mismatches` counts the bar that completes a split
+     bar as the bar before it, as the build numbers it (`bars.split_offsets`), so the printed numbers
+     after a split are checked too; a proposed split that is not answered yet counts the same (the count
+     question comes before the split question). When more printed numbers fit the plain count than the
+     count by the split rule (`bars.printed_counts_halves`: the source numbers the two halves), they are
+     compared with the plain count; the scheme is the one of `number_bars`, so the check and the build
+     agree. In a score with a split bar a tie of the two counts (no printed number after the split
+     fits either, as when a false barline stands before it) is 'standard' (before: 'naive', and the
+     lines after the split were one bar short). Before 0.59.0 the check stopped at the first split system of the
+     movement and said so (`bars.unchecked`, now gone): a false barline before it was never asked.
    - Weak barlines: `ownership.detect_barlines(weak_out=...)` reports the barlines kept without a stroke
      through a gap (evidence C): stems, digits or a clef edge at one x on several staves pass the other
      tests. They are stored as `weak` (indexes of the barlines) per system, follow the bar edits
@@ -1954,7 +1964,6 @@ Severity: `blocks` (the parts are wrong until it is answered), `harm` (the parts
 | `clef.odd` | conflict | harm | a run of systems where a staff has another clef than the usual clef of its part (`clef.part_clefs`); only the octave (G2, G8): look. Fix "The clef is correct": `clef <clef>` for the part in `k` (`ambitus.<part>.clefs_ok`); no run of that part and clef stays a problem. A part that is not extracted has none (0.46.2) |
 | `ambitus.doubt` | uncertain | harm | `clef.ambitus_report(...)["doubts"]` of an ambitus that is not set by hand |
 | `turn.playing` | conflict | harm | `built.parts[].bad_turns` |
-| `bars.unchecked` | missing | look | `bars.unchecked_after_split` |
 | `parts.name` | uncertain | look | a part with the name `Staff N` |
 
 Planned kinds (they need data that the build does not keep yet): rests only on some pages, a

@@ -219,11 +219,18 @@ class ProblemsTest(unittest.TestCase):
         self.assertEqual([p["id"] for p in ps], ["turn.playing:A"])
         self.assertIn("2 page turn(s)", ps[0]["text"])
 
-    def test_numbers_after_a_split_bar_are_not_checked(self):
+    def test_numbers_after_a_split_bar_are_checked(self):
+        """0.59.0: no bars.unchecked; a printed number after a split bar that agrees with the
+        count checks the doubtful barline before it (look, not harm)."""
         d = score()
-        d["bar_rules"]["split"] = ["p2.s1:1"]
-        p = next(p for p in pt.problems(d) if p["kind"] == "bars.unchecked")
-        self.assertEqual((p["id"], p["severity"]), ("bars.unchecked:p2.s1", "look"))
+        d["systems"].append({"id": "p2.s2", "staves": 2, "map": ["A", "B"], "clefs": ["G2", "F4"],
+                             "bars": 4, "widths": [20.0] * 4, "anchors": [[2, 5]], "weak": []})
+        d["bar_rules"]["split"] = ["p2.s2:1"]
+        probs = pt.problems(d)
+        self.assertNotIn("bars.unchecked", kinds(probs))
+        self.assertFalse([p for p in probs if p["kind"] == "bars.count" and "p2.s2" in p["id"]])
+        p = next(p for p in probs if p["kind"] == "bars.doubtful" and "p2.s1" in p["id"])
+        self.assertEqual(p["severity"], "look")                  # before 0.59.0: harm (not checked)
 
     def test_blocks_first_then_harm_then_look(self):
         d = score(parts=["A", "Staff 2"])
