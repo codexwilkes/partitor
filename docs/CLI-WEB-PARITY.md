@@ -8,7 +8,7 @@ Both run the same engine, `lib/partitor/` (`DESIGN.md` §12.6). So a difference 
 to a function, not in what the engine does with it. The rule: the CLI and the web app are equal
 in function, and only the way you work differs; `score.yaml` is the master record of a piece.
 
-Checked against: partitor 0.51.1, 2026-12-09 (read from the code; the browser runs that are
+Checked against: partitor 0.51.2, 2026-12-09 (read from the code; the browser runs that are
 named come from `platforms/browser/README.md`).
 
 ## Scope and sources
@@ -55,11 +55,11 @@ not change; a row that goes away keeps its ID with the status of the time.
 |---|---|
 | Yes | 155 |
 | Typed | 6 |
-| Partial | 9 |
-| No | 8 |
+| Partial | 10 |
+| No | 7 |
 | Dev | 9 |
-| N/A | 23 |
-| Total | 210 |
+| N/A | 24 |
+| Total | 211 |
 
 The counts are of the rows of sections 1 to 6. Section 7 lists 9 functions of the web app only.
 
@@ -89,7 +89,7 @@ gives each gap with its rows.
 | C12 | Help at a question | answer `?` or `? words` (`COMMON` `help`, `help-search`) | Yes | **Help for this screen** under each question: the entries that the engine names for it, and a search (MiniSearch). The page does not ask the engine. |
 | C13 | The saved changes of an item | `partitor history ID` | Partial | **History of changes** shows the newest 20 entries (`HISTORY_SHOWN`) and the total. The CLI shows all of them. G10. |
 | C14 | Take a change back | `partitor history ID --back N`, menu key `z`, menu answer `z N` | Yes | **Undo** after a fix (menu key `z`), **Take back** in **History of changes** (`z N`). The engine asks first (`history.back`). |
-| C15 | A new id for an old YYYY-NNN item | `partitor reid ID` | Dev | Only an item folder from an old Linux library has such an id. G15. |
+| C15 | A new id for an old YYYY-NNN item | `partitor reid ID` | Dev | `/dev` only (operator, 2026-12-09): only an item folder from an old Linux library has such an id. G15. |
 | C16 | The folder name follows the title and the composer | `partitor rename ID` | Partial | The page asks it (`item.rename`) only after a change of the title or the composer in **Title and composer**. After a No, there is no way to ask it again. G14. |
 | C17 | Print a run log | `partitor log [which] [--tail N] [--list]` | Partial | The **Log** fold shows what partitor wrote during this visit. No saved logs, no list, no download. G12. |
 | C18 | The version | `partitor --version` | Yes | The footer shows the version (`build.json`). |
@@ -102,7 +102,7 @@ gives each gap with its rows.
 |---|---|---|---|---|
 | C21 | Analyse the source again | `partitor analyse ID`, menu key `a` | Yes | **Analyse the score again** (under **All commands**). The page shows the time first and asks (`analyse.again`). |
 | C22 | Analyse and ask nothing; the open choices wait for the build | `partitor analyse ID --yes` | N/A | For scripts. On the page, **Stop** at a question also leaves the open choices for the build. |
-| C23 | Analyse every item of the library | `partitor analyse --all` | Dev | The page analyses one piece at a time. G13. |
+| C23 | Analyse every item of the library | `partitor analyse --all` | Dev | `/dev` only (operator, 2026-12-09): the page analyses one piece at a time, and the engine says for each piece when a new analysis finds more on it (B10). G13. |
 | C24 | Two systems that the analysis took apart are one system | `partitor analyse ID --join pP:N`; system answer `j` (`parts.staff_numbers` `join-below`) | Yes | **Join with the system below** in the form of a system. For a system that the analysis does not ask about: **Part names** > **Systems** > **Give the parts of this system again**, then **Join with the system below**. |
 | C25 | Take a join back | `partitor analyse ID --unjoin pP:N`; names answer `unjoin pP:N` (`parts.names` `unjoin`) | Yes | **Part names** > **Systems** > **Joined systems** > **Take back the join**. The engine asks, then analyses again. |
 | C26 | Leave a whole system out | `partitor analyse ID --drop pP.sN`; system answer `d` (`parts.staff_numbers` `drop-system`) | Yes | **Leave the whole system out** in the form of a system (it asks first). For another system: **Give the parts of this system again** first. |
@@ -145,7 +145,7 @@ gives each gap with its rows.
 | C53 | Move the last systems of a page to the next page | `partitor pages ID PART --move PAGE=N` (`pages.move` `move`) | Yes | **Move the last systems to the next page**: a page and a number. |
 | C54 | Bring the first systems of the next page up | `partitor pages ID PART --move PAGE=-N` | Typed | The number field takes 1 or more. The list leaves out the last page and each page with one system. A negative number only in the "For experts" fold. G4. |
 | C55 | Drop the manual page breaks and the pins of a part | `partitor pages ID PART --clear` (`pages.move` `clear`) | Yes | **Clear the manual page breaks** (it shows when a page has one). |
-| C56 | Show the pages after a move, and save nothing | `partitor pages ID PART --dry-run` | No | G5. |
+| C56 | Show the pages after a move, and save nothing | `partitor pages ID PART --dry-run` | N/A | Not on the page (operator, 2026-12-09): a move is an entry of **History of changes**, and **Take back** undoes it. G5. |
 | C57 | Draw the proof again | `partitor proof ID` | No | The proof is drawn again only by an edit (names, ambitus, **Show changes on the proof** of the bars). A piece from an older zip, or after an update of partitor, keeps its old proof until then. G9. |
 | C58 | The part PDFs | the files in `parts/` of the item folder | Yes | **Download parts**: one zip of all part PDFs, large-print copies included. There is no download of one part. |
 
@@ -191,7 +191,7 @@ your pieces** stay in view; the others wait under **All commands**. A key that t
 | K16 | Cues | menu key `u` | Yes | **Cues: another voice above a rest** |
 | K17 | Fit: paper, staff size, turns | menu key `f`, `f PART`, `f PART N` (`item.menu` `plan-table`, `plan-option`) | Yes | **Fit: paper, staff size, page turns**; the step button **Page turns**; **Fix page turns**. The page sends `f PART`, then the number at `plan.option`. |
 | K18 | Move page turns | menu key `m` | Yes | **Move page turns** |
-| K19 | Repage: turns while resting | menu key `x`, `x PARTS` | Yes | **Page turns where the part rests**, and **…, some parts…** |
+| K19 | Repage: turns while resting | menu key `x`, `x PARTS` | Yes | **Page turns where the part rests**, and **Page turns where the part rests, some parts…** |
 | K20 | Back to the library | Enter at the item menu | Yes | **Back to your pieces** |
 | K21 | A key with a part after it | menu answer `l Trombones` (`item.menu` `with-part`) | Yes | The page sends the key alone; the engine asks for the part. |
 
@@ -379,6 +379,7 @@ layout key as a list (a choice), a number field with its range, or a text field 
 | B07 | Speed | parallel workers | Partial | About 2.4 times slower than native on one core; one job. |
 | B08 | Copy an item folder; open it on another computer | copy the folder | Partial | **Save zip** and **Open a saved zip**. An item folder (not a zip) opens only on `/dev` (**Open folder…**). G17. |
 | B09 | Open an item that a newer partitor saved | a warning; unknown settings stay in the file | Yes | The page shows the warning of the engine when it opens the zip. |
+| B10 | Say that a new analysis finds more on a piece | a note before the item menu (`record.analyse_note`) | Partial | The note is only in the **Log** fold; the item menu data does not carry it. No version gives the note today (`record.DERIVED_SINCE` is empty). G18. |
 
 ## 7 Functions of the web app only
 
@@ -413,27 +414,29 @@ need them (the operator's rule: the same functions, another way of work).
 ## 9 Gaps
 
 Impact: **High** = a musician can lose work or cannot finish a piece; **Medium** = a CLI path
-that a musician needs from time to time; **Low** = rare, or another path does it.
+that a musician needs from time to time; **Low** = rare, or another path does it. The decisions are
+the operator's, 2026-12-09. A gap closed by a decision keeps its row here.
 
-| Gap | Rows | What is missing | Impact | Outline of a fix |
-|---|---|---|---|---|
-| G1 | all | No test keeps this table complete. `test_browser_parity.py` checks the question table, and at the level of answer forms only (M46 to M48 pass it). | High | A test that reads the sources of "Scope and sources" and needs a row, with a status of the legend, for each command, option, menu key, answer form, cue option, setting and environment variable. |
-| G2 | B03 | Stop a command that runs. | High | A **Stop** button while the engine works: Pyodide's interrupt buffer (`setInterruptBuffer`) raises `KeyboardInterrupt`, which the engine handles as Ctrl-C. The journal and the resume offer must stay right. |
-| G3 | B04 | A lock against two tabs. | High | One tab only: the Web Locks API (`navigator.locks`) or a `BroadcastChannel`; a second tab says that partitor is open in another tab and does not start the engine. |
-| G4 | C54 | Bring the first systems of the next page up. | Medium | In the form **Pages of** the part: a control for a negative move, and the pages that it can apply to. |
-| G5 | C56 | Show the pages after a move, save nothing. | Low | A preview answer of `pages.move` (an engine form and its data), or leave it out: **Undo** takes a move back. Needs the operator's decision. |
-| G6 | C50 | Show every option of a part. | Medium | `plan.option` data with every row and a mark for the rows of the default view; the page shows the default view with **Show every option**. The printed table stays as it is (G0). |
-| G7 | C51 | Try a group that the item does not have. | Medium | A **Try as a group** in the **Groups** form or the plan form: an engine answer for `--group NAME=PARTS` in the item menu, then the table. Needs a design that the operator approves. |
-| G8 | M46, M47, M48 | The cue options `size=`, `anchor=` and `align=`. | Low | Fields in the cue form, with the rules of the parser (`align` without `fit` and `sync`). |
-| G9 | C57 | Draw the proof again. | Medium | **Draw the proof again** (under **All commands** or **More**) that runs `proof ID`. No engine change. |
-| G10 | C13 | The history beyond the newest 20 changes. | Low | **Show all changes** in **History of changes**: all entries in the data, or a second answer that sends them. |
-| G11 | C03, C05 | Find a piece by words. | Low | A filter field above the cards (title, composer, part names, id), as `list words` matches. |
-| G12 | C17, E06 | A run log to send with a problem report. | Low | **Save the Log** (a text file of the **Log** fold). Saved run logs in the browser storage: only if the operator wants them. |
-| G13 | C23 | Analyse every piece again (after an update). | Low | **Analyse all pieces again** in the library, or leave it to `/dev`. Needs the operator's decision. |
-| G14 | C16 | Rename the folder of a piece later. | Low | **Name the files after the title** under **More**, which runs `rename ID`. |
-| G15 | C15 | A new id for an old YYYY-NNN item. | Low | Leave it to `/dev`, or offer it when such an item opens. Needs the operator's decision. |
-| G16 | S24, E07 | A logo on the parts. | Low | A logo file in the browser library (`logo.png`, as on Linux), with a control to give and remove it. Open item of the backlog ("logo in the library location"). |
-| G17 | B08 | Open an item folder that is not a zip. | Low | **Open a folder…** on the musician page, as on `/dev` (`import_item` takes folders already). |
+| Gap | Rows | What is missing | Impact | Decision | Outline of a fix |
+|---|---|---|---|---|---|
+| G1 | all | No test keeps this table complete. `test_browser_parity.py` checks the question table, and at the level of answer forms only (M46 to M48 pass it). | High | Build. Closed in 0.51.2 (`test_cli_web_parity.py`). | A test that reads the sources of "Scope and sources" and needs a row, with a status of the legend, for each command, option, menu key, answer form, cue option, setting and environment variable. |
+| G2 | B03 | Stop a command that runs. | High | Build. | A **Stop** button while the engine works: Pyodide's interrupt buffer (`setInterruptBuffer`) raises `KeyboardInterrupt`, which the engine handles as Ctrl-C. The journal and the resume offer must stay right. |
+| G3 | B04 | A lock against two tabs. | High | Build, with an escape. | One tab only, with the Web Locks API (`navigator.locks`). A second tab says that partitor is open in another tab and does not start the engine; **Use this tab anyway** takes the lock (`steal`), and the first tab then stops its engine, as when it closes. Without Web Locks the page starts as before. |
+| G4 | C54 | Bring the first systems of the next page up. | Medium | Build. | In the form **Pages of** the part: a control for a negative move, and the pages that it can apply to. |
+| G5 | C56 | Show the pages after a move, save nothing. | Low | Closed by decision: not on the page (C56 N/A). | None. |
+| G6 | C50 | Show every option of a part. | Medium | Build. | `plan.option` data with every row and a mark for the rows of the default view; the page shows the default view with **Show every option**. The printed table stays as it is (G0). |
+| G7 | C51 | Try a group that the item does not have. | Medium | Design first: the design goes to the operator for review; the build is a later run. | A **Try as a group** in the **Groups** form or the plan form: an engine answer for `--group NAME=PARTS` in the item menu, then the table. |
+| G8 | M46, M47, M48 | The cue options `size=`, `anchor=` and `align=`. | Low | Build. | Fields in the cue form, with the rules of the parser (`align` without `fit` and `sync`). |
+| G9 | C57 | Draw the proof again. | Medium | Build. | **Draw the proof again** (under **All commands** or **More**) that runs `proof ID`. No engine change. |
+| G10 | C13 | The history beyond the newest 20 changes. | Low | Build; if the full history is too large to send, C13 stays Partial with the measured size. | **Show all changes** in **History of changes**: all entries in the data, or a second answer that sends them. |
+| G11 | C03, C05 | Find a piece by words. | Low | Build: the same fields as `list words`. | A filter field above the cards (title, composer, part names, id), as `list words` matches. |
+| G12 | C17, E06 | A run log to send with a problem report. | Low | **Save the Log** only; no saved run logs. | **Save the Log** (a text file of the **Log** fold). |
+| G13 | C23 | Analyse every piece again (after an update). | Low | Closed by decision: `/dev` only (C23 Dev). | None. |
+| G14 | C16 | Rename the folder of a piece later. | Low | Build. | **Name the files after the title** under **More**, which runs `rename ID`. |
+| G15 | C15 | A new id for an old YYYY-NNN item. | Low | Closed by decision: `/dev` only (C15 Dev). | None. |
+| G16 | S24, E07 | A logo on the parts. | Low | Build. | A control to give and remove a PNG as `logo.png` in the browser library (`/partitor/logo.png`, beside `inbox` and `library`, where `library.library_logo` finds it). |
+| G17 | B08 | Open an item folder that is not a zip. | Low | Build. | **Open a folder…** on the musician page, as on `/dev` (`import_item` takes folders already). |
+| G18 | B10 | The notes that the CLI gives before the item menu, such as "a new analysis finds more". | Low | Build. | The item menu data carries the notes (the printed text of the CLI stays the same); the page shows them above the problems. |
 
 ## 10 Keep this table current
 
@@ -441,4 +444,12 @@ that a musician needs from time to time; **Low** = rare, or another path does it
   option, a setting or an environment variable updates this table in the same commit. So does a
   change of the musician page that adds or removes a path to a function.
 - A row keeps its ID. Update the counts of "Summary" and the date of "Checked against".
-- No test checks this table yet (G1).
+- The table has no version column (operator, 2026-12-09). When a row changes its status, the
+  CHANGELOG entry of that release names the row ID (for example "C57: Yes"), and section 9 says
+  "closed in X.Y.Z". `git log --grep C57` then gives the history of a row.
+- `platforms/browser/tests/test_cli_web_parity.py` checks this table (G1, closed in 0.51.2). It
+  reads the inventory from the code (the sources of "Scope and sources") and fails when an item
+  has no row, a status is not a word of the legend, an ID is used twice, the counts of "Summary"
+  differ from the rows, the "One part" column differs from `PART_SET_KEYS`, a gap names a row
+  that does not exist, or a **bold** control name of a Yes, Typed or Partial row is not text of
+  the page. `tools/doc-gate.sh` runs it, so a docs-only change cannot break the table.

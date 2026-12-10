@@ -47,6 +47,10 @@ Ubuntu LTS on x86-64 with systemd. Other platforms are best effort.
   reason (`text`, `fold`, `n/a`). A question with more than one form refuses an answer of no form,
   so a branch without its Form is never reached; `platforms/browser/tests/test_browser_parity.py`
   then asks for the page path, and the README table of the browser pack lists it.
+- **A new command, option, menu key, answer, cue option, setting or environment variable** needs a
+  row in `docs/CLI-WEB-PARITY.md`, the table of the CLI functions and their path in the web app
+  (or the reason why there is none). `platforms/browser/tests/test_cli_web_parity.py` reads the
+  inventory from the code and fails on an item without a row.
 - Keep English plain and short.
 
 ## Add a choice (a user setting)

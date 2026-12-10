@@ -26,7 +26,7 @@ WF = os.path.join(ROOT, ".github", "workflows", "ci.yml")
 # tests; never lower it (CONTRIBUTING.md: the number of tests must not fall). The one exception
 # is a feature that is removed with the operator's word: 0.39.0 removed re-flow and its 36 tests
 # (1725 -> 1692, 3 new tests of the removal).
-MIN_TESTS = 1928
+MIN_TESTS = 1943
 
 
 def text(*parts):
@@ -161,6 +161,18 @@ class TestDocGate(unittest.TestCase):
         self.assertEqual(sorted(reading - listed), [], "add these to DOC_TESTS in tools/doc-gate.sh")
         for name in listed:
             self.assertTrue((Path(HERE) / f"{name}.py").is_file(), f"{name}: no such test file")
+
+    def test_every_pack_test_that_reads_docs_is_in_the_doc_gate(self):
+        root = Path(HERE).parent
+        script = (root / "tools" / "doc-gate.sh").read_text(encoding="utf-8")
+        m = re.search(r"^PACK_DOC_TESTS=\((.*?)\)$", script, re.M)
+        self.assertIsNotNone(m, "PACK_DOC_TESTS list not found in tools/doc-gate.sh")
+        listed = set(m.group(1).split())
+        reading = {p.relative_to(root).as_posix() for p in root.glob("platforms/*/tests/test_*.py")
+                   if '"docs"' in p.read_text(encoding="utf-8")}
+        self.assertEqual(sorted(reading - listed), [], "add these to PACK_DOC_TESTS in tools/doc-gate.sh")
+        for name in listed:
+            self.assertTrue((root / name).is_file(), f"{name}: no such test file")
 
 
 if __name__ == "__main__":

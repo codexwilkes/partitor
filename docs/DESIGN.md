@@ -1825,7 +1825,10 @@ Policy of the maintainer (keep it):
   more than one form checks its answer with `answers.forms_of` first, and refuses an answer of no
   form with the text it printed before (the keys in `answers.GATED`). A page can rely on it: the
   engine takes no answer outside the list. `platforms/browser/tests/test_browser_parity.py` checks
-  that every Form with web `form` or `button` has its path on the page. `parts.names` and `groups.change` give each part (number, name, clef,
+  that every Form with web `form` or `button` has its path on the page. The view by function is
+  `docs/CLI-WEB-PARITY.md`: each command, option, menu key, answer, cue option, setting and
+  environment variable of the CLI with its status in the web app; `platforms/browser/tests/test_cli_web_parity.py`
+  reads that inventory from the code and fails on an item without a row. `parts.names` and `groups.change` give each part (number, name, clef,
   extracted or not), the groups by part numbers and the error of the last answer
   and the place of each part's first staff on the proof (`proof.staff_place`, also in the
   `parts.name` problem) (`cli_parts.parts_data`), since 0.49.0 also each part's `staves` (the most

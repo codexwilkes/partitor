@@ -47,7 +47,8 @@ The full list, for developers, is the section "Limits" of `platforms/browser/REA
 
 ## What works
 
-Tested with partitor 0.23.2 in Node and in headless Chromium (Linux):
+First tested with partitor 0.23.2 in Node and in headless Chromium (Linux). The Node tests of
+"Test status" below check `detect` and `new` again on each machine that has `dist/` built:
 
 - `detect`, `build`, `new` (the library wizard) and `list`, on a vector score and on scans.
 - At the same library versions, the output equals the native output: layout.yaml and every part
@@ -316,6 +317,10 @@ and the bottom line comes last. **Stop**, **Later** and **Next problem** say in 
 
 ### What the page shows for each question
 
+This table is the view by question. The view by function, each command, option, menu key, answer,
+setting and environment variable of the CLI with its path on the page or the reason why there is
+none, is `docs/CLI-WEB-PARITY.md`; `platforms/browser/tests/test_cli_web_parity.py` keeps it complete.
+
 Every question of the engine, what the page shows for it and the answers that the page can send
 (the Forms of `lib/partitor/answers.py` with web `form` or `button`; the other Forms are sent by the
 typed text of the expert folds, or the page does not need them, and the list says why). *The page
@@ -563,6 +568,7 @@ the `LICENSE-*.txt` files beside them.
 
 ## Later
 
-Not in this phase: one set of library versions for Linux and the browser, a form for the
-cue questions, speed work, and tests on Windows (Edge, Chrome, Firefox) and the Mac (Safari,
+Not in this phase: one set of library versions for Linux and the browser, more than one
+processor core for a job (WebAssembly cannot fork; after 0.45.5 a job is still about 2.4 times
+slower than native on one core), and tests on Windows (Edge, Chrome, Firefox) and the Mac (Safari,
 Chrome).

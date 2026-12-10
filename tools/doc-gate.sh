@@ -14,6 +14,8 @@ PY="${PYTHON:-venv/bin/python}"
 
 # Every test module that reads docs/ is here. tests/test_ci.py checks this list.
 DOC_TESTS=(test_ci test_docs test_cli_doc test_operator_doc test_operator_prose test_architecture test_choices test_hooks test_helptext test_help_export test_question_help test_record)
+# The same for the tests of a platform pack (platforms/<os>/tests/), by path.
+PACK_DOC_TESTS=(platforms/browser/tests/test_cli_web_parity.py)
 
 changed=$({ git diff --name-only HEAD; git ls-files --others --exclude-standard; } | sort -u)
 other=$(printf '%s\n' "$changed" | grep -vE '^(README\.md|CHANGELOG\.md|VERSION|docs/.*|lib/partitor/__init__\.py)$' || true)
@@ -32,5 +34,6 @@ fi
 mods=()
 for m in "${DOC_TESTS[@]}"; do mods+=("tests.$m"); done
 "$PY" -m unittest "${mods[@]}" 2>&1 | tail -n 4
+"$PY" -m unittest "${PACK_DOC_TESTS[@]}" 2>&1 | tail -n 4
 bash tools/check-repo.sh | tail -n 3
 echo "doc-gate: ok"

@@ -170,7 +170,7 @@ Change no file while a long step runs; after a change, run the gate on the final
 
 CI runs the full suite in one process on every push, and the tag waits for it.
 
-`tools/doc-gate.sh` refuses a change outside the first row. `tests/test_ci.py` checks that every test that reads `docs/` is on its list.
+`tools/doc-gate.sh` refuses a change outside the first row. `tests/test_ci.py` checks that every test that reads `docs/` is on its list (`DOC_TESTS` for `tests/`, `PACK_DOC_TESTS` for `platforms/*/tests/`).
 
 ## Live test
 

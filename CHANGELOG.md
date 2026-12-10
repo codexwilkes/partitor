@@ -8,6 +8,34 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.51.2 — 2026-12-09
+
+### Added
+
+- `platforms/browser/tests/test_cli_web_parity.py` keeps `docs/CLI-WEB-PARITY.md` complete
+  (gap G1: closed). It reads the inventory of the command line from the code (commands and
+  options, menu keys, answer forms, each cue option word, settings, environment variables, the
+  Linux tools) and fails when an item has no row, a status is not a word of the legend, an ID is
+  used twice, the "Summary" counts differ from the rows, the "One part" column differs from
+  `PART_SET_KEYS`, a gap names a row that does not exist, or a bold control name of a row with a
+  page path is not text of the page. `tools/doc-gate.sh` runs it (new list `PACK_DOC_TESTS`), so a
+  docs-only change cannot break the table; `tests/test_ci.py` checks that list.
+- The table is linked from the browser README, `CONTRIBUTING.md` and `docs/DESIGN.md` §12.6.
+
+### Changed
+
+- `docs/CLI-WEB-PARITY.md`: the decisions of the operator (2026-12-09). C23 (`analyse --all`) and
+  C15 (`reid`) are on `/dev` only; C56 (`pages --dry-run`) is N/A, because **Take back** in
+  **History of changes** undoes a move. Section 9 has a column "Decision": G5, G13 and G15 are
+  closed by decision, G3 gets an escape for a second tab, and G7 is designed before it is built.
+  New row B10 and gap G18: the page does not show the notes that the CLI gives before the item
+  menu. Section 10: the table has no version column; a CHANGELOG entry names the row whose status
+  changes ("C57: Yes").
+- Browser README: "Later" no longer lists a form for the cue questions (there since 0.50.0) or
+  speed work in general; it names what is left (one processor core for a job). "What works" says
+  that 0.23.2 was the first test, and that the Node tests check `detect` and `new` again.
+- The test count rises from 1928 to 1943.
+
 ## 0.51.1 — 2026-12-09
 
 ### Added
