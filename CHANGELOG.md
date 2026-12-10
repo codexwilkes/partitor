@@ -8,6 +8,17 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.58.1 — 2026-12-10
+
+### Added
+
+- The golden check (`tools/g0_golden.py`) has two more cases. `build:hbar-end` builds a line with an H-bar of two
+  rest bars beside a bar of notes, stretched to the width: it differs when the 0.39.1 justify fix is taken out.
+  `lib:fold` builds an 18-page score with `foldouts: on` for one part, which makes a real fold-out (the sheets, the
+  flaps and the assembly steps); the check fails when the rebuild writes no fold-out sheets. The older fold-out
+  step made none: its part had one page. The text of the assembly steps is now compared too.
+- `make_score_pdf` of `tests/support.py` takes `rest_bars`: a rest block and no notes in the bars named.
+
 ## 0.58.0 — 2026-12-10
 
 ### Changed

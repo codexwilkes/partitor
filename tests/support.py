@@ -160,9 +160,11 @@ SP = 6.0          # staff space in points for synthetic pages (~33 px at 400 dpi
 
 def make_score_pdf(path, systems=2, staves=3, curve=0.0, labels=("Alto", "Tenor", "Bass"),
                    title="Test Chorale", lyrics=True, dot=True, connector="solid",
-                   extra=None, quiet=()):
+                   extra=None, quiet=(), rest_bars=None):
     """Write a synthetic one-page vector score. quiet: {(system, staff)}
-    drawn with a half-rest block in each bar instead of notes.
+    drawn with a half-rest block in each bar instead of notes. rest_bars:
+    {(system, staff): {bar, ...}} (bars 0, 1, 2 of the system) drawn with the
+    block and no notes; the other bars of that staff keep their notes.
 
     systems x staves, staff lines 6 pt apart, a bracket and system barline,
     barlines, noteheads, one ledger note above staff 1, a staccato dot, a
@@ -187,13 +189,17 @@ def make_score_pdf(path, systems=2, staves=3, curve=0.0, labels=("Alto", "Tenor"
                     page.draw_line((x0, yy), (x1, yy), width=0.6)
             for bx in (x0 + 170, x0 + 310, x1):
                 page.draw_line((bx, y), (bx, y + 4 * SP), width=0.8)
-            if (s, k) in quiet:
-                for a_, b_ in ((x0, x0 + 170), (x0 + 170, x0 + 310), (x0 + 310, x1)):
-                    mid = (a_ + b_) / 2
-                    page.draw_rect(pymupdf.Rect(mid - 5, y + 2 * SP - 3, mid + 5, y + 2 * SP),
-                                   fill=(0, 0, 0))
-            else:
+            cells = ((x0, x0 + 170), (x0 + 170, x0 + 310), (x0 + 310, x1))
+            rests_here = set(range(3)) if (s, k) in quiet else set((rest_bars or {}).get((s, k), ()))
+            for b_i in sorted(rests_here):
+                a_, b_ = cells[b_i]
+                mid = (a_ + b_) / 2
+                page.draw_rect(pymupdf.Rect(mid - 5, y + 2 * SP - 3, mid + 5, y + 2 * SP),
+                               fill=(0, 0, 0))
+            if (s, k) not in quiet:
                 for nx in range(x0 + 40, x1 - 20, 35):
+                    if any(cells[b_i][0] <= nx < cells[b_i][1] for b_i in rests_here):
+                        continue
                     cy = y + ((nx // 35) % 5) * SP
                     page.draw_oval(pymupdf.Rect(nx, cy - 2.6, nx + 7.5, cy + 2.6),
                                    fill=(0, 0, 0))

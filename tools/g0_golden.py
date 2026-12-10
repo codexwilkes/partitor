@@ -38,13 +38,15 @@ Case groups
   build:*   `detect` + `build` on synthetic PDFs: sizes, paper, ink, scale,
             page count, dpi, duplex, large print, bar numbers, title page,
             re-flow, a long score (title page, page turns), a raster scan,
+            an H-bar in a stretched line (hbar-end, the 0.39.1 justify fix),
             and 2 workers (must equal 1 worker: invariant).
   pieces:*  the `pieces` command on a two-piece PDF.
   help:*    `--help` of the program and of every subcommand (CLI surface).
   lib:*     a scripted library session (new, show, set, rebuild, groups,
             partial rebuild, paper, parts, bars, proof, expand, contract,
             analyse, re-flow, repage, list, rename). Steps and prompts are in
-            LIB_STEPS.
+            LIB_STEPS. lib:fold: an 18-page score with foldouts=on for one
+            part; it must make a real fold-out (invariant).
   corpus:*  optional. DIR/corpus.yaml lists PDFs; a missing PDF or manifest is
             skipped, never a failure:
               items:
@@ -108,6 +110,10 @@ SYNTH = {
     "large-off":    ({}, [], ["--large", "off"]),
     "bars-none":    ({}, [], ["--bar-numbers", "none"]),
     "margins":      ({}, [], ["--margin-top", "30", "--margin-bottom", "25", "--margin-side", "10"]),
+    # 0.58.1 (P-575): bars 2 and 3 of the Tenor rest in system 1, bar 1 has notes: the build
+    # merges them to an H-bar and stretches the line. Without the 0.39.1 justify fix the blank
+    # beside the H-bar takes a share of the space and the Tenor part differs.
+    "hbar-end":     ({"systems": 2, "rest_bars": {(0, 1): {1, 2}}}, [], []),
 }
 # built from the long fixture (14 pages), name -> (detect args, build options, env)
 LONG = {
@@ -125,7 +131,19 @@ LIB_STEPS_REDUCED = [
     ("rebuild-low", ["rebuild", "1", "Low"], "\n\n", True),
     ("show",       ["show", "1"], "", False),
 ]
+# 0.58.1 (P-064): an 18-page score (36 systems, notes only). With foldouts=on the Tenor gets
+# 3 pages of music and one fold-out (a real -foldout-sheets.pdf, -foldout-flaps.pdf and
+# -assemble.txt); the 14-page long score gets 2 pages and no fold-out.
+FOLD_PAGES = 18
+LIB_STEPS_FOLD = [
+    ("new",        ["new"], "1\n\nFold Chorale\nJ. H. Schein\n\nA,T,B\n\n\n", True),
+    ("fold",       ["set", "1", "T:foldouts=on"], "", False),
+    ("rebuild",    ["rebuild", "1"], "\n\n", True),
+    ("pages",      ["pages", "1", "T"], "", False),
+    ("plan",       ["plan", "1", "T"], "", False),
+]
 LONG_INVARIANT = ("build:long-jobs2", "build:long-default")     # same output expected
+FOLD_INVARIANT = ("lib:fold", "rebuild:pdf:", "-foldout-sheets.pdf")   # case, key prefix, key end
 
 SUBCOMMANDS = ["menu", "new", "list", "show", "rebuild", "repage", "proof", "bars", "parts",
                "groups", "meta", "analyse", "set", "expand", "contract", "reid", "rename",
@@ -231,7 +249,8 @@ def pdf_hash(path):
 
 
 def artifacts(folder, prefix="", tmp=None, skip=("source",)):
-    """pdf hashes, normalised yaml text and the file-name list of a folder."""
+    """pdf hashes, normalised yaml text (and the assembly steps of a fold-out) and the
+    file-name list of a folder."""
     res = {}
     folder = Path(folder)
     names = []
@@ -244,7 +263,7 @@ def artifacts(folder, prefix="", tmp=None, skip=("source",)):
             continue
         if f.suffix == ".pdf":
             res[f"{prefix}pdf:{norm_name(rel)}"] = pdf_hash(f)
-        elif f.suffix in (".yaml", ".yml"):
+        elif f.suffix in (".yaml", ".yml") or f.name.endswith("-assemble.txt"):
             res[f"{prefix}text:{norm_name(rel)}"] = {"text": norm(f.read_text(), tmp)}
     res[f"{prefix}names"] = {"names": sorted(names)}
     return res
@@ -384,6 +403,15 @@ def make_fixtures(tests, fx):
         out.insert_pdf(pymupdf.open(tmp))
         out.save(p)
         tmp.unlink()
+    p = need("fold.pdf")
+    if p:
+        tmp = fx / "_page.pdf"
+        out = pymupdf.open()
+        for k in range(FOLD_PAGES):
+            tests.make_score_pdf(str(tmp), systems=2, title="Fold Chorale" if k == 0 else "")
+            out.insert_pdf(pymupdf.open(tmp))
+        out.save(p)
+        tmp.unlink()
     p = need("multi.pdf")
     if p:
         out = pymupdf.open()
@@ -415,6 +443,7 @@ def build_cases(args, fx, engine_cmd):
     cases.append(("build:reduced", lambda: case_build(engine_cmd, fx / "reduced.pdf")))
     cases.append(("lib:session", lambda: case_lib(engine_cmd, fx / "base.pdf")))
     cases.append(("lib:reduced", lambda: case_lib(engine_cmd, fx / "reduced.pdf", LIB_STEPS_REDUCED)))
+    cases.append(("lib:fold", lambda: case_lib(engine_cmd, fx / "fold.pdf", LIB_STEPS_FOLD)))
     if args.corpus:
         man = Path(args.corpus) / "corpus.yaml"
         if man.is_file():
@@ -499,6 +528,10 @@ def check_invariants(res):
                 continue
             if a["artifacts"].get(k) != b["artifacts"].get(k):
                 bad.append(f"{LONG_INVARIANT[0]} differs from {LONG_INVARIANT[1]}: {k}")
+    name, start, end = FOLD_INVARIANT
+    c = res["cases"].get(name)
+    if c and "artifacts" in c and not any(k.startswith(start) and k.endswith(end) for k in c["artifacts"]):
+        bad.append(f"{name} makes no fold-out: no {start}...{end} after the rebuild")
     return bad
 
 

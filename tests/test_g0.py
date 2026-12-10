@@ -253,5 +253,102 @@ class TestG0YamlComments(unittest.TestCase):
         self.assertEqual(self.g0.comment_only(a, b), [])
 
 
+
+@unittest.skipUnless(HAVE_DEPS, "pymupdf or yaml missing")
+class TestG0GuardCases(unittest.TestCase):
+    """0.58.1: the H-bar case (P-575) and the fold-out case (P-064) and its invariant."""
+
+    def setUp(self):
+        self.g0 = load_tool()
+        self.tmp = tempfile.mkdtemp(prefix="g0-guard-")
+        self.addCleanup(__import__("shutil").rmtree, self.tmp, True)
+
+    def fold(self, keys):
+        return {"cases": {"lib:fold": {"artifacts": {k: {} for k in keys}}}}
+
+    def test_the_fold_case_without_fold_out_sheets_is_an_invariant_failure(self):
+        bad = self.g0.check_invariants(self.fold(["rebuild:pdf:parts/02-t-x.pdf", "new:names"]))
+        self.assertEqual(len(bad), 1)
+        self.assertIn("lib:fold makes no fold-out", bad[0])
+
+    def test_the_fold_case_with_fold_out_sheets_after_the_rebuild_passes(self):
+        self.assertEqual(self.g0.check_invariants(self.fold(
+            ["rebuild:pdf:parts/02-t-x.pdf", "rebuild:pdf:parts/02-t-x-foldout-sheets.pdf"])), [])
+
+    def test_sheets_of_the_first_build_only_do_not_count(self):
+        self.assertEqual(len(self.g0.check_invariants(self.fold(["new:pdf:parts/02-t-x-foldout-sheets.pdf"]))), 1)
+
+    def test_no_fold_case_or_an_error_is_no_invariant_failure(self):
+        self.assertEqual(self.g0.check_invariants({"cases": {}}), [])        # --only without lib:fold
+        self.assertEqual(self.g0.check_invariants({"cases": {"lib:fold": {"error": "x"}}}), [])
+
+    def test_the_fold_case_runs_its_own_steps_on_its_own_fixture(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        cases = dict(self.g0.build_cases(SimpleNamespace(corpus=None, only=None), Path("fx"), ["engine"]))
+        with mock.patch.object(self.g0, "case_lib", return_value={"ran": 1}) as cl:
+            cases["lib:fold"]()
+        self.assertEqual(Path(cl.call_args.args[1]).name, "fold.pdf")
+        steps = cl.call_args.args[2]
+        self.assertIs(steps, self.g0.LIB_STEPS_FOLD)
+        self.assertIn(("fold", ["set", "1", "T:foldouts=on"], "", False), steps)
+        self.assertIn("build:hbar-end", cases)
+
+    def test_the_assembly_steps_are_stored_as_text_and_other_txt_files_are_not(self):
+        d = Path(self.tmp, "parts")
+        d.mkdir()
+        (d / "02-t-x-assemble.txt").write_text("Fold the flap\n")
+        (d / "notes.txt").write_text("other\n")
+        res = self.g0.artifacts(d)
+        self.assertEqual(res["text:02-t-x-assemble.txt"], {"text": "Fold the flap\n"})
+        self.assertNotIn("text:notes.txt", res)
+        self.assertEqual(res["names"]["names"], ["02-t-x-assemble.txt", "notes.txt"])
+
+    def test_the_new_fixtures_are_made_and_the_others_are_kept(self):
+        fx = Path(self.tmp, "fx")
+        fx.mkdir()
+        keep = [f"{n}.pdf" for n in self.g0.SYNTH if n != "hbar-end"] + \
+               ["long.pdf", "scan.pdf", "reduced.pdf", "multi.pdf"]
+        for n in keep:                               # present: need() does not make them again
+            (fx / n).write_bytes(b"")
+        made = self.g0.make_fixtures(self.g0.load_tests(os.path.join(HERE, "support.py")), fx)
+        self.assertEqual(sorted(made), ["fold.pdf", "hbar-end.pdf"])
+        self.assertEqual(pymupdf.open(fx / "fold.pdf").page_count, self.g0.FOLD_PAGES)
+        self.assertFalse((fx / "_page.pdf").exists())
+        self.assertTrue(all((fx / n).stat().st_size == 0 for n in keep))
+
+
+@unittest.skipUnless(HAVE_DEPS, "pymupdf or yaml missing")
+class TestRestBars(unittest.TestCase):
+    """tests/support.py make_score_pdf rest_bars (0.58.1): a rest block and no notes in the bars
+    named, notes in the other bars of the staff; without it the page draws as before."""
+
+    @staticmethod
+    def counts(**kw):
+        import sys
+        sys.path.insert(0, HERE)
+        import support
+        with tempfile.TemporaryDirectory() as td:
+            p = os.path.join(td, "s.pdf")
+            support.make_score_pdf(p, systems=1, staves=2, labels=("Alto", "Bass"), title="", **kw)
+            pg = pymupdf.open(p)[0]
+            dr = pg.get_drawings()
+            blocks = sum(1 for d in dr if d.get("fill") and any(i[0] == "re" for i in d["items"])
+                         and abs(d["rect"].width - 10) < 0.5)
+            ovals = sum(1 for d in dr if d.get("fill") and any(i[0] == "c" for i in d["items"]))
+            return blocks, ovals, hashlib.sha256(pg.read_contents()).hexdigest()
+
+    def test_the_bars_named_get_a_block_and_lose_their_notes(self):
+        b0, o0, _ = self.counts()
+        b1, o1, _ = self.counts(rest_bars={(0, 1): {1, 2}})
+        self.assertEqual(b1 - b0, 2)
+        self.assertLess(o1, o0)
+        self.assertGreater(o1, 0)
+
+    def test_without_rest_bars_the_page_is_the_same(self):
+        self.assertEqual(self.counts()[2], self.counts(rest_bars=None)[2])
+        self.assertEqual(self.counts(quiet={(0, 1)})[2], self.counts(quiet={(0, 1)}, rest_bars={})[2])
+
+
 if __name__ == "__main__":
     unittest.main()

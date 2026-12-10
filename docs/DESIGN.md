@@ -340,7 +340,7 @@ notehead, slur or word goes whole to one owner.
    of 1): the planner calls it a short rest turn, not a bad one. `Strip.rest_counts` keeps the bars of
    rest of each bar (the cues split a rest by it, §13). Justify gives an H-bar three shares of the
    extra space to a blank gap's one; the blank between an H-bar and the barlines of its bar takes no
-   share, so the H-bar alone fills its bar (0.39.1). It keeps the count on the middle of its bar; it reads the
+   share, so the H-bar alone fills its bar (0.39.1; G0 case `build:hbar-end`). It keeps the count on the middle of its bar; it reads the
    staff-line rows from the staff, since a wide H-bar could be taken for a line. A run whose merge saves
    less than 3 sp is not made. The bar after a clef and key needs the music
    start of its line (the prefix, item 2). `rests: keep` turns it off.
@@ -1441,7 +1441,11 @@ lists what a run would change (exit 0).
   `score.yaml` (the help text of `config.LAYOUT_HELP`); it prints how many files differ only there.
 - `tools/g0_golden.py` records and checks "golden" renders: page images at 100
   dpi and normalised text of each case (about 60). Use it for a refactor: record before,
-  check after (`--tests tests/support.py`, the default). Goldens depend on the
+  check after (`--tests tests/support.py`, the default). Two cases guard what no other case
+  reaches (0.58.1): `build:hbar-end` (an H-bar in a stretched line, the 0.39.1 justify fix: it
+  differs when the fix is taken out) and `lib:fold` (an 18-page score with `foldouts: on` for one
+  part: a real fold-out; an invariant fails when its rebuild writes no `-foldout-sheets.pdf`). The
+  text of a `-assemble.txt` is kept with the YAML text. Goldens depend on the
   package versions, so record and check in the same environment.
   It runs 4 cases at once (`--workers N`), the slow ones first. `--timings` prints the time of
   each case and the sum against the wall time. Measured on 8 cores (0.8.67): 597 s with 2
