@@ -740,6 +740,7 @@ function planRow(o) {
 const shq = t => /^[\w@%+=:,./-]+$/.test(t) ? t : `'${t.replace(/'/g, "'\"'\"'")}'`;
 function settingsForm(d) {
   const out = [el("p", "The settings of the layout of the parts. A changed value is saved; the next build uses it.")];
+  if (d.error) out.push(alertText(d.error));          // set refused the value: the form stays (P-590)
   const who = picker("Settings for", [["", "All parts"], ...d.parts.map(p => [p.name, p.name])]);
   const rows = el("div"); rows.className = "rows two";
   let fields = [];
@@ -790,6 +791,7 @@ function groupsForm(d) {
 function ambitusForm(d) {
   const out = [el("p", "The lowest and the highest note of each part (C4-F5; # sharp, b flat). The list beside "
     + "it says how it is set: by hand, read from the notes, or none.")], rows = [];
+  if (d.error) out.push(alertText(d.error));          // set refused the range: the form stays (P-590)
   out.push(...partRows(d, p => {
     const t = el("input"); t.type = "text"; t.className = "range"; t.value = p.range || ""; t.setAttribute("aria-label", `Ambitus of ${p.name}`);
     rows.push([p, t]);
@@ -860,7 +862,7 @@ function shortForm(d) {
 const CUE_SIZE = [0.3, 1.0];                      // cues.CUE_SIZE_RANGE
 function cuesForm(d) {
   const out = [el("p", "A cue prints another part in small notes over a long rest, so that the player can count in.")];
-  if (d.error) { const e = el("p", d.error); e.setAttribute("role", "alert"); out.push(e); }
+  if (d.error) out.push(alertText(d.error));
   const from = el("input"), to = el("input");
   [from, to].forEach((f, i) => { f.type = "number"; f.min = "1"; f.className = "bar"; f.setAttribute("aria-label", i ? "Last bar" : "First bar"); });
   if (d.rests.length) { const ul = el("ul");
@@ -1042,6 +1044,7 @@ let menuKey = "", itemFolder = "", afterDone = null, lastLabel = "", formSaved =
 function answer(text) {
   if (lastQ && lastQ.key === "item.menu") menuKey = text.trim().split(" ")[0].toLowerCase();
   if (lastQ && lastQ.key === "new.build" && /^n/i.test(text.trim())) afterDone = {open: lastQ.item};
+  lastLabel = labelAfter(lastLabel, lastQ && lastQ.key, text);
   if (resume && lastQ) { resume.answers.push({key: lastQ.key, prompt: lastQ.prompt, answer: text});
     remember({...resume, label: resume.label.replace(/…$/, "")}); }
   const b = enc.encode(text).slice(0, 4096);
@@ -1180,6 +1183,8 @@ function showQuestion(q, context) {
 // The bar menu as forms (the question's data, cli_bars.menu_data). Bars are named as the proof on
 // the right shows them; each button answers the engine's own menu command.
 function el(tag, text) { const e = document.createElement(tag); if (text) e.textContent = places(text); return e; }
+// alertText(text) -> a paragraph that a screen reader says at once: the engine refused an answer of a form (P-590)
+function alertText(text) { const e = el("p", text); e.setAttribute("role", "alert"); return e; }
 function button(text, fn, primary) { const b = el("button", text); b.type = "button"; b.onclick = fn;
   if (primary) b.className = "primary"; return b; }
 function picker(label, options) { const s = el("select"); s.setAttribute("aria-label", label);

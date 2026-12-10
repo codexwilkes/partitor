@@ -13,7 +13,7 @@ import yaml
 
 from . import hooks, record
 from .config import LAYOUT_DEFAULTS, PART_LAYOUT_KEY
-from .console import _die, _head, _note, _ok, _summary, _warn
+from .console import _die, _error, _head, _note, _ok, _summary, _warn
 from .library import (
     PART_SET_KEYS, SET_KEYS, SET_RANGES, ItemBusy, apply_set, find_item, folder_name, item_id, item_lock,
     item_status, library_root, load_item, mark_pending, record_notice, save_item, step_size,
@@ -194,7 +194,12 @@ def cmd_set(a: argparse.Namespace) -> int:
     try:
         changes = apply_set(data, a.pairs)
     except ValueError as e:
-        _die(f"set: {e}")
+        refused = getattr(a, "refused", None)
+        if refused is None:
+            _die(f"set: {e}")
+        _error(f"set: {e}")                    # a form of the item menu asks again with it (P-590)
+        refused.append(f"set: {e}")
+        return 1
     mark_pending(data, *(c.split(": ")[0] for c in changes))
     save_item(item, data)
     for c in changes:

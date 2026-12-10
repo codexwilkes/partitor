@@ -371,5 +371,60 @@ class PiecesTest(_Base):
         self.assertEqual(len(rows), 5)
 
 
+@needs_deps
+class FramedPlaceTest(_Base):
+    """Q5 (P-704, P-715): synthetic scores that ask bars.add_barline, bars.keep_printed and
+    parts.drop_above in `new`, each with the place that a page frames on the proof (`at`, `view`,
+    `views`). Checked in Chromium on 2026-12-10: the frames hold the barline and the systems."""
+
+    ANSWERS = {"new.composer": "A. Composer", "bars.add_barline": "n", "bars.keep_printed": "y",
+               "parts.drop_above": "n", "new.build": "n"}
+
+    def new(self, make):
+        """Run `new` on the score that make draws; each question gets the answer of its key (else Enter)."""
+        from partitor import cli_items
+        make(str(self.lib / "inbox" / "s.pdf"))
+        s = self.ask([])
+
+        class Keyed(list):                     # _Ask pops the answers: give the one of each question's key
+            def pop(self_, _i=0):
+                q = s.asked[-1]
+                return self.ANSWERS.get(q.key, "")
+
+            def __bool__(self_):
+                return len(s.asked) < 80
+        s.left = Keyed()
+        with mock.patch.dict(os.environ, {"PARTITOR_JOBS": "1"}):
+            s.run(cli_items.cmd_new, argparse.Namespace(n=None, jobs=None))
+        return s
+
+    def test_two_uncertain_barlines_for_one_missing_bar_are_asked_with_their_place(self):
+        from support import make_uncertain_barline_pdf
+        s = self.new(make_uncertain_barline_pdf)
+        add = s.q("bars.add_barline")
+        self.assertEqual(len(add), 2, [q.key for q in s.asked])
+        x = [q.data["at"]["x0"] * 792 / 612 for q in add]     # at: in units of the page height
+        self.assertAlmostEqual(x[0], (110 + 232) / 612, delta=0.012)
+        self.assertAlmostEqual(x[1], (110 + 266) / 612, delta=0.012)
+        self.assertEqual({q.data["system"] for q in add}, {"p1.s1"})
+        self.assertLess(add[0].data["at"]["top"], 170 / 792 + 0.01)
+        keep = s.q("bars.keep_printed")
+        self.assertEqual(len(keep), 1)
+        self.assertEqual(keep[0].data["system"], "p1.s2")
+        v = keep[0].data["view"]
+        self.assertLess(v["top"], 452 / 792)                    # system 2: 452-632 pt of 792
+        self.assertGreater(v["bottom"], 632 / 792)
+
+    def test_a_title_low_on_the_page_asks_to_drop_the_systems_above_it(self):
+        from support import make_low_title_pdf
+        s = self.new(make_low_title_pdf)
+        drop = s.q("parts.drop_above")
+        self.assertEqual(len(drop), 1, [q.key for q in s.asked])
+        self.assertEqual(drop[0].data["systems"], ["p1.s1"])
+        v = drop[0].data["views"][0]
+        self.assertLess(v["top"], 170 / 792)                    # system 1: 170-350 pt of 792
+        self.assertGreater(v["bottom"], 350 / 792)
+
+
 if __name__ == "__main__":
     unittest.main()

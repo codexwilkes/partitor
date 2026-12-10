@@ -446,6 +446,22 @@ class WebFileTests(unittest.TestCase):
                                                 "Title and composer (blank accepts)", "Entering, Center", ""])
 
     @unittest.skipIf(shutil.which("node") is None, "needs node")
+    def test_the_end_line_names_the_build_after_build_now_yes(self):
+        # P-596: a new score that goes on to the build said "Finished: reading the score."
+        cases = [["Reading the score…", "new.build", ""], ["Reading the score…", "new.build", "y"],
+                 ["Reading the score…", "new.build", "n"], ["Reading the score…", "new.build", " No"],
+                 ["Reading the score…", "new.title", ""], ["", None, "x"]]
+        script = ("const {labelAfter} = require(process.argv[1]);"
+                  "console.log(JSON.stringify(JSON.parse(process.argv[2]).map(c => labelAfter(...c))));")
+        r = subprocess.run(["node", "-e", script, str(self.WEB / "ask.js"), json.dumps(cases)],
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), ["Building the parts…", "Building the parts…", "Reading the score…",
+                                                "Reading the score…", "Reading the score…", ""])
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn("lastLabel = labelAfter(lastLabel, lastQ && lastQ.key, text);", html)
+
+    @unittest.skipIf(shutil.which("node") is None, "needs node")
     def test_a_long_question_splits_into_a_question_and_a_list(self):
         cases = ["part number for each of the 3 staves, top first (blank = suggestion; 0 = leave out; "
                  "same number twice = one part (two staves); j = join)",

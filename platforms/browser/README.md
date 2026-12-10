@@ -186,7 +186,8 @@ names, ambitus, the parts of a system) are one grid: the fields and check boxes 
 same place, and on a narrow form the label stands above its field. The bottom line: the version, **source** (`SOURCE.txt`), **licences**
 (`THIRD-PARTY.txt`) and **help**. The page does not link to the developer test page. The status
 line names the piece of the question ("Title: partitor asks") and what finished ("Finished:
-building the parts of …"). On a narrow screen (one column) the proof comes after the questions,
+building the parts of …"; a new score that goes on to the build after **Yes** to "Build now?" ends
+with "Finished: building the parts.", `labelAfter` of `ask.js`). On a narrow screen (one column) the proof comes after the questions,
 and the bottom line comes last. **Stop**, **Later** and **Next problem** say in a tooltip what they do.
 While the engine works, **Stop** stands at the end of the status line (a question has its own **Stop**).
 

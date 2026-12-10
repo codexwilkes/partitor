@@ -76,7 +76,7 @@ screens: library.menu
 
 Yes. A piece is one folder, and both read and write it the same way. Zip the folder of the piece (in `library/` of the library, its name starts with the id of the piece), with the folder at the top of the zip. Copy the zip to the computer with the browser, then choose **Open a saved zip…** in the [web app](https://app.partitor.ca/). The browser cannot open a network share.
 
-The web app does not take the analysed pages (`cache/`) of the folder. The first build in the browser analyses the pages again; the card of the piece says how long.
+The web app does not take the analysed pages (`cache/`) of the folder. The first build in the browser analyses the pages again; the card of the piece says how long. On a scan it also reads the text of the pages again. The title, the composer, the part names and the bars stay as the folder has them, and the parts are the same as a build on Linux.
 
 ## How do I take a piece from the web app back to Linux? {#general.to-linux}
 

@@ -993,6 +993,7 @@ def ambitus_menu(data: dict) -> None:
             print(f"       {YLW}? {d_}{RST}")
         if rp.get("suggest"):
             print(f"       suggested: {rp['suggest']}  ({rp['why']})")
+    err = ""                                # set refused the last range: the form says why (P-590)
     while True:
         form = []
         for i, p_ in enumerate(names, 1):
@@ -1002,7 +1003,9 @@ def ambitus_menu(data: dict) -> None:
                          "from": a_.get("from", "auto"), "doubts": rp.get("doubts") or [],
                          "suggest": rp.get("suggest") or "", "place": staff_place(data, p_)})
         v = ask("part (Enter = done)", "", key="ambitus.part", kind="part", item=data.get("id"),
-                choices=[(str(i), p_) for i, p_ in enumerate(names, 1)], data={"parts": form})
+                choices=[(str(i), p_) for i, p_ in enumerate(names, 1)],
+                data={"parts": form, **({"error": err} if err else {})})
+        err = ""
         if not v:
             return
         part = names[int(v) - 1] if v.isdigit() and 1 <= int(v) <= len(names) else (
@@ -1028,7 +1031,9 @@ def ambitus_menu(data: dict) -> None:
                                               "is checked again"))
             amb = data.get("ambitus") or {}
             continue
-        cmd_set(argparse.Namespace(id=data["id"], pairs=[f"{part}:ambitus={val}"], build=False))
+        refused: list[str] = []
+        cmd_set(argparse.Namespace(id=data["id"], pairs=[f"{part}:ambitus={val}"], build=False, refused=refused))
+        err = refused[0] if refused else ""
         data = load_item(_item_or_die(data["id"]))
         amb = data.get("ambitus") or {}
 

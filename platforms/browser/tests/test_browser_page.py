@@ -1025,6 +1025,12 @@ class PageControlsTests(unittest.TestCase):
     def part(self, start, end):
         return self.js[self.js.index(start):self.js.index(end)]
 
+    def test_a_refused_answer_shows_in_the_settings_and_ambitus_forms(self):
+        # P-590: the engine asks the form again with data.error; the form shows it as an alert
+        for start, end in (("function settingsForm", "function groupsForm"), ("function ambitusForm", "function ambitusCheckForm")):
+            self.assertIn("if (d.error) out.push(alertText(d.error));", self.part(start, end), start)
+        self.assertIn('function alertText(text) { const e = el("p", text); e.setAttribute("role", "alert"); return e; }', self.js)
+
     def test_g4_bring_the_first_systems_of_the_next_page_up(self):
         from partitor import answers
         f = self.part("function pagesForm", "// The pieces of the PDF")

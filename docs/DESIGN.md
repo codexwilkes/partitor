@@ -1867,7 +1867,10 @@ Policy of the maintainer (keep it):
   printed table is as before); a row number sets it as `plan ID PART N`; `partitor plan` itself does not
   ask. Menu `s` prints the settings as `set ID` does, then asks `item.set` with data `keys` (key,
   value, default, kind choice|number|text, choices, min, max, part, set, text) and `parts` (name,
-  values set for it) (`cli_common.settings_data`). `new.build` (the
+  values set for it) (`cli_common.settings_data`). Since 0.57.0 a value that `set` refuses keeps the
+  form open: `item.set` (and `ambitus.part` after a range) is asked again with `error` (the
+  `set: ...` text; the ERROR line is printed as before), not the item menu (`cmd_set` with a
+  `refused` list; P-590). `new.build` (the
   question "Build now?" of `new`) gives `problems`, as `item.menu` does.
   Since 0.50.0 (forms in place of typed answers): `ambitus.check` gives `part`, `range`,
   `suggest`, `doubts` and `place` (the part's first staff); the page shows the `from` of

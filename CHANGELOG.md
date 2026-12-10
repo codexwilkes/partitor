@@ -8,6 +8,26 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.57.0 — 2026-12-10
+
+### Fixed
+
+- A value that `set` refuses in the settings form of the item menu (`s`) or in the range form of the ambitus menu
+  keeps the form open. The form is asked again with the refusal (`set: paper: one of letter, a4, ledger`), and the
+  web app shows it in the form, where a screen reader says it at once. Before, the answer went back to the item menu
+  and the reason was only in the closed log.
+- The web app: after **Yes** to "Build now?" of a new score, the status line ends with "Finished: building the
+  parts.". Before, it named the first step ("Finished: reading the score.").
+
+### Changed
+
+- Help (`general.to-web`): a piece from Linux that is opened in the web app is read again on a scan (the text of
+  the pages). The title, the composer, the part names and the bars stay as the folder has them, and the parts are
+  the same as a build on Linux. A new Node test (`NodeHybridTests`) makes an item on Linux, saves its zip, opens it
+  in the engine of the web app and builds it.
+- Tests: synthetic scores that ask `bars.add_barline`, `bars.keep_printed` and `parts.drop_above`, and checks of
+  the place that each of these questions frames on the page.
+
 ## 0.56.0 — 2026-12-10
 
 ### Fixed

@@ -175,16 +175,23 @@ def item_menu(item: Path) -> None:
                 elif k == "s":
                     for ln in settings_lines(data):      # as `set ID` prints them (0.49.0)
                         print(ln)
-                    v = ask("key=value (e.g. gap=11 title=\"…\")", "", key="item.set", item=iid,
-                            data=settings_data(data))
-                    # an answer of no form (no key=value): set refuses it, as before
-                    if v:
+                    err = ""
+                    while True:                          # a value that set refuses: the form again (P-590)
+                        v = ask("key=value (e.g. gap=11 title=\"…\")", "", key="item.set", item=iid,
+                                data={**settings_data(data), **({"error": err} if err else {})})
+                        # an answer of no form (no key=value): set refuses it, as before
+                        if not v:
+                            break
                         try:
                             pairs = shlex.split(v)
                         except ValueError as e:         # a quote not closed (it stopped the menu)
                             _warn(f"set:  {e}: {v}")
-                        else:                           # (forms_of None: set refuses it itself)
-                            cmd_set(argparse.Namespace(id=data["id"], pairs=pairs, build=False))
+                            break
+                        refused: list[str] = []         # (forms_of None: set refuses it itself)
+                        cmd_set(argparse.Namespace(id=data["id"], pairs=pairs, build=False, refused=refused))
+                        if not refused:
+                            break
+                        err = refused[0]
                 elif k == "b":
                     cmd_bars(ns)
                 elif k == "p":

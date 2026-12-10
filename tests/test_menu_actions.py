@@ -261,6 +261,28 @@ class ItemMenuDataTest(_Base):
         self.assertEqual(data["layout"]["paper"], "a4")
         self.assertEqual(data["layout"][pt.PART_LAYOUT_KEY]["A"]["gap"], 12.0)
 
+    def test_a_refused_setting_asks_the_form_again_with_the_error(self):
+        # P-590: set refuses a value (_die); the form asks again with the error (data.error),
+        # it does not close for the item menu with the error only in the output
+        before = pt.load_item(self.item).get("layout")
+        s, out = self.menu(["s", "paper=a9", "paper=a4", ""])
+        qs = s.q("item.set")
+        self.assertEqual(len(qs), 2, [q.key for q in s.asked])
+        self.assertNotIn("error", qs[0].data)
+        self.assertIn("set:", qs[1].data["error"]); self.assertIn("paper", qs[1].data["error"])
+        self.assertIn("ERROR:", out)                                    # the terminal says it as before
+        self.assertEqual(pt.load_item(self.item)["layout"]["paper"], "a4")    # the second answer is taken
+        self.assertNotEqual(before, pt.load_item(self.item)["layout"])
+
+    def test_a_refused_ambitus_asks_the_ambitus_form_again_with_the_error(self):
+        # P-590: the same for the ambitus form (menu k): a range that set refuses
+        s, out = self.menu(["k", "1", "Q9-ZZ", "", ""])
+        qs = s.q("ambitus.part")
+        self.assertEqual(len(qs), 2, [q.key for q in s.asked])
+        self.assertNotIn("error", qs[0].data)
+        self.assertIn("set:", qs[1].data["error"])
+        self.assertIn("ERROR:", out)
+
 
 @needs_deps
 class AskSystemAgainTest(_Base):

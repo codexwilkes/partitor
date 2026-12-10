@@ -83,10 +83,15 @@ def _progress_end() -> None:
         print("\r\033[K", end="", flush=True)
 
 
-def _die(msg: str, hint: str = "") -> None:
+def _error(msg: str, hint: str = "") -> None:
+    """_error: the ERROR line of _die, without the exit (a form that asks again: P-590)."""
     print(f"\n{BOLD}{RED}ERROR:{RST} {msg}", file=sys.stderr)
     if hint:
         print(f"     {DIM}{hint}{RST}", file=sys.stderr)
+
+
+def _die(msg: str, hint: str = "") -> None:
+    _error(msg, hint)
     sys.exit(1)
 
 

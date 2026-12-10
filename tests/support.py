@@ -230,6 +230,31 @@ def make_score_pdf(path, systems=2, staves=3, curve=0.0, labels=("Alto", "Tenor"
     return tops
 
 
+def make_uncertain_barline_pdf(path):
+    """A score that asks bars.add_barline and bars.keep_printed (P-715, Q5): the printed number 5 on
+    system 2, where the barlines count bar 4 (a bar is missing in system 1), and in system 1 two
+    uncertain barlines (a staff-high line with a notehead close beside it on every staff: possible,
+    not counted; detect_barlines `maybe`). Two places for one missing bar: the engine asks."""
+    x0 = 110
+
+    def extra(page, tops):
+        page.insert_text((x0 + 2, tops[3] - 4), "5", fontsize=9)
+        for t in tops[:3]:
+            for xx in (x0 + 232, x0 + 266):
+                page.draw_line((xx, t), (xx, t + 4 * SP), width=0.8)
+                cy = t + 2 * SP
+                page.draw_oval(pymupdf.Rect(xx + 1.0, cy - 2.6, xx + 8.5, cy + 2.6), fill=(0, 0, 0))
+    return make_score_pdf(path, systems=2, staves=3, extra=extra)
+
+
+def make_low_title_pdf(path):
+    """A score that asks parts.drop_above (P-704, Q5): no title on top, a centred title over system 2
+    (a piece that begins low on the page; system 1 may be the end of the piece before)."""
+    def extra(page, tops):
+        page.insert_text((236, tops[3] - 30), "Second Piece", fontsize=18)
+    return make_score_pdf(path, systems=2, staves=3, title="", extra=extra)
+
+
 def make_late_part_pdf(path):
     """A score whose fullest system is not the label reference (0.48.0): page 1 has one system of
     three labelled staves (Alto, Tenor, Bass), page 2 one system of five unlabelled staves (a part
