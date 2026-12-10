@@ -162,7 +162,9 @@ Quick checks come first, so that a small fault does not cost a long run. Fix a f
 Change no file while a long step runs; after a change, run the gate on the final tree.
 
 1. Seconds: `tools/check-repo.sh`; `bash -n` and `shellcheck -S warning` for Bash; the tests that read documents:
-   `python -m unittest tests.test_docs tests.test_cli_doc tests.test_operator_prose tests.test_operator_doc tests.test_ci tests.test_architecture tests.test_modules tests.test_helptext tests.test_help_export tests.test_question_help`.
+   the modules of `DOC_TESTS` and `PACK_DOC_TESTS` in `tools/doc-gate.sh` (one list, held by `tests/test_ci.py`),
+   for example
+   `bash -c 'source <(grep -E "^(PACK_)?DOC_TESTS=" tools/doc-gate.sh); venv/bin/python -m unittest "${DOC_TESTS[@]/#/tests.}" "${PACK_DOC_TESTS[@]}"'`.
 2. About 2 minutes: the G0 check on real pages, when the change can move pixels, text or output.
 3. The full suite with `tools/test-parallel.py` (same tests as CI, 4 processes; it fails when the number that ran
    differs from the number found).

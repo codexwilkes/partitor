@@ -8,6 +8,17 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.54.1 — 2026-12-10
+
+### Changed
+
+- Advanced guide, "Find a piece": the keys `n` (a new piece from the inbox) and `q` (quit) are in the table, and `/words`
+  names every field it matches (id, folder name, composer, title, subtitle, parts).
+- Advanced guide: the `pages` table shows the page numbers printed on the part. A title page has none, so a PDF viewer
+  shows each page one higher.
+- `docs/RELEASING.md`, order of the full gate, step 1: the tests that read documents are the `DOC_TESTS` and
+  `PACK_DOC_TESTS` lists of `tools/doc-gate.sh`, not a second list that had drifted from them.
+
 ## 0.54.0 — 2026-12-09
 
 ### Added

@@ -13,8 +13,10 @@ lede: >-
 | Type | Does |
 |---|---|
 | number | opens the piece. The number is the serial of its id: 12 is 2026-10-0012 |
-| `/Bach` | shows only matching pieces (composer, title, part) |
+| `/Bach` | shows only matching pieces: each word is in the id, folder name, composer, title, subtitle or a part |
 | `/` | shows all pieces again |
+| <kbd>n</kbd> | starts a new piece from a PDF of the inbox (`n new from inbox (N waiting)`) |
+| <kbd>q</kbd> | quits |
 | <kbd>+</kbd> / <kbd>-</kbd> | next / previous page of the list |
 | <kbd>A</kbd>–<kbd>E</kbd> | the five pieces changed last (with many pieces) |
 
@@ -150,7 +152,7 @@ A page turn falls only beside a multi-bar rest. A turn while playing is a warnin
 |---|---|
 | Best paper and staff size for a part | <kbd>f</kbd> `Trombones`. Read-only until you pick: `f Trombones 4`, then <kbd>r</kbd> |
 | Try a group the piece does not have | `partitor plan ID --group AltTen=Alto,Tenor` |
-| Pages of a built part, with the turn after each | <kbd>m</kbd> `Trombones` |
+| Pages of a built part, with the turn after each | <kbd>m</kbd> `Trombones`. The numbers are the page numbers printed on the part; a title page has none, so a PDF viewer shows each page one higher |
 | Move a system to the next page | `partitor pages ID Trombones --move 26=1`. Add `--dry-run` to save nothing |
 | Remove the manual breaks and pins of a part | `partitor pages ID Trombones --clear`, or `clear` at the move question of menu <kbd>m</kbd> |
 | New page breaks, no new analysis | <kbd>x</kbd> `Trombones` (needs one build with this version or later) |
