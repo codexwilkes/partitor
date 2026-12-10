@@ -433,14 +433,15 @@ def plan_menu(iid: str, words: list[str]) -> None:
     (`f PART`), then the question plan.option: a row number sets that option as `plan ID PART N`
     does. `partitor plan` itself does not ask (G0, scripts)."""
     a = plan_args([iid, *words])
-    a.rows_out = {}
+    a.rows_out, a.left_out = {}, {}
     cli_items.cmd_plan(a)
     named = words and not (len(words) >= 2 and words[-1].isdigit())
     if not named or len(a.rows_out) != 1:
         return
     nm, opts = next(iter(a.rows_out.items()))
+    wide = a.left_out.get(nm, "")                       # the sizes left out: too wide (P-579)
     v = ask(f"option to set for {nm} (Enter = none)", "", key="plan.option", item=iid,
-            data={"part": nm, "options": opts}).strip()
+            data={"part": nm, "options": opts, **({"left_out": wide} if wide else {})}).strip()
     if not v:
         return
     if answers.forms_of("plan.option", v) is None:          # no form of the answer list

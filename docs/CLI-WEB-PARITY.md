@@ -136,7 +136,7 @@ are only on `/dev`. Section 9 gives each gap with its rows.
 | C45 | Build some parts or groups | `partitor rebuild ID PART`, menu answer `r 2 5` (`item.menu` `with-parts`) | Yes | **Build some parts…** (under **All commands**): tick the parts. |
 | C46 | New page breaks from the saved systems | `partitor repage ID [PART]`, menu key `x` | Yes | **Page turns where the part rests**, and **Page turns where the part rests, some parts…**. |
 | C47 | The page-turn table of the parts with a bad turn | `partitor plan ID`, menu key `f` | Yes | **Fit: paper, staff size, page turns**. The table shows under "partitor wrote". |
-| C48 | The options of one part | `partitor plan ID PART`, menu answer `f PART` (`item.menu` `plan-table`) | Yes | **Fix page turns** in **Your parts**, or the fix of the problem "A page turn of a part comes while the part plays": the form **Page turns of** the part. |
+| C48 | The options of one part | `partitor plan ID PART`, menu answer `f PART` (`item.menu` `plan-table`) | Yes | **Fix page turns** in **Your parts**, or the fix of the problem "A page turn of a part comes while the part plays": the form **Page turns of** the part. The sizes that are too wide are one line under the table and the list (`plan.option` data `left_out`, 0.58.0). |
 | C49 | Set an option of one part | `partitor plan ID PART N` | Yes | **Use this option** (`plan.option` `number`). |
 | C50 | Show every option | `partitor plan ID PART --all` | Yes | **Page turns of** the part shows the default view (as built, the best of each paper), and **Show every option** the others (`plan.option` data `default`). G6. |
 | C51 | Try a group that the item does not have | `partitor plan ID --group NAME=PARTS` | No | G7. |
@@ -376,7 +376,7 @@ layout key as a list (a choice), a number field with its range, or a text field 
 | B05 | The time of an analysis before it starts; progress a page | the text before a step; the progress text | Yes | The time before a step, on the card ("Build parts: …"), and "Analysing page n of N" with a bar. |
 | B06 | The page cache (pages analysed before) | `cache/` of the item | Yes | The same cache, at most 150 MiB; **Save zip** leaves it out. |
 | B07 | Speed | parallel workers | Partial | About 2.4 times slower than native on one core; one job. |
-| B08 | Copy an item folder; open it on another computer | copy the folder | Yes | **Save zip** and **Open a saved zip**; **Open a folder…** opens an item folder (also one of a Linux library). G17. |
+| B08 | Copy an item folder; open it on another computer | copy the folder | Yes | **Save zip** and **Open a saved zip**; **Open a folder…** opens an item folder (also one of a Linux library). G17. **Save zip** leaves out the list of changes (`<id>-history.jsonl`, 0.58.0). |
 | B09 | Open an item that a newer partitor saved | a warning; unknown settings stay in the file | Yes | The page shows the warning of the engine when it opens the zip. |
 | B10 | Say that a new analysis finds more on a piece | a note before the item menu (`record.analyse_note`) | Yes | Above the problems of the item menu (`item.menu` data `notes`, with the warning that a newer partitor saved the piece). No version gives the note today (`record.DERIVED_SINCE` is empty). G18. |
 

@@ -559,6 +559,14 @@ class TestLibrary(unittest.TestCase):
                          "Schein-Maria")
         self.assertEqual(pt.part_file_name(6, "Bass Trombone grosso", "-Schein-Maria--2026-10-0001"),
                          "06-bass-trombone-grosso-Schein-Maria--2026-10-0001.pdf")
+        # P-216 (2026-12-10): punctuation of the title gives no hyphen of its own; the one `--` is the
+        # separator before the id of the stable layout (LIBRARY-LAYOUT.md: scripts match *--<id>.pdf)
+        self.assertEqual(pt.piece_tag("", "Sonate: Allegro? Zürich"), "Sonate")
+        self.assertEqual(pt.piece_tag("J.-S. Bach", "Sonate: Allegro"), "Bach-Sonate")
+        name = pt.part_file_name(1, "Alto: 1.", f"-{pt.piece_tag('', 'Sonate: Allegro? Zürich')}--2026-11-0001")
+        self.assertEqual(name, "01-alto-1-Sonate--2026-11-0001.pdf")
+        self.assertEqual(name.count("--"), 1)
+        self.assertTrue(name.endswith("--2026-11-0001.pdf"))
         # old plain item files are renamed to <id>-<file> on first use
         old = lib / "2025-030-c"
         (old / "score.yaml").write_text("id: 2025-030\n")

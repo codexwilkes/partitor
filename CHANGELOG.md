@@ -8,6 +8,24 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.58.0 — 2026-12-10
+
+### Changed
+
+- `plan` and the page-turn form of the web app leave out the sizes at which a system is wider than the text:
+  systems are never cut, so these sizes are not options. One line under the table (and under the list of the web
+  app) says how many sizes are left out, and why for the smallest of them. The numbers of the other rows stay.
+- **Save zip** of the web app leaves out the list of changes (`<id>-history.jsonl`). The zip holds the piece; the
+  piece opened from it starts a new list, so `partitor history` and **Take back the last change** have no earlier
+  change to give back. A zip of an older version that holds the list opens as before.
+- The hint `?` of the bar numbers menu says that it also gives the help (`? notes, an example and help`).
+
+### Not changed
+
+- Part file names keep the form `<NN>-<part>-<Composer>-<Title>--<id>.pdf`. The `--` is the separator before the
+  id that scripts match (`docs/LIBRARY-LAYOUT.md`); punctuation of the title gives no hyphen of its own
+  (`Sonate: Allegro` gives `...-Sonate--<id>.pdf`). A new test checks this.
+
 ## 0.57.0 — 2026-12-10
 
 ### Fixed

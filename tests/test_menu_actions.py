@@ -114,7 +114,8 @@ class PlanOptionTest(_Base):
 
     def test_plan_options_are_the_rows_that_the_table_prints(self):
         from partitor import cli_items, partplan
-        rows = [partplan.Option("letter", 6.0, True, n=1, pages=2), partplan.Option("ledger", 8.0, False, "too wide", n=2)]
+        rows = [partplan.Option("letter", 6.0, True, n=1, pages=2), partplan.Option("ledger", 8.0, True, n=2, pages=4),
+                partplan.Option("ledger", 7.5, False, "system 3 is too wide", n=3)]
         with mock.patch.object(partplan, "best_rows", return_value={1}), \
                 mock.patch.object(partplan, "as_built", side_effect=lambda o, old, lay: o.n == 1):
             got = cli_items.plan_options(rows, {}, {}, show_all=True)
@@ -122,10 +123,23 @@ class PlanOptionTest(_Base):
         self.assertEqual(got[0], {"n": 1, "paper": "letter", "staff_mm": 6.0, "pages": 2, "turns": 0, "bad_turns": 0,
                                   "ok": True, "note": "best", "now": True, "default": True})
         self.assertFalse(got[1]["default"])                         # neither built nor best: Show every option
-        self.assertEqual(got[1]["ok"], False)
-        self.assertEqual(got[1]["note"], "too wide")
-        self.assertIsNone(got[1]["pages"])
+        self.assertEqual([r["n"] for r in got], [1, 2])             # too wide: not an option (P-579, 0.58.0)
         self.assertEqual([r["n"] for r in short], [1])          # as plan_rows: built and best rows only
+
+    def test_the_sizes_that_are_too_wide_are_one_line_under_the_options(self):
+        """P-579 (0.58.0): plan_menu sends `left_out`, the line under the table, when a size is
+        too wide; without one the data is as before."""
+        from partitor import cli_items, cli_main
+        s = self.ask(["", ""])
+        line = "2 sizes left out: too wide (the smallest: letter, staff 7 mm: system 3 is too wide)"
+
+        def fake(a):
+            a.rows_out["A"] = [self.ROW]
+            a.left_out["A"] = line
+            return 0
+        with mock.patch.object(cli_items, "cmd_plan", side_effect=fake):
+            s.run(cli_main.plan_menu, self.iid, ["A"])
+        self.assertEqual(s.q("plan.option")[0].data, {"part": "A", "options": [self.ROW], "left_out": line})
 
     def test_the_page_gets_every_option_while_the_table_shows_the_default_view(self):
         """G6 (0.54.0): plan_menu's data has every option, each marked `default` or not; the

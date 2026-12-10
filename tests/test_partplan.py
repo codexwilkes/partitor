@@ -243,7 +243,8 @@ class TestAsBuilt(unittest.TestCase):
         self.assertFalse(pt.as_built(self.opt(folds=1), built, lay))             # foldouts off
         self.assertTrue(pt.as_built(self.opt(folds=1), built, {**lay, "foldouts": "on"}))
         rows = pt.plan_rows([self.opt(ok=False)], built, lay)
-        self.assertFalse(rows[1].startswith("*"))
+        self.assertFalse(any(r.startswith("*") for r in rows))
+        self.assertIn("1 size left out: too wide", rows[-1])          # not a row since 0.58.0 (P-579)
 
 
 @needs_deps
@@ -336,6 +337,26 @@ class TestOptions(unittest.TestCase):
         full = pt.plan_rows(rows, old, lay)
         self.assertEqual(len(full), 5)                                  # header and four rows
         self.assertNotIn("more options", " ".join(full))
+
+    def test_a_size_that_is_too_wide_is_one_line_under_the_table_not_a_row(self):
+        """P-579 (0.58.0): systems are never cut, so a size that a system is too wide for is not an
+        option. The table leaves it out; one line counts them and names the smallest. The numbers
+        of the other rows stay (plan ID PART N)."""
+        rows = [self.fake(1, "letter", 8.0, 0, ok=False), self.fake(2, "ledger", 8.0, 0),
+                self.fake(3, "letter", 7.5, 1), self.fake(4, "letter", 7.0, 0, ok=False)]
+        rows[3] = dataclasses.replace(rows[3], note="system 6 is too wide: 300 mm of music (bars 37-40), the text is 190 mm")
+        old, lay = {"staff_mm": 7.5}, {"paper": "letter"}
+        full = pt.plan_rows(rows, old, lay)
+        body = [x for x in full[1:-1] if "more options" not in x]                # the last line: left out
+        self.assertEqual([x.split()[1 if x[:1] == "*" else 0] for x in body], ["2", "3"])
+        self.assertEqual(full[-1], "  2 sizes left out: too wide (the smallest: letter, staff 7 mm: system 6 is "
+                                   "too wide: 300 mm of music (bars 37-40), the text is 190 mm)")
+        short = pt.plan_rows(rows, old, lay, show_all=False)
+        self.assertNotIn("more options", " ".join(short))           # both usable rows are shown
+        self.assertIn("2 sizes left out", short[-1])
+        self.assertNotIn("left out", " ".join(pt.plan_rows(rows[1:3], old, lay)))
+        self.assertEqual(cli_items.left_out_text(rows[:1]), "1 size left out: too wide (the smallest: letter, "
+                                                            "staff 8 mm: x)")
 
     def test_set_pairs_follow_the_option(self):
         o = pt.Option("letter", 6.5, True, "", 29, True, None, 7)

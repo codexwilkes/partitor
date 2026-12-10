@@ -643,6 +643,8 @@ class TestBarRules(unittest.TestCase):
             self.assertIn(key, text)
         for gone in ("s K", "j N I", "K repeat sign", "s N I", "a N I"):
             self.assertNotIn(gone, text + cli_bars.BARS_NOTES + cli_bars.BARS_EXAMPLE)
+        # P-609 (0.58.0): `?` also prints the help of the menu (console.show_help); the hint says so
+        self.assertIn("?          notes, an example and help", text)
 
     def test_bars_help_notes_keep_the_long_explanations(self):
         from partitor import cli_bars

@@ -64,7 +64,8 @@ Example (the numbers are only an example):
    * 5  letter  6.0 mm    28    11     1       0        0    1
      4  letter  6.5 mm    30     9     2       0        1    0  best
      2  ledger  8.0 mm    18     6     0       1        0    0  best
-     12 more options: add --all
+     9 more options: add --all
+     3 sizes left out: too wide (the smallest: letter, staff 7 mm: system 6 is too wide: 182 mm of music (bars 37-40), the text is 178 mm)
 ```
 
 | Column | Meaning |
@@ -77,7 +78,10 @@ Example (the numbers are only an example):
 | `attacca` | Turns at the start of a movement. Fair. |
 | `fold-out` | Number of fold-out sheets. A fold-out gives 3 pages without a turn. |
 | `bad` | Turns while the player plays. Avoid these. |
-| `note` | `best`: see below. A row that cannot be made says why: a system wider than the text at that size (systems are never cut; Ledger is wider). |
+| `note` | `best`: see below. |
+
+A size at which a system is wider than the text is not a row: systems are never cut. The last
+line counts these sizes and gives the reason for the smallest of them. Ledger is wider.
 
 `best` means, for that paper: the fewest turns while playing, then the largest
 staff, then the fewest fold-outs, then the fewest pages. It is a good first
@@ -243,10 +247,11 @@ every bar as engraved.
   a bad turn and the build warns about it.
 - A right fold-out cannot be followed by a left one. A left fold-out cannot
   follow a title page.
-- A system wider than the text at a staff size makes that option unavailable.
-  The note says which system, how wide its music is, its bars and the text width
-  (for example "system 6 is too wide: 300 mm of music (bars 37-40), the text is
-  190 mm"). Systems are never cut: a smaller staff or a wider paper (ledger) fits
-  that system.
+- A system wider than the text at a staff size makes that option unavailable:
+  it is not in the table. The last line says how many sizes are left out, and
+  for the smallest which system, how wide its music is, its bars and the text
+  width (for example "system 6 is too wide: 300 mm of music (bars 37-40), the
+  text is 190 mm"). Systems are never cut: a smaller staff or a wider paper
+  (ledger) fits that system.
 - Per-staff rests are not used yet: a turn where one staff rests is counted
   as bad.

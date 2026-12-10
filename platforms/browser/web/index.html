@@ -712,7 +712,8 @@ function namesForm(d) {
   return out;
 }
 // The page-turn options of one part (plan.option data, P1): a row an option; one that is not
-// possible shows its note and no button. Use this option sends the number of its row.
+// possible shows its note and no button. Use this option sends the number of its row. Since
+// 0.58.0 the data has no size that the music is too wide for; `left_out` counts them (P-579).
 function planForm(d) {
   const out = [el("p", "Each row is a way to print this part: the paper, the staff size, the pages and the page "
     + "turns. The option you choose is saved; the next build uses it.")];
@@ -722,6 +723,7 @@ function planForm(d) {
   const more = d.options.filter(o => o.default === false);
   ul.append(...d.options.filter(o => o.default !== false).map(o => planRow(o)));
   out.push(ul);
+  if (d.left_out) out.push(el("p", d.left_out));
   if (more.length) { const all = button(`Show every option (${d.options.length})`, () => {
       ul.replaceChildren(...d.options.map(o => planRow(o))); all.remove(); });
     out.push(row(all)); }

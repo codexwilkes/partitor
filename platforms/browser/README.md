@@ -454,7 +454,8 @@ developers. When the item menu opens an item, the proof column shows that item.
   column when the engine draws it again (for example `v` in the bar numbers menu), before the
   next question.
 - **Item list, Show proof, Save zip**: choose an item. "Show proof" puts its proof in the column.
-  "Save zip" downloads the whole item folder (score, `<id>-score.yaml`, proof, `parts/`): this is
+  "Save zip" downloads the whole item folder (score, `<id>-score.yaml`, proof, `parts/`; not
+  `cache/` and, since 0.58.0, not the list of changes `<id>-history.jsonl`): this is
   the copy to keep, because the browser can clear its storage. Click a proof page to open the
   proof PDF.
 - **Open folder… / Open zip…**: an item folder, or the zip that "Save zip" made. The item comes

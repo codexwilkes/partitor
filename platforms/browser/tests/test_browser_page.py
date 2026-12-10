@@ -199,6 +199,20 @@ class ExportImportTests(Tmp):
             "2026-12-0001-maria/2026-12-0001-proof.pdf", "2026-12-0001-maria/2026-12-0001-score.yaml",
             "2026-12-0001-maria/2026-12-0001-source.pdf", "2026-12-0001-maria/parts/Alto.pdf"])
 
+    def test_a_zip_holds_no_list_of_changes_and_opens_without_one(self):
+        """P-538 (0.58.0): Save zip leaves out <id>-history.jsonl (the list of changes of the
+        choices); the zip opens as before and the piece starts a new list."""
+        src = self.item("2026-12-0001-maria")
+        (src / "2026-12-0001-history.jsonl").write_text('{"n": 1}\n', encoding="utf-8")
+        data = page.export_item(self.lib, "2026-12-0001-maria")
+        names = zipfile.ZipFile(io.BytesIO(data)).namelist()
+        self.assertNotIn("2026-12-0001-maria/2026-12-0001-history.jsonl", names)
+        self.assertIn("2026-12-0001-maria/2026-12-0001-score.yaml", names)
+        other = self.d / "other"
+        self.assertEqual(page.import_zip(other, data), "2026-12-0001-maria")
+        self.assertFalse((other / "2026-12-0001-maria" / "2026-12-0001-history.jsonl").exists())
+        self.assertEqual(page.HISTORY_NAME, __import__("partitor.library", fromlist=["x"]).HISTORY_NAME)
+
     def test_export_refuses_other_names(self):
         for bad in ("inbox", "../x", "2026-12-0009-none"):
             with self.assertRaises(ValueError):
@@ -1151,6 +1165,14 @@ class EngineDataPageTests(unittest.TestCase):
         self.assertIn("d.options.filter(o => o.default !== false).map(o => planRow(o))", f)
         self.assertIn("button(`Show every option (${d.options.length})`", f)
         self.assertIn("ul.replaceChildren(...d.options.map(o => planRow(o)))", f)
+
+    def test_the_sizes_left_out_are_one_line_under_the_options(self):
+        """P-579 (0.58.0): the data has no size that the music is too wide for; the page shows the
+        `left_out` line of plan_menu under the list, before Show every option."""
+        f = self.part("function planForm", "const shq")
+        self.assertIn('if (d.left_out) out.push(el("p", d.left_out));', f)
+        self.assertLess(f.index("out.push(ul);"), f.index("d.left_out"))
+        self.assertLess(f.index("d.left_out"), f.index("button(`Show every option"))
 
     def test_g10_the_newest_first_then_show_all_changes(self):
         f = self.part("function historyFold(q)", "// Some parts (P2)")

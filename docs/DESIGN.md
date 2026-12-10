@@ -1056,7 +1056,8 @@ or more at the turn), `short` (a rest of one bar), `attacca`, `fold-out` (the nu
   (margins, `binding` and `gutter` as set for the part: set them first) at the staff height of the
   row, and hands them to `turnplan` with and without a title page. A line wider than the text makes
   the row unavailable, and the note says which line, how wide, its bars (from 0.8.32) and the text
-  width. Fold-outs are planned for Letter and A4 only (§5.7). Before 0.39.0 a row cut the lines at
+  width. Since 0.58.0 (P-579) such a row is not printed: one line under the table counts them and
+  gives the note of the smallest (`cli_items.left_out_text`); its number stays unused. Fold-outs are planned for Letter and A4 only (§5.7). Before 0.39.0 a row cut the lines at
   barlines as re-flow did.
 - A group has a label column (staff names, the ambitus on the first line) that `finish_lines` adds
   beside the lines; each line must fit the text width beside it. The build saves the width of the
@@ -1864,7 +1865,8 @@ Policy of the maintainer (keep it):
   `plan`, then asks `plan.option` (data: `part`, `options`: n, paper, staff_mm, pages, turns,
   bad_turns, ok, note, now, and since 0.54.0 `default`; `cli_items.plan_options`: every option, and
   `default` marks the rows of the table without `--all`, as built or the best of each paper; the
-  printed table is as before); a row number sets it as `plan ID PART N`; `partitor plan` itself does not
+  printed table is as before; since 0.58.0 no row that is too wide, and `left_out`, the line under
+  the table, when there is one); a row number sets it as `plan ID PART N`; `partitor plan` itself does not
   ask. Menu `s` prints the settings as `set ID` does, then asks `item.set` with data `keys` (key,
   value, default, kind choice|number|text, choices, min, max, part, set, text) and `parts` (name,
   values set for it) (`cli_common.settings_data`). Since 0.57.0 a value that `set` refuses keeps the
@@ -2010,7 +2012,9 @@ build does not set (`history.NOT_CHOICES` lists those), so a key of a later rele
 too, and the map of each system (`map:<system id>`). An entry: `format` (1), `n`, `time`,
 `version`, `what` (`analysis`, `back N`, or empty) and `changes` ([{key, before, after}];
 `before` or `after` is null when the key is not there). A line of another format is left out
-when the file is read. The file is in the item folder, so a copy or a zip of the item keeps it.
+when the file is read. The file is in the item folder, so a copy of the folder keeps it. **Save zip** of the
+web app leaves it out (`page.export_item`, 0.58.0, P-538): a share holds the piece, and the piece
+opened from the zip starts a new list.
 
 `partitor history ID` lists the entries in words (never a key of score.yaml).
 `partitor history ID --back N` puts the `before` values of entry N back, saved, not built, and

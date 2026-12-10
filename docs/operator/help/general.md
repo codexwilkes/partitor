@@ -83,6 +83,6 @@ The web app does not take the analysed pages (`cache/`) of the folder. The first
 asked: web to Linux; save from the browser; back to the NAS; copy a piece into the library; unzip a piece
 screens: library.menu
 
-Choose **Save zip** on the card of the piece. The zip holds the folder of the piece. On Linux, move the old folder of that piece out of `library/`, then unzip the zip in `library/`. Run `partitor`: the piece is in the list. The zip has no analysed pages, so the first build analyses the pages again.
+Choose **Save zip** on the card of the piece. The zip holds the folder of the piece. On Linux, move the old folder of that piece out of `library/`, then unzip the zip in `library/`. Run `partitor`: the piece is in the list. The zip has no analysed pages, so the first build analyses the pages again. It also has no list of changes (`partitor history`): the piece starts a new list, and an earlier change cannot be taken back.
 
 The web app is always the latest release. An older partitor warns (“record: … was saved by partitor …”), keeps every setting it does not know, and goes on. Update partitor for the same parts.

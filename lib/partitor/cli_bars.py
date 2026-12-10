@@ -220,7 +220,7 @@ _HELP_LEFT = [
     "CHECK",
     "v [N]      draw proof.pdf (not saved)",
     "x          leave, save nothing",
-    "?          notes and an example",
+    "?          notes, an example and help",
     "Enter      save and finish",
 ]
 _HELP_RIGHT = [

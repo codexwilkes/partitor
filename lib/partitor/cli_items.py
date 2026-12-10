@@ -504,22 +504,33 @@ def plan_names(data: dict, built: dict, words: list[str]) -> list[str]:
     return [nm for nm in names if built[nm].get("group") or built[nm].get("bad_turns")]
 
 
+def left_out_text(opts_list: list) -> str:
+    """left_out_text -> the line under the table of `plan` for the sizes that are left out because
+    the music is too wide there (P-579, 0.58.0: systems are never cut), '' when none. It names the
+    smallest of them and its note (which system, how wide, the text width)."""
+    wide = [o for o in opts_list if not o.ok]
+    if not wide:
+        return ""
+    o = min(wide, key=lambda r: (r.staff_mm, r.n))
+    return (f"{len(wide)} size{'s' if len(wide) > 1 else ''} left out: too wide (the smallest: {o.paper}, "
+            f"staff {o.staff_mm:g} mm: {o.note})")
+
+
 def plan_rows(opts_list: list, old: dict, lay: dict, show_all: bool = True) -> list[str]:
     """plan_rows -> the table of options of one part, as text lines. show_all False: only the
-    row as built and the best row of each paper (the numbers of the rows stay)."""
+    row as built and the best row of each paper (the numbers of the rows stay). A size that the
+    music is too wide for is not a row (0.58.0): one line under the table counts them."""
     from .partplan import as_built, best_rows
     best = best_rows(opts_list)
     out = [f"  {'#':>2}  {'paper':<6} {'staff':>7} {'pages':>5} {'rest':>5} {'short':>5} {'attacca':>7} "
            f"{'fold-out':>8} {'bad':>4}  note"]
     shown = 0
-    for o in opts_list:
+    usable = [o for o in opts_list if o.ok]          # as_built is never true for a size that is too wide
+    for o in usable:
         mark = "*" if as_built(o, old, lay) else " "
         if not show_all and mark == " " and o.n not in best:
             continue
         shown += 1
-        if not o.ok:
-            out.append(f"{mark} {o.n:>2}  {o.paper:<6} {o.staff_mm:>4.1f} mm {'-':>5}  {o.note}")
-            continue
         c = o.counts
         note = ", ".join(x for x in ("best" if o.n in best else "",
                                      "no title page" if not o.title_page else "",
@@ -527,29 +538,33 @@ def plan_rows(opts_list: list, old: dict, lay: dict, show_all: bool = True) -> l
         out.append(f"{mark} {o.n:>2}  {o.paper:<6} {o.staff_mm:>4.1f} mm {o.pages:>5} {c.get('rest', 0):>5} "
                    f"{c.get('rest1', 0):>5} {c.get('attacca', 0):>7} {o.folds:>8} "
                    f"{c.get('bad', 0) + c.get('bridge', 0):>4}  {note}")
-    if shown < len(opts_list):
-        out.append(f"  {len(opts_list) - shown} more options: add --all")
+    if shown < len(usable):
+        out.append(f"  {len(usable) - shown} more options: add --all")
+    if left_out_text(opts_list):
+        out.append(f"  {left_out_text(opts_list)}")
     return out
 
 
 def plan_options(opts_list: list, old: dict, lay: dict, show_all: bool = True) -> list[dict]:
     """plan_options -> the rows that plan_rows prints, as data for the question plan.option
     (DESIGN.md §12.6): number, paper, staff size, pages, turns, turns while the part plays,
-    whether it is possible (else its note), whether it is the option as built (now), and
+    ok (always true since 0.58.0), note (best or ''), whether it is the option as built (now), and
     `default`: a row of the default view (as built, or the best of its paper; 0.54.0). show_all
-    False leaves out the rows that are not in the default view."""
+    False leaves out the rows that are not in the default view. A size that the music is too wide
+    for is left out, as plan_rows does (0.58.0; left_out_text says how many)."""
     from .partplan import as_built, best_rows
     best = best_rows(opts_list)
     out = []
     for o in opts_list:
+        if not o.ok:
+            continue
         now = bool(as_built(o, old, lay))
         if not show_all and not now and o.n not in best:
             continue
         c = o.counts
         out.append({"n": o.n, "paper": o.paper, "staff_mm": round(float(o.staff_mm), 1),
-                    "pages": o.pages if o.ok else None, "turns": sum(c.values()) if o.ok else None,
-                    "bad_turns": c.get("bad", 0) + c.get("bridge", 0) if o.ok else None,
-                    "ok": bool(o.ok), "note": o.note if not o.ok else ("best" if o.n in best else ""),
+                    "pages": o.pages, "turns": sum(c.values()), "bad_turns": c.get("bad", 0) + c.get("bridge", 0),
+                    "ok": True, "note": "best" if o.n in best else "",
                     "now": now, "default": now or o.n in best})
     return out
 
@@ -929,6 +944,8 @@ def cmd_plan(a: argparse.Namespace) -> int:
         rows = plan_table(item, data, built, nm, show_all=getattr(a, 'all', False))
         if rows and getattr(a, "rows_out", None) is not None:      # plan_menu asks an option of them
             a.rows_out[nm] = plan_options(rows, built[nm], part_layout(data, nm))   # every option (G6)
+            if getattr(a, "left_out", None) is not None:
+                a.left_out[nm] = left_out_text(rows)             # the line under the table (P-579)
         if rows and eg is None:
             from .partplan import best_rows
             good = sorted(best_rows(rows))

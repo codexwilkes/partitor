@@ -28,6 +28,7 @@ ITEM_RE = re.compile(r"^(\d{4})-(?:(\d{2})-(\d{4})|(\d{3}))(?:-|$)")   # as part
 PROOF_DPI = 96
 MAX_IMPORT = 200 << 20            # bytes of one imported item
 CACHE_DIR = "cache"               # as partitor.stagecache.CACHE_DIR: the analysed pages of an item
+HISTORY_NAME = "history.jsonl"    # as partitor.library.HISTORY_NAME: <id>-history.jsonl, the changes of the choices
 CACHE_LIMIT = 150 << 20           # bytes of all page caches in the browser (about 250 pages)
 LARGE_RE = re.compile(r"-(11x17|A3)\.pdf$")   # as partitor.render.large_path: a large-print copy
 
@@ -178,15 +179,19 @@ def prune_cache(lib: Path, limit: int = CACHE_LIMIT) -> list[str]:
 
 def export_item(lib: Path, folder: str) -> bytes:
     """export_item -> a zip of the item folder, with the folder name at the top. Without the page
-    cache: it is large, and the engine makes it again."""
+    cache: it is large, and the engine makes it again. Without the list of changes
+    (`<id>-history.jsonl`, P-538, 0.58.0): a share holds the piece, not how its choices were made;
+    the piece opened from the zip starts a new list."""
     src = Path(lib) / folder
     if not item_id(folder) or not src.is_dir() or Path(folder).name != folder:
         raise ValueError(f"no item folder {folder}")
+    history = f"{item_id(folder)}-{HISTORY_NAME}"
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for p in sorted(src.rglob("*")):
-            if p.is_file() and p.relative_to(src).parts[0] != CACHE_DIR:
-                z.write(p, f"{folder}/{p.relative_to(src).as_posix()}")
+            rel = p.relative_to(src)
+            if p.is_file() and rel.parts[0] != CACHE_DIR and rel.as_posix() != history:
+                z.write(p, f"{folder}/{rel.as_posix()}")
     return buf.getvalue()
 
 
