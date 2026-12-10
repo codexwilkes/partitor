@@ -13,9 +13,10 @@ Rules: this module imports nothing from the package and holds no platform code. 
 A new hook is a change of API: raise API, and update DESIGN.md §12.6."""
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
-API = 4                          # 2: setup_hint; 3: ocr_runner, ocr_id; 4: ask_handler, event_handler
+API = 5                          # 2: setup_hint; 3: ocr_runner, ocr_id; 4: ask_handler, event_handler; 5: can_fork
 PACK = None                      # the installed pack (a module or object); None on Linux
 
 _GIB = 1 << 30
@@ -83,6 +84,12 @@ def ask_handler():
     return None
 
 
+def can_fork() -> bool:
+    """can_fork -> True where the engine may fork worker processes. Linux: os.fork exists. A pack
+    where os.fork exists but cannot work (WebAssembly) says False; then one job runs."""
+    return hasattr(os, "fork")
+
+
 def event_handler():
     """event_handler -> a function (kind, data) that receives the progress and state events of
     console.event (data: a dict of JSON values), or None. Linux: None (no events)."""
@@ -90,7 +97,7 @@ def event_handler():
 
 
 HOOKS = ("available_memory", "console_init", "tesseract_path", "ocr_runner", "ocr_id",
-         "default_library", "locked_hint", "setup_hint", "ask_handler", "event_handler")
+         "default_library", "locked_hint", "setup_hint", "ask_handler", "event_handler", "can_fork")
 _LINUX = {name: globals()[name] for name in HOOKS}
 
 

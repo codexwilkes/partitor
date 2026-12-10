@@ -257,8 +257,7 @@ def time_text(todo: int, total: int, secs: "float | None") -> str:
         return head + " (no time measured yet on this computer)"
     sec = todo * secs
     span = "under a minute" if sec < 60 else f"about {round(sec / 60)} minute(s)"
-    from . import parallel
-    return head + f", {'up to ' if parallel.can_fork() and todo > 1 else ''}{span} on this computer"
+    return head + f", {'up to ' if hooks.can_fork() and todo > 1 else ''}{span} on this computer"
 
 
 def note_time(item: Path, data: dict, quiet_if_saved: bool = False) -> int:

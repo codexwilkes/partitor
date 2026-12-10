@@ -71,16 +71,12 @@ def page_worker_gb(doc, pages, dpi: int) -> float:
     return max(PAGE_WORKER_MIN_GB, PAGE_WORKER_BASE_GB + px * PAGE_BYTES_PER_PX / GIB)
 
 
-def can_fork() -> bool:
-    """can_fork -> True where the system can fork (os.fork exists; not on Windows)."""
-    return hasattr(os, "fork")
-
-
 _NO_FORK_WARNED: list[bool] = []     # one warning per run, not one per loop
 
 
 def _warn_no_fork() -> None:
-    """_warn_no_fork: one `jobs:` warning where the system has no fork (Windows): one job runs."""
+    """_warn_no_fork: one `jobs:` warning where the system cannot fork and more than one job was
+    asked (--jobs or PARTITOR_JOBS above 1): one job runs."""
     if not _NO_FORK_WARNED:
         _NO_FORK_WARNED.append(True)
         _warn("jobs:  this system cannot fork worker processes; running with 1 job "
@@ -97,11 +93,12 @@ def job_count(requested, worker_gb: float, items: int) -> int:
     every child at worker_gb."""
     if items <= 1:
         return 1
-    if not can_fork():
-        _warn_no_fork()
-        return 1
     req = str(requested if requested is not None
               else os.environ.get("PARTITOR_JOBS", "auto")).strip().lower()
+    if not hooks.can_fork():           # Linux: os.fork exists; a pack may say no
+        if req not in ("", "auto", "1"):
+            _warn_no_fork()          # only when more than one job was asked: auto is not a request
+        return 1
     if req not in ("", "auto"):
         try:
             return max(1, min(int(req), items))
@@ -192,7 +189,7 @@ def fork_map(fn, items, jobs: int):
     killed (out of memory) raises RuntimeError and the others are stopped.
     Close the generator (contextlib.closing) when you stop early."""
     items = list(items)
-    if jobs <= 1 or len(items) <= 1 or not can_fork():
+    if jobs <= 1 or len(items) <= 1 or not hooks.can_fork():
         for it in items:
             yield fn(it)
         return

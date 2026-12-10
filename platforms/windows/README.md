@@ -16,7 +16,7 @@ loads them). The program itself has had a short smoke test.
 
 ## Limits
 
-- **One job.** No fork on Windows. `--jobs` has no effect. A run gives one `jobs:` warning.
+- **One job.** No fork on Windows. `--jobs` has no effect; `--jobs` above 1 gives one `jobs:` warning.
   Detect and build are slower than on Linux.
 - **No sandbox.** The program runs with your rights. Do not use it on PDFs you do not trust
   (`SANDBOX.md`).

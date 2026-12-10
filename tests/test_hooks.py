@@ -114,17 +114,21 @@ class InstallTests(unittest.TestCase):
         self.assertIn(f"needs API {hooks.API}", str(cm.exception))
         self.assertIsNone(hooks.PACK)
 
-    def test_api_4_names_the_ocr_and_question_hooks(self):
-        self.assertEqual(hooks.API, 4)
-        for name in ("ocr_runner", "ocr_id", "ask_handler", "event_handler"):
+    def test_api_5_names_the_ocr_question_and_fork_hooks(self):
+        self.assertEqual(hooks.API, 5)
+        for name in ("ocr_runner", "ocr_id", "ask_handler", "event_handler", "can_fork"):
             self.assertIn(name, hooks.HOOKS)
+
+    def test_can_fork_on_linux_is_the_fork_check(self):
+        self.assertIsNone(hooks.PACK)
+        self.assertEqual(hooks.can_fork(), hasattr(os, "fork"))
 
     def test_a_pack_of_api_2_is_refused(self):
         pack = fake_pack(ocr_runner=lambda: None)
         pack.API = 2
         with self.assertRaises(hooks.PackError) as cm:
             hooks.install(pack)
-        self.assertIn("has API 2; this partitor needs API 4", str(cm.exception))
+        self.assertIn("has API 2; this partitor needs API 5", str(cm.exception))
         self.assertIsNone(hooks.PACK)
 
     def test_unknown_hook_name_is_refused(self):
@@ -612,15 +616,34 @@ class CapabilityTests(unittest.TestCase):
         console._reset_counts()
 
     def no_fork(self):
-        return mock.patch.object(parallel, "can_fork", return_value=False)
+        return mock.patch.object(hooks, "can_fork", return_value=False)
 
-    def test_no_fork_gives_one_job_and_one_warning(self):
+    def test_no_fork_gives_one_job_and_one_warning_when_more_were_asked(self):
         with self.no_fork(), contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(parallel.job_count(None, 1.0, 10), 1)
-            self.assertEqual(parallel.job_count("4", 1.0, 10), 1)       # --jobs above 1: the same
-            self.assertEqual(parallel.job_count("auto", 1.0, 10), 1)
-        self.assertEqual(len(console._WARNINGS), 1)
+            self.assertEqual(parallel.job_count("4", 1.0, 10), 1)       # --jobs above 1: one job
+            self.assertEqual(parallel.job_count("3", 1.0, 10), 1)
+        self.assertEqual(len(console._WARNINGS), 1)                     # one warning for the run
         self.assertIn("cannot fork", console._WARNINGS[0])
+
+    def test_no_fork_and_no_request_gives_one_job_and_no_warning(self):
+        with self.no_fork(), contextlib.redirect_stdout(io.StringIO()), \
+                mock.patch.dict(os.environ, {"PARTITOR_JOBS": "1"}):
+            self.assertEqual(parallel.job_count(None, 1.0, 10), 1)      # PARTITOR_JOBS=1 (the browser)
+            self.assertEqual(parallel.job_count("auto", 1.0, 10), 1)
+            self.assertEqual(parallel.job_count("1", 1.0, 10), 1)
+        self.assertEqual(console._WARNINGS, [])
+
+    def test_a_pack_that_cannot_fork_gives_one_job(self):
+        try:
+            hooks.install(fake_pack(can_fork=lambda: False))
+            self.assertFalse(hooks.can_fork())
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(parallel.job_count("4", 1.0, 10), 1)
+            got = list(parallel.fork_map(lambda x: (x, os.getpid()), [1, 2], 2))
+            self.assertEqual(got, [(1, os.getpid()), (2, os.getpid())])
+        finally:
+            hooks.uninstall()
+        self.assertEqual(hooks.can_fork(), hasattr(os, "fork"))
 
     def test_one_item_needs_no_warning(self):
         with self.no_fork():

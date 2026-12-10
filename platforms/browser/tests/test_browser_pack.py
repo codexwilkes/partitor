@@ -56,6 +56,18 @@ class PackShapeTests(unittest.TestCase):
         for name in pack.HOOKS:
             self.assertTrue(callable(getattr(pack, name)), name)
 
+    def test_pack_says_no_fork(self):
+        self.assertIn("can_fork", pack.HOOKS)
+        self.assertFalse(pack.can_fork())                       # Pyodide has os.fork; it cannot work
+        try:
+            hooks.install(pack)
+            from partitor import parallel
+            self.assertFalse(hooks.can_fork())
+            got = list(parallel.fork_map(lambda x: os.getpid(), [1, 2], 2))   # in this process
+            self.assertEqual(got, [os.getpid(), os.getpid()])
+        finally:
+            hooks.uninstall()
+
     def test_pack_names_the_ocr_hooks(self):
         self.assertIn("ocr_runner", pack.HOOKS)
         self.assertIn("ocr_id", pack.HOOKS)

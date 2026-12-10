@@ -653,8 +653,9 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
 `--jobs`, else `PARTITOR_JOBS`, else auto (one CPU stays free, at most 6, and
 as many as the memory cap holds at about 36 bytes per pixel of the largest page
 plus 0.1 GB per worker (A4 at 400 dpi: 0.6 GB; a ledger page: 1.1 GB), plus 2 GB for the
-main process). `--jobs 1` runs in one process, page by page. A system without fork (Windows) always
-runs one job and gives one `jobs:` warning (§12.6).
+main process). `--jobs 1` runs in one process, page by page. A system without fork (Windows, or
+the browser by its `can_fork` hook) always runs one job; it gives one `jobs:` warning when more than
+one job was asked (`--jobs` or `PARTITOR_JOBS` above 1) (§12.6).
 
 - **Same output.** Parallel and single-process runs give the same
   `layout.yaml`, preview files, system ids, titles, check counts and printed
@@ -1768,16 +1769,17 @@ Policy of the maintainer (keep it):
 
 - **The core is Linux.** `lib/partitor/` has no OS check (`os.name`, `sys.platform`), no
   Windows code (`ctypes`, `msvcrt`) and no loader. Where a system lacks a feature, the core checks
-  the feature: `parallel.can_fork()` (`os.fork` exists), `library.fcntl is None` (no item lock),
+  the feature: `hooks.can_fork()` (Linux: `os.fork` exists), `library.fcntl is None` (no item lock),
   `hasattr(os, "geteuid")` (root check).
 - **The seam.** `hooks` holds the Linux behaviour of the few things a platform may change:
   `available_memory`, `console_init`, `tesseract_path`, `ocr_runner` and `ocr_id` (an OCR engine
   that is not the tesseract program, and its name for the stage-cache key; Linux: `None`),
   `default_library`, `locked_hint`, `setup_hint` (the hint when the library folder lacks `inbox/`
   or `library/`; Linux: `partitor-init`), `ask_handler` and `event_handler` (the question
-  protocol, below; Linux: `None`) (`hooks.HOOKS`). `hooks.API` is the version of this list
+  protocol, below; Linux: `None`), `can_fork` (worker processes may be forked; Linux: `os.fork`
+  exists; the browser: no) (`hooks.HOOKS`). `hooks.API` is the version of this list
   (2 since `setup_hint`, 3 since `ocr_runner` and `ocr_id`, 4 since `ask_handler` and
-  `event_handler`); a new hook raises it. `hooks` imports
+  `event_handler`, 5 since `can_fork`); a new hook raises it. `hooks` imports
   nothing from the package. Callers use `hooks.NAME` (rule R1: `install` rebinds the names).
 - **Platform packs.** A pack is a package in `platforms/<os>/` (Windows: `partitor_windows`;
   the web browser: `partitor_browser` in `platforms/browser/`, experimental). It

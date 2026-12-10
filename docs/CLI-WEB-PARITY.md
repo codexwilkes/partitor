@@ -30,7 +30,7 @@ browser run that reached it, and `platforms/browser/tests/test_browser_parity.py
 This document gives the view by function.
 
 **The developer page.** `/dev` (`web/dev.html`) has a command line. It runs each CLI command as
-you type it, with four exceptions: `--jobs` above 1 (WebAssembly cannot fork), `log` (no run log
+you type it, with four exceptions: `--jobs` above 1 (WebAssembly cannot fork: one job and a warning), `log` (no run log
 folder), `--sandbox-check`, and the Linux tools in `bin/`. The musician page does not link to it.
 A row with the status **Dev** has its function only there.
 
@@ -80,7 +80,7 @@ are only on `/dev`. Section 9 gives each gap with its rows.
 | C04 | Next and previous page of the library menu | menu answers `+`, `-` (`library.menu` `next-page`, `previous-page`) | N/A | The page shows every piece on one screen. |
 | C05 | List the items, or those that match words | `partitor list [words]` | Yes | The cards of **Your pieces**, and **Find a piece** for words (the fields of `item_matches`). G11. |
 | C06 | New score: the wizard for a PDF of the inbox | `partitor new [n]`, menu answer `n` (`library.menu` `new`; `new.pdf` `number`) | Yes | **New score from a PDF…**: the file picker puts the PDF in the inbox of the browser and starts `new` for it. |
-| C07 | Worker processes | `partitor new --jobs`, `partitor rebuild --jobs`, `partitor detect --jobs`, `partitor build --jobs` | N/A | WebAssembly cannot fork. The browser runs one job (`entry.run` sets `PARTITOR_JOBS=1`). |
+| C07 | Worker processes | `partitor new --jobs`, `partitor rebuild --jobs`, `partitor detect --jobs`, `partitor build --jobs` | N/A | WebAssembly cannot fork. The browser runs one job (the pack's `can_fork` hook says no; `entry.run` sets `PARTITOR_JOBS=1`). |
 | C08 | One item: status, parts, settings, what is not built | `partitor show ID`, menu key `v` | Yes | **Review the settings** (under **All commands**). The text shows under "partitor wrote". |
 | C09 | One item: the open problems, worst first, with their fixes | `partitor check ID`, menu key `o` | Yes | The problems lead the screen of the piece (`data.problems` of `item.menu`), one card at a time, with **Why**, **Check** and the fixes as buttons. |
 | C10 | The problem list as JSON | `partitor check ID --json` | N/A | Output for scripts. The page reads the same list as data. |

@@ -8,6 +8,16 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.55.0 — 2026-12-10
+
+### Changed
+
+- New platform hook `can_fork` (hook API 5): may the engine fork worker processes. Linux: `os.fork` exists, as
+  before. The browser pack says no: Pyodide has `os.fork`, but a fork cannot work in WebAssembly. `--jobs 4` in
+  the browser now runs one job with one `jobs:` warning; before, the engine tried a fork and the command failed.
+- A system that cannot fork (Windows, the browser) warns about it only when more than one job was asked
+  (`--jobs` or `PARTITOR_JOBS` above 1). Before, every run of more than one page on Windows gave the warning.
+
 ## 0.54.1 — 2026-12-10
 
 ### Changed

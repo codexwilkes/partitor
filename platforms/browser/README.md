@@ -90,8 +90,8 @@ opened the test site, analysed an 8-page score in about 5 minutes and asked its 
   where this cost most, use numpy with the same pixels (`docs/DESIGN.md` §12.6).
 - **Memory.** The engine used 600 to 930 MB of WebAssembly memory. WebAssembly (wasm32) can use at
   most 4 GiB; a browser may give a tab less.
-- **One job.** WebAssembly cannot fork. The entry point sets `PARTITOR_JOBS=1`. Do not give
-  `--jobs` above 1: the engine would try a fork, and that fails.
+- **One job.** WebAssembly cannot fork. The pack's hook `can_fork` says no, and the entry point sets
+  `PARTITOR_JOBS=1`. `--jobs` above 1 runs one job and gives one `jobs:` warning.
 - **OCR can differ from Linux.** tesseract.js-core 6.1.2 contains Tesseract 5.1.0; Ubuntu 24.04 has
   5.3.4. The language data is the same file. On a 12-page scan the two read 3 things differently:
   two staff labels and one printed bar number. Check the staff names in the wizard.

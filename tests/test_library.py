@@ -1930,14 +1930,14 @@ class TestLibrary(unittest.TestCase):
         self.assertIn("analysis time: 1 of 1 page(s) to analyse, under a minute on this computer", r.stdout)
 
     def test_time_text(self):
-        from partitor import cli_common, parallel
+        from partitor import cli_common, hooks
         self.assertEqual(cli_common.time_text(0, 12, 70.0),
                          "analysis time: all 12 page(s) are in the saved analysis: a few seconds")
         self.assertIn("no time measured yet", cli_common.time_text(3, 12, None))
-        with mock.patch.object(parallel, "can_fork", return_value=False):
+        with mock.patch.object(hooks, "can_fork", return_value=False):
             self.assertEqual(cli_common.time_text(12, 12, 70.0),
                              "analysis time: 12 of 12 page(s) to analyse, about 14 minute(s) on this computer")
-        with mock.patch.object(parallel, "can_fork", return_value=True):
+        with mock.patch.object(hooks, "can_fork", return_value=True):
             self.assertIn("up to about 14 minute(s)", cli_common.time_text(12, 12, 70.0))
 
     def test_new_build_later(self):

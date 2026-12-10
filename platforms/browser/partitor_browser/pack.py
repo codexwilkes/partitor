@@ -12,9 +12,9 @@ to input() as on Linux.
 API must equal partitor.hooks.API; HOOKS names the hooks this pack replaces."""
 from __future__ import annotations
 
-API = 4
+API = 5
 HOOKS = ("available_memory", "console_init", "ocr_runner", "ocr_id", "default_library", "setup_hint",
-         "ask_handler", "event_handler")
+         "ask_handler", "event_handler", "can_fork")
 LIBRARY = "/partitor"            # the IndexedDB folder (IDBFS) that web/worker.js mounts
 _GIB = 1 << 30
 BEFORE_ASK: list = []            # functions (question) that run before each question (entry: the proof)
@@ -34,8 +34,14 @@ def available_memory() -> int:
     """available_memory -> 2 GiB, a fixed value. A page cannot read the free memory of the computer,
     and Pyodide has no /proc/meminfo. WebAssembly (wasm32) can address at most 4 GiB, and a browser
     may give a tab less; the engine used 600 to 930 MB in tests. The value only caps the number of
-    worker processes, and the browser runs one job (PARTITOR_JOBS=1, entry.run)."""
+    worker processes, and the browser runs one job (can_fork; PARTITOR_JOBS=1, entry.run)."""
     return 2 * _GIB
+
+
+def can_fork() -> bool:
+    """can_fork -> False. Pyodide has os.fork, but a fork cannot work in WebAssembly: the engine runs
+    one job, also when --jobs asks for more (it then gives one `jobs:` warning)."""
+    return False
 
 
 def console_init() -> None:
