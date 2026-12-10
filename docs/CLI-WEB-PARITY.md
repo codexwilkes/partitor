@@ -8,7 +8,7 @@ Both run the same engine, `lib/partitor/` (`DESIGN.md` §12.6). So a difference 
 to a function, not in what the engine does with it. The rule: the CLI and the web app are equal
 in function, and only the way you work differs; `score.yaml` is the master record of a piece.
 
-Checked against: partitor 0.53.0, 2026-12-09 (read from the code; the browser runs that are
+Checked against: partitor 0.54.0, 2026-12-09 (read from the code; the browser runs that are
 named come from `platforms/browser/README.md`).
 
 ## Scope and sources
@@ -53,10 +53,10 @@ not change; a row that goes away keeps its ID with the status of the time.
 
 | Status | Rows |
 |---|---|
-| Yes | 167 |
+| Yes | 170 |
 | Typed | 2 |
-| Partial | 6 |
-| No | 2 |
+| Partial | 4 |
+| No | 1 |
 | Dev | 9 |
 | N/A | 25 |
 | Total | 211 |
@@ -65,9 +65,8 @@ The counts are of the rows of sections 1 to 6. Section 7 lists 9 functions of th
 
 The commands of the score process are all on the page (0.49.0, "every CLI action of the score
 process on the musician page"; 0.50.0, forms in place of typed answers). The gaps are at the
-edges: the trial of a group (`plan --group`, G7) and a few library tools are only on `/dev`, and
-some data of the engine (every plan option, the whole history, the notes before the item menu) is
-not on the page yet. Section 9 gives each gap with its rows.
+edges: the trial of a group (`plan --group`, G7) is not on the page yet, and a few library tools
+are only on `/dev`. Section 9 gives each gap with its rows.
 
 ## 1 Commands and options
 
@@ -87,7 +86,7 @@ not on the page yet. Section 9 gives each gap with its rows.
 | C10 | The problem list as JSON | `partitor check ID --json` | N/A | Output for scripts. The page reads the same list as data. |
 | C11 | What a kind of problem means and what to do | `partitor help [KIND]` | Yes | **Why** and **Check** on each problem card; **Help for this screen** and its search box (`help.json`). No list of all kinds: the search finds them. |
 | C12 | Help at a question | answer `?` or `? words` (`COMMON` `help`, `help-search`) | Yes | **Help for this screen** under each question: the entries that the engine names for it, and a search (MiniSearch). The page does not ask the engine. |
-| C13 | The saved changes of an item | `partitor history ID` | Partial | **History of changes** shows the newest 20 entries (`HISTORY_SHOWN`) and the total. The CLI shows all of them. G10. |
+| C13 | The saved changes of an item | `partitor history ID` | Yes | **History of changes**: the newest 20 entries, then **Show all changes**. The item menu data has every entry (about 100 bytes each; 21 entries of the Magnificat: 2.1 KB). G10. |
 | C14 | Take a change back | `partitor history ID --back N`, menu key `z`, menu answer `z N` | Yes | **Undo** after a fix (menu key `z`), **Take back** in **History of changes** (`z N`). The engine asks first (`history.back`). |
 | C15 | A new id for an old YYYY-NNN item | `partitor reid ID` | Dev | `/dev` only (operator, 2026-12-09): only an item folder from an old Linux library has such an id. G15. |
 | C16 | The folder name follows the title and the composer | `partitor rename ID` | Yes | **More** > **Name the files after the title** on the card runs `rename ID`. The page also asks it (`item.rename`) after a change of the title or the composer. G14. |
@@ -139,7 +138,7 @@ not on the page yet. Section 9 gives each gap with its rows.
 | C47 | The page-turn table of the parts with a bad turn | `partitor plan ID`, menu key `f` | Yes | **Fit: paper, staff size, page turns**. The table shows under "partitor wrote". |
 | C48 | The options of one part | `partitor plan ID PART`, menu answer `f PART` (`item.menu` `plan-table`) | Yes | **Fix page turns** in **Your parts**, or the fix of the problem "A page turn of a part comes while the part plays": the form **Page turns of** the part. |
 | C49 | Set an option of one part | `partitor plan ID PART N` | Yes | **Use this option** (`plan.option` `number`). |
-| C50 | Show every option | `partitor plan ID PART --all` | No | The form shows the option as built and the best option of each paper only (`plan_options` without `--all`). G6. |
+| C50 | Show every option | `partitor plan ID PART --all` | Yes | **Page turns of** the part shows the default view (as built, the best of each paper), and **Show every option** the others (`plan.option` data `default`). G6. |
 | C51 | Try a group that the item does not have | `partitor plan ID --group NAME=PARTS` | No | G7. |
 | C52 | The pages of a built part and the turn after each | `partitor pages ID PART`, menu key `m` | Yes | The form **Pages of** the part. |
 | C53 | Move the last systems of a page to the next page | `partitor pages ID PART --move PAGE=N` (`pages.move` `move`) | Yes | **Move the last systems to the next page**: a page and a number. |
@@ -379,7 +378,7 @@ layout key as a list (a choice), a number field with its range, or a text field 
 | B07 | Speed | parallel workers | Partial | About 2.4 times slower than native on one core; one job. |
 | B08 | Copy an item folder; open it on another computer | copy the folder | Yes | **Save zip** and **Open a saved zip**; **Open a folder…** opens an item folder (also one of a Linux library). G17. |
 | B09 | Open an item that a newer partitor saved | a warning; unknown settings stay in the file | Yes | The page shows the warning of the engine when it opens the zip. |
-| B10 | Say that a new analysis finds more on a piece | a note before the item menu (`record.analyse_note`) | Partial | The note is only in the **Log** fold; the item menu data does not carry it. No version gives the note today (`record.DERIVED_SINCE` is empty). G18. |
+| B10 | Say that a new analysis finds more on a piece | a note before the item menu (`record.analyse_note`) | Yes | Above the problems of the item menu (`item.menu` data `notes`, with the warning that a newer partitor saved the piece). No version gives the note today (`record.DERIVED_SINCE` is empty). G18. |
 
 ## 7 Functions of the web app only
 
@@ -424,11 +423,11 @@ the operator's, 2026-12-09. A gap closed by a decision keeps its row here.
 | G3 | B04 | A lock against two tabs. | High | Build, with an escape. Closed in 0.52.0. | One tab only, with the Web Locks API (`navigator.locks`). A second tab says that partitor is open in another tab and does not start the engine; **Use this tab anyway** takes the lock (`steal`), and the first tab then stops its engine, as when it closes. Without Web Locks the page starts as before. |
 | G4 | C54 | Bring the first systems of the next page up. | Medium | Build. Closed in 0.53.0. | In the form **Pages of** the part: a control for a negative move, and the pages that it can apply to. |
 | G5 | C56 | Show the pages after a move, save nothing. | Low | Closed by decision: not on the page (C56 N/A). | None. |
-| G6 | C50 | Show every option of a part. | Medium | Build. | `plan.option` data with every row and a mark for the rows of the default view; the page shows the default view with **Show every option**. The printed table stays as it is (G0). |
+| G6 | C50 | Show every option of a part. | Medium | Build. Closed in 0.54.0. | `plan.option` data with every row and a mark for the rows of the default view; the page shows the default view with **Show every option**. The printed table stays as it is (G0). |
 | G7 | C51 | Try a group that the item does not have. | Medium | Design first: the design goes to the operator for review; the build is a later run. | A **Try as a group** in the **Groups** form or the plan form: an engine answer for `--group NAME=PARTS` in the item menu, then the table. |
 | G8 | M46, M47, M48 | The cue options `size=`, `anchor=` and `align=`. | Low | Build. Closed in 0.53.0. | Fields in the cue form, with the rules of the parser (`align` without `fit` and `sync`). |
 | G9 | C57 | Draw the proof again. | Medium | Build. Closed in 0.53.0. | **Draw the proof again** (under **All commands** or **More**) that runs `proof ID`. No engine change. |
-| G10 | C13 | The history beyond the newest 20 changes. | Low | Build; if the full history is too large to send, C13 stays Partial with the measured size. | **Show all changes** in **History of changes**: all entries in the data, or a second answer that sends them. |
+| G10 | C13 | The history beyond the newest 20 changes. | Low | Build; if the full history is too large to send, C13 stays Partial with the measured size. Closed in 0.54.0 (about 100 bytes an entry: all are sent). | **Show all changes** in **History of changes**: all entries in the data, or a second answer that sends them. |
 | G11 | C03, C05 | Find a piece by words. | Low | Build: the same fields as `list words`. Closed in 0.53.0. | A filter field above the cards (title, composer, part names, id), as `list words` matches. |
 | G12 | C17, E06 | A run log to send with a problem report. | Low | **Save the Log** only; no saved run logs. Closed in 0.53.0 (C17 and E06 stay Partial by decision). | **Save the Log** (a text file of the **Log** fold). |
 | G13 | C23 | Analyse every piece again (after an update). | Low | Closed by decision: `/dev` only (C23 Dev). | None. |
@@ -436,7 +435,7 @@ the operator's, 2026-12-09. A gap closed by a decision keeps its row here.
 | G15 | C15 | A new id for an old YYYY-NNN item. | Low | Closed by decision: `/dev` only (C15 Dev). | None. |
 | G16 | S24, E07 | A logo on the parts. | Low | Build. Closed in 0.53.0. | A control to give and remove a PNG as `logo.png` in the browser library (`/partitor/logo.png`, beside `inbox` and `library`, where `library.library_logo` finds it). |
 | G17 | B08 | Open an item folder that is not a zip. | Low | Build. Closed in 0.53.0. | **Open a folder…** on the musician page, as on `/dev` (`import_item` takes folders already). |
-| G18 | B10 | The notes that the CLI gives before the item menu, such as "a new analysis finds more". | Low | Build. | The item menu data carries the notes (the printed text of the CLI stays the same); the page shows them above the problems. |
+| G18 | B10 | The notes that the CLI gives before the item menu, such as "a new analysis finds more". | Low | Build. Closed in 0.54.0. | The item menu data carries the notes (the printed text of the CLI stays the same); the page shows them above the problems. |
 
 ## 10 Keep this table current
 

@@ -84,6 +84,23 @@ def record_warning(item: Path, data: dict | None = None) -> None:
         _warn(note, help="record.newer")
 
 
+def menu_notes(item: Path, data: dict) -> list[dict]:
+    """menu_notes -> item.menu data `notes` (0.54.0, G18 of docs/CLI-WEB-PARITY.md): what the CLI
+    prints before the item menu, for the page. {kind: "warning", text, help} when a newer partitor
+    saved the item (record_warning), {kind: "note", text} when a new analysis finds more
+    (record.analyse_note). The CLI prints each once per command; the data has them at each menu."""
+    out = []
+    try:
+        newer = record_notice(item, data)
+    except (OSError, ValueError, yaml.YAMLError):
+        newer = ""
+    if newer:
+        out.append({"kind": "warning", "text": newer, "help": "record.newer"})
+    if an_ := record.analyse_note(data):
+        out.append({"kind": "note", "text": an_})
+    return out
+
+
 def locks_item(fn):
     """locks_item: the command holds the lock of its item (`a.id`) while it runs (0.8.38), so a
     second command on the same item stops at once, before it reads or writes anything (a `set`

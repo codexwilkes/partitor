@@ -210,16 +210,17 @@ def take_back_last(item: Path) -> None:
         cmd_history(argparse.Namespace(id=data.get("id"), back=entries[-1]["n"]))
 
 
-HISTORY_SHOWN = 20          # item.menu data `history`: the last entries (0.49.0)
+HISTORY_SHOWN = 20          # the newest entries that History of changes of the page shows first (0.49.0)
 
 
 def history_data(item: Path) -> dict:
-    """history_data -> item.menu data (0.49.0): `history`, the last HISTORY_SHOWN entries newest
-    first ({n, line, analysis}, the line as `history` prints it), and `history_count`."""
+    """history_data -> item.menu data (0.49.0): `history`, every entry newest first ({n, line,
+    analysis}, the line as `history` prints it; all of them since 0.54.0: about 100 bytes an
+    entry), `history_count`, and `history_shown`: how many the page shows before its Show all."""
     entries = read_history(item_file(item, HISTORY_NAME))
     return {"history": [{"n": e["n"], "line": history_line(e).strip(), "analysis": e.get("what") == "analysis"}
-                        for e in reversed(entries[-HISTORY_SHOWN:])],
-            "history_count": len(entries)}
+                        for e in reversed(entries)],
+            "history_count": len(entries), "history_shown": HISTORY_SHOWN}
 
 
 def take_back_entry(item: Path, n: int) -> None:

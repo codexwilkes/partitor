@@ -120,11 +120,36 @@ class PlanOptionTest(_Base):
             got = cli_items.plan_options(rows, {}, {}, show_all=True)
             short = cli_items.plan_options(rows, {}, {}, show_all=False)
         self.assertEqual(got[0], {"n": 1, "paper": "letter", "staff_mm": 6.0, "pages": 2, "turns": 0, "bad_turns": 0,
-                                  "ok": True, "note": "best", "now": True})
+                                  "ok": True, "note": "best", "now": True, "default": True})
+        self.assertFalse(got[1]["default"])                         # neither built nor best: Show every option
         self.assertEqual(got[1]["ok"], False)
         self.assertEqual(got[1]["note"], "too wide")
         self.assertIsNone(got[1]["pages"])
         self.assertEqual([r["n"] for r in short], [1])          # as plan_rows: built and best rows only
+
+    def test_the_page_gets_every_option_while_the_table_shows_the_default_view(self):
+        """G6 (0.54.0): plan_menu's data has every option, each marked `default` or not; the
+        printed table stays the default view (plan_table gets show_all False without --all)."""
+        from partitor import cli_items, partplan
+        rows = [partplan.Option("letter", 6.0, True, n=1, pages=2), partplan.Option("ledger", 8.0, True, n=2, pages=3)]
+        seen = {}
+
+        def table(item, data, built, nm, trial=False, show_all=True):
+            seen["show_all"] = show_all
+            return rows
+        data = {"id": "2026-12-0001", "built": {"parts": [{"part": "A"}]}}
+        with mock.patch.object(cli_items, "_item_or_die", return_value=Path("/x")), \
+                mock.patch.object(cli_items, "load_item", return_value=data), \
+                mock.patch.object(cli_items, "plan_names", return_value=["A"]), \
+                mock.patch.object(cli_items, "plan_table", side_effect=table), \
+                mock.patch.object(cli_items, "part_layout", return_value={}), \
+                mock.patch.object(partplan, "best_rows", return_value={1}), \
+                mock.patch.object(partplan, "as_built", side_effect=lambda o, old, lay: False), \
+                contextlib.redirect_stdout(io.StringIO()):
+            a = argparse.Namespace(id="2026-12-0001", words=["A"], group=None, all=False, rows_out={})
+            cli_items.cmd_plan.__wrapped__(a) if hasattr(cli_items.cmd_plan, "__wrapped__") else cli_items.cmd_plan(a)
+        self.assertFalse(seen["show_all"])
+        self.assertEqual([(r["n"], r["default"]) for r in a.rows_out["A"]], [(1, True), (2, False)])
 
 
 @needs_deps
@@ -151,7 +176,42 @@ class ItemMenuDataTest(_Base):
         self.assertGreaterEqual(d["history_count"], 1)
         self.assertEqual(d["history"][0]["n"], d["history_count"])     # newest first
         self.assertTrue(d["history"][0]["line"].startswith(str(d["history_count"])))
-        self.assertLessEqual(len(d["history"]), 20)
+        self.assertEqual(len(d["history"]), d["history_count"])     # every entry (G10, 0.54.0)
+        self.assertEqual(d["history_shown"], 20)
+        self.assertEqual(d["notes"], [])                             # nothing printed before the menu
+
+    def test_the_menu_sends_every_history_entry_beyond_20(self):
+        """G10 (0.54.0): the page can show the whole history, as `partitor history ID`."""
+        from partitor import cli_review
+        from partitor.history import read_history
+        from partitor.library import HISTORY_NAME, item_file
+        data = pt.load_item(self.item)
+        for k in range(25):
+            data["title"] = f"Title {k}"
+            pt.save_item(self.item, data, what=f"title {k}")
+        n = len(read_history(item_file(self.item, HISTORY_NAME)))
+        self.assertGreater(n, cli_review.HISTORY_SHOWN)
+        d = cli_review.history_data(self.item)
+        self.assertEqual((len(d["history"]), d["history_count"]), (n, n))
+        self.assertEqual([e["n"] for e in d["history"]], sorted((e["n"] for e in d["history"]), reverse=True))
+
+    def test_the_notes_before_the_menu_are_in_its_data(self):
+        """G18 (0.54.0): the note "a new analysis finds more" (record.analyse_note) goes with the
+        item.menu data; the CLI prints it as before. DERIVED_SINCE is empty in the code: the test
+        patches one key in."""
+        from partitor import record
+        data = pt.load_item(self.item)
+        data["analysed_by"] = "0.1.0"
+        pt.save_item(self.item, data)
+        record.new_command()                                          # the note prints once per command
+        with mock.patch.dict(record.DERIVED_SINCE, {"clefs": "9.0.0"}):
+            s, out = self.menu([""])
+            note = record.analyse_note(pt.load_item(self.item))
+        self.assertIn("can find more on this piece (clefs)", note)
+        self.assertEqual(s.q("item.menu")[0].data["notes"], [{"kind": "note", "text": note}])
+        self.assertIn(note, out)                                      # the printed text stays
+        s, _ = self.menu([""])
+        self.assertEqual(s.q("item.menu")[0].data["notes"], [])
 
     def test_z_n_takes_back_change_n_after_the_question(self):
         data = pt.load_item(self.item)

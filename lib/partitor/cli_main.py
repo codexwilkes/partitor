@@ -14,7 +14,7 @@ import yaml
 
 from . import VERSION, answers, cli_items, console, hooks, library, outfile, record, runlog
 from .cli_bars import cmd_bars
-from .cli_common import _lib_or_die, cmd_set, record_warning, settings_data, settings_lines
+from .cli_common import _lib_or_die, cmd_set, menu_notes, record_warning, settings_data, settings_lines
 from .checks import built_parts, job_steps, problems
 from .cli_review import (
     cmd_check, cmd_help, cmd_history, cmd_show, history_data, last_change, show_problems, take_back_entry,
@@ -145,7 +145,8 @@ def item_menu(item: Path) -> None:
             raw = ask(">", key="item.menu", kind="menu", item=iid, choices=ITEM_MENU_CHOICES,
                       data={"problems": probs, "steps": job_steps(data, probs),
                             "built": built_parts(data), "change": last_change(item),
-                            "said": said, "outputs": menu_outputs(data), **history_data(item)},
+                            "said": said, "outputs": menu_outputs(data), **history_data(item),
+                            "notes": menu_notes(item, data)},
                       help=[pr["help"] for pr in probs]).strip()
         except Abort:
             return

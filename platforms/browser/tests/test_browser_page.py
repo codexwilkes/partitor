@@ -1127,5 +1127,40 @@ class LogoTests(Tmp):
             self.assertEqual(json.loads(entry.logo_remove()), {})                 # none: no error
 
 
+
+class EngineDataPageTests(unittest.TestCase):
+    """Release 0.54.0: engine data that the page shows (G6 every plan option, G10 the whole
+    history, G18 the notes before the item menu)."""
+
+    @classmethod
+    def setUpClass(cls):
+        html = (ROOT / "platforms" / "browser" / "web" / "index.html").read_text(encoding="utf-8")
+        cls.js = html[html.index('<script>\n"use strict";'):]
+
+    def part(self, start, end):
+        return self.js[self.js.index(start):self.js.index(end)]
+
+    def test_g6_the_default_view_and_show_every_option(self):
+        f = self.part("function planForm", "const shq")
+        self.assertIn("d.options.filter(o => o.default !== false).map(o => planRow(o))", f)
+        self.assertIn("button(`Show every option (${d.options.length})`", f)
+        self.assertIn("ul.replaceChildren(...d.options.map(o => planRow(o)))", f)
+
+    def test_g10_the_newest_first_then_show_all_changes(self):
+        f = self.part("function historyFold(q)", "// Some parts (P2)")
+        self.assertIn("const first = q.data.history_shown || 20;", f)
+        self.assertIn("ul.append(...h.slice(0, first).map(item));", f)
+        self.assertIn("button(`Show all changes (${h.length})`", f)
+        from partitor import cli_review
+        self.assertEqual(cli_review.HISTORY_SHOWN, 20)
+
+    def test_g18_the_notes_stand_above_the_problems(self):
+        f = self.part("function menuNotes(q)", "function problemPanel(q)")
+        self.assertIn("(q.data.notes || []).map(n =>", f)
+        self.assertIn('if (n.kind === "warning") p.setAttribute("role", "alert");', f)
+        panel = self.part("function problemPanel(q)", "const built = (q.data.built")
+        self.assertLess(panel.index("...menuNotes(q)"), panel.index("...problemCount(probs)"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -267,13 +267,19 @@ While the engine works, **Stop** stands at the end of the status line (a questio
   opens the item menu of the new piece when the wizard ends, for the edits before the build.
 - **Your parts** (after a build, under the problems; open after a build): each part file with its pages and page turns;
   a part that turns while it plays has **Fix page turns** (menu key **f** with the number of the
-  part). The form **Page turns of** the part shows each option of the planner (paper, staff size,
-  pages, turns while the part plays; the one as built marked); **Use this option** sets it
+  part). The form **Page turns of** the part shows the options of the planner (paper, staff size,
+  pages, turns while the part plays; the one as built marked): first the default view of `plan`
+  (as built, and the best of each paper), and **Show every option** adds the others, as
+  `plan --all`; **Use this option** sets it
   (`plan.option`), an option that is not possible shows its note. The fix of the problem "A page
   turn of a part comes while the part plays" opens the same form.
 - **All commands** also has **Build some parts…** and **Page turns where the part rests, some
-  parts…**: a list of the parts to tick (`r 2 5`, `x 2 5`). **History of changes** lists the last
-  20 saved changes, newest first, each with **Take back** (`z N`; partitor asks first).
+  parts…**: a list of the parts to tick (`r 2 5`, `x 2 5`). **History of changes** lists the
+  saved changes, newest first: the newest 20, then **Show all changes**; each has **Take back**
+  (`z N`; partitor asks first).
+- **Notes before the menu** (`item.menu` data `notes`): above the problems, the page shows what the
+  CLI prints before the item menu: that a newer partitor saved the piece (a warning), or that a new
+  analysis finds more on it (**Analyse the score again**).
 - **Settings** (menu **s**): for all parts or one part, a row a setting (a list for a choice, a
   number field with its range, a text field); **Save settings** sends the changed pairs as `set`
   reads them (`'Chor I:gap=12'`).

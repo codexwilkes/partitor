@@ -1847,11 +1847,17 @@ Policy of the maintainer (keep it):
   prints (`f`, `v`, `o`) or stops with an error shows its result on a page. Since 0.49.0 also
   `outputs` (`cli_main.menu_outputs`: number, name, extracted, group, from `library.build_names`;
   a page asks some of them and answers `r 2 5` or `x 2 5`) and `history` (`cli_review.history_data`:
-  the last 20 entries newest first, n, the line of `history`, analysis or not) with
-  `history_count`; the answer `z N` takes back entry N after `history.back`, as `z` does for the
-  last one. `f PART` prints the table of `plan`, then asks `plan.option` (data: `part`, `options`:
-  n, paper, staff_mm, pages, turns, bad_turns, ok, note, now; `cli_items.plan_options`, the rows that
-  the table prints); a row number sets it as `plan ID PART N`; `partitor plan` itself does not
+  every entry newest first since 0.54.0 (n, the line of `history`, analysis or not; about 100
+  bytes an entry) with `history_count` and `history_shown` (`HISTORY_SHOWN`, 20: how many a page
+  shows before its **Show all changes**); the answer `z N` takes back entry N after `history.back`,
+  as `z` does for the last one. Since 0.54.0 also `notes` (`cli_common.menu_notes`): what the CLI
+  prints before the menu, `{kind: "warning", text, help}` when a newer partitor saved the item and
+  `{kind: "note", text}` for `record.analyse_note`; the CLI prints each once per command, the data has
+  them at each menu (the page has no handler for the event `warning`). `f PART` prints the table of
+  `plan`, then asks `plan.option` (data: `part`, `options`: n, paper, staff_mm, pages, turns,
+  bad_turns, ok, note, now, and since 0.54.0 `default`; `cli_items.plan_options`: every option, and
+  `default` marks the rows of the table without `--all`, as built or the best of each paper; the
+  printed table is as before); a row number sets it as `plan ID PART N`; `partitor plan` itself does not
   ask. Menu `s` prints the settings as `set ID` does, then asks `item.set` with data `keys` (key,
   value, default, kind choice|number|text, choices, min, max, part, set, text) and `parts` (name,
   values set for it) (`cli_common.settings_data`). `new.build` (the

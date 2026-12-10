@@ -88,6 +88,8 @@
   /* boxes: one look (website details.setup): --card, 1 px --line, radius 6 px */
   .card, #q, .crop, #pick { background: var(--card); border: var(--bw) solid var(--line); border-radius: var(--r); }
   .card { padding: var(--sp-2); margin: var(--sp-2) 0; }
+  .menunote { max-width: var(--measure-text); margin: var(--sp-1) 0; }
+  .menunote.warning { border-left: var(--bw-3) solid var(--warn); padding-left: var(--sp-2); }
   #find { width: 100%; max-width: 30rem; margin: 0 0 var(--sp-1); }
   #find[hidden], #nofind[hidden], #logooff[hidden] { display: none; }
   #logofold { margin: var(--sp-3) 0 0; }
@@ -590,11 +592,17 @@ function buildPanel(q) {
   box.append(ul, el("p", "No opens the piece: fix the problems there, then choose Build."));
   return box;
 }
+// G18: what the CLI prints before the item menu (item.menu data.notes, cli_common.menu_notes): a newer
+// partitor saved the piece (warning), or a new analysis finds more on it (note). Above the problems.
+function menuNotes(q) {
+  return (q.data.notes || []).map(n => { const p = el("p", n.text); p.className = `menunote ${n.kind}`;
+    if (n.kind === "warning") p.setAttribute("role", "alert"); return p; });
+}
 function problemPanel(q) {
   const probs = q.data.problems, box = el("div"); box.id = "probs";
   if (q.item !== probItem) { probItem = q.item; probAt = 0; probLater = new Set(); }
   const open = problemCards(probs.filter(p => !probLater.has(p.id)));
-  box.append(...stepBar(q), ...problemCount(probs));
+  box.append(...stepBar(q), ...menuNotes(q), ...problemCount(probs));
   const built = (q.data.built || []).length, afterBuild = menuKey === "r";
   if (afterBuild && built) box.append(row(el("b", `Parts built: ${built}.`),
     button("Download parts", () => { afterDone = {msg: {partsZip: itemFolder}, label: "Making the zip of the parts…"};
@@ -709,13 +717,23 @@ function planForm(d) {
   const out = [el("p", "Each row is a way to print this part: the paper, the staff size, the pages and the page "
     + "turns. The option you choose is saved; the next build uses it.")];
   const ul = el("ul"); ul.className = "plan";
-  ul.append(...d.options.map(o => { const li = el("li", `${o.paper}, staff ${o.staff_mm} mm: ` + (o.ok
+  // G6: every option is in the data; the list shows the default view (as built, the best of each
+  // paper: rows with `default`), and Show every option adds the others, as `plan --all`
+  const more = d.options.filter(o => o.default === false);
+  ul.append(...d.options.filter(o => o.default !== false).map(o => planRow(o)));
+  out.push(ul);
+  if (more.length) { const all = button(`Show every option (${d.options.length})`, () => {
+      ul.replaceChildren(...d.options.map(o => planRow(o))); all.remove(); });
+    out.push(row(all)); }
+  out.push(row(button("Keep it as it is", () => answer(""))));
+  return out;
+}
+function planRow(o) {
+  const li = el("li", `${o.paper}, staff ${o.staff_mm} mm: ` + (o.ok
       ? `${o.pages} page(s), ${o.turns} page turn(s), ${o.bad_turns} while the part plays` : o.note)
       + (o.now ? " (as built now)" : o.ok && o.note ? ` (${o.note})` : "") + " ");
-    if (o.ok && !o.now) li.append(button("Use this option", () => sendAnswer("plan.option", "number", String(o.n))));
-    return li; }));
-  out.push(ul, row(button("Keep it as it is", () => answer(""))));
-  return out;
+  if (o.ok && !o.now) li.append(button("Use this option", () => sendAnswer("plan.option", "number", String(o.n))));
+  return li;
 }
 // The settings of the piece (item.set data, P5): for all parts or one part, a row a key; Save
 // settings sends the changed pairs as `set` reads them (shlex: quoted where needed).
@@ -952,10 +970,14 @@ function historyFold(q) {
   const h = q.data.history || [];
   if (!h.length) return [];
   const fold = el("details"), ul = el("ul"); ul.className = "history";
-  ul.append(...h.map(e => { const li = el("li", e.line);
+  const item = e => { const li = el("li", e.line);
     if (!e.analysis) li.append(" ", button("Take back", () => sendAnswer("item.menu", "take-back-n", `z ${e.n}`)));
-    return li; }));
+    return li; };
+  const first = q.data.history_shown || 20;     // G10: every entry is in the data; the newest first
+  ul.append(...h.slice(0, first).map(item));
   fold.append(el("summary", `History of changes (${q.data.history_count})`), ul);
+  if (h.length > first) { const all = button(`Show all changes (${h.length})`, () => { ul.append(...h.slice(first).map(item)); all.remove(); });
+    fold.append(row(all)); }
   return [fold];
 }
 // Some parts (P2): a list of the outputs to tick; the answer is the menu key with the numbers (r 2 5).

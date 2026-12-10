@@ -8,6 +8,26 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.54.0 — 2026-12-09
+
+### Added
+
+- The item menu sends more data to a page (`docs/DESIGN.md` §12.6); the printed text of the CLI
+  does not change:
+  - `plan.option`: every option of the part, each with `default` (as built, or the best of its
+    paper: the rows of the table without `--all`). The web version shows the default view and
+    **Show every option** (C50: Yes; G6 closed).
+  - `item.menu` `history`: every saved change, not only the newest 20 (about 100 bytes an entry;
+    21 entries of a piece with much work: 2.1 KB), and `history_shown`. **History of changes**
+    shows the newest 20, then **Show all changes** (C13: Yes; G10 closed).
+  - `item.menu` `notes`: what the CLI prints before the item menu (a newer partitor saved the
+    piece; a new analysis finds more on it). The web version shows them above the problems (B10:
+    Yes; G18 closed).
+
+### Changed
+
+- The test count rises from 1964 to 1970.
+
 ## 0.53.0 — 2026-12-09
 
 ### Added

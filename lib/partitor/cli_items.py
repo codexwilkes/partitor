@@ -535,7 +535,9 @@ def plan_rows(opts_list: list, old: dict, lay: dict, show_all: bool = True) -> l
 def plan_options(opts_list: list, old: dict, lay: dict, show_all: bool = True) -> list[dict]:
     """plan_options -> the rows that plan_rows prints, as data for the question plan.option
     (DESIGN.md §12.6): number, paper, staff size, pages, turns, turns while the part plays,
-    whether it is possible (else its note) and whether it is the option as built (now)."""
+    whether it is possible (else its note), whether it is the option as built (now), and
+    `default`: a row of the default view (as built, or the best of its paper; 0.54.0). show_all
+    False leaves out the rows that are not in the default view."""
     from .partplan import as_built, best_rows
     best = best_rows(opts_list)
     out = []
@@ -548,7 +550,7 @@ def plan_options(opts_list: list, old: dict, lay: dict, show_all: bool = True) -
                     "pages": o.pages if o.ok else None, "turns": sum(c.values()) if o.ok else None,
                     "bad_turns": c.get("bad", 0) + c.get("bridge", 0) if o.ok else None,
                     "ok": bool(o.ok), "note": o.note if not o.ok else ("best" if o.n in best else ""),
-                    "now": now})
+                    "now": now, "default": now or o.n in best})
     return out
 
 
@@ -926,7 +928,7 @@ def cmd_plan(a: argparse.Namespace) -> int:
     for nm in names:
         rows = plan_table(item, data, built, nm, show_all=getattr(a, 'all', False))
         if rows and getattr(a, "rows_out", None) is not None:      # plan_menu asks an option of them
-            a.rows_out[nm] = plan_options(rows, built[nm], part_layout(data, nm), getattr(a, 'all', False))
+            a.rows_out[nm] = plan_options(rows, built[nm], part_layout(data, nm))   # every option (G6)
         if rows and eg is None:
             from .partplan import best_rows
             good = sorted(best_rows(rows))
