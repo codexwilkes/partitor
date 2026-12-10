@@ -566,7 +566,8 @@ One-time set-up: make the project as in step 1 above (`... pages project create 
 --production-branch main --force`), deploy a tag (below), then add the custom domain `app`.
 Access works by hostname, not by project: no Access application may name `app.partitor.ca` or
 `partitor-app.pages.dev`. Check: `curl -sI https://app.partitor.ca/` must give 200. For that project the script needs `--ref TAG`, and `gh` must find a
-successful CI run of the tag's commit. It needs no GitHub release. Without `--ref`, or without a
+CI run of the tag's commit whose required jobs all passed (a "best effort" job, macOS, is not required). It
+needs no GitHub release. Without `--ref`, or without a
 passed run, it stops before the build. In the beta, a tag goes to both projects at the same time
 (`docs/RELEASING.md`, "Browser build").
 

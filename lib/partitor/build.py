@@ -20,8 +20,8 @@ from .analysis import (
 )
 from .bars import (
     assign_bars, bar_edits_by_system, bar_mismatches, carry_bar_answers, effective_systems,
-    merge_bar_answers, mismatch_text, recover_barlines, stale_edits, stale_reals, unchecked_after_split, unchecked_text,
-    propose_bar_rules, renumber,
+    edit_said, merge_bar_answers, mismatch_text, recover_barlines, reset_said, stale_edits, stale_reals,
+    unchecked_after_split, unchecked_text, propose_bar_rules, renumber,
 )
 from .clef import ambitus_for, refresh_ambitus
 from .config import (
@@ -138,6 +138,8 @@ def cmd_detect(a: argparse.Namespace) -> int:
     parent joins it in page order, so the output equals the one-job run.
     One job: this process, page by page (iter_pages)."""
     start = time.monotonic()
+    parallel.reset_fork_record()             # the `workers:` line is about this command only
+    reset_said()
     pdf = Path(a.pdf)
     if not pdf.is_file():
         _die(f"input not found: {pdf}")
@@ -296,7 +298,8 @@ def cmd_detect(a: argparse.Namespace) -> int:
     edit_notes: list[str] = []
     eff_entries = effective_systems(entries, keep_rules, edit_notes)
     for t in edit_notes:
-        _warn(f"bars:  {t}")
+        if not edit_said(t):                     # one warning per edit in a command (0.56.0)
+            _warn(f"bars:  {t}")
     bar_rules = propose_bar_rules(eff_entries)
     bar_rules.update(keep_rules)
     # the answers to the bar questions stay where the system still fits (0.38.0); the
@@ -463,6 +466,8 @@ def why_no_part(items: list) -> str:
 
 def cmd_build(a: argparse.Namespace) -> int:
     start = time.monotonic()
+    parallel.reset_fork_record()             # the `workers:` line is about this build only
+    reset_said()
     pdf = Path(a.pdf)
     out = workdir(pdf, a.out, a.pages)
     lay_path = out / getattr(a, "layout_name", "layout.yaml")
@@ -574,7 +579,8 @@ def cmd_build(a: argparse.Namespace) -> int:
     edit_notes: list[str] = []
     eff_sys = effective_systems(lay["systems"], lay.get("bar_rules"), edit_notes)
     for t in edit_notes:
-        _warn(f"bars:  {t}")
+        if not edit_said(t):                     # one warning per edit in a command (0.56.0)
+            _warn(f"bars:  {t}")
     open_bars = bar_mismatches(eff_sys, lay.get("bar_rules"))
     if open_bars:
         for m in open_bars:
@@ -804,10 +810,18 @@ def cmd_build(a: argparse.Namespace) -> int:
     # lines are made in emit, in the render worker of the part
     _head("Parts")
     event("stage", text="Writing the parts")
-    parts_dir = Path(getattr(a, "parts_dir", None) or out / "parts")   # library: parts.new
+    # library: parts_dir is parts.new/ of the item (run_build swaps it). --out mode (0.56.0): the
+    # same here; a build that fails or is stopped leaves parts/ as it was.
+    staged = not getattr(a, "parts_dir", None)
+    if staged:
+        recover_parts(out)
+        parts_dir = out / PARTS_NEW
+        shutil.rmtree(parts_dir, ignore_errors=True)    # left by a build that was stopped
+    else:
+        parts_dir = Path(a.parts_dir)
     parts_dir.mkdir(exist_ok=True)
-    if not getattr(a, "parts_dir", None):        # library: the item folder is said once, at the end
-        _note(f"files in {parts_dir}")
+    if staged:                                   # library: the item folder is said once, at the end
+        _note(f"files in {out / 'parts'}")
     tail = getattr(a, "tail", "") or ""       # library: -<piece>--<id>
     lines_dir = Path(a.lines_dir) if getattr(a, "lines_dir", None) else None   # library: lines.new
     if lines_dir is not None:
@@ -982,7 +996,12 @@ def cmd_build(a: argparse.Namespace) -> int:
         _note(f"workers: {rjobs}; {worker_memory()} "
               f"(estimate for the worker count: {RENDER_WORKER_GB:.1f} GB)")
     _note(f"rendering took {time.monotonic() - t_render:.0f} s")
-    return _summary(start, quiet=getattr(a, "parts_dir", None) is not None)
+    if staged and LAST_BUILD and not _counts["fail"]:
+        swap_parts(out)
+        shutil.rmtree(out / PARTS_PREV, ignore_errors=True)    # --out mode keeps one set
+    elif staged:
+        _note(f"parts:  parts/ is unchanged; this build is in {PARTS_NEW}/ (removed at the next build)")
+    return _summary(start, quiet=not staged)
 
 
 def _engine_step(fn, ns: argparse.Namespace) -> int:

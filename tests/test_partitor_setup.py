@@ -218,6 +218,16 @@ class TestWrapper(unittest.TestCase):
                 self.assertEqual(r.returncode, 2)
                 self.assertIn("PARTITOR_LOG_DIR", r.stderr)
 
+    def test_log_dir_with_a_space_is_refused(self):
+        # 0.56.0 (P-152): ReadWritePaths is split at spaces; the sandbox would get two wrong paths
+        for name in ("run logs", "logs;x"):
+            with self.subTest(name=name):
+                bad = os.path.join(self.tmp, name)
+                os.makedirs(bad)
+                r = self.run_w("--version", cwd=self.tmp, extra={"PARTITOR_LOG_DIR": bad})
+                self.assertEqual(r.returncode, 2)
+                self.assertIn("no space", r.stderr)
+
     def test_jobs_and_memory_cap_passed_to_the_engine(self):
         # wrapper 1.0.9: workers of a build; a bad value falls back to auto
         self.make_share()
@@ -410,7 +420,8 @@ class SetupFixture(unittest.TestCase):
               "for a; do last=$a; done\n"
               "echo \"$last:x:999:999::$STUB_HOME:/usr/sbin/nologin\" > \"$STUB_PASSWD\"\n")
         # python3 inside the venv: does nothing, except `-m compileall DIR`, which logs
-        # and writes an empty cpython-312 .pyc for every .py file of DIR
+        # and writes an empty cpython-312 .pyc for every .py file of DIR, and `-c`, which
+        # prints STUB_PYVER (the Python version; empty: nothing)
         self.venv_py = os.path.join(self.tmp, "venv-python3")
         write(self.venv_py,
               "#!/bin/sh\ncase \"$*\" in *compileall*)\n"
@@ -418,7 +429,7 @@ class SetupFixture(unittest.TestCase):
               "  for a; do dir=$a; done\n"
               "  for f in \"$dir\"/*.py; do\n"
               "    mkdir -p \"$dir/__pycache__\"; : > \"$dir/__pycache__/$(basename \"$f\" .py).cpython-312.pyc\"\n"
-              "  done ;;\nesac\nexit 0\n")
+              "  done ;;\n-c*) [ -n \"$STUB_PYVER\" ] && echo \"$STUB_PYVER\" ;;\nesac\nexit 0\n")
         # runuser: runs the command as the current user; STUB_LOGO_UNREADABLE makes `test`
         # fail, STUB_PKG_UNREADABLE=PATH makes `find` report PATH as unreadable
         write(os.path.join(self.stubs, "runuser"),
@@ -429,7 +440,8 @@ class SetupFixture(unittest.TestCase):
               "  printf '%s\\n' \"$STUB_PKG_UNREADABLE\"; exit 0; fi\n"
               "exec \"$@\"\n")
         write(os.path.join(self.stubs, "python3"),
-              "#!/bin/sh\necho \"python3 $*\" >> \"$STUB_LOG\"\nv=$3\nmkdir -p \"$v/bin\"\n"
+              "#!/bin/sh\necho \"python3 $*\" >> \"$STUB_LOG\"\nfor a; do v=$a; done\nmkdir -p \"$v/bin\"\n"
+              "[ -n \"$STUB_PYVER\" ] && echo \"version = $STUB_PYVER.1\" > \"$v/pyvenv.cfg\"\n"
               "cp \"$STUB_VENV_PY\" \"$v/bin/python3\"\n"
               "printf '#!/bin/sh\\necho \"pip $*\" >> \"$STUB_LOG\"\\nexit 0\\n' > \"$v/bin/pip\"\n"
               "chmod 755 \"$v/bin/python3\" \"$v/bin/pip\"\n")
@@ -514,6 +526,39 @@ class TestSetup(SetupFixture):
         self.assertEqual(self.calls(), "")
         self.assertIn("ok   venv packages match requirements.txt", r.stdout)
         self.assertIn("storage mode: local", r.stdout)
+
+    def test_another_python_makes_the_venv_again(self):
+        # 0.56.0 (AU-N-2): python3 3.12 -> 3.14; the venv of 3.12 cannot import its packages
+        self.run_s(extra={"STUB_PYVER": "3.12"})
+        stamp = os.path.join(self.opt, "venv", ".requirements.sha256")
+        with open(stamp, encoding="utf-8") as fh:
+            self.assertTrue(fh.read().strip().endswith(" python3.12"))
+        os.remove(self.log)
+        r = self.run_s("--check", extra={"STUB_PYVER": "3.14"})
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("venv made by Python 3.12; python3 is Python 3.14 now", r.stdout)
+        self.assertEqual(self.calls(), "")                     # --check changes nothing
+        r = self.run_s(extra={"STUB_PYVER": "3.14"})
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        c = self.calls()
+        self.assertIn(f"python3 -m venv --clear {self.opt}/venv", c)
+        self.assertIn("pip install", c)
+        with open(stamp, encoding="utf-8") as fh:
+            self.assertTrue(fh.read().strip().endswith(" python3.14"))
+        os.remove(self.log)
+        r = self.run_s(extra={"STUB_PYVER": "3.14"})
+        self.assertEqual(self.calls(), "")                     # the same Python again: nothing to do
+
+    def test_a_stamp_without_the_python_version_reinstalls_once(self):
+        self.run_s(extra={"STUB_PYVER": "3.12"})
+        stamp = os.path.join(self.opt, "venv", ".requirements.sha256")
+        with open(stamp, encoding="utf-8") as fh:
+            old = fh.read().split()[0]
+        write(stamp, old + "\n", 0o644)                         # the stamp of 0.55.0 and before
+        os.remove(self.log)
+        self.run_s(extra={"STUB_PYVER": "3.12"})
+        self.assertIn("pip install", self.calls())
+        self.assertNotIn("venv --clear", self.calls())
 
     def test_changed_requirements_reinstall(self):
         self.run_s()

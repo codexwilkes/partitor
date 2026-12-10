@@ -8,6 +8,39 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.56.0 — 2026-12-10
+
+### Fixed
+
+- `build --out` on a bare PDF writes into `parts.new/` and replaces `parts/` only when no check failed, as the
+  library flow does. Before, a stopped build left a part half written in `parts/`.
+- The item record (`<ID>-score.yaml`) and the line files (`lines/*.lines`) are put on the disk (`fsync`) before the
+  rename that makes them current. After a power loss the file is the old one or the new one, not an empty one.
+- The analysis cache removes temporary files older than an hour that a killed process left in `cache/`, and a stop
+  (Ctrl-C) while it writes leaves none. The age, not the process number, says that a file is stale: a library on a
+  NAS may be used by other computers.
+- A bar edit that no longer fits its line is warned once in a command, not twice (the layout step and the page
+  analysis of a build both warned it).
+- The `workers:` line of a build in a menu session is about that build only. Before, it gave the largest worker of
+  every build of the session. The peak of each worker now comes from `os.wait4`.
+- `partitor` refuses a `PARTITOR_LOG_DIR` with a space or another character outside letters, digits and `. _ / -`,
+  as `partitor-init` does for the library path. The sandbox list of writable folders is split at spaces.
+- `partitor-install`: after a system upgrade to another Python version, the venv is made again (`--clear`) and the
+  packages are installed for the new Python. The stamp in the venv holds the Python version as well as the hash of
+  `requirements.txt`; the first install after this release installs the packages once more.
+- `platforms/browser/deploy-browser.sh`: the public app takes a tag whose CI run passed all required jobs, as the
+  draft release does. The best-effort macOS job is not required: the deploy no longer waits for it, and its failure
+  no longer stops the deploy.
+- `tools/build-operator-doc.py` names the Python that lacks the module and says to run the tool with the system
+  Python, as `tools/check-repo.sh` does.
+- `tools/m0_depmap.py` gives the same clusters on each run: it feeds the graph in sorted order.
+
+### Changed
+
+- The `np.int64` arrays of `vision.py` and `ownership.py` are values or lookup tables, not `np.repeat` counts or
+  `np.bincount` input: safe in 32-bit WebAssembly. The engine tests that run in Pyodide (`NodeEngineTests`) now also
+  cover the staff line histogram, the chain of owners, the header titles and the merge of two staff sizes.
+
 ## 0.55.0 — 2026-12-10
 
 ### Changed

@@ -18,6 +18,9 @@ SCRIPT = ROOT / "platforms" / "browser" / "deploy-browser.sh"
 TOKEN = "tok-SECRET-1234"
 SETTINGS = {"CLOUDFLARE_API_TOKEN": TOKEN, "CLOUDFLARE_ACCOUNT_ID": "acct-5678",
             "CF_BROWSER_PROJECT": "partitor-test"}
+# the jobs of a CI run in which every required job passed; macOS (best effort) still runs
+JOBS_OK = ("repo gate and shellcheck\tsuccess\ntests (Ubuntu 24.04, Python 3.12)\tsuccess\n"
+           "tests (macOS, best effort)\t\n")
 
 
 @unittest.skipUnless(shutil.which("bash") and shutil.which("git"), "needs bash and git")
@@ -50,10 +53,16 @@ class DeployBrowserTests(unittest.TestCase):
                   f'echo "build $*" >> "{self.calls}"')
         self.stub("fakewrangler", f'echo "wrangler $*" >> "{self.calls}"; '
                   f'[ "$CLOUDFLARE_API_TOKEN" = "{TOKEN}" ] && echo "token ok" >> "{self.calls}"')
-        # The stub gh: the number of successful CI runs of the commit (GH_PASSED, default 1).
+        # The stub gh: `run list` prints the CI runs of the commit (GH_RUNS, default 11); `api` prints
+        # the jobs of a run as "name<TAB>conclusion" lines (GH_JOBS_<run>, else GH_JOBS, else
+        # JOBS_OK); GH_FAIL=1 makes gh fail.
         self.stub("gh", 'echo "gh $*" >> "' + str(self.calls) + '"\n'
-                  '[ "${GH_PASSED:-1}" = fail ] && exit 1\n'
-                  'echo "${GH_PASSED:-1}"')
+                  '[ "${GH_FAIL:-}" = 1 ] && exit 1\n'
+                  'case "$1" in\n'
+                  '  run) printf "%s\\n" ${GH_RUNS-11} ;;\n'
+                  '  api) id=$(echo "$2" | sed "s|.*/runs/\\([0-9]*\\)/jobs.*|\\1|")\n'
+                  '       eval "j=\\${GH_JOBS_$id-\\${GH_JOBS-$JOBS_OK}}"; printf "%b" "$j" ;;\n'
+                  'esac')
 
     def stub(self, name: str, body: str) -> None:
         p = self.bin / name
@@ -61,7 +70,7 @@ class DeployBrowserTests(unittest.TestCase):
         p.chmod(0o755)
 
     def run_script(self, *args, settings=SETTINGS, extra=None):
-        env = {"PATH": f"{self.bin}:/usr/bin:/bin", "HOME": str(self.d),
+        env = {"PATH": f"{self.bin}:/usr/bin:/bin", "HOME": str(self.d), "JOBS_OK": JOBS_OK,
                "PYTHON": str(self.bin / "fakepython"), "WRANGLER": str(self.bin / "fakewrangler")}
         env.update(settings)
         env.update(extra or {})
@@ -267,16 +276,39 @@ class DeployBrowserTests(unittest.TestCase):
 
     def test_public_project_refuses_a_tag_without_a_passed_ci_run(self):
         app = dict(SETTINGS, CF_BROWSER_PROJECT="partitor-app")
-        for answer in ("0", "", "fail"):                    # none passed, no output, gh fails
-            r = self.run_script("--ref", "1.0.0", settings=app, extra={"GH_PASSED": answer or " "})
-            self.assertEqual(r.returncode, 1, answer)
-            self.assertIn("no successful CI run", r.stderr)
+        cases = {"no run": {"GH_RUNS": ""}, "gh fails": {"GH_FAIL": "1"},
+                 "a required job failed": {"GH_JOBS": "repo gate and shellcheck\tsuccess\ntests (Ubuntu)\tfailure\n"},
+                 "a required job runs": {"GH_JOBS": "repo gate and shellcheck\tsuccess\ntests (Ubuntu)\t\n"},
+                 "no required job": {"GH_JOBS": "tests (macOS, best effort)\tsuccess\n"},
+                 "no jobs": {"GH_JOBS": ""}}
+        for why, extra in cases.items():
+            with self.subTest(why=why):
+                r = self.run_script("--ref", "1.0.0", settings=app, extra=extra)
+                self.assertEqual(r.returncode, 1, why)
+                self.assertIn("no CI run found whose required jobs all passed", r.stderr)
         self.assertNotIn("wrangler", self.calls_text())
 
+    def test_public_project_does_not_wait_for_the_best_effort_job(self):
+        # 0.56.0 (P-734): the macOS job runs or failed; the required jobs passed: deploy
+        app = dict(SETTINGS, CF_BROWSER_PROJECT="partitor-app")
+        for macos in ("", "failure", "success"):
+            with self.subTest(macos=macos or "running"):
+                jobs = f"repo gate and shellcheck\tsuccess\ntests (macOS, best effort)\t{macos}\n"
+                r = self.run_script("--dry-run", "--ref", "1.0.0", settings=app, extra={"GH_JOBS": jobs})
+                self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("gh api repos/{owner}/{repo}/actions/runs/11/jobs?filter=latest&per_page=100",
+                      self.calls_text())
+
     def test_public_project_takes_a_commit_with_two_passed_runs(self):
-        r = self.run_script("--dry-run", "--ref", "1.0.0", extra={"GH_PASSED": "2"},    # main and the tag
+        r = self.run_script("--dry-run", "--ref", "1.0.0", extra={"GH_RUNS": "11 12"},    # main and the tag
                             settings=dict(SETTINGS, CF_BROWSER_PROJECT="partitor-app"))
         self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_public_project_takes_a_later_run_when_the_first_failed(self):
+        r = self.run_script("--dry-run", "--ref", "1.0.0", settings=dict(SETTINGS, CF_BROWSER_PROJECT="partitor-app"),
+                            extra={"GH_RUNS": "11 12", "GH_JOBS_11": "tests (Ubuntu)\tfailure\n"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("runs/12/jobs", self.calls_text())
 
     def test_public_project_name_can_be_set(self):
         r = self.run_script("--dry-run", settings=dict(SETTINGS, CF_BROWSER_PUBLIC="partitor-test"))

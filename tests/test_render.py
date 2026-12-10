@@ -1135,6 +1135,21 @@ class TestRepage(unittest.TestCase):
         with self.assertRaises(ValueError):
             pt.apply_set(data, ["turns=sometimes"])
 
+    def test_lines_are_on_the_disk_before_the_rename(self):
+        # 0.56.0 (P-153): save_lines syncs the finished gzip file, then renames it
+        from partitor import lines as lines_mod
+        st = self.music(3)
+        seen = []
+        real_replace = os.replace
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp, "x.lines")
+            with mock.patch.object(lines_mod.outfile.os, "fsync", side_effect=lambda fd: seen.append("fsync")), \
+                    mock.patch.object(lines_mod.os, "replace",
+                                      side_effect=lambda a, b: (seen.append("replace"), real_replace(a, b))):
+                pt.save_lines(f, "Alto", 400, {}, {}, st)
+            self.assertEqual(seen, ["fsync", "replace"])
+            self.assertEqual(pt.load_lines(f)["name"], "Alto")
+
     def test_lines_round_trip_and_safe_load(self):
         st = self.music(5, rests={2})
         with tempfile.TemporaryDirectory() as tmp:

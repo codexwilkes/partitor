@@ -16,6 +16,18 @@ class WriteDenied(OSError):
     """An output file or folder could not be written: permission denied."""
 
 
+def sync(f) -> None:
+    """sync: flush the open file f and ask the system to put it on the disk (os.fsync), before the
+    rename that makes it current (0.56.0). After a power loss the file is then the old one or the
+    new one, not an empty one (an SMB library: the server decides). A file system that cannot sync
+    (EINVAL) is no error."""
+    f.flush()
+    try:
+        os.fsync(f.fileno())
+    except OSError:
+        pass
+
+
 def replace_file(src, dst) -> None:
     """replace_file: os.replace(src, dst); PermissionError becomes WriteDenied."""
     try:

@@ -13,7 +13,8 @@
 # (--allow-dirty uploads a tree with local changes).
 # --ref TAG builds an annotated tag in a temporary git worktree; the working tree is not used.
 # The public project (CF_BROWSER_PUBLIC, default partitor-app) takes only --ref with a tag whose
-# commit passed CI (gh run list, workflow ci.yml). It needs no GitHub release.
+# commit passed CI: a run of workflow ci.yml whose required jobs all passed (gh run list, gh api;
+# a job with "best effort" in its name is not required, as in release.yml). It needs no GitHub release.
 # Wrangler: WRANGLER (a wrangler program), else the locked copy: npm ci of deploy/package-lock.json
 # once into ~/.cache/partitor-deploy (PARTITOR_DEPLOY_CACHE), checked for the version below. Node
 # 22.12 or later. --dry-run checks the settings and prints the commands; it builds and uploads nothing.
@@ -105,10 +106,29 @@ if [[ "$CF_BROWSER_PROJECT" == "$public" ]]; then
     echo "deploy-browser: the public project needs gh, to check that $ref passed CI." >&2
     exit 1
   fi
-  passed="$(cd "$root" && gh run list --workflow ci.yml --commit "$commit" --limit 20 --json conclusion \
-              --jq '[.[] | select(.conclusion == "success")] | length' 2> /dev/null || true)"
-  if [[ ! "$passed" =~ ^[1-9][0-9]*$ ]]; then
-    echo "deploy-browser: no successful CI run found for the commit of $ref (docs/RELEASING.md)." >&2
+  # A run passes when every required job passed. A job with "best effort" in its name (the macOS
+  # tests) is not required, as in release.yml: the run may still be busy with it, or it may fail.
+  passed=0
+  runs="$(cd "$root" && gh run list --workflow ci.yml --commit "$commit" --limit 20 --json databaseId \
+            --jq '.[].databaseId' 2> /dev/null || true)"
+  for run in $runs; do
+    [[ "$run" =~ ^[0-9]+$ ]] || continue
+    jobs="$(cd "$root" && gh api "repos/{owner}/{repo}/actions/runs/$run/jobs?filter=latest&per_page=100" \
+              --jq '.jobs[] | [.name, .conclusion // ""] | @tsv' 2> /dev/null || true)"
+    required=0 bad=0
+    while IFS=$'\t' read -r name result; do
+      [[ -n "$name" && "$name" != *"best effort"* ]] || continue
+      required=$((required + 1))
+      [[ "$result" == success ]] || bad=1
+    done <<< "$jobs"
+    if (( required > 0 && bad == 0 )); then
+      passed=1
+      break
+    fi
+  done
+  if (( ! passed )); then
+    echo "deploy-browser: no CI run found whose required jobs all passed, for the commit of $ref" \
+         "(docs/RELEASING.md)." >&2
     exit 1
   fi
 fi

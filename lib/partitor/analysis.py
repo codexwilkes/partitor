@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 import pymupdf
 
-from .bars import edit_barlines
+from .bars import edit_barlines, edit_said
 from .config import D_BARNUM, D_EDGE, D_NOISE, D_NOMUSIC, NOISE_WARN_FRAC, OWN_HEADER_BASE
 from .console import _fail, _ok, _progress, _progress_end, _skip, _warn, event
 from .model import PageResult, Staff
@@ -91,7 +91,8 @@ def analyse_one(doc: "pymupdf.Document", pno: int, dpi: int, nsys: int, ocr: boo
         if sy in res.mensur:
             res.mensur[sy] = mn
         for t in nt:
-            _warn(f"bars:  {t}")
+            if not edit_said(t):                 # the layout step of a build may have said it
+                _warn(f"bars:  {t}")
     recs = []
     titled = ownership.header_titles(res)        # a title above a system low on the page
     for j, grp in enumerate(res.systems):

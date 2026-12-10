@@ -27,8 +27,9 @@ try:
     import yaml
     from markdown_it import MarkdownIt
 except ImportError as e:                      # pragma: no cover - message only
-    sys.exit(f"build-operator-doc: missing {e.name}. Install: apt install "
-             "python3-markdown-it python3-yaml")
+    sys.exit(f"build-operator-doc: {sys.executable} has no module {e.name}. The venv of partitor "
+             "does not hold it: run the tool with the system Python, as tools/check-repo.sh does "
+             "(python3 tools/build-operator-doc.py), after: apt install python3-markdown-it python3-yaml")
 
 GUIDE, PROBLEMS, CSS, OUT = ("docs/operator/guide.md", "docs/operator/help/problems.md",
                              "docs/operator/operator.css", "docs/operator-flow.html")

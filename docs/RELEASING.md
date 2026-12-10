@@ -138,8 +138,10 @@ on a commit that passed CI goes to both sites.
   Access) takes any commit or tag. The public project (`partitor-app`, <https://app.partitor.ca/>, open to
   everyone) takes only a tag whose commit passed CI.
 - `platforms/browser/deploy-browser.sh --ref TAG` builds the tag in a temporary git worktree and uploads it. For
-  the public project the script refuses a deploy without `--ref`, and a tag without a successful CI run
-  (`gh run list`). There is no separate browser tag.
+  the public project the script refuses a deploy without `--ref`, and a tag without a CI run whose
+  required jobs all passed (`gh run list`, `gh api` of the jobs). A job with "best effort" in its name (the
+  macOS tests) is not required, as for the draft release: since 0.56.0 the deploy does not wait for it, and
+  its failure does not stop the deploy. There is no separate browser tag.
 - Order: tag, then deploy the tag to the test project and the public project at the same time (maintainer,
   2026-12-04: beta, one user).
 - A massive change goes to the test project first. With more users, a change that moves score output is tested

@@ -1360,6 +1360,15 @@ def _chain_reference(pending, stats, lab_owner, sp):
 
 
 @needs_deps
+class TestRunLengths(unittest.TestCase):
+    def test_line_thickness_and_gap_of_a_staff(self):
+        # 0.56.0 (P-315): the histograms are int64 counts; NodeEngineTests runs this in WebAssembly
+        ink = np.zeros((200, 600), np.uint8)
+        for k in range(5):
+            ink[40 + 20 * k:43 + 20 * k] = 1              # lines 3 px, 17 px apart
+        self.assertEqual(vision.run_lengths(ink), (3, 17))
+
+
 class TestChainOwners(unittest.TestCase):
     def _case(self, rng, n, sp):
         stats = np.zeros((n, 5), np.int32)

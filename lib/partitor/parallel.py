@@ -113,6 +113,14 @@ def job_count(requested, worker_gb: float, items: int) -> int:
 
 
 _AT_FORK: list[int] = []    # resident size (KB) of this process at each fork of fork_map (0.8.48)
+_CHILD_PEAK: list[int] = []  # peak resident size (KB) of each child that ended (os.wait4; 0.56.0)
+
+
+def reset_fork_record() -> None:
+    """reset_fork_record: forget the forks and the child peaks of the command before (0.56.0). A
+    menu session runs several builds in one process; each `workers:` line is about its own."""
+    _AT_FORK.clear()
+    _CHILD_PEAK.clear()
 
 
 def rss_kb() -> int | None:
@@ -127,8 +135,11 @@ def rss_kb() -> int | None:
 
 
 def worker_peak_mb() -> int:
-    """worker_peak_mb -> peak resident size (MB) of the largest child that ended so far. A forked
+    """worker_peak_mb -> peak resident size (MB) of the largest child that ended since
+    reset_fork_record (os.wait4), else of any child of this process (RUSAGE_CHILDREN). A forked
     child counts the pages it shares with this process too (copy on write)."""
+    if _CHILD_PEAK:
+        return max(_CHILD_PEAK) // 1024
     if resource is None:
         return 0
     return int(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / 1024)
@@ -229,7 +240,11 @@ def fork_map(fn, items, jobs: int):
                 running[pid] = nxt
                 nxt += 1
             if ready not in ended:
-                pid, status = os.wait()
+                if hasattr(os, "wait4"):
+                    pid, status, use = os.wait4(-1, 0)
+                    _CHILD_PEAK.append(int(use.ru_maxrss))
+                else:
+                    pid, status = os.wait()
                 idx = running.pop(pid, None)
                 if idx is not None:
                     ended[idx] = status

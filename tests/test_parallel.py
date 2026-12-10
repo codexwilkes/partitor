@@ -9,6 +9,7 @@ is skipped. Run with the venv interpreter:
 
 Shared helpers: tests/support.py.
 """
+import argparse
 import contextlib
 import io
 import os
@@ -16,6 +17,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -187,6 +189,35 @@ class TestForkMap(unittest.TestCase):
                 self.assertIn("own memory 0 MB to 1225 MB", parallel.worker_memory())
         finally:
             parallel._AT_FORK[:] = saved
+
+    def test_each_command_counts_only_its_own_workers(self):
+        """0.56.0 (P-151): a menu session runs several builds in one process; the record of the
+        forks and of the child peaks starts empty for each, so `workers:` is about this one."""
+        saved = list(parallel._AT_FORK), list(parallel._CHILD_PEAK)
+        try:
+            parallel.reset_fork_record()
+            self.run_map(lambda i: bytearray(i * 1024 * 1024)[:1], [1, 40], 2)
+            if hasattr(os, "wait4"):
+                self.assertEqual(len(parallel._CHILD_PEAK), 2)          # one peak per child
+                self.assertEqual(parallel.worker_peak_mb(), max(parallel._CHILD_PEAK) // 1024)
+            parallel._CHILD_PEAK.append(900 * 1024 * 1024)              # a large worker of a build before
+            parallel._AT_FORK.append(800 * 1024 * 1024)
+            parallel.reset_fork_record()
+            self.assertEqual((parallel._AT_FORK, parallel._CHILD_PEAK), ([], []))
+            self.run_map(lambda i: i, [1, 2], 2)
+            self.assertLess(parallel.worker_peak_mb() if hasattr(os, "wait4") else 0, 900 * 1024)
+        finally:
+            parallel._AT_FORK[:], parallel._CHILD_PEAK[:] = saved
+
+    def test_detect_and_build_start_a_new_record(self):
+        from partitor import build
+        for cmd in (build.cmd_detect, build.cmd_build):
+            with self.subTest(cmd=cmd.__name__):
+                parallel._AT_FORK.append(1)
+                with mock.patch.object(build, "workdir", side_effect=SystemExit(9)), \
+                        contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
+                    cmd(argparse.Namespace(pdf="missing.pdf", out=None, pages=None))   # stops at once
+                self.assertEqual(parallel._AT_FORK, [])
 
     def test_fork_map_records_the_main_process_at_each_fork(self):
         if parallel.rss_kb() is None:

@@ -502,7 +502,9 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
    peaked at P MB, of which up to S MB is shared with the main process: its own memory A MB to P MB`
    (0.8.48, `parallel.worker_memory`): P is the peak resident size of the largest worker
    (`ru_maxrss`), which counts the pages it shares with the main process after the fork; S is the
-   main process at the fork (`VmRSS`). Before, the line gave P alone as the worker's memory (cold
+   main process at the fork (`VmRSS`). Both are of this command only (0.56.0): `os.wait4` gives the
+   peak of each worker, and `detect` and `build` start a new record (`parallel.reset_fork_record`);
+   before, a menu session gave the largest worker of all its builds. Before 0.8.48, the line gave P alone as the worker's memory (cold
    item 0003: 1225 MB, while the whole run peaked at 1.84 GB with 3 workers). Checked on item 0001:
    range 127-326 MB, sampled private memory of the worker 162 MB.
 9. **Page-edge artefacts.** Book-spine shadow, dark scan borders and corner
@@ -1131,7 +1133,9 @@ Sections 5.1 to 5.8 keep their numbers.
   warning(s)`, not `ALL OK`, after a warning.
 - Ctrl-C (0.8.45): one line, `stopped (Ctrl-C)`, exit code 130, no traceback (`cli_main.main`). A
   build writes into `parts.new/` and `lines.new/`, so `parts/` and `score.yaml` stay as they were;
-  the next build removes the partial folders.
+  the next build removes the partial folders. `build --out` on a bare PDF does the same since
+  0.56.0: it writes `parts.new/` next to `layout.yaml` and replaces `parts/` only when no check
+  failed (it keeps no `parts.prev/`); before, a stopped build left a part half written.
 - One command at a time on one item (0.8.38). A command that reads or changes an item (`rebuild`,
   `repage`, `set`, `pages`, `plan`, `parts`, `groups`, `bars`, `meta`, `analyse`, `proof`,
   `rename`, `reid`, `expand`, `contract`; also each item of `analyse --all`) holds an exclusive
@@ -1395,7 +1399,7 @@ the script and in `INSTALL.md`):
 | State folders | `/var/lib/partitor` and `/var/lib/partitor/work`, 0750. |
 | Settings | `--config FILE` is copied to `/etc/default/partitor`. |
 | Library folder (local mode) | `<library>`, `inbox/`, `library/` at 2770, owner and group `partitor`. |
-| venv `<repo>/venv` | Create if missing (root-owned, read-only for `partitor`). Reinstall the pinned packages when the `requirements.txt` hash changes. |
+| venv `<repo>/venv` | Create if missing (root-owned, read-only for `partitor`). Make it again (`--clear`) when `python3` is another Python version than the one in `pyvenv.cfg` (0.56.0: a system upgrade). Reinstall the pinned packages when the `requirements.txt` hash or the Python version changes (the stamp holds both). |
 | Bytecode of `lib/partitor` | Compile as root (`python -m compileall --invalidation-mode checked-hash`) when a `.py` file has no `.pyc` or is newer than it. The service user cannot write the read-only tree, so without the files Python compiles every module in memory at each start. `--check` reports a missing or old file. |
 | Package readability | As user `partitor`, every file of `lib/partitor` must be readable and every folder searchable. WARN with the fix command when not. |
 | Links | `partitor`, `partitor-init`, `partitor-install` in `/usr/local/sbin` -> `<repo>/bin/<name>`. |
@@ -1698,7 +1702,8 @@ A diagnostic record of one CLI run, for the operator who wants to hand over what
 (text, not screenshots). It is for diagnosis of the output and the prompts; it is off by default.
 
 - **Switch.** `PARTITOR_LOG_DIR=<folder>`. Unset: nothing changes, nothing is written. The wrapper
-  (1.0.12) checks that the folder is absolute and exists, adds it to `ReadWritePaths` and passes the
+  (1.0.12) checks that the folder is absolute and exists (0.56.0: and has the characters of a library
+  path only, as `ReadWritePaths` is split at spaces), adds it to `ReadWritePaths` and passes the
   variable into the sandbox; user `partitor` must be able to write there (not below `/home`).
 - **File.** One file per run, `run-<date>-<time>-<pid>.log`, mode 0644 before the umask of the
   sandbox (0027, so 0640). It holds the full paths and score names of the run: keep it local.

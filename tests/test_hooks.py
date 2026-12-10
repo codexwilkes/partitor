@@ -668,6 +668,7 @@ class CapabilityTests(unittest.TestCase):
             hooks.uninstall()
 
     def test_worker_peak_without_resource_module(self):
+        parallel.reset_fork_record()          # an earlier fork_map of this process left its child peaks
         with mock.patch.object(parallel, "resource", None):
             self.assertEqual(parallel.worker_peak_mb(), 0)
 

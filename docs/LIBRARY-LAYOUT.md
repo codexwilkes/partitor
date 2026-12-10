@@ -52,6 +52,10 @@ new set: the part, its large copy and, for a part with fold-outs, the sheet, fla
 and the large flap file (0.8.37; before, the fold-out files of the other parts were lost). If one
 of those files is missing from `parts/`, the rebuild builds every part.
 
+`<ID>-score.yaml` and each `lines/*.lines` file are written to a temporary file, put on the disk
+(`fsync`, 0.56.0), then renamed over the old file. After a power loss the file is the old one or the
+new one; on an SMB library the server decides what the sync means.
+
 ## Internal (do not depend on it)
 
 `<id>-score.yaml`, `<id>-source.pdf`, `<id>-proof.pdf`, `lines/`,

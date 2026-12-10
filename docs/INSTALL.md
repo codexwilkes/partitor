@@ -30,7 +30,7 @@ For a player who wants the defaults (a local library, no questions):
 ```bash
 sudo apt install -y git
 sudo git clone https://github.com/codexwilkes/partitor /opt/partitor
-cd /opt/partitor && sudo git checkout --detach 0.55.0   # a release tag, not main
+cd /opt/partitor && sudo git checkout --detach 0.56.0   # a release tag, not main
 sudo bin/partitor-quick-install
 ```
 
@@ -56,7 +56,7 @@ to `partitor-init` (`--library PATH`, `--memory SIZE`). For a NAS (SMB library) 
    ```bash
    sudo git clone https://github.com/codexwilkes/partitor /opt/partitor
    cd /opt/partitor
-   sudo git checkout --detach 0.55.0       # a release tag, not main
+   sudo git checkout --detach 0.56.0       # a release tag, not main
    ```
 
 3. Choose the storage (`STORAGE-LOCAL.md` or `STORAGE-SMB.md`).
@@ -113,7 +113,8 @@ In order (details in the header of `bin/partitor-install`):
 4. Copies `--config FILE` to `/etc/default/partitor`.
 5. Local library: creates `<library>`, `inbox/`, `library/` with mode `2770`.
 6. Creates the venv in the clone, and installs `requirements.txt` into it again
-   when the file changes.
+   when the file changes. After a system upgrade to another Python version, it makes
+   the venv again and installs the packages for the new Python.
 7. Compiles the bytecode of the engine package `lib/partitor` as root (a file
    that has no `.pyc`, or is newer than it). Checks that the user `partitor` can
    read every file of the package; if not, it warns and prints the fix command.

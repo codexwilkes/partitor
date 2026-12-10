@@ -19,6 +19,7 @@ import shutil
 import stat
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -371,6 +372,25 @@ class TestStageCache(unittest.TestCase):
     def test_put_leaves_no_temporary_file(self):
         self.cache.put(0, 0, self.res)
         self.assertEqual([p.name for p in self.dir.iterdir()], [self.cache.path(0, 0).name])
+
+    def test_a_stale_temporary_file_goes_at_the_first_write(self):
+        # 0.56.0 (P-150): a killed write left `.<name>.<pid>.tmp`; one older than an hour goes
+        self.dir.mkdir(parents=True)
+        old, new = self.dir / ".p0002-x.pcache.999999.tmp", self.dir / ".timing.json.999998.tmp"
+        for f in (old, new):
+            f.write_bytes(b"half")
+        stale = time.time() - stagecache.STALE_TMP_S - 60
+        os.utime(old, (stale, stale))
+        self.cache.put(0, 0, self.res)
+        self.assertFalse(old.exists())
+        self.assertTrue(new.exists())                   # young: another process may write it now
+
+    def test_a_stop_while_writing_leaves_no_temporary_file(self):
+        # 0.56.0 (P-742): only OSError removed the file before; a stop (Ctrl-C) left it
+        with mock.patch.object(stagecache.pickle, "dump", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                self.cache.put(0, 0, self.res)
+        self.assertEqual([p.name for p in self.dir.iterdir()], [])
 
     def test_only_the_newest_entry_of_a_page_stays(self):
         self.cache.put(0, 0, self.res)

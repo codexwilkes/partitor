@@ -167,17 +167,20 @@ def build_graph(funcs, classes, assigns):
 
 
 def cluster(funcs, classes, edges):
+    """cluster -> the communities of the call graph, largest first. Louvain with a fixed seed gives
+    the same result for the same graph only when the nodes and edges come in the same order:
+    they are added sorted, not in the order of a set (string hashes change from run to run)."""
     import networkx as nx
     g = nx.Graph()
     callables = set(funcs) | set(classes)
-    g.add_nodes_from(callables)
-    for a, nbrs in edges.items():
-        for b, w in nbrs.items():
+    g.add_nodes_from(sorted(callables))
+    for a in sorted(edges):
+        for b, w in sorted(edges[a].items()):
             if a in callables and b in callables:
                 prev = g.get_edge_data(a, b, {"weight": 0})["weight"]
                 g.add_edge(a, b, weight=prev + w)
     comms = nx.community.louvain_communities(g, weight="weight", seed=1, resolution=1.0)
-    return [sorted(c) for c in sorted(comms, key=len, reverse=True)]
+    return [sorted(c) for c in sorted(comms, key=lambda c: (-len(c), sorted(c)))]
 
 
 def label(members):

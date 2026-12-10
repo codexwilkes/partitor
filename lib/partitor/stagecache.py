@@ -16,6 +16,7 @@ import os
 import statistics
 import pickle
 import subprocess
+import time
 import zlib
 from pathlib import Path
 
@@ -28,6 +29,7 @@ CACHE_DIR = "cache"
 CACHE_SUFFIX = ".pcache"
 CACHE_ENV = "PARTITOR_CACHE"
 TIMING_FILE = "timing.json"   # {page: seconds of its analysis on this computer}; in the cache folder
+STALE_TMP_S = 3600              # a temporary file this old is left by a killed process (_sweep)
 # What a part of the key means, for the note on a miss (the musician reads it in the Log)
 KEY_WHY = {"src": "the analysis code of partitor changed", "format": "the cache format changed",
            "cv2": "a library of partitor changed", "numpy": "a library of partitor changed",
@@ -128,6 +130,7 @@ class StageCache:
         self.base = f"{pdf_sha}|dpi={dpi}|ocr={int(ocr)}|{env}"
         self._noted = False
         self._why_noted = False
+        self._swept = False
 
     def key(self, pno: int, sys_base: int, joins: tuple[int, ...] = ()) -> str:
         """key -> hash of every input of analyse_page for this page. The
@@ -152,6 +155,22 @@ class StageCache:
         """present -> how many of the pages have an entry for the current key."""
         return sum(1 for p in pages
                    if self.path(p, sys_base, (joins or {}).get(p, ())).is_file())
+
+    def _sweep(self) -> None:
+        """_sweep: remove the temporary files (`.<name>.<pid>.tmp`) older than STALE_TMP_S, once per
+        cache: a process that was killed while it wrote left them (0.56.0). Their age, not their
+        process number, says they are stale: the library may sit on a NAS that other computers use,
+        and a Windows process cannot be asked whether it runs without being stopped."""
+        if self._swept:
+            return
+        self._swept = True
+        now = time.time()
+        for f in self.folder.glob(".*.tmp"):
+            try:
+                if now - f.stat().st_mtime > STALE_TMP_S:
+                    f.unlink()
+            except OSError:
+                pass
 
     def _note_once(self, text: str) -> None:
         if not self._noted:
@@ -211,6 +230,7 @@ class StageCache:
         tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
         try:
             self.folder.mkdir(parents=True, exist_ok=True)
+            self._sweep()
             if seconds is not None:
                 record_seconds(self.folder, pno, seconds)
             payload = {"format": ANALYSIS_CACHE_FORMAT, "key": self.key(pno, sys_base, joins),
@@ -224,10 +244,18 @@ class StageCache:
                     old.unlink(missing_ok=True)
         except OSError as e:
             self._note_once(f"cache:  not written ({e.__class__.__name__}); continuing")
-            try:
-                tmp.unlink()
-            except OSError:
-                pass
+            _unlink(tmp)
+        except BaseException:               # a stop (Ctrl-C) or an object that cannot be pickled
+            _unlink(tmp)
+            raise
+
+
+def _unlink(path: Path) -> None:
+    """_unlink: remove a temporary file if it is there; an error is no error."""
+    try:
+        path.unlink()
+    except OSError:
+        pass
 
 
 def key_parts(raw: str) -> dict[str, str]:
@@ -267,7 +295,10 @@ def record_seconds(folder: Path, pno: int, seconds: float) -> None:
         tmp.write_text(json.dumps(data, sort_keys=True), encoding="utf-8", newline="\n")
         os.replace(tmp, path)
     except OSError:
-        tmp.unlink(missing_ok=True)
+        _unlink(tmp)
+    except BaseException:
+        _unlink(tmp)
+        raise
 
 
 def page_seconds(folder: Path) -> float | None:

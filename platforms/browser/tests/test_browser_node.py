@@ -299,6 +299,13 @@ class NodeEngineTests(unittest.TestCase):
         "test_analysis.TestRowsWithRun.test_a_page_wide_run_as_the_gate_uses_it",
         "test_analysis.TestHorizontalMorphology.test_open_and_close_equal_opencv",
         "test_analysis.TestHorizontalMorphology.test_line_mask_on_a_scan_like_page",
+        # the np.int64 arrays of vision and ownership (0.56.0, P-315): values and lookups only, no
+        # np.repeat count or np.bincount input; these run them in WebAssembly
+        "test_analysis.TestRunLengths.test_line_thickness_and_gap_of_a_staff",
+        "test_analysis.TestChainOwners.test_same_owners_and_rest_as_the_plain_loop",
+        "test_analysis.TestChainOwners.test_chain_runs_through_a_row_in_later_passes",
+        "test_layout.TestHeaderTitles.test_a_centred_title_over_the_second_system_is_found",
+        "test_layout.TestMixedStaffSizes.test_both_sizes_found_in_one_system",
     )
 
     def test_justify_tests_pass_in_32_bit_webassembly(self):

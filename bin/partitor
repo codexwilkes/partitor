@@ -83,7 +83,8 @@
 #   PARTITOR_CACHE        (default on)    0 = do not keep or use the page-analysis cache
 #                                         (cache/ in the item folder)
 #   PARTITOR_LOG_DIR      (default none)  absolute folder (not below /home: ProtectHome) that user
-#                                         partitor can write; each run writes run-<date>-<time>-<pid>.log
+#                                         partitor can write; letters, digits and . _ / - only (as the
+#                                         library path); each run writes run-<date>-<time>-<pid>.log
 #                                         there (what was printed, the answers, the exit code), for diagnosis
 #   PARTITOR_SMB_HOST     (default none)  host of an SMB library (installer, hints)
 #   (PARTITOR_COLOR is not a setting: the wrapper sets it, 1 when its stdout is a
@@ -220,10 +221,13 @@ if (( needs_lib )); then
   rw_paths="$STATE $LIBRARY"
 fi
 
-# Run log folder (optional): must exist; the sandbox may write there.
+# Run log folder (optional): must exist; the sandbox may write there. ReadWritePaths is a list
+# split at spaces: the name has the characters of a library path only (partitor-init).
 if [[ -n "$PARTITOR_LOG_DIR" ]]; then
   [[ "$PARTITOR_LOG_DIR" == /* && -d "$PARTITOR_LOG_DIR" ]] \
     || die "PARTITOR_LOG_DIR must be an existing absolute folder: $PARTITOR_LOG_DIR"
+  [[ "$PARTITOR_LOG_DIR" =~ ^/[A-Za-z0-9._/-]+$ ]] \
+    || die "PARTITOR_LOG_DIR may hold letters, digits and . _ / - only (no space): $PARTITOR_LOG_DIR"
   rw_paths="$rw_paths $PARTITOR_LOG_DIR"
 fi
 

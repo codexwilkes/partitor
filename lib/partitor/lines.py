@@ -16,7 +16,7 @@ import cv2
 import numpy as np
 import pymupdf
 
-from . import VERSION
+from . import VERSION, outfile
 from .config import file_part_name
 from .hbars import MERGE_EDGE_SP, REST_BAR_SP, draw_hbar, rest_bar_block
 from .mapping import _NUMERALS
@@ -852,8 +852,10 @@ def save_lines(path: Path, name: str, dpi: int, meta: dict, opts: dict,
                "strips": slim, **({"plan": plan} if plan else {})}
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
-    with gzip.open(tmp, "wb", compresslevel=3) as f:
-        pickle.dump(payload, f, protocol=pickle.HIGHEST_PROTOCOL)
+    with open(tmp, "wb") as raw:
+        with gzip.GzipFile(fileobj=raw, mode="wb", compresslevel=3) as f:
+            pickle.dump(payload, f, protocol=pickle.HIGHEST_PROTOCOL)
+        outfile.sync(raw)                     # on the disk before the rename (0.56.0)
     os.replace(tmp, path)
 
 

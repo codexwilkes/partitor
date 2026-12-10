@@ -69,6 +69,15 @@ class TestGenerator(unittest.TestCase):
         with open(p, "w", encoding="utf-8") as f:
             f.write(t.replace(old, new, 1))
 
+    def test_a_missing_module_names_the_python_and_the_fix(self):
+        # 0.56.0 (P-640): the venv lacks markdown_it; the error said only "missing markdown_it"
+        code = ("import sys, runpy; sys.modules['markdown_it'] = None; sys.argv = [%r]; "
+                "runpy.run_path(%r, run_name='__main__')") % (TOOL, TOOL)
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=ROOT)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn(f"{sys.executable} has no module markdown_it", r.stderr)
+        self.assertIn("python3 tools/build-operator-doc.py", r.stderr)
+
     def test_committed_file_is_current(self):
         r = run_tool(ROOT, "--check")
         self.assertEqual(r.returncode, 0, r.stderr)

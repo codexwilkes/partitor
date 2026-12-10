@@ -25,8 +25,10 @@
 #   5. Library folder (local mode): <library>, inbox/, library/ at 2770
 #      partitor:partitor. Members of group partitor can use the folder.
 #   6. venv <repo>/venv (root-owned, read-only for partitor): created when
-#      missing; packages reinstalled when the sha256 of requirements.txt
-#      differs from the stamp in the venv.
+#      missing; made again (--clear) when python3 is another Python version
+#      than the one that made it (pyvenv.cfg): its packages would not import;
+#      packages reinstalled when the sha256 of requirements.txt and the Python
+#      version differ from the stamp in the venv.
 #   6a. Bytecode: `python -m compileall --invalidation-mode checked-hash` runs as
 #      root on <repo>/lib/partitor. The service user cannot write the read-only
 #      tree, so without the .pyc files Python compiles every module in memory at
@@ -252,15 +254,35 @@ elif [[ ! -x "$VENV/bin/python3" ]]; then
     say "created venv $VENV"
   fi
 fi
+# The venv's python3 is a link to the system python3. After an upgrade to another Python version
+# it runs the new Python, which cannot import the packages of the old one (0.56.0).
+pyver() { "$1" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null || true; }
+venv_made_by() {   # major.minor of `version` (or `version_info`) in pyvenv.cfg; empty without the file
+  [[ -r "$VENV/pyvenv.cfg" ]] || return 0
+  awk -F ' *= *' '$1 ~ /^version(_info)?$/ { split($2, v, "."); print v[1] "." v[2]; exit }' "$VENV/pyvenv.cfg"
+}
 if [[ -f "$REQ" && -x "$VENV/bin/python3" ]]; then
-  want="$(sha256sum "$REQ" | awk '{print $1}')"
+  now="$(pyver "$VENV/bin/python3")"
+  made="$(venv_made_by)"
+  if [[ -n "$now" && -n "$made" && "$now" != "$made" ]]; then
+    if (( CHECK )); then
+      needs "venv made by Python $made; python3 is Python $now now"
+    else
+      python3 -m venv --clear "$VENV"
+      say "made the venv again: Python $made made it, python3 is Python $now now"
+      now="$(pyver "$VENV/bin/python3")"
+    fi
+  fi
+fi
+if [[ -f "$REQ" && -x "$VENV/bin/python3" ]]; then
+  want="$(sha256sum "$REQ" | awk '{print $1}') python$now"
   have="$(cat "$STAMP" 2>/dev/null || true)"
   if [[ "$want" == "$have" ]]; then
     ok "venv packages match requirements.txt"
   elif (( CHECK )); then
-    needs "venv packages not installed from the current requirements.txt"
+    needs "venv packages not installed from the current requirements.txt and Python"
   else
-    say "installing venv packages (requirements.txt changed)"
+    say "installing venv packages (requirements.txt or the Python version changed)"
     if "$VENV/bin/pip" install --disable-pip-version-check -q -r "$REQ"; then
       echo "$want" > "$STAMP"
       say "venv packages installed"

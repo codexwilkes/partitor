@@ -468,6 +468,25 @@ def bar_edits_by_system(rules: dict | None) -> dict[str, list[dict]]:
     return out
 
 
+_SAID: set[str] = set()     # "<system>: edit <text>" of the edit notes warned in this command (0.56.0)
+
+
+def reset_said() -> None:
+    """reset_said: a new command warns each edit that does not fit again (cmd_detect, cmd_build)."""
+    _SAID.clear()
+
+
+def edit_said(note: str) -> bool:
+    """edit_said -> True when this command warned the edit that the note names before. A build
+    warns an edit that no longer fits in its layout step and again in its page analysis, which
+    may run in a worker that inherits this set at the fork (0.56.0); else notes it, False."""
+    key = note.split(" not applied", 1)[0]
+    if key in _SAID:
+        return True
+    _SAID.add(key)
+    return False
+
+
 def edit_bars(e: dict, edits: list[dict]) -> tuple[dict, list[str]]:
     """edit_bars -> (copy of the system entry with its bars, widths,
     anchors and repeats edited, notes of edits not applied)."""

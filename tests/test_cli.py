@@ -9,6 +9,7 @@ is skipped. Run with the venv interpreter:
 
 Shared helpers: tests/support.py.
 """
+import hashlib
 import os
 import subprocess
 import sys
@@ -109,6 +110,56 @@ class TestCommands(unittest.TestCase):
             parts = sorted(p.name for p in Path(d, "s.partitor", "parts").iterdir())
             self.assertEqual(parts, ["01-Alto-11x17.pdf", "01-Alto.pdf", "02-Tenor-11x17.pdf",
                                      "02-Tenor.pdf", "03-Bass-11x17.pdf", "03-Bass.pdf"])
+
+    def test_out_mode_swaps_the_parts_only_after_a_good_build(self):
+        # 0.56.0 (P-215): --out mode builds into parts.new/ as the library flow does; a build
+        # that stops leaves parts/ as it was, a good one replaces the whole set
+        with tempfile.TemporaryDirectory() as d:
+            pdf = os.path.join(d, "s.pdf")
+            make_score_pdf(pdf)
+            out = Path(d, "s.partitor")
+            self.assertEqual(self.run_cli("detect", pdf, "--dpi", "200").returncode, 0)
+            r = self.run_cli("build", pdf)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn(f"files in {out / 'parts'}", r.stdout)
+            files = lambda: {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                             for p in (out / "parts").iterdir()}
+            before = files()
+            lib = os.path.join(os.path.dirname(SRC), "")
+            code = ("import sys; sys.path.insert(0, %r)\n"
+                    "from partitor import build, cli_main\n"
+                    "real = build.render_part\n"
+                    "def stop(*a, **k):\n"
+                    "    if getattr(stop, 'n', 0): raise RuntimeError('stopped in the second part')\n"
+                    "    stop.n = 1; return real(*a, **k)\n"
+                    "build.render_part = stop\n"
+                    "sys.argv = ['partitor', 'build', %r, '--jobs', '1', '--ink', 'darker']\n"
+                    "sys.exit(cli_main.main())\n") % (lib, pdf)
+            r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                               env=dict(os.environ, PARTITOR_ALLOW_ROOT="1"))
+            self.assertNotEqual(r.returncode, 0, r.stdout)
+            self.assertEqual(files(), before)
+            self.assertTrue((out / "parts.new").is_dir())            # the part written before the stop
+            (out / "parts" / "old-file.txt").write_text("from before", encoding="utf-8")
+            r = self.run_cli("build", pdf, "--ink", "darker")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertEqual(sorted(p.name for p in (out / "parts").iterdir()), sorted(before))
+            self.assertNotEqual(files(), before)
+            self.assertFalse((out / "parts.new").exists() or (out / "parts.prev").exists())
+
+    def test_a_stale_bar_edit_is_warned_once_in_a_build(self):
+        # 0.56.0 (P-246): the layout step and the page analysis of one build both warned the edit
+        with tempfile.TemporaryDirectory() as d:
+            pdf = os.path.join(d, "s.pdf")
+            make_score_pdf(pdf)
+            self.assertEqual(self.run_cli("detect", pdf, "--dpi", "200").returncode, 0)
+            lp = Path(d, "s.partitor", "layout.yaml")
+            lay = yaml.safe_load(lp.read_text())
+            lay.setdefault("bar_rules", {})["bar_edits"] = ["p1.s1:j1/99"]     # the line has fewer bars
+            lp.write_text(yaml.safe_dump(lay))
+            r = self.run_cli("build", pdf)
+            said = [ln for ln in r.stdout.splitlines() if "j1/99 not applied" in ln]
+            self.assertEqual(len(said), 2, r.stdout)          # the warning, and its line in the summary
 
     def test_build_refuses_bad_margins(self):
         with tempfile.TemporaryDirectory() as d:

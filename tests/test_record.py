@@ -192,6 +192,20 @@ class SaveTest(unittest.TestCase):
         self.assertEqual((d["future"], d["layout"]["future_setting"]), ({"a": 1}, "x"))
         self.assertFalse(list(self.item.glob("*.format*.yaml")))     # format 1: no copy
 
+    def test_save_puts_the_file_on_the_disk_before_the_rename(self):
+        # 0.56.0 (P-153): os.fsync of the temporary file, then os.replace; a sync error is no error
+        from partitor import library
+        seen = []
+        real_replace = os.replace
+        with mock.patch.object(library.outfile.os, "fsync", side_effect=lambda fd: seen.append("fsync")), \
+                mock.patch.object(library.os, "replace",
+                                  side_effect=lambda a, b: (seen.append("replace"), real_replace(a, b))):
+            pt.save_item(self.item, {"id": "2026-12-0001", "title": "T"})
+        self.assertEqual(seen, ["fsync", "replace"])
+        with mock.patch.object(library.outfile.os, "fsync", side_effect=OSError(22, "EINVAL")):
+            pt.save_item(self.item, {"id": "2026-12-0001", "title": "U"})
+        self.assertEqual(pt.load_item(self.item)["title"], "U")
+
     def test_stamp_changes_are_no_choice_in_the_history(self):
         pt.save_item(self.item, {"id": "2026-12-0001", "title": "T"})
         d = pt.load_item(self.item)
