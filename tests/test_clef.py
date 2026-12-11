@@ -206,6 +206,23 @@ class TestClefsAndSpacing(unittest.TestCase):
             {"id": "p1.s1", "map": ["Flute"], "clefs": ["G2"], "steps": [[0, 8]]}]}
         self.assertEqual(pt.refresh_ambitus(data)["Flute"]["from"], "auto")
 
+    def test_a_piece_with_ambitus_off_prints_only_on_and_by_hand(self):
+        # 0.61.0: a new piece has layout ambitus off; a piece without the key prints as before
+        data = {"parts": ["Canto", "Alto", "Tenor"],
+                "systems": [{"id": "p1.s1", "map": ["Canto", "Alto", "Tenor"],
+                             "clefs": ["G2", "C3", "C4"], "steps": [[0, 8], [2, 9], [1, 7]]}]}
+        pt.refresh_ambitus(data)
+        self.assertIsNotNone(pt.ambitus_for(data, "Canto"))             # no key: auto prints
+        pt.apply_set(data, ["ambitus=off", "Alto:ambitus=on", "Tenor:ambitus=C3-G4"])
+        self.assertEqual(data["layout"]["ambitus"], "off")
+        pt.refresh_ambitus(data)
+        self.assertIsNone(pt.ambitus_for(data, "Canto"))                 # auto: not printed
+        self.assertIsNotNone(pt.ambitus_for(data, "Alto"))               # on: printed
+        self.assertEqual(pt.ambitus_for(data, "Tenor")[0], "C4")         # by hand: printed
+        self.assertEqual(data["ambitus"]["Canto"]["range"], "E4-F5")     # still read and saved
+        pt.apply_set(data, ["ambitus=auto"])
+        self.assertIsNotNone(pt.ambitus_for(data, "Canto"))
+
     def test_ambitus_from_staves_and_overrides(self):
         data = {"parts": ["Canto", "Alto", "Continuo", "Org"], "skip": ["Org"],
                 "systems": [

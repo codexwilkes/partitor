@@ -53,13 +53,13 @@ not change; a row that goes away keeps its ID with the status of the time.
 
 | Status | Rows |
 |---|---|
-| Yes | 171 |
+| Yes | 172 |
 | Typed | 2 |
 | Partial | 4 |
 | No | 0 |
 | Dev | 9 |
 | N/A | 25 |
-| Total | 211 |
+| Total | 212 |
 
 The counts are of the rows of sections 1 to 6. Section 7 lists 9 functions of the web app only.
 
@@ -345,6 +345,7 @@ layout key as a list (a choice), a number field with its range, or a text field 
 | S32 | `foldside` | yes | Yes | **Settings** |
 | S33 | `short` | yes (one part only) | Yes | **Short names** (menu key `h`), not the **Settings** form |
 | S34 | `reflow`, `reflow_offer` (removed keys) | no | N/A | Removed in 0.39.0. `set` refuses them on both. |
+| S35 | `ambitus` (piece: print the ranges read from the notes; 0.61.0) | no (one part: `Part:ambitus=`, menu `k`) | Yes | **Settings** (the form lists the key from `item.set`) |
 
 ## 5 Linux platform: tools, sandbox and environment
 

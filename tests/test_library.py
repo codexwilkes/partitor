@@ -1713,6 +1713,8 @@ class TestLibrary(unittest.TestCase):
         data = pt.load_item(item)
         self.assertEqual((data["id"], data["parts"]), (iid, ["A", "T", "B"]))
         self.assertEqual(pt.item_status(data), "built")
+        self.assertEqual(data["layout"]["ambitus"], "off")   # a new piece prints no ambitus (0.61.0)
+        self.assertIsNone(pt.ambitus_for(data, "A"))
         self.assertEqual(sorted(p.name for p in (item / "parts").iterdir()),
                          sorted(f"0{k}-{n}-Schein-Test--{iid}{x}.pdf"
                                 for k, n in ((1, "a"), (2, "t"), (3, "b"))

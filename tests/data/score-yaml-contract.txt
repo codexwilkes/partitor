@@ -98,6 +98,7 @@ layout.turns	`any` \| `rest`
 layout.breaks	list of int or null
 layout.foldouts	`off` \| `on`
 layout.foldside	`right` \| `left` \| `auto`
+layout.ambitus	`auto` \| `off`
 layout.parts	map part or group -> map
 layout.parts.*.page_count	as in `layout`
 layout.parts.*.gap	as in `layout`

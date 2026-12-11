@@ -829,7 +829,7 @@ def cmd_build(a: argparse.Namespace) -> int:
     LAST_BUILD.clear()
     meta = {k: lay.get(k, "") for k in ("title", "subtitle", "composer", "composer_short")}
 
-    amb_data = {k: lay.get(k) for k in ("parts", "systems", "ambitus", SKIP_KEY)}
+    amb_data = {k: lay.get(k) for k in ("parts", "systems", "ambitus", SKIP_KEY, "layout")}
     refresh_ambitus(amb_data)
     # group members need their ambitus also when not extracted on their own
     amb_all = {**amb_data, SKIP_KEY: [], "ambitus": dict(amb_data.get("ambitus") or {})}
@@ -1026,7 +1026,12 @@ def run_detect(item: Path, pages: str | None, title: str, composer: str,
     if sf.is_file() and before:
         data = load_item(item)
         head = {k: before[k] for k in ("id", "slug", "created", "source") if k in before}
-        if any(k not in data for k in head):
+        lay_ = dict(data.get("layout") or {})
+        amb_ = (before.get("layout") or {}).get("ambitus")
+        if amb_ and "ambitus" not in lay_:           # the ambitus key of a new piece (0.61.0)
+            data["layout"] = {**lay_, "ambitus": amb_}
+            save_item(item, {**head, **data})
+        elif any(k not in data for k in head):
             save_item(item, {**head, **data})
     return rc
 

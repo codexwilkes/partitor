@@ -378,12 +378,24 @@ def refresh_ambitus(data: dict) -> dict:
     return out
 
 
+def ambitus_shown(data: dict, a: dict) -> bool:
+    """ambitus_shown -> False when the ambitus entry a of a part is not printed: from off, or
+    from auto in a piece whose layout key `ambitus` is off (the default of a piece made from
+    0.61.0 on: the noteheads are read right in 79 % of the part extremes measured, under the
+    90 % a printed range needs; KNOWN-LIMITS.md). on and a range by hand are always printed.
+    A piece without the key keeps the ambitus it had."""
+    frm = a.get("from") or "auto"
+    if frm == "off":
+        return False
+    return not (frm == "auto" and (data.get("layout") or {}).get("ambitus") == "off")
+
+
 def ambitus_for(data: dict, part: str) -> tuple[str, int, int, int, int] | None:
     """ambitus_for -> (clef, lowest, highest, lowest alteration, highest
-    alteration) to print, or None."""
+    alteration) to print, or None (see ambitus_shown)."""
     a = (data.get("ambitus") or {}).get(part) or {}
     rng = a.get("range") or ""
-    if a.get("from") == "off" or "-" not in rng:
+    if not ambitus_shown(data, a) or "-" not in rng:
         return None
     clef, _ = part_clef_steps(data, part)
     try:

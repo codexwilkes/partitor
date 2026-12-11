@@ -148,6 +148,7 @@ Kind: input (every key).
 | `breaks` | list of int or null | null | ≤0.4.0 |
 | `foldouts` | `off` \| `on` | off | 0.8.5 |
 | `foldside` | `right` \| `left` \| `auto` | right | 0.8.8 |
+| `ambitus` | `auto` \| `off` | auto (a piece made from 0.61.0 on is written with `off`): with `off` a range read from the notes (`from: auto`) is not printed | 0.61.0 |
 | `parts` | map part or group -> map | none | ≤0.4.0 |
 
 `layout.parts.<part or group>` holds the keys of `config.PART_SET_KEYS` (by their layout name;

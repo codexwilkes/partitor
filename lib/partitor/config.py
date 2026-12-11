@@ -155,6 +155,9 @@ LAYOUT_HELP = """\
 #   foldouts: off | on; on = a part may use fold-out sheets to save page turns
 #     (off; per part; `set ID "Trombones:foldouts=on"`, see PLAN-AND-FOLDOUTS.md)
 #   foldside: right | left | auto; the side of a fold-out flap (right; per part)
+#   ambitus: auto | off; off = no range read from the notes is printed (a range
+#     by hand and Part:ambitus=on still print). A new piece gets off (0.61.0:
+#     the reading is not sure enough, KNOWN-LIMITS.md); missing = auto
 #   reflow, reflow_offer, small_mm: removed in 0.39.0 (re-flow, DESIGN.md
 #     §4.2 item 2); read and ignored. For a larger staff use paper ledger.
 #   parts: {part or group: {key: value}}: layout of one part over the
@@ -228,7 +231,7 @@ LAYOUT_DEFAULTS = {"paper": "letter", "scale": None, "gap": 10.0, "gap_min": 7.0
                    "title_page": "auto", "rests": "compress", "rest_bar": "engraved", "max_staff_mm": 8.0,
                    "group_gap": None,
                    "turns": "any", "breaks": None, "foldouts": "off",
-                   "foldside": "right"}
+                   "foldside": "right", "ambitus": "auto"}
 
 HEADER_CLEAR_SP = 2.5  # min clearance above header ink (staff spaces)
 

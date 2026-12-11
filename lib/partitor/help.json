@@ -462,8 +462,8 @@
     "ambitus.part",
     "ambitus.value"
    ],
-   "answer": "Press <kbd>k</kbd>, pick the part, and type its range (`F3-A4`), `auto` to read it again from the notes, or `off` for none. Then build with <kbd>r</kbd>.",
-   "web": "Choose Ambitus (lowest and highest note), and give the range of the part, or choose \"from the notes\" or \"no ambitus\" in the list beside it. Then choose Build the parts."
+   "answer": "Press <kbd>k</kbd>, pick the part, and type its range (`F3-A4`), `auto` to read it again from the notes, or `off` for none. Then build with <kbd>r</kbd>. A piece made from 0.61.0 on prints no range read from the notes: type the range, or `on`, or set `ambitus=auto` for the piece with <kbd>s</kbd>.",
+   "web": "Choose Ambitus (lowest and highest note), and give the range of the part, or choose \"from the notes\" or \"no ambitus\" in the list beside it. Then choose Build the parts. A piece made from 0.61.0 on prints no range read from the notes: type the range, or set ambitus to auto in Settings."
   },
   "part.not-built": {
    "section": "problems",

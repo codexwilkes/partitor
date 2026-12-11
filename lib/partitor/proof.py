@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import outfile
 from .bars import effective_systems, renumber, system_dropped
-from .clef import extreme_bar, part_extremes, pitch_name
+from .clef import ambitus_shown, extreme_bar, part_extremes, pitch_name
 from .config import SCORE_FILE
 from .console import event
 from .library import item_file, load_item, natural_key
@@ -277,7 +277,8 @@ def annotate_proof(item: Path, data: dict | None = None) -> None:
             by_page.setdefault(int(g["page"]), []).append(e)
     # ambitus: where each part's lowest and highest note stands (checked on
     # the proof before printing; operator request 2026-10-25)
-    amb = data.get("ambitus") or {}
+    amb = {p_: (a_ if ambitus_shown(data, a_) else {**a_, "from": "off"})
+           for p_, a_ in (data.get("ambitus") or {}).items()}      # not printed: not on the proof
     ext: dict[tuple[str, int], list[tuple[str, str, int]]] = {}
     for part, a_ in amb.items():
         if a_.get("from") == "off":

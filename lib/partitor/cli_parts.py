@@ -9,7 +9,7 @@ import re
 import time
 from pathlib import Path
 
-from .clef import CLEF_NAMES as VALID_CLEFS, ambitus_report, part_clefs
+from .clef import CLEF_NAMES as VALID_CLEFS, ambitus_report, ambitus_shown, part_clefs
 from .cli_common import _item_or_die, cmd_set, locks_item, note_time, saved
 from .config import PART_LAYOUT_KEY, SKIP_KEY
 from . import answers
@@ -222,8 +222,8 @@ def confirm_ambitus(item: Path) -> None:
     data = load_item(item)
     asks = []
     for part, a_ in (data.get("ambitus") or {}).items():
-        if a_.get("from") not in ("auto", "on"):
-            continue
+        if a_.get("from") not in ("auto", "on") or not ambitus_shown(data, a_):
+            continue                    # not printed: nothing to check (piece ambitus off, 0.61.0)
         rep_ = ambitus_report(data, part)
         if rep_["doubts"]:
             asks.append((part, a_.get("range") or "none", rep_))
@@ -988,7 +988,9 @@ def ambitus_menu(data: dict) -> None:
         bars = (f"  low {'; '.join(rp.get('low_at', [])[:2]) or '?'}; high "
                 f"{'; '.join(rp.get('high_at', [])[:2]) or '?'}") if rp.get("low_at") else ""
         print(f"  {i}  {p_}: {a_.get('range') or 'none'}{bars}"
-              + ("" if frm == "auto" else f"  ({'by hand' if frm == 'operator' else frm})"))
+              + ("" if frm == "auto" else f"  ({'by hand' if frm == 'operator' else frm})")
+              + ("" if ambitus_shown(data, a_) or frm == "off" else
+                 "  (not printed: the piece has ambitus=off; on prints it)"))
         for d_ in rp["doubts"]:
             print(f"       {YLW}? {d_}{RST}")
         if rp.get("suggest"):

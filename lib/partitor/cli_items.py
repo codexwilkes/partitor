@@ -109,7 +109,10 @@ def cmd_new(a: argparse.Namespace) -> int:
     lock.enter_context(item_lock(item))
     try:
         os.replace(src, item / f"{iid}-source.pdf")   # same share: atomic move
-        keep = {"id": iid, "slug": "new", "created": time.strftime("%Y-%m-%d")}
+        # a new piece prints no ambitus read from the noteheads (layout key ambitus off, 0.61.0;
+        # KNOWN-LIMITS.md); `partitor set ID ambitus=auto` turns it on
+        keep = {"id": iid, "slug": "new", "created": time.strftime("%Y-%m-%d"),
+                "layout": {"ambitus": "off"}}
         save_item(item, {**keep, "source": src.name})
         print(f"\n  {GRN}✔{RST}  item:  {item.name}  (moved {src.name} here)")
         rc = run_detect(item, rng, "", "", jobs=jobs)

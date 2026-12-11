@@ -302,7 +302,8 @@ While the engine works, **Stop** stands at the end of the status line (a questio
   - **Ambitus of** a part after an analysis (`ambitus.check`): the doubtful notes, **Use** the
     suggestion, **Keep** the range as read, **Set this range**, **No ambitus**; the part's staff is
     framed. In the ambitus form (menu **k**) a list beside each range: by hand, from the notes
-    (`auto`), from the notes also for a continuo part (`on`), no ambitus (`off`).
+    (`auto`), from the notes also for a continuo part (`on`), no ambitus (`off`). A piece made from
+    0.61.0 on prints no range from the notes (`auto`) until **Settings** has `ambitus` = `auto`.
   - The bar form adds **First bar of a movement** (**Pickup**, **Incipit**: `p N`, `i N`), **Number of a
     system** (`f N=B`), **Rehearsal letters** (`m B B`) and **A bar that completes the bar before it**
     (`s N:I`).

@@ -72,6 +72,7 @@ SET_KEYS = {          # set key -> (layout key or None for metadata, parser)
     "rest_bar": ("rest_bar", ("engraved", "bold", "heavy")),
     "turns": ("turns", ("any", "rest")), "breaks": ("breaks", "breaks"),
     "foldouts": ("foldouts", ("off", "on")), "foldside": ("foldside", ("right", "left", "auto")),
+    "ambitus": ("ambitus", ("auto", "off")),
 }
 SET_RANGES = {        # set key -> (low, high) of the number keys; wide on purpose (0.8.82)
     "gap": (1.0, 40.0), "min_gap": (1.0, 40.0), "scale": (0.1, 4.0),

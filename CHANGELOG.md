@@ -8,6 +8,18 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.61.0 — 2026-12-11
+
+### Changed
+
+- Ambitus: a new piece prints no range read from the notes. Measured on the benchmark pages, the lowest
+  and highest notes read from the noteheads were right for 79 % of the part extremes; a printed range
+  needs 90 %. The ranges are still read and saved. A range typed for a part, or `on` for a part, prints.
+  The new setting `ambitus` (`auto` or `off`; `partitor set ID ambitus=auto`, the **Settings** form)
+  prints the ranges from the notes for the whole piece again. A piece made before 0.61.0 keeps its
+  ambitus. With the setting off, the proof shows no ranges from the notes and the wizard asks no
+  ambitus question. KNOWN-LIMITS.md says why.
+
 ## 0.60.4 — 2026-12-11
 
 ### Fixed

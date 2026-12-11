@@ -34,7 +34,14 @@ result. The proof PDF (`<id>-proof.pdf`) is the place to look first.
 
 ## Ambitus
 
-The lowest and highest note of each part are printed on the first system. Every
+A new piece prints no ambitus read from the notes (0.61.0). Measured on the
+benchmark pages, the lowest and highest note read from the noteheads were right
+for 38 of 48 part extremes (79 %); a printed range needs 90 %. A range by hand
+(menu `k`) and `on` for a part print. `partitor set ID ambitus=auto` (or the
+**Settings** form) prints the ranges read from the notes for the whole piece. A
+piece made before 0.61.0 keeps its ambitus.
+
+When printed, the lowest and highest note of each part stand on the first system. Every
 note counts, so a false notehead changes the range. Causes seen: a beam or flag
 start near a head (the flag curl of a stem-down eighth is dropped by its width, also when a staff line cuts its head in two), a staff-line remnant in an empty stretch, an accidental
 counted as a head, a head on a line that is missed (the range narrows). Whole

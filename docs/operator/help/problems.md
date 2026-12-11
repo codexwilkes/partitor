@@ -104,9 +104,9 @@ do.web: Choose Cues: another voice above a rest and pick the part. The form show
 asked: wrong ambitus; wrong range; lowest note wrong; highest note wrong; no ambitus; remove the ambitus
 screens: ambitus.part, ambitus.value
 
-Press <kbd>k</kbd>, pick the part, and type its range (`F3-A4`), `auto` to read it again from the notes, or `off` for none. Then build with <kbd>r</kbd>.
+Press <kbd>k</kbd>, pick the part, and type its range (`F3-A4`), `auto` to read it again from the notes, or `off` for none. Then build with <kbd>r</kbd>. A piece made from 0.61.0 on prints no range read from the notes: type the range, or `on`, or set `ambitus=auto` for the piece with <kbd>s</kbd>.
 
-do.web: Choose Ambitus (lowest and highest note), and give the range of the part, or choose "from the notes" or "no ambitus" in the list beside it. Then choose Build the parts.
+do.web: Choose Ambitus (lowest and highest note), and give the range of the part, or choose "from the notes" or "no ambitus" in the list beside it. Then choose Build the parts. A piece made from 0.61.0 on prints no range read from the notes: type the range, or set ambitus to auto in Settings.
 
 ## A part file does not show my change {#part.not-built}
 

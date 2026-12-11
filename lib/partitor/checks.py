@@ -12,7 +12,7 @@ from .bars import (
     bar_mismatches, doubtful_barlines, effective_systems, mismatch_text, renumber,
     _movements, system_dropped, zero_first,
 )
-from .clef import ambitus_report, part_clefs
+from .clef import ambitus_report, ambitus_shown, part_clefs
 from .proof import _proof_pages, proof_places, staff_place, unstroked_score
 
 # kind -> (basis, severity). basis: uncertain (the analysis is not sure), missing (something is
@@ -230,7 +230,8 @@ def problems(data: dict) -> list[dict]:
             add(_problem("parts.name", p, at_, f"{p} has no name.",
                          [_fix("Give the part a name", "", "parts.names")]), "")
         a_ = (data.get("ambitus") or {}).get(p) or {}
-        if p in skip or a_.get("from", "auto") not in ("auto", "on") or not a_.get("range"):
+        if p in skip or a_.get("from", "auto") not in ("auto", "on") or not a_.get("range") \
+                or not ambitus_shown(data, a_):
             continue
         for t in ambitus_report(data, p)["doubts"]:
             add(_problem("ambitus.doubt", f"{p}:{t.split(' ')[0]}", _place("", part=p),
