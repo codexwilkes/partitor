@@ -607,7 +607,8 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
     Values are stored and correctable.
     - Detection, per staff at analysis: the staff's ink after the clef, staff
       lines removed, gaps up to thick + 2 closed, holes filled (half and whole
-      notes), opened with an ellipse 0.8 x 0.7 sp. Blobs 0.9-2.0 sp wide and
+      notes; the fill starts at the top left corner of the window, or in a border
+      of background round the window when ink stands at that corner), opened with an ellipse 0.8 x 0.7 sp. Blobs 0.9-2.0 sp wide and
       0.7-6 sp high with at least 35 % real ink are noteheads (a taller blob:
       a chord or a head with filled ledger lines; its top and bottom bands of
       real ink 0.45 sp or more high are the heads). A block (fill > 0.88,

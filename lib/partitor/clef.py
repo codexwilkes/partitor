@@ -499,11 +499,22 @@ def note_steps(owner: np.ndarray, line_px: np.ndarray, st: "Staff", idx: int,
     rk = max(3, int(round(0.4 * sp)) | 1)
     m = cv2.morphologyEx(m, cv2.MORPH_CLOSE,
                          cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (rk, rk)))
-    # fill holes: half and whole noteheads become solid
+    # fill holes: half and whole noteheads become solid. The fill starts at the
+    # top left corner of the window. Ink at that corner stopped the fill, and the
+    # whole background became "inside a head" (P-167): then the fill starts in a
+    # border of background round the window. Only that case: a border fill also
+    # reaches background that the corner fill does not reach, and that read a
+    # whole rest as a head on a real page.
     inv = (1 - m).astype(np.uint8)
-    ff = inv.copy()
-    msk = np.zeros((ff.shape[0] + 2, ff.shape[1] + 2), np.uint8)
-    cv2.floodFill(ff, msk, (0, 0), 0)
+    if inv[0, 0]:
+        ff = inv.copy()
+        msk = np.zeros((ff.shape[0] + 2, ff.shape[1] + 2), np.uint8)
+        cv2.floodFill(ff, msk, (0, 0), 0)
+    else:
+        ff = cv2.copyMakeBorder(inv, 1, 1, 1, 1, cv2.BORDER_CONSTANT, value=1)
+        msk = np.zeros((ff.shape[0] + 2, ff.shape[1] + 2), np.uint8)
+        cv2.floodFill(ff, msk, (0, 0), 0)
+        ff = ff[1:-1, 1:-1]
     m = m | ff
     kw, kh = max(3, int(round(0.8 * sp))), max(3, int(round(0.7 * sp)))
     m = cv2.morphologyEx(m, cv2.MORPH_OPEN,

@@ -8,6 +8,17 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.60.1 — 2026-12-11
+
+### Fixed
+
+- Ambitus: the noteheads of a staff were not read when one ink pixel stood at the top left corner of the search
+  window (6 staff spaces above the staff, after the clef). The staff then had no ambitus, and a staff of stemless
+  notes could be printed as a rest.
+- Every piece analyses its pages again once, at its next build (the analysis code changed). The ambitus and the
+  clefs of an existing piece are read again only by an analysis again (item menu `a`, `partitor analyse ID`): a
+  build keeps the values saved in the piece.
+
 ## 0.60.0 — 2026-12-10
 
 ### Added

@@ -331,6 +331,36 @@ class TestClefsAndSpacing(unittest.TestCase):
                                             sysm(3, "G2", [0, 2])]}
         self.assertEqual(pt.refresh_ambitus(data)["T"]["range"], "F3-G4")
 
+    def _four_heads_staff(self):
+        sp, thick = 20.0, 2
+        owner = np.full((600, 1400), pt.OWN_NONE, np.int32)
+        line_px = np.zeros((600, 1400), bool)
+        top = 250.0
+        ls = [top + k * sp for k in range(5)]
+        for y in ls:
+            owner[int(y) - 1:int(y) + 1, 100:1300] = 0
+            line_px[int(y) - 1:int(y) + 1, 100:1300] = True
+        heads = np.zeros((600, 1400), np.uint8)
+        for x, y in [(400, top + 1.5 * sp), (600, top + 2.5 * sp),
+                     (800, top + 0.5 * sp), (1000, top + 3.5 * sp)]:
+            cv2.ellipse(heads, (int(x), int(y)), (13, 9), -20, 0, 360, 1, -1)
+        owner[(heads > 0) & ~line_px] = 0
+        return owner, line_px, pt.Staff(0, 0, ls, 100, 1300), sp, thick
+
+    def test_note_steps_unchanged_on_a_clean_staff(self):
+        owner, line_px, st, sp, thick = self._four_heads_staff()
+        self.assertEqual(pt.note_steps(owner, line_px, st, 0, sp, thick), (1, 7, 4, 1001, 801))
+
+    def test_note_steps_with_ink_in_the_window_corner(self):
+        # P-167: one ink pixel at the top-left corner of the search window (6 sp above the
+        # staff, 3.5 sp after its start) gave None: the flood fill had no background seed
+        owner, line_px, st, sp, thick = self._four_heads_staff()
+        want = pt.note_steps(owner, line_px, st, 0, sp, thick)
+        want_nl = pt.note_steps(owner, line_px, st, 0, sp, thick, ledgers=False)
+        owner[int(st.top - 6 * sp), int(st.x0 + 3.5 * sp)] = 0
+        self.assertEqual(pt.note_steps(owner, line_px, st, 0, sp, thick), want)
+        self.assertEqual(pt.note_steps(owner, line_px, st, 0, sp, thick, ledgers=False), want_nl)
+
     def test_note_steps_synthetic(self):
         sp, thick, idx = 20, 2, 0
         img = np.zeros((400, 700), bool)
