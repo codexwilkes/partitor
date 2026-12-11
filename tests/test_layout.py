@@ -654,6 +654,35 @@ class TestLabelJoinedInk(unittest.TestCase):
 
 
 @needs_deps
+class TestBracketNumeral(unittest.TestCase):
+    """Labels "[I]", "[II]", "[III]" read from their strokes (P-086)."""
+
+    @staticmethod
+    def label(n, sp=18):
+        h, sw, gap = 53, 6, 10
+        w = 2 * sw + n * sw + (n + 1) * gap
+        img = np.zeros((h, w), bool)
+        img[:, :sw] = img[:, w - sw:] = True                     # the brackets
+        img[:4, :2 * sw] = img[-4:, :2 * sw] = True              # their serifs
+        img[:4, w - 2 * sw:] = img[-4:, w - 2 * sw:] = True
+        for k in range(n):
+            x = sw + gap + k * (sw + gap)
+            img[6:h - 6, x:x + sw] = True                        # an upright stroke
+        return img
+
+    def test_one_to_three_strokes_in_brackets(self):
+        for n in (1, 2, 3):
+            with self.subTest(n=n):
+                self.assertEqual(pt.bracket_numeral(self.label(n), 18.0), "[" + "I" * n + "]")
+
+    def test_other_ink_is_no_numeral(self):
+        word = self.label(2)
+        word[20:30, :] = True                                    # a bar across: not upright strokes
+        self.assertEqual(pt.bracket_numeral(word, 18.0), "")
+        self.assertEqual(pt.bracket_numeral(self.label(1)[:20], 18.0), "")     # too low for a label
+
+
+@needs_deps
 class TestRestsAndTitles(unittest.TestCase):
     """Multi-bar rests for systems without a part's staff; no false title."""
 

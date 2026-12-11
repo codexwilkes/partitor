@@ -272,6 +272,37 @@ def final_barline(ink: np.ndarray, sts: list[Staff], sp: float) -> int | None:
     return int(round(float(np.mean(ends)))) if ends else None
 
 
+def bracket_numeral(crop: np.ndarray, sp: float) -> str:
+    """bracket_numeral -> "[I]", "[II]" or "[III]" for the ink of a label that is a bracket, one
+    to three upright strokes and a bracket, else "". The strokes are read from the columns: a run of
+    columns with ink in 0.55 of the height or more is one stroke, 0.6 sp wide at most; the first
+    and the last stroke stand at the edges of the box (the brackets), and between the strokes a
+    column has ink in 0.3 of the height at most (the serifs of the brackets). OCR reads these labels as
+    "[1]" or nothing (P-086: "[III]" was read "[1]")."""
+    h, w = crop.shape
+    if not (1.8 * sp <= h <= 3.2 * sp) or w > 4.5 * sp:
+        return ""
+    full = list(crop.sum(axis=0) >= 0.55 * h) + [False]
+    strokes, r0 = [], None
+    for i, v in enumerate(full):
+        if v and r0 is None:
+            r0 = i
+        elif not v and r0 is not None:
+            strokes.append((r0, i))
+            r0 = None
+    if not 3 <= len(strokes) <= 5 or any(b - a > 0.6 * sp for a, b in strokes):
+        return ""
+    if strokes[0][0] > 1 or strokes[-1][1] < w - 1:
+        return ""
+    col = crop.sum(axis=0)
+    inside = np.ones(w, bool)
+    for a, b in strokes:
+        inside[max(0, a - 2):b + 2] = False         # the shoulders of a stroke
+    if (col[inside] > 0.3 * h).any():
+        return ""                       # ink across between the strokes: a letter, not a numeral
+    return "[" + "I" * (len(strokes) - 2) + "]"
+
+
 def chain_owners(pending: list[int], stats: np.ndarray, lab_owner: np.ndarray,
                  sp: float) -> list[int]:
     """chain_owners -> the components still without owner.
@@ -1010,10 +1041,14 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
     # 5. labels left of staves (OCR or text layer), clef signatures.
     #    Only text-like components (lower than 2.6 sp, narrower than 8 sp,
     #    not a thin line piece, not a dot) are read, so incipit staves and
-    #    bracket pieces stay out of the OCR.
+    #    bracket pieces stay out of the OCR. A bracket reaches below and above the
+    #    letters: a piece up to 3.2 sp high and 4 sp wide is text too (P-086: "[I]"
+    #    printed as one piece 2.9 sp high was never read).
     if ocr:
         for si, comps in label_boxes.items():
-            textish = [c for c in comps if stats[c][3] < 2.6 * sp and stats[c][2] < 8 * sp
+            textish = [c for c in comps if (stats[c][3] < 2.6 * sp or
+                                            (stats[c][3] < 3.2 * sp and stats[c][2] < 4 * sp))
+                       and stats[c][2] < 8 * sp
                        and not (stats[c][3] <= 2 * thick + 1 and stats[c][2] >= 1.5 * sp)
                        and stats[c][4] >= 0.03 * sp * sp]   # no line pieces, no dots
             lines_ = group_components(textish, stats, sp)
@@ -1027,8 +1062,10 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
                 if gx1 - gx0 < 1.2 * sp:
                     continue
                 crop = np.isin(labels[gy0:gy1, gx0:gx1], m)
-                parts_txt.append(read_text(page, (gx0, gy0, gx1, gy1), dpi, crop,
-                                           vector_text, scale_up=True))
+                t_ = read_text(page, (gx0, gy0, gx1, gy1), dpi, crop, vector_text, scale_up=True)
+                if not re.search(r"[A-Za-zÀ-ÿ]{2}", t_):
+                    t_ = bracket_numeral(crop, sp) or t_
+                parts_txt.append(t_)
             txt = clean_label(" ".join(t for t in parts_txt if t))
             if txt:
                 staves[si].label = txt

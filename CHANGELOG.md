@@ -8,6 +8,17 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.61.3 — 2026-12-11
+
+### Fixed
+
+- Part labels: the bracketed numerals "[I]", "[II]" and "[III]" before the staves of a system were never read
+  (La Rubina: the parts were Staff 1 to Staff 4). A label box was read only up to 1.8 staff spaces high, and OCR
+  read the numerals as "[1]" or nothing. A box up to 3.2 staff spaces high is now read when it is less than
+  4 staff spaces wide, and when OCR gives no word, the upright strokes between the brackets are counted.
+- Every piece analyses its pages again once, at its next build (the analysis code changed). The part names of an
+  existing piece change only by `parts` or an analysis again (item menu `a`, `partitor analyse ID`).
+
 ## 0.61.2 — 2026-12-11
 
 ### Fixed

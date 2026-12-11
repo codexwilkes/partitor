@@ -455,7 +455,9 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
    uncertain. The label text is cleaned (`clean_label`): words of 2 or more
    letters and numerals stay, one letter repeated ("eee") is OCR debris, and
    a bare numeral in brackets stays a name with its brackets, "[I]", "[II]",
-   "[III]" (read "[1]", "[11]" too; 0.8.54). Brackets round a name of 3 or
+   "[III]" (read "[1]", "[11]" too; 0.8.54). A label box up to 3.2 sp high is read when it is
+   under 4 sp wide; when OCR gives no word of 2 letters, the strokes are counted (`bracket_numeral`:
+   a bracket, one to three upright strokes and a bracket give "[I]" to "[III]"; 0.61.3). Brackets round a name of 3 or
    more letters are dropped; type them in `parts` when the name is not in the
    score and the part should show them. A bracketed label just above a staff start
    ("(Alto)") is label ink; a piece of ink that joins it from above (a lyric of the
@@ -1663,7 +1665,7 @@ This map comes from function names and headings. Check it when a module exists.
 - **`global`.** `global NAME` is allowed only for a name that the same module assigns
   or defines at top level. For a name of another module write `owner.NAME = value`.
 - **Size.** At most 1 100 definition lines per module. One module is exempt
-  (`ownership`: `analyse_page` is one function of 898 lines).
+  (`ownership`: `analyse_page` is one function of 904 lines).
 - **Pickles.** Saved `.lines` files hold class paths. Files of 0.4.2 say `__main__.Strip`;
   files written since 0.5.0-dev.2 say `partitor.model.Strip`. The reader (`_LinesUnpickler`, in `lines`)
   accepts `__main__`, `partitor`, `pt` and every `partitor.*` path for `Strip` and `RestRun`
