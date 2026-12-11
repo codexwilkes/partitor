@@ -13,7 +13,7 @@ from pathlib import Path
 from . import answers
 from .bars import (
     _boundaries, _flat_bars, _movements, bar_edits_by_system, bar_evidence, bar_mismatches, barline_edits, barline_now, confirmed_barlines, doubtful_barlines, edited_labels, format_bar_real,
-    effective_systems, format_bar_edit, possible_barlines,
+    effective_systems, format_bar_edit, possible_barlines, propose_bar_rules,
     mismatch_text, parse_bar_edit, renumber, toggle_mark,
 )
 from .cli_common import _item_or_die, bar_summary, locks_item, saved
@@ -153,12 +153,49 @@ def _answered(rules: dict, place: str) -> None:
         rules["answered"].append(place)
 
 
+def drop_stale_splits(data: dict) -> list[str]:
+    """drop_stale_splits -> the proposed split bars (not answered yet) that the bar widths do not
+    propose any more after the barline edits (bar_rules.bar_edits), dropped from
+    data['bar_rules']['split']. A false barline cuts a bar in two short pieces; after its removal
+    the bar is a full bar, not the half of a split bar (SPLIT-1)."""
+    rules = data.get("bar_rules") or {}
+    answered = set(rules.get("answered") or [])
+    ask_s = [k for k in rules.get("split") or [] if k not in answered]
+    if not ask_s or not rules.get("bar_edits"):
+        return []
+    fresh = set(propose_bar_rules(effective_systems(data.get("systems") or [], rules))["split"])
+    stale = [k for k in ask_s if k not in fresh]
+    split = [k for k in rules.get("split") or [] if k not in stale]
+    for k in stale:
+        sid, i = k.split(":")
+        if int(i) == 1 and f"{sid}:0" not in split:
+            # the short bar before the repeat is the first bar of its system: it completes the
+            # last bar of the system before (a split across the system break)
+            split.append(f"{sid}:0")
+            _note(f"bars:  {k}: the bar after the repeat is a full bar now; the first bar of {sid} "
+                  "may complete the last bar of the system before")
+        else:
+            _note(f"bars:  {k}: no split bar after the barline edits (the bars are full bars now)")
+    if stale:
+        data["bar_rules"] = {**rules, "split": split}
+    return stale
+
+
 def confirm_bar_rules(item: Path) -> None:
     """Ask about each proposed pickup (a pickup, an incipit or neither) and
     split bar (detect proposes them from bar widths), then renumber and save."""
     confirm_bar_mismatches(item)
     data = load_item(item)
     rules = data.get("bar_rules") or {"pickup": [], "split": [], "fix": {}}
+    if drop_stale_splits(data):
+        # a split proposed from the widths before a false barline was removed: the bar after the
+        # repeat is a full bar now (SPLIT-1, 0.61.1: the halves of a bar cut by a false barline
+        # looked short, and the default yes shifted the numbers by one). The count changed:
+        # the bar number questions come again.
+        save_item(item, data)
+        confirm_bar_mismatches(item)
+        data = load_item(item)
+        rules = data.get("bar_rules") or {"pickup": [], "split": [], "fix": {}}
     if data.get("bar_rules_status") == "confirmed":
         return
     keep_i = list(rules.get("incipit") or [])
@@ -185,8 +222,11 @@ def confirm_bar_rules(item: Path) -> None:
         for key in ask_s:
             answered.append(key)
             sid, i = key.split(":")
-            if yes(f"{sid}, bar {int(i) + 1}: after a repeat, completes the short bar "
-                   "before it. Count the two as one bar?", key="bars.split", item=data.get("id"),
+            text = (f"{sid}, bar 1: before a repeat, completes the last bar of the system before. "
+                    "Count the two as one bar?" if int(i) == 0 else
+                    f"{sid}, bar {int(i) + 1}: after a repeat, completes the short bar "
+                    "before it. Count the two as one bar?")
+            if yes(text, key="bars.split", item=data.get("id"),
                    data={"system": sid, "at": bar_place(data, data.get("systems") or [], rules, sid,
                                                         int(i) + 1)}):
                 keep_s.append(key)

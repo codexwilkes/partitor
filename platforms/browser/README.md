@@ -397,7 +397,7 @@ form was rated good on a score where no system had more staves than the referenc
 | `parts.new_name` | the name of a new part | form (`systemForm`: the box under the rows; a refused name comes back as text) | `name` | Magnificat, 0.48.0 (Add the part) |
 | `ambitus.check` | the ambitus of a part with a doubtful note | form (`ambitusCheckForm`) | `keep`, `off`, `range` | Magnificat, 0.48.0 (Enter); 0.50.0 (the form for Orgel: Use, Keep, No ambitus, Set this range; the staff framed) |
 | `bars.pickup` | a short first bar: pickup, incipit or neither | buttons (no text box: the choices are the answers; the bar framed: `at`) | `incipit`, `neither`, `pickup` | Riccio, Canzon La Rubina, 0.51.0 (i: incipit) |
-| `bars.split` | a bar after a repeat completes the bar before it? | yes/no (the bar framed: `at`) | `yes`, `no` | Schein, Maria, gegrüßet seist du, 0.51.0 (the bar framed; Yes) |
+| `bars.split` | a bar after a repeat completes the bar before it? (bar 1 of a system: completes the last bar of the system before, 0.61.1) | yes/no (the bar framed: `at`) | `yes`, `no` | Schein, Maria, gegrüßet seist du, 0.51.0 (the bar framed; Yes) |
 | `bars.remove_barline` | remove a doubtful barline? | yes/no | `yes`, `no` | Schein, Maria, gegrüßet seist du, 0.51.0 (the barline framed; No once, then Yes 4 times) |
 | `bars.add_barline` | add a barline that the printed numbers ask for? | yes/no (the place framed: `at`) | `yes`, `no` | not yet |
 | `bars.keep_printed` | keep the printed numbers? | yes/no (the system framed: `view`) | `yes`, `no` | Schein, Maria, gegrüßet seist du, 0.51.0 (after a No to the remove: the system framed; Yes) |

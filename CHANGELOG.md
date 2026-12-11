@@ -8,6 +8,17 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.61.1 — 2026-12-11
+
+### Fixed
+
+- Bar numbers: a split bar proposed at a repeat from the bar widths stayed after a false barline was
+  removed, although the bar after the repeat was a full bar then (the false barline had cut it in two short
+  pieces). With the default yes, the system started one number too high (89 where the score has 88). The
+  proposals are now made again after the barline questions. A split that is gone is dropped; where the
+  short bar before the repeat is the first bar of its system, it now completes the last bar of the system
+  before, and the question says so. The bar number questions then come again.
+
 ## 0.61.0 — 2026-12-11
 
 ### Changed

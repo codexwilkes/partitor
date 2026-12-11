@@ -1022,6 +1022,38 @@ class TestBarRules(unittest.TestCase):
 
 
 @needs_deps
+class TestStaleSplit(unittest.TestCase):
+    """SPLIT-1: a split bar proposed from the widths of a bar cut by a false barline."""
+
+    @staticmethod
+    def data(split, edits):
+        systems = [{"id": "p1.s1", "bars": 4, "widths": [30, 20, 20, 20]},
+                   {"id": "p1.s2", "bars": 3, "widths": [30, 20, 20]},
+                   {"id": "p1.s3", "bars": 5, "widths": [16, 7, 13, 20, 20],
+                    "repeats": [[0, "start"]]}]
+        return {"systems": systems, "bar_rules": {"pickup": [], "split": list(split), "fix": {},
+                                                  "bar_edits": list(edits)}}
+
+    def test_the_split_moves_to_the_first_bar_after_the_false_barline_goes(self):
+        # bar 2 of p1.s3 is cut in two by a false barline (7 + 13): its first half looked like the
+        # short half of a split bar. Once removed, bar 2 is full; the short first bar before the
+        # repeat completes the last bar of p1.s2 (benchmark score p10.s3: 89 for 88 with the default yes)
+        self.assertEqual(pt.propose_bar_rules(self.data([], [])["systems"])["split"], ["p1.s3:1"])
+        d = self.data(["p1.s3:1"], ["p1.s3:j2/5"])
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(pt.drop_stale_splits(d), ["p1.s3:1"])
+        self.assertEqual(d["bar_rules"]["split"], ["p1.s3:0"])
+
+    def test_a_split_that_stays_short_or_was_answered_stays(self):
+        d = self.data(["p1.s3:1"], [])
+        self.assertEqual(pt.drop_stale_splits(d), [])                  # no edit: nothing changes
+        d = self.data(["p1.s3:1"], ["p1.s3:j2/5"])
+        d["bar_rules"]["answered"] = ["p1.s3:1"]                        # the operator said yes
+        self.assertEqual(pt.drop_stale_splits(d), [])
+        self.assertEqual(d["bar_rules"]["split"], ["p1.s3:1"])
+
+
+@needs_deps
 class TestExtraBarlines(unittest.TestCase):
     """The count runs ahead of a printed number: a barline is false."""
 

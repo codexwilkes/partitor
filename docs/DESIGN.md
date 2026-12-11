@@ -302,6 +302,13 @@ notehead, slur or word goes whole to one owner.
      fits either, as when a false barline stands before it) is 'standard' (before: 'naive', and the
      lines after the split were one bar short). Before 0.59.0 the check stopped at the first split system of the
      movement and said so (`bars.unchecked`, now gone): a false barline before it was never asked.
+   - Split proposals after the barline edits (0.61.1, `cli_bars.drop_stale_splits`): a split is proposed from the
+     widths at analysis; a false barline cuts a bar in two short pieces, and one piece looked like the half of a
+     split bar. After the count questions, the proposals are made again from the widths with the edits: a split
+     the widths no longer give is dropped; when it was the second bar of a system (the bar after a repeat that
+     starts after bar 1), the split moves to the first bar, which completes the last bar of the system before
+     (`<id>:0`, asked as "bar 1: before a repeat, completes the last bar of the system before"). Then the count
+     questions come again.
    - Weak barlines: `ownership.detect_barlines(weak_out=...)` reports the barlines kept without a stroke
      through a gap (evidence C): stems, digits or a clef edge at one x on several staves pass the other
      tests. They are stored as `weak` (indexes of the barlines) per system, follow the bar edits
