@@ -347,7 +347,8 @@ notehead, slur or word goes whole to one owner.
    hollow whole note, a rest of another length, a dot away from the rest, text, a rehearsal mark
    or a printed number keeps the bar as engraved. The rest may be a whole,
    half or breve rest (a block up to 1.2 sp high), with the dot of a dotted
-   rest (0.8.56). Lines that are nothing but rests (a rest line, or every bar
+   rest (0.8.56). Pieces 0.2 sp high or less (what a thick or bent staff line leaves beside its
+   centre) are no ink, also when they touch the rest block (0.61.2). Lines that are nothing but rests (a rest line, or every bar
    merged) are joined: two or more in a row, one staff each, are one line
    whose count is the sum (`coalesce_rest_lines`, 0.8.56); a title, a mark or
    a number ends the run. A merged rest that starts or ends a line is

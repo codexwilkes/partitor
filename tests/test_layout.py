@@ -1487,8 +1487,9 @@ class TestMergeRestBars(unittest.TestCase):
     PRE = 30
 
     def line(self, staves=1, hollow=None, note=None, mark=None, rests=(0, 1, 2),
-             kind="whole", dot=None):
-        """sp 10; a staff top at 40, 140, ...; a whole rest hangs under line 2 in each
+             kind="whole", dot=None, remnant=False):
+        """sp 10; remnant: a run of one row beside line 2 through each rest bar, joined to
+        its rest (a thick staff line of a scan); a staff top at 40, 140, ...; a whole rest hangs under line 2 in each
         bar of `rests`; `note` (bar, staff): a quarter note instead; `hollow`
         (bar, staff): a whole note."""
         h = 40 + 100 * staves
@@ -1511,6 +1512,8 @@ class TestMergeRestBars(unittest.TestCase):
                     img[t0 + 10:t0 + 21, cx:cx + 11] = True          # a block filling a space, 1 sp
                 else:
                     img[t0 + 11:t0 + 16, cx:cx + 14] = True          # whole rest, 0.5 sp
+                if remnant and (b, k) != note:
+                    img[t0 + 12, starts[b] + 22:starts[b] + 72] = True
                 if dot and (b, k) != note:
                     dx = cx + (14 if kind == "whole" else 11) + (8 if dot == "near" else 80)
                     img[t0 + 12:t0 + 15, dx:dx + 3] = True           # the dot of a dotted rest
@@ -1544,6 +1547,12 @@ class TestMergeRestBars(unittest.TestCase):
         self.assertEqual(pt.rest_bar_runs(self.line(dot="near"), self.PRE), [(0, 2)])
         self.assertEqual(pt.rest_bar_runs(self.line(staves=3, kind="breve", dot="near"), self.PRE),
                          [(0, 2)])
+
+    def test_a_staff_line_remnant_joined_to_the_rest_is_no_ink(self):
+        # P-091, score D p28 Bassus bar 74: a thick line left a run of one row through the bar,
+        # joined to the rest block (0.60.0: a block 5 sp wide, the bar was not a rest bar)
+        self.assertEqual(pt.rest_bar_runs(self.line(remnant=True), self.PRE), [(0, 2)])
+        self.assertEqual(pt.rest_bar_runs(self.line(remnant=True, note=(1, 0)), self.PRE), [])
 
     def test_a_dot_far_from_the_rest_keeps_the_bar(self):
         self.assertEqual(pt.rest_bar_runs(self.line(dot="far"), self.PRE), [])

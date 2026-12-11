@@ -565,10 +565,16 @@ def _only_measure_rests(s: Strip, lines: list[list[float]], xa: int, xb: int, te
         near[max(0, t - th):min(len(near), t + int(round(4 * sp)) + th + 1)] = True
     if not text_ok and reg[~near].any():       # ink above, below or between the staves
         return False
+    # a thick or bent staff line leaves runs of a few rows beside its centre; one that touches
+    # the rest block joined them into one block many spaces wide, and the bar was not a rest
+    # bar (P-091, score D p28 bar 74). Pieces 0.2 sp high or less go before the blocks are read.
+    k_ = int(0.2 * sp) + 1
+    thin = cv2.morphologyEx(reg.astype(np.uint8), cv2.MORPH_OPEN,
+                            cv2.getStructuringElement(cv2.MORPH_RECT, (1, k_))).astype(bool)
     for t in tops:
         y0, y1 = max(0, t - th), min(reg.shape[0], t + int(round(4 * sp)) + th + 1)
-        part = reg[y0:y1]
-        if not part.any():
+        part = thin[y0:y1]
+        if not reg[y0:y1].any():
             return False
         n, lab, stats, _ = cv2.connectedComponentsWithStats(part.astype(np.uint8), connectivity=8)
         # pieces of a staff line left by a faint scan (0.2 sp high or less) are not ink

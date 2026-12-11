@@ -8,6 +8,16 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.61.2 — 2026-12-11
+
+### Fixed
+
+- Multi-bar rests: a bar with only a whole rest was not taken as a rest bar when a thick or bent staff
+  line of the scan left a run of one or two rows through the bar that touched the rest. The rest and the
+  run were read as one block many spaces wide. Pieces 0.2 staff spaces high or less are now no ink for
+  this test, as they were already when they stood alone. A run of rest bars can now be one multi-bar rest
+  where it was printed bar by bar before (Grillo, Bassus bars 73 and 74).
+
 ## 0.61.1 — 2026-12-11
 
 ### Fixed
