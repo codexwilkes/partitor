@@ -699,6 +699,134 @@ class TestDottedStart(unittest.TestCase):
 
 
 @needs_deps
+class TestBentStart(unittest.TestCase):
+    """vision.follow_lost_starts / follow_start: a scan curl bends the line starts off their
+    rows; the start was found far right of the lines (0.59.1)."""
+    SP, TH, LEFT = 24, 3, 150
+    TOPS = (150, 450, 750, 1050)
+
+    def page(self, bend=0, bend_from=350, bent=(3,), bracket=None, gap=None):
+        """Four staves from LEFT to 1850. Left of bend_from each line of the staves in bent
+        moves down (bend > 0) or up, to bend px at LEFT. bracket: (x0, x1) of a solid bar over
+        the bent staves. gap: columns without line ink."""
+        img = np.zeros((1400, 2000), bool)
+        for k, top in enumerate(self.TOPS):
+            b = bend if k in bent else 0
+            for ln in range(5):
+                y = top + ln * self.SP
+                for x in range(self.LEFT, 1850):
+                    if gap and gap[0] <= x < gap[1]:
+                        continue
+                    dy = round(b * (bend_from - x) / (bend_from - self.LEFT)) if x < bend_from else 0
+                    img[y + dy:y + dy + self.TH, x] = True
+            if bracket and k in bent:
+                img[top - 10:top + 4 * self.SP + 10, bracket[0]:bracket[1]] = True
+        return img
+
+    def starts(self, img):
+        staves, _ = pt.detect_staves(img, self.TH, self.SP - self.TH, 0)
+        return [s.x0 for s in staves]
+
+    def test_a_bent_start_is_followed_to_the_line_end(self):
+        # before 0.59.1 the start came where the line left its row: x 290
+        for bend in (8, -8):
+            xs = self.starts(self.page(bend))
+            self.assertEqual(len(xs), 4, xs)
+            for x in xs:
+                self.assertLessEqual(abs(x - self.LEFT), 3, (bend, xs))
+
+    def test_a_bracket_before_the_start_is_not_followed(self):
+        xs = self.starts(self.page(8, bracket=(110, 118)))
+        for x in xs:
+            self.assertLessEqual(abs(x - self.LEFT), 3, xs)
+
+    def test_a_start_near_the_others_is_not_followed(self):
+        # 2 sp late: align_system_start joins it; the start as found stays
+        xs = self.starts(self.page(5, bend_from=200))
+        self.assertGreater(xs[3], self.LEFT + 3, xs)
+        self.assertLessEqual(xs[3] - self.LEFT, 4 * self.SP, xs)
+
+    def test_straight_lines_keep_their_start(self):
+        xs = self.starts(self.page())
+        self.assertEqual(len(set(xs)), 1, xs)
+        self.assertLessEqual(abs(xs[0] - self.LEFT), 3, xs)
+
+    def test_a_gap_of_one_space_ends_the_follow(self):
+        from partitor import vision
+        sp = self.SP
+        for gap, want in (((300, 340), 340), ((300, 315), self.LEFT)):
+            img = self.page(gap=gap)
+            raw = vision.hopen(img, max(9, 2 * sp))
+            grp = [(self.TOPS[0] + ln * sp + 1.0,) for ln in range(5)]
+            got = vision.follow_start(raw, grp, self.TH, float(sp), gap[1] + 1)
+            self.assertLessEqual(abs(got - want), 3, (gap, got))
+
+    def test_the_follow_stops_after_its_reach(self):
+        from partitor import vision
+        sp = self.SP
+        raw = vision.hopen(self.page(), max(9, 2 * sp))
+        grp = [(self.TOPS[0] + ln * sp + 1.0,) for ln in range(5)]
+        x0 = 1500
+        got = vision.follow_start(raw, grp, self.TH, float(sp), x0)
+        self.assertEqual(got, int(x0 - vision.FOLLOW_MAX * sp))
+
+
+@needs_deps
+class TestPageStart(unittest.TestCase):
+    """ownership.align_page_starts: a system 1-4 sp right of the others takes their
+    median start only over line ink (0.59.1)."""
+    SP, TH = 22, 3
+
+    def systems(self, starts):
+        out = []
+        for k, x in enumerate(starts):
+            lines = [100.0 + 200 * k + self.SP * j for j in range(5)]
+            out.append([pt.Staff(0, k, lines, x, 1800)])
+        return out
+
+    def ink(self, starts, line_from=None, bracket=None):
+        img = np.zeros((1000, 2000), bool)
+        for k, x in enumerate(starts):
+            x_ink = x if line_from is None or k != len(starts) - 1 else line_from
+            for j in range(5):
+                y = 100 + 200 * k + self.SP * j
+                img[y - 1:y + 2, x_ink:1800] = True
+            if bracket and k == len(starts) - 1:
+                y = 100 + 200 * k
+                img[y - 10:y + 4 * self.SP + 10, bracket[0]:bracket[1]] = True
+        return img
+
+    def test_a_late_start_over_its_lines_takes_the_page_start(self):
+        # the clef hid the short line start: the lines run from 100
+        starts = [100, 102, 98, 140]
+        sy = self.systems(starts)
+        ownership.align_page_starts(sy, float(self.SP), self.ink(starts, line_from=100), self.TH)
+        self.assertEqual(sy[3][0].x0, 100)
+
+    def test_a_late_start_after_a_bracket_keeps_its_start(self):
+        # the lines start at 140; a bracket stands at 120 (organ scan p1.s1)
+        starts = [100, 102, 98, 140]
+        sy = self.systems(starts)
+        ownership.align_page_starts(sy, float(self.SP), self.ink(starts, bracket=(118, 126)), self.TH)
+        self.assertEqual(sy[3][0].x0, 140)
+
+    def test_an_indent_keeps_its_start(self):
+        starts = [100, 102, 98, 300]
+        sy = self.systems(starts)
+        ownership.align_page_starts(sy, float(self.SP), self.ink(starts, line_from=100), self.TH)
+        self.assertEqual(sy[3][0].x0, 300)
+
+    def test_lines_cover(self):
+        starts = [100, 102, 98, 140]
+        grp = self.systems(starts)[3]
+        self.assertGreaterEqual(ownership.lines_cover(self.ink(starts, line_from=100), grp, 100, 140, self.TH), 0.95)
+        self.assertEqual(ownership.lines_cover(self.ink(starts), grp, 100, 140, self.TH), 0.0)
+        part = ownership.lines_cover(self.ink(starts, bracket=(118, 126)), grp, 100, 140, self.TH)
+        self.assertAlmostEqual(part, 8 / 40, places=2)
+        self.assertEqual(ownership.lines_cover(self.ink(starts), grp, 140, 140, self.TH), 1.0)
+
+
+@needs_deps
 class TestSystemStart(unittest.TestCase):
     """ownership.align_system_start: common start x of one system."""
 

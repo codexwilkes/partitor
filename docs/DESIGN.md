@@ -413,6 +413,19 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
    hold ink) when its own 5 line rows hold ink all the way there and the
    spaces between the lines are (nearly) blank. Indents (blank there) and
    labels (text, with ink in the spaces too) keep their start.
+   Bent line starts (scan curl): the start as found is where a line leaves
+   its row by more than one line thickness. A staff that starts more than
+   4 sp right of the median start of the page after `extend_starts` lost
+   its start (`vision.follow_lost_starts`; nearer starts are joined by the
+   system alignment). It runs after `extend_starts`, so a followed start
+   is not extended across the gutter of a two-page scan onto the facing
+   page's lines. `vision.follow_start` then follows each line to the left,
+   column by column, in the mask of long horizontal runs; the row moves with
+   the line by 2 px a column at most. The start is the last column where 4
+   of the 5 lines are seen, ended by a gap of 1 sp, at most 8 sp left of the
+   start as found (0.59.1). Clefs, brackets and text have no long
+   horizontal run, so they are not followed. The clef is still read with
+   the average line rows; at a bent start it can be read one line off.
 3. **Staff plausibility.** Reject false staves: staff space outside a
    plausible range (tables and engravings give absurd sizes), lines without
    noteheads or a clef, table rules. Non-music pages (title, contents,
@@ -462,7 +475,9 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
      margin of 0.3 or more, is taken ("continues previous system"). A voice
      cue in the system header, "(Alto I)", is the top staff's label. A system
      starting 1-4 sp right of the other systems of its page takes their median
-     start.
+     start, when at least 80% of the columns between have ink on 4 of its 5
+     line rows (`ownership.align_page_starts`: the clef hid the short line
+     start). A bracket before a later start does not move it (0.59.1).
    - Clefs: read as clef and line: G2 (treble), G1, C1 (soprano), C2 (mezzo),
      C3 (alto), C4 (tenor), C5, F3 (baritone), F4 (bass), F5. The clef area
      starts 0.25 sp after the staff start and ends 3.4 sp in. It is compared
@@ -1626,7 +1641,7 @@ This map comes from function names and headings. Check it when a module exists.
 - **`global`.** `global NAME` is allowed only for a name that the same module assigns
   or defines at top level. For a name of another module write `owner.NAME = value`.
 - **Size.** At most 1 100 definition lines per module. One module is exempt
-  (`ownership`: `analyse_page` is one function of 868 lines).
+  (`ownership`: `analyse_page` is one function of 855 lines).
 - **Pickles.** Saved `.lines` files hold class paths. Files of 0.4.2 say `__main__.Strip`;
   files written since 0.5.0-dev.2 say `partitor.model.Strip`. The reader (`_LinesUnpickler`, in `lines`)
   accepts `__main__`, `partitor`, `pt` and every `partitor.*` path for `Strip` and `RestRun`

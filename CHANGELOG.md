@@ -8,6 +8,24 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.59.1 — 2026-12-10
+
+### Fixed
+
+- Scans: a staff whose lines bend away from their rows at the start (a page curl near the binding) and that was
+  found more than 4 staff spaces right of the other staves now starts where its lines start. Before, its start
+  came after the clef, and the clef was read on the first notes: for example two small staves in a bracket read
+  two alto clefs; the top one now reads its treble clef. On a scan of two pages the start does not move across
+  the gutter onto the lines of the facing page.
+- Scans: a system that starts 1-4 staff spaces right of the other systems of its page no longer takes their start
+  when a bracket or brace, not its staff lines, stands in between. Before, its start was moved onto the bracket.
+- Every piece analyses its pages again once, at its next build (the analysis code changed).
+
+### Known limits
+
+- At a bent line start the clef is still read with the average line rows, and it can be read one line off (a
+  treble clef as G1, a bass clef as F3). See `docs/KNOWN-LIMITS.md`.
+
 ## 0.59.0 — 2026-12-10
 
 ### Changed

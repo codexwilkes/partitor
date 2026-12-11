@@ -380,7 +380,22 @@ def detect_staves(ink: np.ndarray, thick: int, gap: int, page: int
                 continue
         i += 1
     extend_starts(ink, staves, thick, sp)
+    follow_lost_starts(raw, staves, thick, sp)
     return staves, hmask
+
+
+def follow_lost_starts(raw: np.ndarray, staves: list[Staff], thick: int, sp: float) -> None:
+    """A staff that still starts more than 4 sp right of the median start of the page after
+    extend_starts lost its start: follow_start follows its lines to the left (0.59.1). It runs
+    after extend_starts, so a followed start is not extended again (a scan of two pages: the
+    facing page's lines stand on the same rows past the gutter). Nearer starts are left to
+    align_system_start, which joins starts within 4 sp; an indent has no lines to follow."""
+    if len(staves) < 3:
+        return
+    med = float(np.median([st.x0 for st in staves]))
+    for st in staves:
+        if st.x0 - med > 4 * sp:
+            st.x0 = st.x0_found = follow_start(raw, [(y,) for y in st.lines], thick, sp, st.x0)
 
 
 def extend_starts(ink: np.ndarray, staves: list[Staff], thick: int, sp: float) -> None:
@@ -427,6 +442,41 @@ def extend_starts(ink: np.ndarray, staves: list[Staff], thick: int, sp: float) -
                     for a, b in zip(st.lines, st.lines[1:])]
             if float(np.mean(gaps)) <= 0.5 * float(np.mean(dens)):
                 st.x0 = left
+
+
+FOLLOW_MAX = 8.0      # follow_start: at most this many sp left of the start as found
+FOLLOW_STEP = 2       # ... a line row moves at most this many px from one column to the next
+
+
+def follow_start(raw: np.ndarray, grp: list, thick: int, sp: float, x0: int) -> int:
+    """follow_start -> the staff start, left of x0 where the lines go on: each line is followed
+    column by column to the left in the unbridged line mask, its row moving with the line (at most
+    FOLLOW_STEP px a column), so a line that a scan curl bends away from its row is still seen
+    (staff_extent looks only within one line thickness of the row: the start came after the
+    bend). It ends where fewer than 4 of the 5 lines are seen for 1 sp; x0 when nothing is
+    found. Clefs, noteheads and label letters are not in the mask (no long horizontal run)."""
+    h = raw.shape[0]
+    lo = max(0, int(x0 - FOLLOW_MAX * sp))
+    rows = [float(g[0]) for g in grp]
+    band = thick + FOLLOW_STEP
+    seen_at = x0
+    miss = 0
+    for x in range(x0 - 1, lo - 1, -1):
+        hits = 0
+        for j, y in enumerate(rows):
+            r0, r1 = max(0, int(round(y - band))), min(h, int(round(y + band)) + 1)
+            ys = np.flatnonzero(raw[r0:r1, x])
+            if ys.size:
+                c = r0 + float(ys.mean())
+                rows[j] = y + max(-FOLLOW_STEP, min(FOLLOW_STEP, c - y))
+                hits += 1
+        if hits >= 4:
+            seen_at, miss = x, 0
+        else:
+            miss += 1
+            if miss >= sp:
+                break
+    return seen_at
 
 
 def refine_start(raw: np.ndarray, grp: list, thick: int, sp: float, x0: int) -> int:

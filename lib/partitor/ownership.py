@@ -372,6 +372,32 @@ def prepare(page: pymupdf.Page, dpi: int, blank: "tuple | list" = ()
     return ink, skew, dmax, thick, gap, tracks
 
 
+START_GAP_LINES = 0.8   # the page start rule moves a system start left only over this much line ink
+
+
+def lines_cover(ink: np.ndarray, grp: list[Staff], xa: int, xb: int, thick: int) -> float:
+    """lines_cover -> the part of the columns xa..xb-1 where at least 4 of the 5 lines of a staff
+    have ink within 0.4 sp (at least one line thickness) of their row, over the staves of grp (1.0
+    when the span is empty; the band takes in a line that a scan curl bends off its row). A clef
+    that hid the short line start leaves the lines under it; a bracket before a later start has
+    ink only in its own columns (a bent scan, two staves in a bracket, p1.s1: the start found at
+    the bracket was moved 1.7 sp left onto it, and the clef read there lost its left part)."""
+    h, w = ink.shape
+    xa, xb = max(0, xa), min(w, xb)
+    if xb <= xa:
+        return 1.0
+    seen = total = 0
+    for st in grp:
+        n = np.zeros(xb - xa, np.int32)
+        band = max(float(thick), 0.4 * (st.lines[-1] - st.lines[0]) / 4)
+        for y in st.lines:
+            r0, r1 = max(0, int(round(y - band))), min(h, int(round(y + band)) + 1)
+            n += ink[r0:r1, xa:xb].any(axis=0)
+        seen += int((n >= 4).sum())
+        total += xb - xa
+    return seen / total
+
+
 def align_system_start(grp: list[Staff], sp: float, ink: np.ndarray | None = None,
                        thick: int = 0) -> None:
     """Give the staves of one system a common start x.
@@ -402,6 +428,27 @@ def align_system_start(grp: list[Staff], sp: float, ink: np.ndarray | None = Non
             fr = gap_column_fraction(ink, a, b, thick)[max(0, int(x_sys - sp)):int(x_sys + sp) + 1]
             if fr.size and float(fr.max()) >= 0.9:
                 st.x0 = x_sys
+
+
+def align_page_starts(systems: list[list[Staff]], sp: float, ink: np.ndarray, thick: int) -> None:
+    """Systems of a page start at one x: a system starting 1-4 sp right of
+    the others (the clef hid the short line start, score B p3.s1: clefs
+    misread, brace lost) takes their median start. An indented system (more
+    than 4 sp) keeps its own. So does a system whose lines are not in the
+    gap (lines_cover below START_GAP_LINES): a bracket stands there, and its
+    lines start where they were found (0.59.1)."""
+    if len(systems) < 3:
+        return
+    starts = [min(st.x0 for st in grp) for grp in systems]
+    for k, grp in enumerate(systems):
+        others = [x for i, x in enumerate(starts) if i != k]
+        med = float(np.median(others))
+        if 1.0 * sp < starts[k] - med <= 4 * sp and \
+                sum(abs(x - med) <= sp for x in others) >= 2 and \
+                lines_cover(ink, grp, int(med), starts[k], thick) >= START_GAP_LINES:
+            for st in grp:
+                if abs(st.x0 - starts[k]) <= 4 * sp:
+                    st.x0 = int(med)
 
 
 def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
@@ -446,20 +493,7 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
         for st in grp:
             st.system = sys_base + k
         align_system_start(grp, sp, ink, thick)
-    # systems of a page start at one x: a system starting 1-4 sp right of
-    # the others (the clef hid the short line start, score B p3.s1:
-    # clefs misread, brace lost) takes their median start. An indented
-    # system (more than 4 sp) keeps its own.
-    if len(systems) >= 3:
-        starts = [min(st.x0 for st in grp) for grp in systems]
-        for k, grp in enumerate(systems):
-            others = [x for i, x in enumerate(starts) if i != k]
-            med = float(np.median(others))
-            if 1.0 * sp < starts[k] - med <= 4 * sp and \
-                    sum(abs(x - med) <= sp for x in others) >= 2:
-                for st in grp:
-                    if abs(st.x0 - starts[k]) <= 4 * sp:
-                        st.x0 = int(med)
+    align_page_starts(systems, sp, ink, thick)
     res.staves, res.systems = staves, systems
 
     # 0. whole-component pre-pass on the full ink (before staff lines cut
