@@ -309,6 +309,16 @@ notehead, slur or word goes whole to one owner.
      starts after bar 1), the split moves to the first bar, which completes the last bar of the system before
      (`<id>:0`, asked as "bar 1: before a repeat, completes the last bar of the system before"). Then the count
      questions come again.
+   - Pickup and incipit movements (0.61.4): `bars.bar_mismatches` checks them too. When the printed numbers
+     count the first bar as bar 0 (`number_bars` 'standard'), the count does too; else they follow the plain
+     count. Before, such a movement was left out: in the vector benchmark (a pickup, five false barlines)
+     every system from the third false barline on started late and nothing asked.
+   - Printed numbers of a vector page (0.61.4): read from the text layer, the whole word of 1 to 3 digits
+     that a group of digit components overlaps (`ownership.digit_word_at`; a clip cut the word, and the digits
+     of a small number stand more than 0.4 sp apart, so "10" was read "1"). Only words in a text font count
+     (`ownership.text_digit_words`: a music font encodes noteheads as digits). A second pass takes the text-layer
+     numbers no component group read: up to 8 sp above the top line (and below the staff above), from 3 sp left
+     of the staff start, or beside line 1 when the number starts left of the staff.
    - Weak barlines: `ownership.detect_barlines(weak_out=...)` reports the barlines kept without a stroke
      through a gap (evidence C): stems, digits or a clef edge at one x on several staves pass the other
      tests. They are stored as `weak` (indexes of the barlines) per system, follow the bar edits
@@ -483,7 +493,9 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
      `system_joins` in the layout (`p5:4` = no system ends after staff 4 of
      source page 5; `vision.join_groups`, applied right after `group_systems`).
      Safety gate: a staff track within 1.6 sp of
-     an accepted staff counts as that staff.
+     an accepted staff counts as that staff, and so does a track whose centre lies on the lines
+     of an accepted staff, 0.5 sp out (beams under the staff pull its centre to the bottom line;
+     `track_explained`, 0.61.4).
    - Costs: a part in the previous system -0.4 also when the staff count
      changes; clef of another family +0.8, another line +0.3; two braced
      staves on slots not braced in the reference +1.0, the reverse +0.2. A
@@ -574,6 +586,14 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
     when the merged run would be thicker than one line (3 x thickness + 4 px):
     a scan with smeared lines, 9 to 12 px thick and 5 px apart, kept only two
     of its five lines and lost the staff (0.8.62).
+    Dense beams of an engraved score are long horizontal runs too (0.61.4). Five runs in a row
+    whose first run is weaker in the line mask than the run after the five, while the five runs
+    from the next one fit with gaps more even by 0.1 sp, start one run lower (a beam above the
+    staff is not its first line). A second pass (`_beam_staves`) reads the runs that no staff
+    took: five runs at line gaps among the next seven, the runs between them passed over (a
+    beam inside the staff), and one run too tall for a line (a beam on a line) may take the
+    place of a line when it covers the row the other four lines give. It adds nothing to a page
+    the first pass reads whole.
     The staves of one system start together. A staff that starts more than
     4 sp right of its system is an indent, unless a barline or bracket runs
     solid through the gap between it and its neighbour at the system start;
@@ -1665,7 +1685,7 @@ This map comes from function names and headings. Check it when a module exists.
 - **`global`.** `global NAME` is allowed only for a name that the same module assigns
   or defines at top level. For a name of another module write `owner.NAME = value`.
 - **Size.** At most 1 100 definition lines per module. One module is exempt
-  (`ownership`: `analyse_page` is one function of 904 lines).
+  (`ownership`: `analyse_page` is one function of 948 lines).
 - **Pickles.** Saved `.lines` files hold class paths. Files of 0.4.2 say `__main__.Strip`;
   files written since 0.5.0-dev.2 say `partitor.model.Strip`. The reader (`_LinesUnpickler`, in `lines`)
   accepts `__main__`, `partitor`, `pt` and every `partitor.*` path for `Strip` and `RestRun`

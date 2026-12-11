@@ -365,10 +365,14 @@ def detect_staves(ink: np.ndarray, thick: int, gap: int, page: int
     lines = [((s0 + e0 - 1) / 2.0, s0, e0) for s0, e0 in runs
              if e0 - s0 <= 3 * thick + 4]
     staves: list[Staff] = []
+    used: set[int] = set()
     i = 0
     while i + 4 < len(lines):
         grp = lines[i:i + 5]
         ds = np.diff([g[0] for g in grp])
+        if gaps_fit(ds, sp, 0.3) and _weak_first(lines, i, prof, sp):
+            i += 1                               # a beam above the staff, not its first line
+            continue
         if gaps_fit(ds, sp, 0.3):
             ext = staff_extent(hmask, grp, thick, sp)
             if ext is not None:
@@ -376,12 +380,107 @@ def detect_staves(ink: np.ndarray, thick: int, gap: int, page: int
             if ext is not None and ext[1] - ext[0] >= 8 * sp:
                 staves.append(Staff(page, len(staves), [g[0] for g in grp],
                                     ext[0], ext[1], x0_found=ext[0]))
+                used.update(range(i, i + 5))
                 i += 5
                 continue
         i += 1
+    extra = _beam_staves(hmask, raw, lines, runs, used, staves, thick, sp, page)
+    if extra:
+        staves = sorted(staves + extra, key=lambda st: st.lines[0])
+        for k, st in enumerate(staves):
+            st.idx = k
     extend_starts(ink, staves, thick, sp)
     follow_lost_starts(raw, staves, thick, sp)
     return staves, hmask
+
+
+def _weak_first(lines: list, i: int, prof: np.ndarray, sp: float) -> bool:
+    """_weak_first -> True when the five runs from i fit the line gaps, the five from i + 1 fit
+    them too with gaps more even by 0.1 sp or more, and run i is weaker in the line mask than run
+    i + 5: run i is a beam above the staff (VEC-1, 0.61.4; Op. 18/4-4 p4: a beam of 13 px, weight
+    763 against 2837, was line 1 and the real line 5 was left out). Staves of a page stand 4 sp
+    or more apart, so on a healthy page the five runs from i + 1 never fit."""
+    if i + 5 >= len(lines):
+        return False
+    a = np.diff([g[0] for g in lines[i:i + 5]])
+    b = np.diff([g[0] for g in lines[i + 1:i + 6]])
+    if not gaps_fit(b, sp, 0.3):
+        return False
+    if (a.max() - a.min()) - (b.max() - b.min()) < 0.1 * sp:
+        return False
+    w = lambda g: int(prof[g[1]:g[2]].max())          # noqa: E731
+    return w(lines[i]) < w(lines[i + 5])
+
+
+BEAM_SKIP = 2         # _beam_staves: at most this many runs inside one staff are passed over
+
+
+def _beam_staves(hmask: np.ndarray, raw: np.ndarray, lines: list, runs: list, used: set,
+                 staves: list, thick: int, sp: float, page: int) -> list:
+    """_beam_staves -> staves found among the line runs that the first pass left (VEC-1, 0.61.4).
+
+    Dense beams of an engraved score are long horizontal runs too. A beam between two lines of a
+    staff is a sixth run, and no five runs in a row fit the line gaps; a beam that touches a line
+    makes one run too tall to be a line (score Op. 18/4, a beam of 23 px on a line of 3). Here a
+    staff is five runs at line gaps among the next 5 + BEAM_SKIP runs that no staff took: runs
+    between them are passed over (they lie inside the staff), and a tall run takes the place of
+    a line when the rows it covers hold the row the gaps of the other lines give. A staff found
+    must not overlap a staff of the first pass. Pages the first pass reads whole add nothing."""
+    from itertools import combinations
+    free = [k for k in range(len(lines)) if k not in used]
+    if len(free) < 3:
+        return []
+    tall = [((s0 + e0 - 1) / 2.0, s0, e0) for s0, e0 in runs if e0 - s0 > 3 * thick + 4
+            and e0 - s0 <= 2 * sp]
+    taken = [(st.lines[0] - 0.5 * sp, st.lines[-1] + 0.5 * sp) for st in staves]
+    out: list[Staff] = []
+    j = 0
+    while j < len(free):
+        k0 = free[j]
+        top = lines[k0][0]
+        if any(a <= top <= b for a, b in taken):
+            j += 1
+            continue
+        near = [lines[k] for k in free[j + 1:j + 5 + BEAM_SKIP] if lines[k][0] - top < 4.6 * sp]
+        near += [t for t in tall if 0.5 * sp < abs(t[0] - top) < 4.6 * sp]
+        near.sort(key=lambda g: g[0])
+        found = None
+        for n_tall in (0, 1):
+            for pick in combinations(range(len(near)), 4):
+                grp = sorted([lines[k0]] + [near[q] for q in pick], key=lambda g: g[0])
+                if sum(1 for g in grp if g[2] - g[1] > 3 * thick + 4) != n_tall:
+                    continue
+                ys = [g[0] for g in grp]
+                if n_tall:                       # the tall run: the row the other lines give
+                    q = next(i_ for i_, g in enumerate(grp) if g[2] - g[1] > 3 * thick + 4)
+                    thin = [(i_, y) for i_, y in enumerate(ys) if i_ != q]
+                    a, b = np.polyfit([t[0] for t in thin], [t[1] for t in thin], 1)
+                    yq = a * q + b
+                    if not grp[q][1] - thick <= yq <= grp[q][2] + thick:
+                        continue
+                    ys[q] = float(yq)
+                    grp[q] = (float(yq), int(yq) - thick // 2, int(yq) + thick // 2 + 1)
+                if not gaps_fit(np.diff(ys), sp, 0.3):
+                    continue
+                ext = staff_extent(hmask, grp, thick, sp)
+                if ext is None or ext[1] - ext[0] < 8 * sp:
+                    continue
+                found = (ys, (refine_start(raw, grp, thick, sp, ext[0]), ext[1]))
+                break
+            if found:
+                break
+        if not found:
+            j += 1
+            continue
+        ys, ext = found
+        if any(not (ys[-1] < a or ys[0] > b) for a, b in taken):
+            j += 1
+            continue
+        out.append(Staff(page, 0, ys, ext[0], ext[1], x0_found=ext[0]))
+        taken.append((ys[0] - 0.5 * sp, ys[-1] + 0.5 * sp))
+        while j < len(free) and lines[free[j]][0] <= ys[-1] + thick:
+            j += 1
+    return out
 
 
 def follow_lost_starts(raw: np.ndarray, staves: list[Staff], thick: int, sp: float) -> None:

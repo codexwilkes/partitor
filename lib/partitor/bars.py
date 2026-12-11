@@ -641,8 +641,10 @@ def bar_mismatches(systems: list[dict], rules: dict | None) -> list[dict]:
     """bar_mismatches -> the places where the printed bar numbers of the
     source disagree with the count of barlines: [{id, prev, counted,
     printed, key}], one per change of the difference. systems: effective.
-    A movement with a pickup or incipit rule is left out (all its numbers
-    differ from the count on purpose). In a movement with a split bar rule
+    A movement with a pickup or incipit rule is checked too (0.61.4: before,
+    it was left out, and its false barlines were never asked): when the
+    printed numbers count the first bar as bar 0 (number_bars 'standard'),
+    the count does too; else they follow the plain count. In a movement with a split bar rule
     the count takes the bar that completes a split bar as the bar before
     it, as the build does, so the whole movement is checked; a proposed
     split that is not answered yet counts the same (0.59.0: before, the
@@ -662,13 +664,17 @@ def bar_mismatches(systems: list[dict], rules: dict | None) -> list[dict]:
     out: list[dict] = []
     starts = list(assign_bars(recs)[0]) if recs else []
     fix = {str(k): int(v) for k, v in (rules.get("fix") or {}).items()}
+    # printed numbers that count a pickup as bar 0 ('standard'), or as bar 1 ('naive', the plain count)
+    scheme = number_bars(systems, rules)[2] if pick else "none"
     for seg in _movements(systems):
-        if any(systems[k]["id"] in pick for k in seg):
-            continue
         off = split_offsets(systems, seg, split)
+        if scheme == "standard" and any(systems[k]["id"] in pick for k in seg):
+            n_ = sum(int(systems[k].get("bars", 0) or 0) for k in seg)   # the first bar is bar 0
+            off = [o + 1 for o in off] if off else [1] * max(1, n_)
         at = lambda b: off[min(b, len(off) - 1)] if off else 0       # noqa: E731
         plain, delta, shift = 1, 0, 0
-        ref = 0                               # splits up to the printed number the start of a line follows
+        ref = at(0)                           # splits up to the printed number the start of a line follows
+                                              # (and the pickup: 1 from the start)
         seen = 0                              # last line with a printed number
         for j, k in enumerate(seg):
             sid = systems[k]["id"]

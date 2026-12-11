@@ -288,9 +288,10 @@ class TestBarEdits(unittest.TestCase):
         # nothing from the system with the split on: its numbers differ from the count on purpose
         rules2 = {"pickup": [], "split": ["p4.s1:1"], "fix": {}}
         self.assertEqual(pt.bar_mismatches(pt.effective_systems(sy, rules2), rules2), [])
-        # a pickup still leaves the whole movement out
+        # a pickup no longer leaves the whole movement out (0.61.4): its false barline is asked
         rules3 = {"pickup": ["p3.s1"], "split": [], "fix": {}}
-        self.assertEqual(pt.bar_mismatches(pt.effective_systems(sy, rules3), rules3), [])
+        ms = pt.bar_mismatches(pt.effective_systems(sy, rules3), rules3)
+        self.assertEqual([(m["id"], m["counted"], m["printed"]) for m in ms], [("p5.s1", 26, 25)])
 
     def test_weak_barlines_follow_the_bar_edits(self):
         e = {"id": "p1.s1", "bars": 4, "widths": [20.0, 20.0, 20.0, 20.0], "weak": [0, 2]}
@@ -821,10 +822,25 @@ class TestBarRules(unittest.TestCase):
         self.assertEqual(pt.zero_first({"pickup": ["a"], "incipit": ["b"]}), {"a", "b"})
         self.assertEqual(pt.zero_first(None), set())
 
-    def test_mismatch_left_out_with_an_incipit_rule(self):
+    def test_mismatch_kept_with_an_incipit_rule(self):
+        # 0.61.4: a movement with an incipit or pickup rule is checked too (before: left out)
         sy = [{"id": "a", "bars": 4, "anchors": [[0, 2]], "restart": True}]
         self.assertTrue(pt.bar_mismatches(sy, {"incipit": []}))
-        self.assertEqual(pt.bar_mismatches(sy, {"incipit": ["a"]}), [])
+        self.assertEqual([m["key"] for m in pt.bar_mismatches(sy, {"incipit": ["a"]})], ["a:1:2"])
+
+    def test_a_false_barline_after_a_pickup_is_asked(self):
+        # VEC-1 (0.61.4), the vector benchmark: printed numbers count the pickup as bar 0; a false
+        # barline in the third system made every later system start one bar late, and nothing asked
+        sy = [{"id": "p1.s1", "bars": 5, "widths": [8.0] + [20.0] * 4, "restart": True},
+              {"id": "p1.s2", "bars": 5, "widths": [20.0] * 5, "anchors": [[0, 5]]},
+              {"id": "p2.s1", "bars": 6, "widths": [20.0] * 4 + [2.4, 18.0], "weak": [4],
+               "anchors": [[0, 10]]},
+              {"id": "p2.s2", "bars": 5, "widths": [20.0] * 5, "anchors": [[0, 15]]}]
+        rules = {"pickup": ["p1.s1"], "split": [], "fix": {}}
+        self.assertEqual(pt.number_bars(sy, rules)[2], "standard")
+        ms = pt.bar_mismatches(pt.effective_systems(sy, rules), rules)
+        self.assertEqual([(m["id"], m["counted"], m["printed"]) for m in ms], [("p2.s2", 16, 15)])
+        self.assertEqual(pt.doubtful_barlines(sy, rules, ms[0]), [("p2.s1", 5)])   # `d 5` of p2.s1
 
     def test_confirm_bar_rules_incipit_answer(self):
         with tempfile.TemporaryDirectory() as d:

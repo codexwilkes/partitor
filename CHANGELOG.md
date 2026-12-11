@@ -8,6 +8,29 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.61.4 — 2026-12-11
+
+### Fixed
+
+- Engraved scores with dense beams: `new` stopped with "staff track ... not accepted as a staff" (a string
+  quartet: pages with many beamed runs). A beam between two staff lines, or a beam joined to a line, made
+  a run that the staff search could not place, and the staff was not found. A second search now reads the
+  runs that no staff took: it passes over a run inside a staff and lets a tall run stand for the line it
+  covers. The safety gate counts a staff track whose centre the beams pull onto the staff lines as that
+  staff.
+- A beam just above a staff could be taken as its first line, and the staff was read one line too high
+  (no warning). When the five runs from the next one fit the line gaps more evenly and the first run is
+  weaker, the staff now starts one run lower.
+- Bar numbers of an engraved (vector) score: printed numbers of two or three digits set in small type were read
+  as their first digit ("10" as 1), or not at all when they stood high over the notes, left of the staff start or
+  beside the first staff line. They are now read whole from the text layer of the PDF (text fonts only: a music
+  font encodes noteheads as digits).
+- Bar numbers: a movement with a pickup (or an incipit) was left out of the check against the printed numbers, so
+  a false barline in it was never asked about, and every later system started one bar late. It is now checked,
+  with the first bar as bar 0 when the printed numbers count it so. The bar questions can come in such a piece
+  where they did not before.
+- Every piece analyses its pages again once, at its next build (the analysis code changed).
+
 ## 0.61.3 — 2026-12-11
 
 ### Fixed

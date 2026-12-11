@@ -251,6 +251,70 @@ def detect_barlines(owner: np.ndarray, conn: np.ndarray, ink: np.ndarray,
     return out
 
 
+def _mark_barnum(owner: np.ndarray, labels: np.ndarray, stats: np.ndarray, members) -> None:
+    """_mark_barnum: the ink of these components is a printed bar number at a system start."""
+    for c in members:
+        x, y, cw, ch, _ = stats[c]
+        blk = owner[y:y + ch, x:x + cw]
+        blk[labels[y:y + ch, x:x + cw] == c] = D_BARNUM
+
+
+MUSIC_FONTS = re.compile(r"emmentaler|feta|parmesan|bravura|petaluma|leland|sebastian|gonville|"
+                         r"musescore|maestro|opus|sonata|petrucci|engraver|lassus|aloisen|november",
+                         re.I)
+
+
+def text_digit_words(page) -> list:
+    """text_digit_words -> words of 1 to 3 digits of the text layer, set in a text font, as
+    (x0, y0, x1, y1, text) in points. A music font encodes its glyphs as characters too (a
+    notehead of LilyPond's font is "6"): words of a music font are never numbers (0.61.4)."""
+    out = []
+    for b in page.get_text("rawdict").get("blocks", []):
+        for ln in b.get("lines", []):
+            for sp_ in ln.get("spans", []):
+                if MUSIC_FONTS.search(sp_.get("font", "")):
+                    continue
+                word: list = []
+                for ch in sp_.get("chars", []) + [None]:
+                    if ch is not None and not ch["c"].isspace():
+                        word.append(ch)
+                        continue
+                    t = "".join(c["c"] for c in word)
+                    if word and re.fullmatch(r"\d{1,3}", t):
+                        out.append((min(c["bbox"][0] for c in word), min(c["bbox"][1] for c in word),
+                                    max(c["bbox"][2] for c in word), max(c["bbox"][3] for c in word), t))
+                    word = []
+    return out
+
+
+def digit_word_at(words: list, rect_px: tuple, dpi: int, page_w: float):
+    """digit_word_at -> (digits, word box in points, at the left of the page) of the word of 1 to
+    3 digits (`words`: page.get_text("words") entries) that the pixel rectangle overlaps most, or
+    None. A clip of the text layer cuts a word at the rectangle, and a number set in small type
+    has its digits more than 0.4 sp apart, so each digit was read alone ("10" read "1", Op. 18/4-1,
+    0.61.4). The third value is True for a word in the left fifth of the page (a number at the
+    system start; its other digit is marked as bar number ink too)."""
+    k = 72.0 / dpi
+    x0, y0, x1, y1 = (v * k for v in rect_px)
+    best, area = None, 0.0
+    for w in words:
+        ov = (min(x1, w[2]) - max(x0, w[0])) * (min(y1, w[3]) - max(y0, w[1]))
+        if min(x1, w[2]) > max(x0, w[0]) and min(y1, w[3]) > max(y0, w[1]) and ov > area:
+            best, area = w, ov
+    if best is None:
+        return None
+    box = tuple(round(v, 1) for v in best[:4])
+    return best[4], box, best[0] < 0.2 * page_w
+
+
+def track_explained(yc: float, staves: list, sp: float) -> bool:
+    """track_explained -> True when a staff track centred at row yc is an accepted staff: a staff
+    centre within 1.6 sp, or the lines of a staff (0.5 sp out) hold yc (0.61.4; see the gate in
+    analyse_page)."""
+    return any(abs((s.top + s.bottom) / 2 - yc) < 1.6 * sp
+               or s.top - 0.5 * sp <= yc <= s.bottom + 0.5 * sp for s in staves)
+
+
 def final_barline(ink: np.ndarray, sts: list[Staff], sp: float) -> int | None:
     """final_barline -> x of a final barline (a thin line and, right of it, a
     thick one) at the end of every staff of the system, else None. The thick
@@ -512,10 +576,13 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
     # Safety: every staff track must be an accepted staff.
     # Within 1.6 sp: beams under a dense continuo staff pull a track's
     # centre by about one line (score A p41: 15 px at sp 14, a false FAIL);
-    # a missed staff is always 4 sp or more from any accepted one.
+    # a missed staff is always 4 sp or more from any accepted one. Dense beams under an engraved
+    # staff pull its centre down to the bottom line (Op. 18/4-1 p10: 56 px at sp 27): a centre on
+    # the lines of an accepted staff (0.5 sp out) is that staff: a missed staff stands 2 sp or more
+    # out of it (0.61.4).
     for t in tracks:
         yc = float(np.mean([c[1][2] for c in t]))
-        if not any(abs((s.top + s.bottom) / 2 - yc) < 1.6 * sp for s in staves):
+        if not track_explained(yc, staves, sp):
             res.gate.append(f"staff track at y={int(yc)} not accepted as a staff")
             res.gate_boxes.append((0, int(yc - 3 * sp), w, int(6 * sp)))
 
@@ -1070,6 +1137,7 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
             if txt:
                 staves[si].label = txt
     # 6. barlines, printed bar numbers (anchors), movement starts
+    num_words = None                   # text-layer words of 1-3 digits (vector pages)
     for k, grp in enumerate(systems):
         g = staves[0].system + k
         idxs = [st.idx for st in grp]
@@ -1117,6 +1185,9 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
                     if s1 - s0 >= 1.5 * sp:
                         blk[s0:s1, j] = D_CONNECTOR
         res.anchors[g] = []
+        seen_words: set = set()
+        if vector_text and num_words is None:
+            num_words = text_digit_words(page)
         top = grp[0]
         zone_y0, zone_y1 = top.top - BARNUM_ZONE_SP * sp, top.top - 0.2 * sp
         cand = [c for c in range(1, n)
@@ -1131,11 +1202,14 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
             gy1 = int(max(stats[c][1] + stats[c][3] for c in members))
             if gx1 - gx0 > 4 * sp or len(members) > 3:
                 continue
+            wd = None
+            if vector_text:                     # the whole printed number of the text layer
+                wd = digit_word_at(num_words, (gx0, gy0, gx1, gy1), dpi, page.rect.width)
             # part of a word ("Violin." reads as "io" -> "10"): other ink on
-            # the same row within 0.8 sp
+            # the same row within 0.8 sp (a text-layer number is not part of a word)
             mset = set(members)
             word = False
-            for c in range(1, n):
+            for c in range(1, n) if wd is None else ():
                 if c in mset or (c not in cset and stats[c][4] < 0.06 * sp * sp):
                     continue
                 x, y, cw, ch, _ = stats[c]
@@ -1151,7 +1225,16 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
                 continue
             txt = ""
             if vector_text:
-                txt = text_in_rect(page, (gx0, gy0, gx1, gy1), dpi).strip()
+                if wd is not None:
+                    if wd[1] in seen_words:     # its other digit: one number, one anchor
+                        if wd[2]:
+                            _mark_barnum(owner, labels, stats, members)
+                        continue
+                    seen_words.add(wd[1])
+                    txt = wd[0]
+                    gx0, gy0, gx1, gy1 = (int(round(v * dpi / 72.0)) for v in wd[1])
+                else:
+                    txt = text_in_rect(page, (gx0, gy0, gx1, gy1), dpi).strip()
             if not re.fullmatch(r"\d{1,3}", txt) and ocr:
                 crop = np.isin(labels[gy0:gy1, gx0:gx1], members)
                 txt = ocr_line(crop, digits=True)
@@ -1170,10 +1253,35 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
             if not at_start:
                 res.num_boxes.setdefault(g, []).append((gx0, gy0, gx1, gy1))
             if at_start:                       # number at the system start:
-                for c in members:              # replaced by the part's own
-                    x, y, cw, ch, _ = stats[c]
-                    blk = owner[y:y + ch, x:x + cw]
-                    blk[labels[y:y + ch, x:x + cw] == c] = D_BARNUM
+                _mark_barnum(owner, labels, stats, members)   # replaced by the part's own
+        if vector_text:                         # numbers no component group read (0.61.4)
+            # a text-layer number may stand higher, over high notes, up to 8 sp above the top line
+            # and below the staff above it; one that starts left of the staff may stand beside
+            # its first line (Op. 18/4-1 p5: from 1.5 sp above to 0.3 sp below it)
+            above = max([st.bottom for st in staves if st.bottom < top.top], default=-1e9)
+            ty0 = max(top.top - 8.0 * sp, above + 1.0 * sp)
+            for w in num_words:
+                box = tuple(round(v, 1) for v in w[:4])
+                bx0, by0, bx1, by1 = (int(round(v * dpi / 72.0)) for v in w[:4])
+                low = top.top + 1.0 * sp if bx0 < top.x0 else zone_y1 + 1   # beside line 1
+                if box in seen_words or not (ty0 <= by0 and by1 <= low
+                                             and top.x0 - 3.0 * sp <= bx0 <= top.x1
+                                             and 0.7 * sp <= by1 - by0 <= 2.4 * sp):
+                    continue
+                xc = (bx0 + bx1) // 2
+                bl = res.barlines[g]
+                at_start = (not bl or xc < bl[0]) and xc < top.x0 + 7 * sp
+                if not at_start and int(w[4]) % 5 != 0:
+                    continue
+                seen_words.add(box)
+                res.anchors[g].append((xc, int(w[4]), at_start))
+                if not at_start:
+                    res.num_boxes.setdefault(g, []).append((bx0, by0, bx1, by1))
+                else:                           # its ink: the components inside the box
+                    _mark_barnum(owner, labels, stats, [
+                        c for c in range(1, n) if stats[c][0] >= bx0 - 2 and stats[c][1] >= by0 - 2
+                        and stats[c][0] + stats[c][2] <= bx1 + 2
+                        and stats[c][1] + stats[c][3] <= by1 + 2])
     # repeat signs: a pair of dots, one in staff space 2 and one in space 3,
     # one above the other, next to a barline, on at least half the staves
     for k, grp in enumerate(systems):

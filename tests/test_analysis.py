@@ -299,6 +299,79 @@ class TestStaffTracking(unittest.TestCase):
         staves, _ = pt.detect_staves(img, 5, 13, 0)
         self.assertEqual(len(staves), 0)
 
+    @staticmethod
+    def engraved(beam=None):
+        """an engraved page: line 3 px, sp 27; staves at 300 and 700. beam (y0, y1): a beam
+        900 px long in the first staff's rows y0..y1 (a run of the line mask too)."""
+        img = np.zeros((1100, 2000), bool)
+        for top in (300, 700):
+            for k in range(5):
+                y = top + int(round(27.5 * k))
+                img[y - 1:y + 2, 200:1900] = True
+        if beam:
+            img[beam[0]:beam[1], 700:1600] = True
+        return img
+
+    def test_a_beam_between_two_lines_leaves_the_staff_found(self):
+        # VEC-1, Op. 18/4-3 p4: a beam run between lines 2 and 3, five runs in a row did not fit
+        staves, _ = pt.detect_staves(self.engraved((341, 344)), 3, 24, 0)
+        self.assertEqual(len(staves), 2)
+        self.assertAlmostEqual(staves[0].lines[2], 355, delta=1.5)
+
+    def test_a_beam_joined_to_a_line_leaves_the_staff_found(self):
+        # VEC-1, Op. 18/4-1 p10: line 5 inside a beam run of 23 px (too tall for a line)
+        for beam in ((395, 418), (286, 301)):               # under line 5; over line 1
+            staves, _ = pt.detect_staves(self.engraved(beam), 3, 24, 0)
+            self.assertEqual(len(staves), 2, beam)
+            self.assertAlmostEqual(staves[0].lines[0], 300, delta=1.5)
+            self.assertAlmostEqual(staves[0].lines[4], 410, delta=1.5)
+
+    def test_a_beam_above_the_staff_is_not_its_first_line(self):
+        # VEC-1, Op. 18/4-4 p4: a beam run of 13 px, 22 px above line 1, was taken as line 1
+        # and line 5 was left out (the staff was one line too high)
+        img = self.engraved()
+        img[272:285, 700:1300] = True
+        staves, _ = pt.detect_staves(img, 3, 24, 0)
+        self.assertEqual(len(staves), 2)
+        self.assertAlmostEqual(staves[0].lines[0], 300, delta=1.5)
+
+    def test_a_track_pulled_onto_the_bottom_line_is_its_staff(self):
+        # VEC-1, Op. 18/4-1 p10: the track of a staff 659-770 centred at 770 (beams under it)
+        from partitor import ownership
+        from partitor.model import Staff
+        st = [Staff(0, 0, [659.0, 686.5, 714.0, 741.5, 769.0], 200, 1900)]
+        self.assertTrue(ownership.track_explained(770.4, st, 27.0))
+        self.assertFalse(ownership.track_explained(900.0, st, 27.0))   # a missed staff below
+
+    def test_text_layer_numbers_come_from_a_text_font_only(self):
+        # VEC-1 (0.61.4): LilyPond's music font encodes a notehead as "6"; the number "10" is text
+        from partitor import ownership
+
+        def ch(c, x):
+            return {"c": c, "bbox": (x, 59.0, x + 4.8, 67.7)}
+
+        class Page:
+            def get_text(self, kind):
+                return {"blocks": [{"lines": [{"spans": [
+                    {"font": "Emmentaler-16", "chars": [ch("6", 99.0)]},
+                    {"font": "CenturySchL-Roma", "chars": [ch("1", 37.2), ch("0", 42.0), ch(" ", 46.8),
+                                                           ch("x", 49.0)]}]}]}]}
+        words = ownership.text_digit_words(Page())
+        self.assertEqual([w[4] for w in words], ["10"])
+        self.assertAlmostEqual(words[0][0], 37.2)
+        self.assertAlmostEqual(words[0][2], 46.8)
+
+    def test_a_digit_alone_reads_its_whole_text_layer_number(self):
+        # VEC-1 (0.61.4): the digits of a small "10" are 0.9 sp apart, two groups; the clip of
+        # the left one read "1" (the anchor 1 for bar 10)
+        from partitor import ownership
+        words = [(37.2, 59.0, 46.8, 67.7, "10"), (37.2, 329.0, 46.8, 337.7, "15")]
+        k = 400 / 72.0
+        left = (int(37.2 * k), int(59.0 * k), int(41.5 * k), int(67.7 * k))     # the "1" only
+        got = ownership.digit_word_at(words, left, 400, 595.0)
+        self.assertEqual((got[0], got[2]), ("10", True))
+        self.assertIsNone(ownership.digit_word_at(words, (900, 900, 950, 950), 400, 595.0))
+
     def test_gaps_fit_bounds(self):
         self.assertTrue(pt.gaps_fit([16, 19, 17.5, 17], 23.0, 0.3))
         self.assertFalse(pt.gaps_fit([13.5, 19, 17.5, 17], 23.0, 0.3))    # under 0.65 sp and the single-gap margin
