@@ -1070,6 +1070,9 @@ same pages:
   side. The flap sits at the page edge that is its fold edge (left for a right fold-out, right for a
   left one); the cut line (key `cutline`, below) marks the cut, 1/2 in off the free edge, and `tape edge` marks the edge to
   tape to the outer edge of its page in the part file. The same text width and margins as on the sheet.
+  The labels (`cut 1/2 in`, `tape edge`, `fold`, the note and the foot line for the printer) stand 5 mm or
+  more inside the page, the printer edge of `MIN_MARGIN_MM` (`typography.EDGE_PT`, 0.61.5; before 1 to 2 mm,
+  and a printer dropped them). The dotted lines run to the edges on purpose.
 - `NN-part-assemble.txt`: both ways, step by step, and for each fold-out the part file pages a sheet
   replaces and the page and edge a flap is taped to. Written only when a part has fold-outs, with
   the PDF files; the build and `plan N` name them.

@@ -707,6 +707,39 @@ class TestLedger(unittest.TestCase):
 
 
 @needs_deps
+class TestGuideLabels(unittest.TestCase):
+    """PRINT-2 (0.61.5): the labels of a flap page and a fold-out sheet stand 5 mm or more
+    inside the page; a printer leaves about 5 mm at each edge blank (before: 1 to 2 mm)."""
+
+    def spans(self, page):
+        return [sp["bbox"] for b in page.get_text("dict")["blocks"] for ln in b.get("lines", [])
+                for sp in ln["spans"] if sp["text"].strip()]
+
+    def assert_inside(self, page):
+        w, h = page.rect.width, page.rect.height
+        edge = 5.0 * 72 / 25.4 - 0.5
+        for x0, y0, x1, y1 in self.spans(page):
+            self.assertGreaterEqual(min(x0, y0, w - x1, h - y1), edge, (x0, y0, x1, y1))
+
+    def test_flap_labels_stay_inside_the_printer_edge(self):
+        from partitor import typography
+        for tape_x, cut_x in ((0.0, 612.0 - 36), (612.0, 36.0)):        # flap right of its page, left
+            doc = pymupdf.open()
+            page = doc.new_page(width=612, height=792)
+            typography.flap_guides(page, cut_x, tape_x, 792.0, 40.0, "Flap 1 of 1.", "Print on one side only.")
+            self.assertEqual(len(self.spans(page)), 4)
+            self.assert_inside(page)
+
+    def test_sheet_labels_stay_inside_the_printer_edge(self):
+        from partitor import typography
+        doc = pymupdf.open()
+        page = doc.new_page(width=1224, height=792)
+        typography.sheet_guides(page, 612.0, 792.0, 1224.0 - 36, 40.0, "Sheet 1 of 1.", "Flip on the short edge.")
+        self.assertEqual(len(self.spans(page)), 4)
+        self.assert_inside(page)
+
+
+@needs_deps
 class TestFoldoutRender(unittest.TestCase):
     """foldouts=on (0.8.5): turnplan chooses spreads and fold-outs; the part PDF holds
     the Letter pages, <part>-foldout-sheets.pdf one ledger sheet per fold-out (DESIGN.md §5.7)."""

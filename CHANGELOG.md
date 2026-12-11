@@ -8,6 +8,14 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.61.5 — 2026-12-11
+
+### Fixed
+
+- Fold-outs: the labels "cut 1/2 in", "tape edge" and "fold" on the flap pages and fold-out sheets stood 1 to 2 mm
+  from the edge of the paper, where most printers print nothing; on paper they were lost. They now stand 5 mm or
+  more inside the page, as the note and the line for the printer at the foot do.
+
 ## 0.61.4 — 2026-12-11
 
 ### Fixed

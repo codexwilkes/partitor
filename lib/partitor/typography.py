@@ -115,18 +115,23 @@ def cut_words(cutline: str, where: str = "") -> str:
     return f"Cut at the {side}dotted line"
 
 
+EDGE_PT = 5.0 * 72.0 / 25.4    # the guide labels stay this far inside the page (a printer edge, MIN_MARGIN_MM)
+LABEL_TOP = EDGE_PT + 6.5     # baseline of a label at the top: its letters start EDGE_PT down
+LABEL_FOOT = EDGE_PT + 2.5    # baseline of a label at the foot: its descenders end EDGE_PT up
+
+
 def sheet_guides(page: pymupdf.Page, fold_x: float, ph: float, cut_x: float, mt: float,
                   note: str, hint: str = "", lines: bool = True, cutline: str = "dotted") -> None:
     """Dotted fold line and the cut line (cutline, see cut_mark) on a fold-out sheet,
     with a note and a line for the printer at the foot (sheet number, flip edge, place)."""
     if lines:                # front only: a second set on the back would never meet the first
         page.draw_line((fold_x, 0), (fold_x, ph), color=(0.5, 0.5, 0.5), width=0.6, dashes=CUT_DASHES)
-        put_text(page, (fold_x + 3, ph - 6), "fold", "regular", 6.5)
+        put_text(page, (fold_x + 3, ph - LABEL_FOOT), "fold", "regular", 6.5)
         if cut_mark(page, cut_x, ph, cutline):
-            put_text(page, (cut_x + (3 if cut_x < fold_x else -34), 10), "cut 1/2 in", "regular", 6.5)
-    put_text(page, (fold_x - text_len(note, "italic", 7) / 2, max(mt - 10, 10)), note, "italic", 7)
+            put_text(page, (cut_x + (3 if cut_x < fold_x else -34), LABEL_TOP), "cut 1/2 in", "regular", 6.5)
+    put_text(page, (fold_x - text_len(note, "italic", 7) / 2, max(mt - 10, LABEL_TOP)), note, "italic", 7)
     if hint:
-        put_text(page, (fold_x - text_len(hint, "italic", 7) / 2, ph - 16), hint, "italic", 7)
+        put_text(page, (fold_x - text_len(hint, "italic", 7) / 2, ph - LABEL_FOOT - 1), hint, "italic", 7)
 
 
 def flap_guides(page: pymupdf.Page, cut_x: float, tape_x: float, ph: float, mt: float,
@@ -134,12 +139,14 @@ def flap_guides(page: pymupdf.Page, cut_x: float, tape_x: float, ph: float, mt: 
     """Cut line of a flap on a Letter page (cutline, see cut_mark; the 1/2 in beyond it is
     cut off), a mark at the tape edge, a note and a line for the printer at the foot."""
     if cut_mark(page, cut_x, ph, cutline):
-        put_text(page, (cut_x + (3 if cut_x < tape_x else -34), 10), "cut 1/2 in", "regular", 6.5)
+        put_text(page, (cut_x + (3 if cut_x < tape_x else -34), LABEL_TOP), "cut 1/2 in", "regular", 6.5)
     on_left = tape_x < cut_x
-    put_text(page, (tape_x + (3 if on_left else -34), ph - 6), "tape edge", "regular", 6.5)
+    tw = text_len("tape edge", "regular", 6.5)
+    put_text(page, (tape_x + EDGE_PT if on_left else tape_x - EDGE_PT - tw, ph - LABEL_FOOT - 9),
+             "tape edge", "regular", 6.5)
     mid = (cut_x + tape_x) / 2
-    put_text(page, (mid - text_len(note, "italic", 7) / 2, max(mt - 10, 10)), note, "italic", 7)
-    put_text(page, (mid - text_len(hint, "italic", 7) / 2, ph - 16), hint, "italic", 7)
+    put_text(page, (mid - text_len(note, "italic", 7) / 2, max(mt - 10, LABEL_TOP)), note, "italic", 7)
+    put_text(page, (mid - text_len(hint, "italic", 7) / 2, ph - LABEL_FOOT - 1), hint, "italic", 7)
 
 
 def page_ranges(pages: list[int], total: int) -> str:
