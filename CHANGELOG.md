@@ -8,6 +8,15 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.60.3 — 2026-12-11
+
+### Fixed
+
+- Bar numbers: a doubtful barline in the system of a bar-number problem, before the first printed number
+  of that system, was never offered for removal (the bar check question and the `d N:I` fix), and a
+  possible barline there was never offered to add. The count of that system's printed number includes those bars, so the false
+  barline stayed in the parts. Both lists now include them.
+
 ## 0.60.2 — 2026-12-11
 
 ### Fixed

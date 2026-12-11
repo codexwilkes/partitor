@@ -1035,6 +1035,18 @@ class TestExtraBarlines(unittest.TestCase):
         self.assertEqual(m["short"], -2)
         self.assertEqual(bars.doubtful_barlines(self.systems(), {}, m), [("p1.s1", 3), ("p1.s1", 1)])
 
+    def test_a_doubtful_barline_before_the_printed_number_in_its_own_line(self):
+        # R7: the printed 6 stands on the third bar of p1.s2, and the barline after its first bar
+        # is weak; before, only the lines before p1.s2 were searched (benchmark score p10.s3, before 90)
+        sy = [{"id": "p1.s1", "bars": 4, "widths": [20.0] * 4, "restart": True, "weak": [],
+               "anchors": [[0, 1]]},
+              {"id": "p1.s2", "bars": 5, "widths": [20.0] * 5, "weak": [0, 3], "anchors": [[2, 6]]}]
+        m = pt.bar_mismatches(sy, {})[0]
+        self.assertEqual((m["id"], m["short"]), ("p1.s2", -1))
+        self.assertEqual(bars.doubtful_barlines(sy, {}, m), [("p1.s2", 1)])     # not the one after it (3)
+        sy[1]["maybe"] = [[1, 50], [4, 50]]
+        self.assertEqual(bars.possible_barlines(sy, {}, {**m, "short": 1}), [("p1.s2", 1, 50)])
+
     def test_none_where_no_barline_has_a_stroke_or_bars_are_missing(self):
         sy = self.systems()
         sy[0]["weak"], sy[1]["weak"] = [0, 1, 2], [0, 1, 2]

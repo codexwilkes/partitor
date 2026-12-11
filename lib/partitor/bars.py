@@ -706,20 +706,23 @@ def bar_mismatches(systems: list[dict], rules: dict | None) -> list[dict]:
 
 def possible_barlines(systems: list[dict], rules: dict | None, m: dict) -> list[tuple[str, int, int]]:
     """possible_barlines -> [(system id, bar, percent)] of the possible
-    barlines in the lines where mismatch m lacks bars. systems: as detected.
+    barlines in the lines where mismatch m lacks bars, and in its own line before its first
+    printed number. systems: as detected.
     A line that has a bar edit is left out (its bar numbers changed)."""
     if m.get("short", 0) <= 0:
         return []
     edited = bar_edits_by_system(rules)
+    span = set(m.get("span") or [])
     return [(e["id"], int(n), int(p)) for e in systems
-            if e["id"] in (m.get("span") or []) and e["id"] not in edited
-            for n, p in e.get("maybe") or []]
+            if (e["id"] in span or e["id"] == m.get("id")) and e["id"] not in edited
+            for n, p in e.get("maybe") or []
+            if e["id"] in span or int(n) <= _first_anchor(e)]
 
 
 def doubtful_barlines(systems: list[dict], rules: dict | None, m: dict) -> list[tuple[str, int]]:
     """doubtful_barlines -> [(system id, bar)] of the barlines that may be false where mismatch m
     has bars too many: those without a stroke through a gap between the staves (`weak`), in the
-    lines of the mismatch, the latest first. bar: the barline after this bar of the effective
+    lines of the mismatch and in its own line before its first printed number, the latest first. bar: the barline after this bar of the effective
     system (the operand of `d N:I`), so edits applied in this order keep their numbers.
     systems: as detected. Empty when no bar is too many, and for a score without any stroked
     barline (every barline is weak there)."""
@@ -730,9 +733,19 @@ def doubtful_barlines(systems: list[dict], rules: dict | None, m: dict) -> list[
     inner = sum(max(0, int(e.get("bars", e.get("nbars", 0)) or 0) - 1) for e in eff)
     if inner and sum(len(w) for _, w in weak) >= inner:
         return []
-    out = [(e["id"], i + 1) for e, w in weak if e["id"] in (m.get("span") or [])
-           for i in sorted(set(w)) if 0 <= i < int(e.get("bars", e.get("nbars", 0)) or 0) - 1]
+    span = set(m.get("span") or [])
+    # the line of the mismatch too, up to its first printed number (R7, 0.60.3: a false barline
+    # before the printed number in that line was never offered)
+    out = [(e["id"], i + 1) for e, w in weak if e["id"] in span or e["id"] == m.get("id")
+           for i in sorted(set(w)) if 0 <= i < int(e.get("bars", e.get("nbars", 0)) or 0) - 1
+           and (e["id"] in span or i < _first_anchor(e))]
     return out[::-1]
+
+
+def _first_anchor(e: dict) -> int:
+    """_first_anchor -> the index of the first bar of a system that carries a printed number
+    (0 when none: no bar before it)."""
+    return min((int(a[0]) for a in e.get("anchors") or []), default=0)
 
 
 def _stretch_doubtful(eff: list[dict], m: dict) -> list[tuple[str, int]]:
