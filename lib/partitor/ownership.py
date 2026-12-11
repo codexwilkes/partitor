@@ -372,6 +372,7 @@ def prepare(page: pymupdf.Page, dpi: int, blank: "tuple | list" = ()
     return ink, skew, dmax, thick, gap, tracks
 
 
+HEADER_START_SP = 10.0  # a movement header starts at most this far after the staff start
 START_GAP_LINES = 0.8   # the page start rule moves a system start left only over this much line ink
 
 
@@ -1250,7 +1251,10 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
         gy1 = int(max(stats[c][1] + stats[c][3] for c in members))
         gsys = own - OWN_HEADER_BASE
         first = next(st for st in staves if st.system == gsys)
-        if gy1 - gy0 >= 1.3 * sp and gx1 - gx0 >= 4 * sp and gx0 <= first.x0 + 6 * sp:
+        # the header stands over the first bar, after clef, key and time: up to 10 sp after
+        # the staff start (0.59.2: 6.4-7.8 sp in a score with a long key and time signature
+        # was missed; 6 sp before)
+        if gy1 - gy0 >= 1.3 * sp and gx1 - gx0 >= 4 * sp and gx0 <= first.x0 + HEADER_START_SP * sp:
             # not a movement: a bar number with a voice cue, "35 (Alto I)"
             # (score B p6: the numbering restarted at 1)
             txt = read_text(page, (gx0, gy0, gx1, gy1), dpi,

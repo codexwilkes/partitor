@@ -396,7 +396,10 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
      (page-edge lines, curl shadows) is footer. A text line 8 sp or wider
      below the last staff, nearer than 4 sp, is read (OCR); one that starts
      with "*" or reads as copyright or publisher is footer.
-   - Movement start: a large header text at a system start is not a movement
+   - Movement start: a large header text at a system start (at least 1.3 sp
+     high and 4 sp wide, starting at most 10 sp after the staff start: it
+     stands over the first bar, after clef, key and time; 6 sp before
+     0.59.2) restarts the bar numbers. It is not a movement
      when it holds a bracket or is a number alone (a voice cue "35 (Alto I)").
      Such a cue is discarded (label class), not copied into the parts.
    - End barline: a system without a barline at its end (page curl) whose
@@ -1641,7 +1644,7 @@ This map comes from function names and headings. Check it when a module exists.
 - **`global`.** `global NAME` is allowed only for a name that the same module assigns
   or defines at top level. For a name of another module write `owner.NAME = value`.
 - **Size.** At most 1 100 definition lines per module. One module is exempt
-  (`ownership`: `analyse_page` is one function of 855 lines).
+  (`ownership`: `analyse_page` is one function of 858 lines).
 - **Pickles.** Saved `.lines` files hold class paths. Files of 0.4.2 say `__main__.Strip`;
   files written since 0.5.0-dev.2 say `partitor.model.Strip`. The reader (`_LinesUnpickler`, in `lines`)
   accepts `__main__`, `partitor`, `pt` and every `partitor.*` path for `Strip` and `RestRun`

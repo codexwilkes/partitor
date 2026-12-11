@@ -8,6 +8,16 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.59.2 — 2026-12-10
+
+### Fixed
+
+- A movement header over the first bar of a system ("2. Laudate Pueri") now restarts the bar numbers also when it
+  starts up to 10 staff spaces after the staff start (after a long clef, key and time signature). Before, the limit
+  was 6 staff spaces: in a score of several movements three of six movements were numbered on from the movement
+  before, and the bar-number check reported differences there.
+- Every piece analyses its pages again once, at its next build (the analysis code changed).
+
 ## 0.59.1 — 2026-12-10
 
 ### Fixed

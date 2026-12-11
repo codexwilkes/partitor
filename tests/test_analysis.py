@@ -772,6 +772,32 @@ class TestBentStart(unittest.TestCase):
 
 
 @needs_deps
+class TestMovementHeader(unittest.TestCase):
+    """ownership.analyse_page: a movement header ("2. Laudate Pueri") over the first bar of a
+    system restarts the bar numbers. The header stands after clef, key and time: up to 10 sp
+    after the staff start (0.59.2: one at 6.4-7.8 sp was missed)."""
+    X0 = 110
+
+    def restarts(self, at_sp):
+        with tempfile.TemporaryDirectory() as td:
+            pdf = os.path.join(td, "m.pdf")
+
+            def extra(page, tops):
+                page.insert_text((self.X0 + at_sp * SP, tops[0] - 5 * SP), "2. Laudate", fontsize=14)
+            make_score_pdf(pdf, systems=2, staves=3, title="", lyrics=False, extra=extra)
+            res = pt.analyse_page(pymupdf.open(pdf)[0], 0, 400, 0, ocr=False)
+            return sorted(res.restart)
+
+    def test_a_header_over_the_first_bar_restarts(self):
+        for at in (5, 8):
+            with self.subTest(at_sp=at):
+                self.assertEqual(self.restarts(at), [0])
+
+    def test_text_far_into_the_system_is_no_header(self):
+        self.assertEqual(self.restarts(14), [])
+
+
+@needs_deps
 class TestPageStart(unittest.TestCase):
     """ownership.align_page_starts: a system 1-4 sp right of the others takes their
     median start only over line ink (0.59.1)."""
