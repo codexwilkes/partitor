@@ -136,14 +136,28 @@ def problems(data: dict) -> list[dict]:
         sid, kept = m["id"], m["key"] in ack
         doubt = doubtful_barlines(systems, rules, m)
         in_span.update(m.get("span") or [])
-        if kept and not doubt:
-            continue
+        if kept and not doubt and m.get("short", 0) >= 0:
+            continue                    # the count is behind: no bar is printed twice
         n = line.get(sid)
         b = boxes.get(sid) or []
         box = b[0] if b else None
         fixes = [_fix(f"Remove the barline after bar {_bar_name(eff[pos[s]], i - 1)} in {s}",
                       f"d {line[s]}:{i}", "bars.menu") for s, i in doubt if s in line]
-        if kept:
+        if kept and not doubt:
+            # P-052: the count runs ahead and no barline before it is doubtful (a stroked false
+            # barline, or an analysis without the doubtful barlines): the parts print the bars
+            # from the printed number to the count twice. Never silent.
+            lo = int(m["printed"])
+            hi = lo - int(m["short"]) - 1          # short < 0: the bars the count runs ahead here
+            twice = f"bar {lo}" if lo == hi else f"bars {lo} to {hi}"
+            text = (f"{mismatch_text(m)}. The printed numbers were kept, so the parts show "
+                    f"{twice} twice: at the end of the system before and at the start of {sid}. "
+                    "Find the false barline before it on the proof and remove it. If the score "
+                    "gives these bars their numbers twice on purpose (a first and a second ending), "
+                    "nothing is wrong.")
+            add(_problem("bars.kept", m["key"], _place(sid, _bar_name(eff[pos[sid]], 0), box),
+                         text, [_fix("Find the false barline on the proof and remove it", "", "bars.menu")]), sid)
+        elif kept:
             text = (f"{mismatch_text(m)}. The printed numbers were kept, but "
                     f"{len(doubt)} barline(s) before it may be false.")
             add(_problem("bars.kept", m["key"], _place(sid, _bar_name(eff[pos[sid]], 0), box),

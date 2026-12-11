@@ -1982,7 +1982,7 @@ Severity: `blocks` (the parts are wrong until it is answered), `harm` (the parts
 |---|---|---|---|
 | `system.parts` | uncertain | blocks | a staff whose part is `?` in `map`, or (0.48.0) whose name in `map` is not in `parts` (the build would lose its music: it stops); one problem a system |
 | `bars.count` | conflict | blocks | `bars.bar_mismatches`; fixes: the doubtful barlines in the span (`d`), keep (`k`) |
-| `bars.kept` | conflict | harm | a kept count difference (`bars_ack`) with doubtful barlines before it |
+| `bars.kept` | conflict | harm | a kept count difference (`bars_ack`) with doubtful barlines before it, or with the count ahead of the printed number (the parts print those numbers twice) |
 | `bars.doubtful` | uncertain | harm | a barline without a stroke between the staves (`weak`, not confirmed) outside a count difference; fixes `d`, `r`. look when a printed number later in the movement checks it (the count agrees there). None in a score without strokes |
 | `clef.odd` | conflict | harm | a run of systems where a staff has another clef than the usual clef of its part (`clef.part_clefs`); only the octave (G2, G8): look. Fix "The clef is correct": `clef <clef>` for the part in `k` (`ambitus.<part>.clefs_ok`); no run of that part and clef stays a problem. A part that is not extracted has none (0.46.2) |
 | `ambitus.doubt` | uncertain | harm | `clef.ambitus_report(...)["doubts"]` of an ambitus that is not set by hand |

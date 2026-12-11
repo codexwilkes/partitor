@@ -8,6 +8,17 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.60.2 — 2026-12-11
+
+### Fixed
+
+- Bar numbers: a kept printed number where the barlines count more bars than the print, and no barline
+  before it is doubtful, gave no problem. The parts then show those bar numbers twice (at the end of the
+  system before and at the start of the system with the printed number). Now the problem list shows
+  `bars.kept` with the bars printed twice and asks for the false barline on the proof. A piece made by an
+  older version (without the doubtful barlines in its record) shows it too. A count behind the print
+  stays silent: no bar is printed twice.
+
 ## 0.60.1 — 2026-12-11
 
 ### Fixed

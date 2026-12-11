@@ -531,7 +531,7 @@
   "bars.kept": {
    "section": "kinds",
    "kind": "problem",
-   "title": "The printed numbers were kept, but barlines before them may be false.",
+   "title": "The printed numbers were kept, but barlines before them may be false (or the parts print some bar numbers twice).",
    "asked": [
     "kept the printed number",
     "false barline still counted",
@@ -541,9 +541,9 @@
     "bars.menu",
     "bars.keep_printed"
    ],
-   "see": "The printed numbers were kept, but barlines before them may be false.",
-   "why": "Keeping a printed number does not remove a false barline: the bars before it are still counted wrong in the parts.",
-   "check": "Each orange barline before that system on the proof.",
+   "see": "The printed numbers were kept, but barlines before them may be false (or the parts print some bar numbers twice).",
+   "why": "Keeping a printed number does not remove a false barline: the bars before it are still counted wrong in the parts. Where the barlines count more bars than the printed number, the parts show those bar numbers twice, also when no barline before it is orange.",
+   "check": "Each orange barline before that system on the proof. With no orange barline: every barline of the systems before it. If the score gives two bars one number on purpose (a first and a second ending), nothing is wrong.",
    "steps": {
     "cli": "Press `b`. Remove a false barline with `d N:I`. Confirm a real one with `r N:I`.",
     "web": "Choose Bar numbers. On the proof, tap a false barline to remove it. A barline with an orange ? has a Check button: Yes, it is real, or No, remove it."

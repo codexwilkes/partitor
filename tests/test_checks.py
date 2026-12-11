@@ -55,10 +55,25 @@ class ProblemsTest(unittest.TestCase):
         self.assertIn("2 barline(s) before it may be false", p["text"])
         self.assertEqual([f["answer"] for f in p["fixes"]], ["d 1:3", "d 1:1"])
 
-    def test_kept_numbers_without_a_doubtful_barline_are_not_a_problem(self):
+    def test_kept_numbers_with_the_count_ahead_and_no_doubtful_barline_are_a_problem(self):
+        # P-052: the parts print bars 3 and 4 twice (end of p1.s1, start of p1.s2); before,
+        # this was not in the list at all
         d = score()
         d["systems"][0]["weak"] = []
         d["bar_rules"]["bars_ack"] = ["p1.s2:5:3"]
+        ps = pt.problems(d)
+        self.assertNotIn("bars.count", kinds(ps))
+        p = next(p for p in ps if p["kind"] == "bars.kept")
+        self.assertEqual((p["severity"], p["id"]), ("harm", "bars.kept:p1.s2:5:3"))
+        self.assertIn("the parts show bars 3 to 4 twice", p["text"])
+        self.assertIn("first and a second ending", p["text"])
+        self.assertEqual([(f["answer"], f["in"]) for f in p["fixes"]], [("", "bars.menu")])
+
+    def test_kept_numbers_with_the_count_behind_are_not_a_problem(self):
+        d = score()
+        d["systems"][0]["weak"] = []
+        d["systems"][1]["anchors"] = [[0, 7]]          # the barlines count bar 5, the score prints 7
+        d["bar_rules"]["bars_ack"] = ["p1.s2:5:7"]
         self.assertFalse({"bars.count", "bars.kept"} & set(kinds(pt.problems(d))))
 
     def test_a_doubtful_barline_outside_a_difference(self):

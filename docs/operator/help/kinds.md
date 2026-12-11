@@ -34,14 +34,14 @@ do.cli: Press `b`. `d N:I` removes a false barline after bar I of system N. `a N
 
 do.web: Choose Bar numbers. On the proof, tap a false barline to remove it, or tap inside a bar to split it where a barline is missing. Choose Keep the printed numbers when the score is correct as it is. A question without a coloured answer means the count proves neither: look at the proof, then choose Yes or No.
 
-## The printed numbers were kept, but barlines before them may be false. {#bars.kept}
+## The printed numbers were kept, but barlines before them may be false (or the parts print some bar numbers twice). {#bars.kept}
 
 asked: kept the printed number; false barline still counted; bars wrong after keep
 screens: bars.menu, bars.keep_printed
 
-why: Keeping a printed number does not remove a false barline: the bars before it are still counted wrong in the parts.
+why: Keeping a printed number does not remove a false barline: the bars before it are still counted wrong in the parts. Where the barlines count more bars than the printed number, the parts show those bar numbers twice, also when no barline before it is orange.
 
-check: Each orange barline before that system on the proof.
+check: Each orange barline before that system on the proof. With no orange barline: every barline of the systems before it. If the score gives two bars one number on purpose (a first and a second ending), nothing is wrong.
 
 do.cli: Press `b`. Remove a false barline with `d N:I`. Confirm a real one with `r N:I`.
 
