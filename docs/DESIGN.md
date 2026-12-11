@@ -449,7 +449,10 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
    a bare numeral in brackets stays a name with its brackets, "[I]", "[II]",
    "[III]" (read "[1]", "[11]" too; 0.8.54). Brackets round a name of 3 or
    more letters are dropped; type them in `parts` when the name is not in the
-   score and the part should show them.
+   score and the part should show them. A bracketed label just above a staff start
+   ("(Alto)") is label ink; a piece of ink that joins it from above (a lyric of the
+   staff above that touches its bracket) is cut at the top of the label: the part
+   below is label, the part above is decided as text in the gap (0.60.4).
    - The reference is the system with the most printed labels (page 1 often
      names every part), not the most staves. Label matching knows continuo
      names as one part (Continuo, Basso continuo, Organo, B.C.) and common
@@ -1645,7 +1648,7 @@ This map comes from function names and headings. Check it when a module exists.
 - **`global`.** `global NAME` is allowed only for a name that the same module assigns
   or defines at top level. For a name of another module write `owner.NAME = value`.
 - **Size.** At most 1 100 definition lines per module. One module is exempt
-  (`ownership`: `analyse_page` is one function of 858 lines).
+  (`ownership`: `analyse_page` is one function of 898 lines).
 - **Pickles.** Saved `.lines` files hold class paths. Files of 0.4.2 say `__main__.Strip`;
   files written since 0.5.0-dev.2 say `partitor.model.Strip`. The reader (`_LinesUnpickler`, in `lines`)
   accepts `__main__`, `partitor`, `pt` and every `partitor.*` path for `Strip` and `RestRun`

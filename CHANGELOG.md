@@ -8,6 +8,18 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.60.4 — 2026-12-11
+
+### Fixed
+
+- Parts: a word of the staff above that touches a bracketed label of the staff below (a lyric "Man-"
+  joined to the ")" of "(Alto)") went with its ink to the staff below and printed above its first
+  system. The joined piece is now cut at the top of the label: the part from there down is label
+  and is removed, the part above is decided as text between the staves.
+- Every piece analyses its pages again once, at its next build (the analysis code changed). The ambitus and the
+  clefs of an existing piece are read again only by an analysis again (item menu `a`, `partitor analyse ID`): a
+  build keeps the values saved in the piece.
+
 ## 0.60.3 — 2026-12-11
 
 ### Fixed

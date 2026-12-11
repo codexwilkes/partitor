@@ -657,6 +657,7 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
                     cand_staff[c] = k
                     break
         taken = set()
+        label_cuts: list[tuple[int, int, int, int]] = []
         for members in group_components(cand, stats, sp):
             gx0 = int(min(stats[c][0] for c in members))
             gy0 = int(min(stats[c][1] for c in members))
@@ -674,7 +675,46 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
                     lab_owner[c] = D_LABEL
                     taken.add(c)
                 staves[ib].label = staves[ib].label or clean_label(mb.group(1))
+                label_cuts.append((gx0, gy0, gx1, ib))
         gap_comps = [c for c in gap_comps if c not in taken]
+        # Ink joined to an accepted label: a lyric of the staff above that touches
+        # its closing bracket (a lyric "Man-" and "(Alto)", P-237). The joined
+        # component reached the staff band and went to the staff below. It is cut
+        # at the top of the label: the part from there down, right to 1.5 sp after
+        # the label, is label; the part above is decided as text in the gap.
+        for gx0, gy0, gx1, ib in label_cuts:
+            cut_y = int(gy0 - 0.2 * sp)
+            bx1 = int(gx1 + 1.5 * sp)
+            for c in range(1, n):
+                if c in taken or not (lab_owner[c] == OWN_NONE or
+                                      0 <= lab_owner[c] < len(staves)):
+                    continue
+                x, y, cw, ch, _ = stats[c]
+                if not (y < cut_y < y + ch and x < bx1 and x + cw > gx0):
+                    continue
+                if y + ch - 1 > staves[ib].top + 0.3 * sp:
+                    continue                     # reaches into the staff: music
+                sub = labels[y:y + ch, x:x + cw] == c
+                low = sub.copy()
+                low[:cut_y - y] = False
+                low[:, max(0, bx1 - x):] = False
+                up = sub & ~low
+                if not low.any() or not up.any() or up[cut_y - y:].any():
+                    continue                     # not a word above a label
+                labels[y:y + ch, x:x + cw][low] = n
+                rows_ = np.nonzero(up.any(axis=1))[0]
+                cols_ = np.nonzero(up.any(axis=0))[0]
+                lrows = np.nonzero(low.any(axis=1))[0]
+                lcols = np.nonzero(low.any(axis=0))[0]
+                stats = np.vstack([stats, [x + lcols[0], y + lrows[0], lcols[-1] - lcols[0] + 1,
+                                           lrows[-1] - lrows[0] + 1, int(low.sum())]])
+                stats[c] = [x + cols_[0], y + rows_[0], cols_[-1] - cols_[0] + 1,
+                            rows_[-1] - rows_[0] + 1, int(up.sum())]
+                lab_owner = np.append(lab_owner, D_LABEL)
+                lab_owner[c] = OWN_NONE
+                n += 1
+                if c not in gap_comps:
+                    gap_comps.append(c)
 
     pending = []
     for c in gap_comps:

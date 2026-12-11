@@ -631,6 +631,29 @@ class TestHeaderTitles(unittest.TestCase):
 
 
 @needs_deps
+class TestLabelJoinedInk(unittest.TestCase):
+    """A word of the staff above that touches a bracketed label (P-237)."""
+
+    def test_a_word_joined_to_the_label_goes_to_the_staff_above(self):
+        def extra(page, tops):
+            t = tops[1]
+            page.insert_text((114, t - 4), "(Tenor)", fontsize=8)
+            page.insert_text((128, t - 40), "Man", fontsize=8)
+            w = pymupdf.get_text_length("(Tenor)", fontsize=8)
+            page.draw_line((138, t - 40), (114 + w - 1.0, t - 6.5), width=0.9)   # to ")"
+        d = tempfile.mkdtemp()
+        self.addCleanup(__import__("shutil").rmtree, d, True)
+        path = os.path.join(d, "s.pdf")
+        make_score_pdf(path, systems=1, staves=3, lyrics=False, labels=(), extra=extra)
+        res = pt.analyse_page(pymupdf.open(path)[0], 0, 400, 0)
+        self.assertEqual(res.staves[1].label, "Tenor")
+        k, t = 400 / 72, res.staves[1].top
+        word = res.owner[int(t - 47 * k):int(t - 38 * k), int(126 * k):int(150 * k)]
+        owners = {int(v) for v in np.unique(word)} - {pt.OWN_NONE}
+        self.assertEqual(owners, {0})               # 0.60.0: {1}, the staff below
+
+
+@needs_deps
 class TestRestsAndTitles(unittest.TestCase):
     """Multi-bar rests for systems without a part's staff; no false title."""
 
