@@ -8,6 +8,18 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.60.0 — 2026-12-10
+
+### Added
+
+- Web version: **Try as a group** in the Groups form tries a group that the piece does not have, as
+  `partitor plan ID --group NAME=PARTS`. Nothing is saved. The item menu then shows a box **Trial**
+  with the page-turn options of that group (read only, with **Show every option**), **Keep this
+  group** (makes it) and **Close**. C51: Yes; G7 closed (`docs/CLI-WEB-PARITY.md`).
+- Item menu: the answer `f --group NAME=PARTS` runs that trial and asks nothing. The next item menu
+  sends its rows to a page as `trial` (`docs/DESIGN.md` §12.6). The printed text of `plan` does not
+  change.
+
 ## 0.59.2 — 2026-12-10
 
 ### Fixed

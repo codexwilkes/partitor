@@ -68,6 +68,8 @@ class FormTableTest(unittest.TestCase):
         self.assertIsNone(answers.forms_of("parts.names", "1=A; zz="))
         self.assertEqual(answers.forms_of("parts.staff_numbers", "N"), ["new-part"])
         self.assertEqual(answers.forms_of("item.menu", "F Canto 3"), ["plan-option"])
+        self.assertEqual(answers.forms_of("item.menu", "f --group Low=2, 3"), ["plan-group"])    # G7
+        self.assertEqual(answers.forms_of("item.menu", "f Canto"), ["plan-table"])
 
     def test_the_answers_of_g0_are_forms(self):
         # tools/g0_golden.py LIB_STEPS; Enter at new.pages gives the default 1-N
@@ -167,8 +169,8 @@ class GateTest(unittest.TestCase):
             return run(cli_parts.cmd_groups, [text, ""], self.ns())
         if key == "item.menu":
             with mock.patch.multiple(cli_main, **{n: mock.DEFAULT for n in menu_cmds}), \
-                    mock.patch.object(cli_items, "cmd_rebuild"):
-                return run(cli_main.item_menu, [text, ""], item)
+                    mock.patch.object(cli_items, "cmd_rebuild"), mock.patch.object(cli_items, "cmd_plan"):
+                return run(cli_main.item_menu, [text, ""], item)       # f --group: no trial build (G7)
         if key == "library.menu":
             return run(cli_main.cmd_menu, [text, "q"], argparse.Namespace())
         if key == "bars.menu":

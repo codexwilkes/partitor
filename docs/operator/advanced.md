@@ -151,7 +151,7 @@ A page turn falls only beside a multi-bar rest. A turn while playing is a warnin
 | Need | Do |
 |---|---|
 | Best paper and staff size for a part | <kbd>f</kbd> `Trombones`. Read-only until you pick: `f Trombones 4`, then <kbd>r</kbd> |
-| Try a group the piece does not have | `partitor plan ID --group AltTen=Alto,Tenor` |
+| Try a group the piece does not have | <kbd>f</kbd> `--group AltTen=2,3`, or `partitor plan ID --group AltTen=Alto,Tenor`. Nothing is saved. In the browser: **Try as a group** in the Groups form |
 | Pages of a built part, with the turn after each | <kbd>m</kbd> `Trombones`. The numbers are the page numbers printed on the part; a title page has none, so a PDF viewer shows each page one higher |
 | Move a system to the next page | `partitor pages ID Trombones --move 26=1`. Add `--dry-run` to save nothing |
 | Remove the manual breaks and pins of a part | `partitor pages ID Trombones --clear`, or `clear` at the move question of menu <kbd>m</kbd> |

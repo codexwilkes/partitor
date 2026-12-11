@@ -918,9 +918,15 @@ def cmd_plan(a: argparse.Namespace) -> int:
         _reset_counts()                           # the trial build's own warnings are not ours
         try:
             tbuilt = {r["part"]: r for r in (tdata.get("built") or {}).get("parts") or []}
+            trial_out = getattr(a, "trial_out", None)     # plan_menu: the rows for a page (G7, 0.60.0)
             for nm in names:
                 if nm in tbuilt:
-                    plan_table(tmp / item.name, tdata, tbuilt, nm, trial=True, show_all=getattr(a, 'all', False))
+                    rows = plan_table(tmp / item.name, tdata, tbuilt, nm, trial=True, show_all=getattr(a, 'all', False))
+                    if trial_out is not None:
+                        trial_out[nm] = {
+                            "parts": list(tdata["groups"][nm]),
+                            "options": plan_options(rows, tbuilt[nm], part_layout(tdata, nm)) if rows else [],
+                            "left_out": left_out_text(rows) if rows else ""}
                 else:
                     _warn(f"plan:  {nm}: not built in the trial (see the build report: partitor rebuild)")
         finally:

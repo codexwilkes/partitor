@@ -83,6 +83,8 @@ ANSWERS: dict[str, tuple[Form, ...]] = {
         Form("take-back-n", r"z\s+\d+", "take back change N of the history", "z 1", "form"),
         Form("key-z", r"z(\s+.*)?", "menu key z: take back the last change", "z", "button"),
         Form("with-parts", r"[rx]\s+.+", "build or repage only these parts", "r 1", "form"),
+        Form("plan-group", r"f\s+--group\s+.+", "try a group that the item does not have (as plan "
+             "--group): its page-turn options, nothing saved", "f --group Trial=1,2", "form"),
         Form("plan-option", r"f\s+.+\s+\d+", "set a page-turn option of a part", "f A 1", "n/a",
              "the page sends f PART, then the number of the row at plan.option"),
         Form("plan-table", r"f\s+.+", "the page-turn plan of one part", "f A", "button"),

@@ -123,7 +123,7 @@ SAID_LINES = 30       # item.menu data.said: the last lines a menu command print
 def item_menu(item: Path) -> None:
     """Menu for one item (DESIGN.md §6.2 sketch). Letters act at once."""
     iid = item_id(item)
-    said = ""
+    said, trial = "", {}
     while True:
         if not item.is_dir():                 # renamed (t, rename): find it by its id
             try:
@@ -146,13 +146,14 @@ def item_menu(item: Path) -> None:
                       data={"problems": probs, "steps": job_steps(data, probs),
                             "built": built_parts(data), "change": last_change(item),
                             "said": said, "outputs": menu_outputs(data), **history_data(item),
-                            "notes": menu_notes(item, data)},
+                            "notes": menu_notes(item, data), **({"trial": trial} if trial else {})},
                       help=[pr["help"] for pr in probs]).strip()
         except Abort:
             return
         k, _, rest = raw.partition(" ")             # r Trombones: a key and its words
         k = k.lower()
         ns = argparse.Namespace(id=data["id"], build=False)
+        trial = {}                             # f --group: data.trial of the next menu only (G7)
         with console.said() as out_:           # what the command prints: data.said of the next menu
             try:
                 if not k:                              # Enter: back
@@ -210,7 +211,7 @@ def item_menu(item: Path) -> None:
                 elif k == "x":
                     cmd_repage(argparse.Namespace(id=data["id"], parts=rest.split()))
                 elif k == "f":
-                    plan_menu(str(data["id"]), rest.split())
+                    trial = plan_menu(str(data["id"]), rest.split())
                 elif k == "m":
                     part = rest.strip() or ask_part(data)
                     if part:
@@ -428,26 +429,35 @@ def plan_args(argv: list[str]) -> argparse.Namespace:
     return plan_parser().parse_args(argv)
 
 
-def plan_menu(iid: str, words: list[str]) -> None:
-    """plan_menu: item-menu key f (0.49.0). The table as `plan` prints it; for one part named
+def plan_menu(iid: str, words: list[str]) -> dict:
+    """plan_menu -> the trial for the next item.menu data (`f --group Name=PARTS`, G7 0.60.0),
+    else {}. Item-menu key f (0.49.0): the table as `plan` prints it; for one part named
     (`f PART`), then the question plan.option: a row number sets that option as `plan ID PART N`
-    does. `partitor plan` itself does not ask (G0, scripts)."""
+    does. A trial group asks no question: nothing is saved, and the page shows its rows (read
+    only) with Keep this group. `partitor plan` itself does not ask (G0, scripts)."""
     a = plan_args([iid, *words])
     a.rows_out, a.left_out = {}, {}
+    if a.group:
+        a.trial_out = {}
+        cli_items.cmd_plan(a)
+        specs = dict(s.partition("=")[::2] for s in a.group)
+        return {"groups": [{"name": nm, "keep": f"{nm}={specs.get(nm, '')}", **v}
+                           for nm, v in a.trial_out.items()]} if a.trial_out else {}
     cli_items.cmd_plan(a)
     named = words and not (len(words) >= 2 and words[-1].isdigit())
     if not named or len(a.rows_out) != 1:
-        return
+        return {}
     nm, opts = next(iter(a.rows_out.items()))
     wide = a.left_out.get(nm, "")                       # the sizes left out: too wide (P-579)
     v = ask(f"option to set for {nm} (Enter = none)", "", key="plan.option", item=iid,
             data={"part": nm, "options": opts, **({"left_out": wide} if wide else {})}).strip()
     if not v:
-        return
+        return {}
     if answers.forms_of("plan.option", v) is None:          # no form of the answer list
         _warn(f"plan:  option {v}: give the number of a row (#)")
-        return
+        return {}
     cli_items.cmd_plan(plan_args([iid, *words, v]))
+    return {}
 
 
 STOPPED_EXIT = 130          # Ctrl-C: the shell code of SIGINT (128 + 2)

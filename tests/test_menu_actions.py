@@ -165,6 +165,72 @@ class PlanOptionTest(_Base):
         self.assertFalse(seen["show_all"])
         self.assertEqual([(r["n"], r["default"]) for r in a.rows_out["A"]], [(1, True), (2, False)])
 
+    def test_f_group_asks_nothing_and_gives_the_trial_for_the_page(self):
+        """G7 (0.60.0): `f --group T=1,2` runs the trial as `plan --group` and asks no
+        plan.option (a trial saves nothing); plan_menu gives its rows for the next menu."""
+        from partitor import cli_items, cli_main
+        calls = []
+
+        def fake(a):
+            calls.append(list(a.group))
+            a.trial_out["T"] = {"parts": ["A", "B"], "options": [self.ROW], "left_out": ""}
+            return 0
+        s = self.ask(["1"])
+        got = {}
+        with mock.patch.object(cli_items, "cmd_plan", side_effect=fake):
+            s.run(lambda: got.update(cli_main.plan_menu(self.iid, ["--group", "T=1,2"])))
+        self.assertEqual(s.asked, [])
+        self.assertEqual(calls, [["T=1,2"]])
+        self.assertEqual(got, {"groups": [{"name": "T", "keep": "T=1,2", "parts": ["A", "B"],
+                                           "options": [self.ROW], "left_out": ""}]})
+
+    def test_a_trial_that_builds_nothing_gives_no_trial(self):
+        from partitor import cli_items, cli_main
+        got = {"x": 1}
+        with mock.patch.object(cli_items, "cmd_plan", return_value=1):
+            self.ask([]).run(lambda: got.update(y=cli_main.plan_menu(self.iid, ["--group", "T=1,2"])))
+        self.assertEqual(got["y"], {})
+
+    def test_cmd_plan_gives_the_rows_of_each_trial_group(self):
+        """G7: the trial branch of cmd_plan fills trial_out with the parts of the group and every
+        option (with `default`), as plan_menu fills rows_out for a part (G6)."""
+        from partitor import cli_items, partplan
+        rows = [partplan.Option("letter", 6.0, True, n=1, pages=2), partplan.Option("ledger", 8.0, True, n=2, pages=3)]
+        tmp = Path(self.tmp.name) / "trial"
+        tmp.mkdir()
+        tdata = {"groups": {"T": ["A", "B"]}, "built": {"parts": [{"part": "T"}]}}
+        data = {"id": "2026-12-0001"}
+        with mock.patch.object(cli_items, "_item_or_die", return_value=Path("/x")), \
+                mock.patch.object(cli_items, "load_item", return_value=data), \
+                mock.patch.object(cli_items, "plan_trial", return_value=(tmp, tdata, ["T"])), \
+                mock.patch.object(cli_items, "plan_table", return_value=rows), \
+                mock.patch.object(cli_items, "part_layout", return_value={}), \
+                mock.patch.object(partplan, "best_rows", return_value={1}), \
+                mock.patch.object(partplan, "as_built", side_effect=lambda o, old, lay: False), \
+                contextlib.redirect_stdout(io.StringIO()):
+            a = argparse.Namespace(id="2026-12-0001", words=[], group=["T=1,2"], all=False, trial_out={})
+            getattr(cli_items.cmd_plan, "__wrapped__", cli_items.cmd_plan)(a)
+        self.assertEqual(a.trial_out["T"]["parts"], ["A", "B"])
+        self.assertEqual([(r["n"], r["default"]) for r in a.trial_out["T"]["options"]], [(1, True), (2, False)])
+        self.assertEqual(a.trial_out["T"]["left_out"], "")
+        self.assertFalse(tmp.exists())                              # the temporary copy is thrown away
+
+    def test_plan_without_the_menu_gives_no_trial_data(self):
+        """`partitor plan --group` (no trial_out) prints as before (G0)."""
+        from partitor import cli_items
+        tmp = Path(self.tmp.name) / "trial"
+        tmp.mkdir()
+        with mock.patch.object(cli_items, "_item_or_die", return_value=Path("/x")), \
+                mock.patch.object(cli_items, "load_item", return_value={"id": "2026-12-0001"}), \
+                mock.patch.object(cli_items, "plan_trial", return_value=(tmp, {"groups": {"T": ["A", "B"]},
+                                  "built": {"parts": [{"part": "T"}]}}, ["T"])), \
+                mock.patch.object(cli_items, "plan_table", return_value=None) as table, \
+                contextlib.redirect_stdout(io.StringIO()):
+            a = argparse.Namespace(id="2026-12-0001", words=[], group=["T=1,2"], all=False)
+            getattr(cli_items.cmd_plan, "__wrapped__", cli_items.cmd_plan)(a)
+        self.assertEqual(table.call_count, 1)
+        self.assertFalse(hasattr(a, "trial_out"))
+
 
 @needs_deps
 class ItemMenuDataTest(_Base):
@@ -193,6 +259,19 @@ class ItemMenuDataTest(_Base):
         self.assertEqual(len(d["history"]), d["history_count"])     # every entry (G10, 0.54.0)
         self.assertEqual(d["history_shown"], 20)
         self.assertEqual(d["notes"], [])                             # nothing printed before the menu
+
+    def test_a_trial_is_in_the_next_menu_only(self):
+        """G7 (0.60.0): the rows of `f --group` are data.trial of the menu after it, and of no
+        other menu (the page shows them once; Keep this group saves the group)."""
+        trial = {"groups": [{"name": "T", "keep": "T=1,2", "parts": ["A", "B"], "options": [], "left_out": ""}]}
+        pm = mock.Mock(return_value=trial)
+        s, _ = self.menu(["f --group T=1,2", "zz", ""], plan_menu=pm)
+        menus = [q.data for q in s.q("item.menu")]
+        self.assertEqual(len(menus), 3)
+        self.assertNotIn("trial", menus[0])
+        self.assertEqual(menus[1]["trial"], trial)
+        self.assertNotIn("trial", menus[2])
+        pm.assert_called_once_with(self.iid, ["--group", "T=1,2"])
 
     def test_the_menu_sends_every_history_entry_beyond_20(self):
         """G10 (0.54.0): the page can show the whole history, as `partitor history ID`."""

@@ -117,6 +117,8 @@
   #qch { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-2) 0 0; }
   #qch details { flex-basis: 100%; margin: var(--sp-1) 0 0; } #probwrap:empty, #qt:empty { display: none; }
   p.saved { color: var(--ok); }
+  div.trial { border: var(--bw) solid var(--field-line); border-radius: var(--r); padding: var(--sp-1) var(--sp-2); margin: var(--sp-2) 0; }
+  div.trial h4 { margin: 0 0 var(--sp-1); }
   div.said { background: var(--code-bg); border-radius: var(--r); padding: var(--sp-1) var(--sp-2); margin: var(--sp-2) 0; }
   div.said > b { display: block; font: 600 var(--fs-text)/var(--lh-display) var(--display); font-variant-caps: all-small-caps;
                  text-transform: lowercase; letter-spacing: 0.08em; }
@@ -602,7 +604,7 @@ function problemPanel(q) {
   const probs = q.data.problems, box = el("div"); box.id = "probs";
   if (q.item !== probItem) { probItem = q.item; probAt = 0; probLater = new Set(); }
   const open = problemCards(probs.filter(p => !probLater.has(p.id)));
-  box.append(...stepBar(q), ...menuNotes(q), ...problemCount(probs));
+  box.append(...stepBar(q), ...menuNotes(q), ...(q.data.trial ? trialBox(q.data.trial) : []), ...problemCount(probs));
   const built = (q.data.built || []).length, afterBuild = menuKey === "r";
   if (afterBuild && built) box.append(row(el("b", `Parts built: ${built}.`),
     button("Download parts", () => { afterDone = {msg: {partsZip: itemFolder}, label: "Making the zip of the parts…"};
@@ -730,12 +732,36 @@ function planForm(d) {
   out.push(row(button("Keep it as it is", () => answer(""))));
   return out;
 }
-function planRow(o) {
+function planRow(o, trial = false) {
   const li = el("li", `${o.paper}, staff ${o.staff_mm} mm: ` + (o.ok
       ? `${o.pages} page(s), ${o.turns} page turn(s), ${o.bad_turns} while the part plays` : o.note)
-      + (o.now ? " (as built now)" : o.ok && o.note ? ` (${o.note})` : "") + " ");
-  if (o.ok && !o.now) li.append(button("Use this option", () => sendAnswer("plan.option", "number", String(o.n))));
+      + (o.now ? (trial ? " (as in the trial build)" : " (as built now)") : o.ok && o.note ? ` (${o.note})` : "") + " ");
+  if (o.ok && !o.now && !trial) li.append(button("Use this option", () => sendAnswer("plan.option", "number", String(o.n))));
   return li;
+}
+// G7 (0.60.0): the trial of a group that the piece does not have (item.menu data.trial, after
+// Try as a group): its page-turn options, read only, as `plan --group` prints them. Nothing is
+// saved; Keep this group makes it (menu g, then groups.change Name=PARTS, then Enter).
+function trialBox(t) {
+  const box = el("div"); box.className = "trial";
+  for (const g of t.groups || []) {
+    box.append(el("h4", `Trial: ${g.name} (${g.parts.join(", ")}). Not saved.`));
+    if (!g.options.length) box.append(el("p", "No page-turn options for this group. See what partitor wrote."));
+    else {
+      const ul = el("ul"); ul.className = "plan";
+      const more = g.options.filter(o => o.default === false);
+      ul.append(...g.options.filter(o => o.default !== false).map(o => planRow(o, true)));
+      box.append(ul);
+      if (g.left_out) box.append(el("p", g.left_out));
+      if (more.length) { const all = button(`Show every option (${g.options.length})`, () => {
+          ul.replaceChildren(...g.options.map(o => planRow(o, true))); all.remove(); });
+        box.append(row(all)); } }
+    box.append(row(button("Keep this group", () => {
+      then({key: "groups.change", form: "make", answer: g.keep}, {key: "groups.change", answer: "", ok: q => !(q.data && q.data.error)});
+      answer("g"); }, true)));
+  }
+  box.append(row(button("Close", () => box.remove())));
+  return [box];
 }
 // The settings of the piece (item.set data, P5): for all parts or one part, a row a key; Save
 // settings sends the changed pairs as `set` reads them (shlex: quoted where needed).
@@ -785,7 +811,13 @@ function groupsForm(d) {
       return null; }
     return `${n}=${nums.join(",")}`; };
   if (formSaved === "groups.change" && !d.error) out.push(savedNote("Group saved."));
+  // G7 (0.60.0): Try as a group leaves the groups (nothing saved) and sends f --group at the
+  // item menu, as `plan --group`; the next menu shows its options (trialBox) with Keep this group
+  const tryIt = () => { const g = newGroup(); if (g === "") say.textContent = "Give the group a name and tick its parts.";
+    if (!g) return;
+    then({key: "item.menu", form: "plan-group", answer: `f --group ${g}`}); answer(""); };
   out.push(say, row(button("Make the group", () => { const g = newGroup(); if (g) { formSaved = "groups.change"; sendAnswer("groups.change", "make", g); } }, true),
+    button("Try as a group", tryIt),
     button("Done", () => { const g = newGroup(); if (g) saveThenLeave("groups.change", "make", g);
       else if (g === "") answer(""); })));
   return out;

@@ -8,7 +8,7 @@ Both run the same engine, `lib/partitor/` (`DESIGN.md` §12.6). So a difference 
 to a function, not in what the engine does with it. The rule: the CLI and the web app are equal
 in function, and only the way you work differs; `score.yaml` is the master record of a piece.
 
-Checked against: partitor 0.54.0, 2026-12-09 (read from the code; the browser runs that are
+Checked against: partitor 0.60.0, 2026-12-10 (read from the code; the browser runs that are
 named come from `platforms/browser/README.md`).
 
 ## Scope and sources
@@ -53,10 +53,10 @@ not change; a row that goes away keeps its ID with the status of the time.
 
 | Status | Rows |
 |---|---|
-| Yes | 170 |
+| Yes | 171 |
 | Typed | 2 |
 | Partial | 4 |
-| No | 1 |
+| No | 0 |
 | Dev | 9 |
 | N/A | 25 |
 | Total | 211 |
@@ -65,8 +65,8 @@ The counts are of the rows of sections 1 to 6. Section 7 lists 9 functions of th
 
 The commands of the score process are all on the page (0.49.0, "every CLI action of the score
 process on the musician page"; 0.50.0, forms in place of typed answers). The gaps are at the
-edges: the trial of a group (`plan --group`, G7) is not on the page yet, and a few library tools
-are only on `/dev`. Section 9 gives each gap with its rows.
+edges: a few library tools are only on `/dev`; the trial of a group (`plan --group`, G7) is on the
+page since 0.60.0. Section 9 gives each gap with its rows.
 
 ## 1 Commands and options
 
@@ -139,7 +139,7 @@ are only on `/dev`. Section 9 gives each gap with its rows.
 | C48 | The options of one part | `partitor plan ID PART`, menu answer `f PART` (`item.menu` `plan-table`) | Yes | **Fix page turns** in **Your parts**, or the fix of the problem "A page turn of a part comes while the part plays": the form **Page turns of** the part. The sizes that are too wide are one line under the table and the list (`plan.option` data `left_out`, 0.58.0). |
 | C49 | Set an option of one part | `partitor plan ID PART N` | Yes | **Use this option** (`plan.option` `number`). |
 | C50 | Show every option | `partitor plan ID PART --all` | Yes | **Page turns of** the part shows the default view (as built, the best of each paper), and **Show every option** the others (`plan.option` data `default`). G6. |
-| C51 | Try a group that the item does not have | `partitor plan ID --group NAME=PARTS` | No | G7. |
+| C51 | Try a group that the item does not have | `partitor plan ID --group NAME=PARTS`, menu answer `f --group NAME=PARTS` (`item.menu` `plan-group`) | Yes | **Try as a group** in the **Groups** form: the item menu then shows the options of the trial group, read only; nothing is saved. **Keep this group** makes the group. G7, 0.60.0. |
 | C52 | The pages of a built part and the turn after each | `partitor pages ID PART`, menu key `m` | Yes | The form **Pages of** the part. |
 | C53 | Move the last systems of a page to the next page | `partitor pages ID PART --move PAGE=N` (`pages.move` `move`) | Yes | **Move the last systems to the next page**: a page and a number. |
 | C54 | Bring the first systems of the next page up | `partitor pages ID PART --move PAGE=-N` | Yes | **Bring the first systems of the next page up** in **Pages of** the part: each page that has a next page with two systems or more; at most the systems of that page less one. The engine says when there is no room. G4. |
@@ -424,7 +424,7 @@ the operator's, 2026-12-09. A gap closed by a decision keeps its row here.
 | G4 | C54 | Bring the first systems of the next page up. | Medium | Build. Closed in 0.53.0. | In the form **Pages of** the part: a control for a negative move, and the pages that it can apply to. |
 | G5 | C56 | Show the pages after a move, save nothing. | Low | Closed by decision: not on the page (C56 N/A). | None. |
 | G6 | C50 | Show every option of a part. | Medium | Build. Closed in 0.54.0. | `plan.option` data with every row and a mark for the rows of the default view; the page shows the default view with **Show every option**. The printed table stays as it is (G0). |
-| G7 | C51 | Try a group that the item does not have. | Medium | Design first: the design goes to the operator for review; the build is a later run. | A **Try as a group** in the **Groups** form or the plan form: an engine answer for `--group NAME=PARTS` in the item menu, then the table. |
+| G7 | C51 | Try a group that the item does not have. | Medium | Design first, then build (operator, 2026-12-10). Closed in 0.60.0. | A **Try as a group** in the **Groups** form or the plan form: an engine answer for `--group NAME=PARTS` in the item menu, then the table. |
 | G8 | M46, M47, M48 | The cue options `size=`, `anchor=` and `align=`. | Low | Build. Closed in 0.53.0. | Fields in the cue form, with the rules of the parser (`align` without `fit` and `sync`). |
 | G9 | C57 | Draw the proof again. | Medium | Build. Closed in 0.53.0. | **Draw the proof again** (under **All commands** or **More**) that runs `proof ID`. No engine change. |
 | G10 | C13 | The history beyond the newest 20 changes. | Low | Build; if the full history is too large to send, C13 stays Partial with the measured size. Closed in 0.54.0 (about 100 bytes an entry: all are sent). | **Show all changes** in **History of changes**: all entries in the data, or a second answer that sends them. |

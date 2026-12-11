@@ -1900,7 +1900,11 @@ Policy of the maintainer (keep it):
   `default` marks the rows of the table without `--all`, as built or the best of each paper; the
   printed table is as before; since 0.58.0 no row that is too wide, and `left_out`, the line under
   the table, when there is one); a row number sets it as `plan ID PART N`; `partitor plan` itself does not
-  ask. Menu `s` prints the settings as `set ID` does, then asks `item.set` with data `keys` (key,
+  ask. Since 0.60.0 (G7) the answer `f --group NAME=PARTS` (Form `plan-group`, before `plan-option`
+  and `plan-table`) runs the trial of `plan --group` and asks nothing, as a trial saves nothing;
+  the next `item.menu` only has `trial` (`cli_main.plan_menu`): `groups`, each with `name`, `parts`
+  (names, score order), `keep` (the answer of `groups.change` that makes it), `options` (as
+  `plan.option`; `now` is the trial build) and `left_out`. Menu `s` prints the settings as `set ID` does, then asks `item.set` with data `keys` (key,
   value, default, kind choice|number|text, choices, min, max, part, set, text) and `parts` (name,
   values set for it) (`cli_common.settings_data`). Since 0.57.0 a value that `set` refuses keeps the
   form open: `item.set` (and `ambitus.part` after a range) is asked again with `error` (the

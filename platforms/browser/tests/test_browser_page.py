@@ -708,7 +708,7 @@ class ActionsPageTests(unittest.TestCase):
     def test_p1_the_page_turn_options_of_a_part(self):
         plan = self.part("function planForm", "const shq")
         self.assertIn('sendAnswer("plan.option", "number", String(o.n))', plan)
-        self.assertIn("if (o.ok && !o.now)", plan)                  # not possible: its note, no button
+        self.assertIn("if (o.ok && !o.now && !trial)", plan)                  # not possible: its note, no button
         self.assertIn('" (as built now)"', plan)
         self.assertIn('"plan.option": [d => `Page turns of ${d.part}`, planForm]', self.js)
         fix = self.part("function fixProblem", "// Problems of one kind")
@@ -1181,6 +1181,28 @@ class EngineDataPageTests(unittest.TestCase):
         self.assertIn("button(`Show all changes (${h.length})`", f)
         from partitor import cli_review
         self.assertEqual(cli_review.HISTORY_SHOWN, 20)
+
+    def test_g7_try_as_a_group_leaves_the_groups_and_sends_f_group(self):
+        """G7 (0.60.0): Try as a group checks the fields as Make the group does, saves nothing,
+        and answers the item menu with f --group NAME=PARTS (Form plan-group)."""
+        f = self.part("function groupsForm(d)", "function ambitusForm(d)")
+        self.assertIn('then({key: "item.menu", form: "plan-group", answer: `f --group ${g}`}); answer(""); };', f)
+        self.assertIn('button("Try as a group", tryIt)', f)
+        self.assertLess(f.index('button("Make the group"'), f.index('button("Try as a group"'))
+        self.assertNotIn("formSaved", f[f.index("const tryIt"):f.index('out.push(say')])
+
+    def test_g7_the_trial_is_read_only_and_keep_makes_the_group(self):
+        f = self.part("function trialBox(t)", "// The settings of the piece")
+        self.assertIn("planRow(o, true)", f)
+        self.assertNotIn("planRow(o))", f)
+        self.assertIn("Not saved.", f)
+        self.assertIn("button(`Show every option (${g.options.length})`", f)
+        self.assertIn('then({key: "groups.change", form: "make", answer: g.keep}', f)
+        self.assertIn('answer("g"); }, true)', f)
+        row = self.part("function planRow(o, trial = false)", "function trialBox(t)")
+        self.assertIn("if (o.ok && !o.now && !trial) li.append(button(\"Use this option\"", row)
+        panel = self.part("function problemPanel(q)", "const built = (q.data.built")
+        self.assertIn("...(q.data.trial ? trialBox(q.data.trial) : [])", panel)
 
     def test_g18_the_notes_stand_above_the_problems(self):
         f = self.part("function menuNotes(q)", "function problemPanel(q)")

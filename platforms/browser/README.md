@@ -314,7 +314,10 @@ While the engine works, **Stop** stands at the end of the status line (a questio
     what the parser refuses (`cues.parse_cue_line`), in its words. **Also for these
     parts** gives the same cue to each part ticked, then the form of the first part comes back.
   - Groups: **Change** puts the name and the parts of a group in the fields; a group of the same
-    name replaces it.
+    name replaces it. **Try as a group** (0.60.0) leaves the form without a save and sends
+    `f --group NAME=PARTS`: the item menu then shows a box **Trial** with the page-turn options of
+    that group, read only (as `plan --group`), **Show every option**, **Keep this group** (makes
+    the group: menu `g`, then `NAME=PARTS`) and **Close**.
   - The questions about one place frame it on the proof: a barline to add (`at`), a bar that
     completes the bar before it (`at`), a short first bar (`at`, 0.51.1: in plain words, with the
     buttons **Pickup**, **Incipit**, **Neither**), the system whose printed numbers may be kept (`view`), the
@@ -399,7 +402,7 @@ form was rated good on a score where no system had more staves than the referenc
 | `bars.keep_printed` | keep the printed numbers? | yes/no (the system framed: `view`) | `yes`, `no` | Schein, Maria, gegrüßet seist du, 0.51.0 (after a No to the remove: the system framed; Yes) |
 | `new.build` | build the parts now? | yes/no | `yes`, `no` | Magnificat, 0.49.0 (Yes) |
 | `library.menu` | the library: which piece | auto (the cards of Your pieces) | `open` | Magnificat, 0.48.0 (Continue: open) |
-| `item.menu` | the item menu | buttons (the problems, the steps, All commands, History of changes, Build some parts) | `key-t`, `key-p`, `key-b`, `key-g`, `key-k`, `key-h`, `key-s`, `key-a`, `key-v`, `take-back-n`, `key-z`, `with-parts`, `plan-table`, `key-l`, `key-e`, `key-c`, `key-u`, `key-m`, `key-r`, `key-x`, `key-f` | Magnificat, 0.48.0 (fix, step, Build, `a`); 0.49.0 (`f Orgel`, `with-parts`, `z 21`, `s`) |
+| `item.menu` | the item menu | buttons (the problems, the steps, All commands, History of changes, Build some parts) | `key-t`, `key-p`, `key-b`, `key-g`, `key-k`, `key-h`, `key-s`, `key-a`, `key-v`, `take-back-n`, `key-z`, `with-parts`, `plan-group`, `plan-table`, `key-l`, `key-e`, `key-c`, `key-u`, `key-m`, `key-r`, `key-x`, `key-f` | Magnificat, 0.48.0 (fix, step, Build, `a`); 0.49.0 (`f Orgel`, `with-parts`, `z 21`, `s`) |
 | `meta.` | title, subtitle, composer (menu t) | text (plain words: `QWORDS`) | `text` | Magnificat, 0.50.0 (menu t: plain words for title, subtitle, composer) |
 | `meta.composer_short` | the short composer (menu t) | text (plain words: `QWORDS`) | `text` | Magnificat, 0.50.0 (menu t: plain words) |
 | `item.rename` | rename the folder after the title? | yes/no (plain words: `QWORDS`) | `yes`, `no` | Riccio, Canzon La Finetta, 0.51.0 (menu t, a new title; Yes) |
