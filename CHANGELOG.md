@@ -8,6 +8,14 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.61.9 — 2026-12-11
+
+### Fixed
+
+- `plan` of a part with cues: the estimate counted the lines without their cues, so it could show fewer pages and
+  turns than the built part. It now counts the line a cue splits off and the room that a cue and its voice name
+  take above a line. Rebuild a part with cues once to save its new plan data.
+
 ## 0.61.8 — 2026-12-11
 
 ### Fixed

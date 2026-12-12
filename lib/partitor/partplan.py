@@ -92,6 +92,20 @@ def read_source(strips: list, opts: dict, dpi: int, share: float = 1.0, label_px
     return src
 
 
+def with_drawn_cues(before: dict, drawn: dict) -> dict:
+    """with_drawn_cues -> the plan data of a part with cues (CUE-1): the height, staff top and
+    pitch terms of each line as the build lays it out, after its cues are drawn (a cue and its
+    voice name add room above a line, and ink that sets the pitch), with the width of each line
+    and its bars from `before` (read before justify, as `whole` must be). Both are
+    Source.to_dict(); a different number of lines keeps `before`."""
+    if len(drawn.get("lines") or []) != len(before.get("lines") or []):
+        return before
+    out = {**drawn, "lines": []}
+    for d, b in zip(drawn["lines"], before["lines"]):
+        out["lines"].append({**d, "whole": b["whole"], "span": b["span"]})
+    return out
+
+
 def _pieces(src: Source, width_px: float):
     """_pieces -> (pieces, too wide): one piece per line (lines are not cut); too wide: (line,
     width) of the first music line wider than width_px, else None. A piece: (source line, True,

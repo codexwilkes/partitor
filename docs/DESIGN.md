@@ -1142,6 +1142,11 @@ or more at the turn), `short` (a rest of one bar), `attacca`, `fold-out` (the nu
   width. Since 0.58.0 (P-579) such a row is not printed: one line under the table counts them and
   gives the note of the smallest (`cli_items.left_out_text`); its number stays unused. Fold-outs are planned for Letter and A4 only (§5.7). Before 0.39.0 a row cut the lines at
   barlines as re-flow did.
+- Cues (0.61.9, CUE-1): the plan data is read after the cues split their bars off (`apply_cues`), so a
+  cue's line counts. For a part with cues the height, staff top and pitch of each line are read again
+  after the cues are drawn (`draw_cues`): a cue and its voice name add ink above a line and so pitch
+  and pages. The width of each line stays the one before justify (`partplan.with_drawn_cues`). Before,
+  the plan of such a part counted the lines without their cues, and could show fewer pages than the build.
 - A group has a label column (staff names, the ambitus on the first line) that `finish_lines` adds
   beside the lines; each line must fit the text width beside it. The build saves the width of the
   column (`label_px`) with the plan data.

@@ -40,7 +40,7 @@ from .library import (
 from .lines import (
     coalesce_rest_lines, count_bad_turns, finish_lines, label_column, lines_path, merge_rest_bars, save_lines, turn_where,
 )
-from .partplan import read_source
+from .partplan import read_source, with_drawn_cues
 from .mapping import assign_maps, reference_key
 from .model import PageResult, RestRun, Strip
 from .typography import missing_fonts
@@ -855,16 +855,6 @@ def cmd_build(a: argparse.Namespace) -> int:
                                        # (operator request 2026-10-25: it had none)
         else:
             strips = coalesce_rest_lines(strips, opts)
-        plan_src = None
-        if lines_dir is not None:             # the lines as the plan command needs them (before justify)
-            try:
-                plan_src = read_source(
-                    strips, opts, dpi,
-                    label_px=label_column(strips, strips[0].sp, extra.get("ambitus_map"),
-                                          extra.get("short_map")) if extra.get("members") else 0.0
-                ).to_dict()
-            except Exception as e:            # noqa: BLE001  (plan data never stops a build)
-                _warn(f"plan data:  {name}: {e}")
         cue_here = cue_specs.get(name) or []
         if cue_here:
             pre_c = find_prefixes(strips)
@@ -883,6 +873,14 @@ def cmd_build(a: argparse.Namespace) -> int:
             strips, cue_w = cueplace.apply_cues(strips, starts_c, cue_here, srcs_c, name)
             for w_ in cue_w:
                 _warn(f"cue:  {w_}")
+        plan_src = None
+        plan_lbl = (label_column(strips, strips[0].sp, extra.get("ambitus_map"), extra.get("short_map"))
+                    if lines_dir is not None and extra.get("members") else 0.0)
+        if lines_dir is not None:             # the lines as the plan command needs them (before justify),
+            try:                              # with the lines a cue splits off (CUE-1)
+                plan_src = read_source(strips, opts, dpi, label_px=plan_lbl).to_dict()
+            except Exception as e:            # noqa: BLE001  (plan data never stops a build)
+                _warn(f"plan data:  {name}: {e}")
         h_max = 4.0 * strips[0].sp * 72.0 / dpi * fit_scale(strips, dpi, opts) * 25.4 / 72.0
         h_width = 4.0 * strips[0].sp * 72.0 / dpi * fit_scale(
             strips, dpi, {**opts, "scale": 1e9}) * 25.4 / 72.0   # page width only
@@ -895,6 +893,11 @@ def cmd_build(a: argparse.Namespace) -> int:
             strips, cue_w = cueplace.draw_cues(strips)
             for w_ in cue_w:
                 _warn(f"cue:  {name}: {w_}")
+            if plan_src is not None:          # the height and pitch a cue adds (CUE-1)
+                try:
+                    plan_src = with_drawn_cues(plan_src, read_source(strips, opts, dpi, label_px=plan_lbl).to_dict())
+                except Exception as e:        # noqa: BLE001  (plan data never stops a build)
+                    _warn(f"plan data:  {name}: {e}")
         sc, g, n_est = choose_layout(strips, dpi, opts)
         o = {**opts, "scale": sc, "gap": g}
         # pins of `pages --move` (0.8.39): they hold for the lines they were made for only

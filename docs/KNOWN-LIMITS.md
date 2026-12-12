@@ -74,7 +74,6 @@ per-system consistency.
   transposition and no note reading: the cue is an image of the source. A voice with several staves is not
   taken.
 - The bars under a cue are shown as one multi-bar rest, also when they were printed bar by bar.
-- `partitor plan` does not count the height a cue adds; the build does, and the page turns are planned with it.
 - The bars of the part under a cue, before its anchor, must be rests. Where a faint scan does not allow the
   program to read that, the cue is placed on your word and the build warns: look at the part before you
   print it. After the anchor the cue runs over the bars as they are; only the anchor barline meets one of

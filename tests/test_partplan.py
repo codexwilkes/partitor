@@ -96,6 +96,34 @@ class TestSource(unittest.TestCase):
 
 
 @needs_deps
+class TestCuesInThePlan(unittest.TestCase):
+    """CUE-1: `plan` counts the height that a cue adds, so its pages equal the built part."""
+
+    def test_a_cue_adds_its_height_to_the_plan(self):
+        st = part(30)
+        before = pt.read_source(st, OPTS, 400).to_dict()
+        tall = {k: 300 for k in range(0, 30, 3)}                 # every third line: room for a cue above it
+        drawn = [pt.pad_top(s, tall.get(i, 0)) for i, s in enumerate(st)]
+        for i in tall:                                            # the cue's ink at the top of that room
+            drawn[i].img[10:40, 100:700] = True
+        drawn = [dataclasses.replace(s, img=np.pad(s.img, ((0, 0), (0, 200))), hdr=np.pad(s.hdr, ((0, 0), (0, 200))))
+                 for s in drawn]                                  # justified: wider
+        merged = pt.with_drawn_cues(before, pt.read_source(drawn, OPTS, 400).to_dict())
+        for i, (m, b) in enumerate(zip(merged["lines"], before["lines"])):
+            self.assertEqual(m["h"] - b["h"], tall.get(i, 0))
+            self.assertEqual(m["top"] - b["top"], tall.get(i, 0))
+            self.assertEqual((m["whole"], m["span"]), (b["whole"], b["span"]))   # the width before justify
+        old = pt.estimate(pt.Source.from_dict(before), OPTS, "letter", 7.0).pages
+        new = pt.estimate(pt.Source.from_dict(merged), OPTS, "letter", 7.0).pages
+        self.assertGreater(new, old)
+
+    def test_a_different_line_count_keeps_the_first_read(self):
+        before = pt.read_source(part(10), OPTS, 400).to_dict()
+        other = pt.read_source(part(11), OPTS, 400).to_dict()
+        self.assertIs(pt.with_drawn_cues(before, other), before)
+
+
+@needs_deps
 class TestEstimate(unittest.TestCase):
     def src(self, n=60, rests=()):
         return pt.read_source(part(n, rests), OPTS, 400)
