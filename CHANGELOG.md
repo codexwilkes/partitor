@@ -8,6 +8,13 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.61.7 — 2026-12-11
+
+### Changed
+
+- Windows: the status is "best effort", as for macOS, in place of "experimental" (`platforms/windows/README.md`,
+  `README.md`, `docs/INSTALL.md`). Linux stays the supported system.
+
 ## 0.61.6 — 2026-12-11
 
 ### Fixed

@@ -2,7 +2,7 @@
 <!-- Copyright (C) 2026 Nathan Wilkes and partitor contributors -->
 # Windows
 
-**Experimental. Not supported.** This is a spike. Linux is the supported system (`INSTALL.md`).
+**Best effort. Not supported.** A console build with an installer. Linux is the supported system (`INSTALL.md`).
 
 ## What works
 

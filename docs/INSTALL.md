@@ -11,7 +11,7 @@ result. It is safe to run again.
   the pinned packages have wheels for its Python 3.12 and the tests pass there
   (`KNOWN-LIMITS.md`). Hosts without
   systemd are not supported (`KNOWN-LIMITS.md`). Windows and macOS are best effort:
-  an experimental Windows console build exists (`platforms/windows/README.md`), and
+  a Windows console build exists (`platforms/windows/README.md`), and
   macOS runs the engine from the source without a sandbox. Steps for both are in the
   operator guide (`docs/operator/guide.md`, "What you need"). An experimental browser
   version needs no install (`platforms/browser/README.md`).
@@ -30,7 +30,7 @@ For a player who wants the defaults (a local library, no questions):
 ```bash
 sudo apt install -y git
 sudo git clone https://github.com/codexwilkes/partitor /opt/partitor
-cd /opt/partitor && sudo git checkout --detach 0.61.6   # a release tag, not main
+cd /opt/partitor && sudo git checkout --detach 0.61.7   # a release tag, not main
 sudo bin/partitor-quick-install
 ```
 
@@ -56,7 +56,7 @@ to `partitor-init` (`--library PATH`, `--memory SIZE`). For a NAS (SMB library) 
    ```bash
    sudo git clone https://github.com/codexwilkes/partitor /opt/partitor
    cd /opt/partitor
-   sudo git checkout --detach 0.61.6       # a release tag, not main
+   sudo git checkout --detach 0.61.7       # a release tag, not main
    ```
 
 3. Choose the storage (`STORAGE-LOCAL.md` or `STORAGE-SMB.md`).

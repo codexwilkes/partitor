@@ -84,7 +84,7 @@ for you. No questions.
 ```bash
 sudo apt install -y git
 sudo git clone https://github.com/codexwilkes/partitor /opt/partitor
-cd /opt/partitor && sudo git checkout --detach 0.61.6
+cd /opt/partitor && sudo git checkout --detach 0.61.7
 sudo bin/partitor-quick-install
 ```
 
@@ -115,7 +115,7 @@ Developers and people who build on partitor: see `CONTRIBUTING.md`.
   (26.04). Ubuntu 24.04: the pinned packages install as binary wheels on
   Python 3.12 and the tests pass there (checked on CPython 3.12.3; the
   installer itself is not run on 24.04 yet).
-- **Windows:** best effort. An experimental console build with an installer,
+- **Windows:** best effort. A console build with an installer,
   not supported: `platforms/windows/README.md`. The start command for PowerShell
   is in the operator guide (`docs/operator/guide.md`).
 - **macOS:** best effort. No installer and no sandbox: you run the engine from
