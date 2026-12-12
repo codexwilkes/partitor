@@ -903,7 +903,14 @@ as a rest to turn in; a group line counts as rest only when every staff rests.
   short edge) and `gutter` is added there as on Letter; print double-sided,
   flip on the short edge (a printer driver may name the edge by the sheet:
   check the preview). `Name:paper=` sets the paper of one part (0.8.4; the item
-  paper is the default). Open: the source
+  paper is the default). Width (0.62.0, P-046, option B): the staff is at
+  `max_staff_mm`, so the lines of a part filled 0.44 to 0.61 of the text
+  width. Their blank gaps now stretch up to 1.35 times the longest staff
+  (`render.ledger_width`, `LEDGER_STRETCH`), never past the text width at that
+  staff size, so the size and the pages stay; a block still narrower than the
+  text is centred (equal room left and right, `draw_face`). The first-line
+  indent and the short last line of a movement are measured on the longest
+  staff, as before. Open: the source
   strips are 1-bit images enlarged about 2.2 x; not measured on a print.
 - Small left and right margins, to give the width to the staff. Top and
   bottom margins large enough for the title band and folio. Keys

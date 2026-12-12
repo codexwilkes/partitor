@@ -47,7 +47,8 @@ from .typography import missing_fonts
 from .parallel import RENDER_WORKER_GB, job_count, page_worker_gb, worker_memory
 from .prefixes import find_prefixes
 from .render import (
-    LARGE, LAST_RENDER, choose_layout, fit_scale, large_copies, lines_sig, render_part, sheet_text, turns,
+    LARGE, LAST_RENDER, choose_layout, fit_scale, large_copies, ledger_width, lines_sig, render_part, sheet_text,
+    turns,
 )
 from .strips import group_strip, make_strip, own_group_gap, set_bar_geometry
 
@@ -887,8 +888,12 @@ def cmd_build(a: argparse.Namespace) -> int:
         group = bool(extra.get("members"))
         # one line width, indent, labels: before the layout choice (labels
         # widen the lines)
+        lw = None                         # ledger: the lines stretch up to 1.35 times (P-046)
+        if opts.get("paper") in config.SIZE_FIRST:
+            lw = ledger_width(strips, dpi, opts, label_column(strips, strips[0].sp, extra.get("ambitus_map"),
+                                                              extra.get("short_map")) if group else 0.0)
         strips = finish_lines(strips, name, group, extra.get("ambitus"),
-                              extra.get("ambitus_map"), extra.get("short_map"))
+                              extra.get("ambitus_map"), extra.get("short_map"), width=lw)
         if cue_here:                      # at the final width: justify would smear a cue
             strips, cue_w = cueplace.draw_cues(strips)
             for w_ in cue_w:

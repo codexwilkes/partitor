@@ -299,7 +299,7 @@ def group_name_indent(s: Strip, room: int, target: int, amb_map: dict | None) ->
 
 def finish_lines(strips: list[Strip], name: str, group: bool,
                  amb: tuple | None = None, amb_map: dict | None = None,
-                 short_map: dict | None = None) -> list[Strip]:
+                 short_map: dict | None = None, width: int | None = None) -> list[Strip]:
     """finish_lines -> the lines of one part or group at one width: the
     longest staff sets it; other lines are justified (a movement's short
     last line stays short). A first line shorter by INDENT_MIN_SP or more
@@ -309,42 +309,47 @@ def finish_lines(strips: list[Strip], name: str, group: bool,
     names. amb (a part) / amb_map (a group: part -> ambitus): the ambitus
     takes the place of the name on the first line, as engravers set it
     (operator request 2026-10-25); the first line is indented for it when there is
-    room (else the ambitus stays beside the part name in the heading)."""
+    room (else the ambitus stays beside the part name in the heading).
+    width: the line length to justify to when it is longer than the longest
+    staff (ledger paper: render.ledger_width, P-046)."""
     if not strips:
         return strips
     sp = strips[0].sp
     ends = [staff_end(s) - s.staff_x0 for s in strips if s.rest_src is None]
-    target = max(ends) if ends else max(s.img.shape[1] - s.staff_x0 for s in strips)
+    base = max(ends) if ends else max(s.img.shape[1] - s.staff_x0 for s in strips)
+    # the line length; wider than the longest staff only on ledger (P-046). The indent of the
+    # first line and the short last line of a movement are measured on the longest staff.
+    target = max(base, int(width)) if width is not None else base
     out: list[Strip] = []
     for i, s in enumerate(strips):
         length = staff_end(s) - s.staff_x0
         last_of_mvt = i + 1 == len(strips) or strips[i + 1].movement
         amb_w = (AMB_W_SP + 1.5) * sp
         if i == 0 and not group and s.rest_src is None and amb \
-           and target - length >= amb_w:
+           and base - length >= amb_w:
             # the ambitus in the first-line indent, in place of the name
-            ind = int(min(max(target - length, amb_w), INDENT_MAX * target))
-            if 0 < target - ind - length < 0.3 * sp:
-                ind = target - length
+            ind = int(min(max(base - length, amb_w), INDENT_MAX * base))
+            if 0 < base - ind - length < 0.3 * sp:
+                ind = base - length
             s = pad_left(justify(s, target - ind), ind)
             s = dc_replace(s, ambitus_marks=[(int(s.staff_x0 - 1.0 * sp - AMB_W_SP * sp),
                                               int(round(s.staff_bottom)), *amb)])
         elif i == 0 and not group and s.rest_src is None \
-           and target - length >= INDENT_MIN_SP * sp:
+           and base - length >= INDENT_MIN_SP * sp:
             # engraved first line: indented by room for the name (at least
             # the source indent, at most INDENT_MAX of the width), the rest
             # justified
             want = smallcaps_len(name, NAME_SP[0] * sp) + 2.0 * sp
-            ind = int(min(max(target - length, want), INDENT_MAX * target))
-            if 0 < target - ind - length < 0.3 * sp:   # too little left to justify
-                ind = target - length
+            ind = int(min(max(base - length, want), INDENT_MAX * base))
+            if 0 < base - ind - length < 0.3 * sp:   # too little left to justify
+                ind = base - length
             s = dc_replace(pad_left(justify(s, target - ind), ind), name_label=name)
         elif i == 0 and group and s.rest_src is None and \
-                (ind := group_name_indent(s, target - length, target, amb_map)):
+                (ind := group_name_indent(s, base - length, base, amb_map)):
             # room: the full names in the indent, left of the ambitus
             s = dc_replace(pad_left(justify(s, target - ind), ind),
                            name_labels=[lb for lb in s.staff_labels if (amb_map or {}).get(lb[0])])
-        elif s.rest_src is not None or not (last_of_mvt and length < RAGGED_LAST * target):
+        elif s.rest_src is not None or not (last_of_mvt and length < RAGGED_LAST * base):
             s = justify(s, target)
         out.append(s)
     if group and any(s.staff_labels for s in out):

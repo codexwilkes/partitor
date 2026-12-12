@@ -15,7 +15,7 @@ from . import config, outfile
 from .clef import ACC_GLYPH, CLEF_BOTTOM
 from .config import AMB_SP, PAPER, SYSTEM_GAP_FACTOR, composer_surname
 from .console import _warn
-from .lines import line_labels, put_smallcaps
+from .lines import line_labels, put_smallcaps, staff_end
 from .model import Strip
 from .turnplan import Boundary, Costs, plan_turns
 from .strips import (
@@ -160,6 +160,31 @@ def fit_scale(strips: list[Strip], dpi: int, opts: dict) -> float:
     cap = opts.get("scale") or (opts.get("max_staff_mm", 8.0) * dpi
                                 / (4 * strips[0].sp * 25.4))
     return min(cap, usable / widest)
+
+
+LEDGER_STRETCH = 1.35       # ledger: a line is justified up to this many times its longest staff (P-046)
+
+
+def ledger_width(strips: list[Strip], dpi: int, opts: dict, extra_px: float = 0.0) -> int | None:
+    """ledger_width -> the line length (px, staff start to staff end) for finish_lines on paper
+    where the staff comes first (config.SIZE_FIRST: ledger), else None. The staff is as large
+    as max_staff_mm allows there, and the lines of a part filled 0.44-0.61 of the text width:
+    their blank gaps now stretch up to LEDGER_STRETCH times the longest staff, never past the
+    text width at that staff size (so the size stays); draw_face centres a narrower block
+    (operator decision, option B). extra_px: what finish_lines adds left of the lines (the
+    label column of a group)."""
+    if opts.get("paper") not in config.SIZE_FIRST or not strips:
+        return None
+    music = [staff_end(s) - s.staff_x0 for s in strips if s.rest_src is None]
+    if not music:
+        return None
+    base = max(music)
+    pw, _ = PAPER[opts["paper"]]
+    cap = opts.get("scale") or (opts.get("max_staff_mm", 8.0) * dpi / (4 * strips[0].sp * 25.4))
+    room = usable_width(opts, pw) * dpi / (72.0 * cap)              # text width in source px at that size
+    over = max(s.img.shape[1] - (staff_end(s) - s.staff_x0) for s in strips)   # clef, key, ink past the end
+    add = min((LEDGER_STRETCH - 1.0) * base, room - extra_px - over - base)
+    return int(base + add) if add >= 1.0 else None
 
 
 LARGE = {"letter": ((792.0, 1224.0), "11x17"),      # Letter -> 11x17 (ledger)
@@ -775,9 +800,13 @@ def draw_face(page: pymupdf.Page, pg: list, strips: list[Strip], name: str, meta
         top = mt + RUN_HEAD
     w = text_len(f.folio, "regular", FOLIO_SIZE)
     put_text(page, ((L + R - w) / 2, folio_base(ph, mb)), f.folio, "regular", FOLIO_SIZE)
+    dx = 0.0
+    if opts.get("paper") in config.SIZE_FIRST:       # ledger: a block narrower than the text is centred (P-046)
+        block = (left_ink + max(st.img.shape[1] - anchor(st) for st in strips)) * k
+        dx = max(0.0, (R - L - block) / 2.0)
     for s, y in pg:
         hpx, wpx = s.img.shape
-        x = L + (left_ink - anchor(s)) * k
+        x = L + dx + (left_ink - anchor(s)) * k
         rect = pymupdf.Rect(x, top + y, x + wpx * k, top + y + hpx * k)
         if s.bar_no is not None:
             # bar number above the staff start, clear of the clef

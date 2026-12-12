@@ -888,6 +888,64 @@ class TestEngravedLook(unittest.TestCase):
         self.assertEqual(labels[0][0], "Alto")
         self.assertTrue(labels[0][4])                            # small caps
 
+    def test_finish_lines_stretches_to_a_given_width(self):
+        # P-046 (ledger): the lines are justified to `width`; the first-line indent and the short
+        # last line of a movement are measured on the longest staff, as without it
+        a = self.line([(70, 44), (110, 60), (300, 52)], [100, 250, 500], width=510)
+        b = self.line([(75, 60), (120, 52), (400, 44)], [105, 300, 598], width=600)
+        c = self.line([(72, 52)], [100], width=102)
+        plain = pt.finish_lines([a, b, c], "Alto", False)
+        base = pt.staff_end(plain[1]) - plain[1].staff_x0
+        wide = pt.finish_lines([a, b, c], "Alto", False, width=int(base * 1.3))
+        self.assertEqual(pt.staff_end(wide[1]) - wide[1].staff_x0, int(base * 1.3))
+        right = [pt.staff_end(o) - pt.anchor(o) for o in wide[:2]]
+        self.assertEqual(right[0], right[1])                     # right edges still align
+        self.assertEqual(wide[0].indent, plain[0].indent)        # the indent of the name is the same
+        self.assertIs(wide[2], c)                                # movement end: stays short
+        self.assertEqual([pt.staff_end(o) for o in pt.finish_lines([a, b, c], "Alto", False, width=10)],
+                         [pt.staff_end(o) for o in plain])       # a width under the longest staff: no change
+
+    def test_ledger_width_stretches_up_to_1_35_within_the_text(self):
+        def strip(w):
+            img = np.zeros((120, w), bool)
+            for k in range(5):
+                img[40 + 10 * k, :] = True
+            return pt.Strip(img, 0, 40, 80, 10.0, np.zeros_like(img))
+        narrow = [strip(600) for _ in range(4)]
+        self.assertIsNone(pt.ledger_width(narrow, 400, {**pt.LAYOUT_DEFAULTS, "paper": "letter"}))
+        led = {**pt.LAYOUT_DEFAULTS, "paper": "ledger"}
+        base = pt.staff_end(narrow[0]) - narrow[0].staff_x0
+        self.assertEqual(pt.ledger_width(narrow, 400, led), int(base * pt.LEDGER_STRETCH))
+        wide = [strip(1900) for _ in range(4)]                    # near the text width: up to it, not past
+        lw = pt.ledger_width(wide, 400, led)
+        cap = led["max_staff_mm"] * 400 / (4 * 10.0 * 25.4)
+        room = pt.usable_width(led, pt.PAPER["ledger"][0]) * 400 / (72.0 * cap)
+        self.assertIsNotNone(lw)
+        self.assertLess(lw, int((pt.staff_end(wide[0]) - wide[0].staff_x0) * pt.LEDGER_STRETCH))
+        self.assertLessEqual(lw, room)
+        self.assertIsNone(pt.ledger_width(narrow, 400, led, extra_px=room))   # no room left: no stretch
+
+    def test_ledger_block_is_centred(self):
+        # P-046: on ledger a block narrower than the text is centred: equal room left and right
+        img = np.zeros((120, 600), bool)
+        for k in range(5):
+            img[40 + 10 * k, :] = True
+        strips = [pt.Strip(img.copy(), 0, 40, 80, 10.0, np.zeros_like(img)) for _ in range(3)]
+        for paper in ("ledger", "letter"):
+            opts = {**pt.LAYOUT_DEFAULTS, "paper": paper, "scale": 1.0, "logo": "off", "binding": 0.0, "gutter": 0.0}
+            with self.subTest(paper=paper), tempfile.TemporaryDirectory() as d:
+                out = Path(d, "p.pdf")
+                pt.render_part("X", strips, {}, 400, opts, out)
+                page = pymupdf.open(out)[0]
+                xs = [i["bbox"] for i in page.get_image_info()]
+                x0, x1 = min(b[0] for b in xs), max(b[2] for b in xs)
+                ml, mr, _, _ = pt.page_box(opts, 0, False)
+                left, right = x0 - ml, page.rect.width - mr - x1
+                if paper == "ledger":
+                    self.assertAlmostEqual(left, right, delta=1.0)
+                else:
+                    self.assertAlmostEqual(left, 0.0, delta=1.0)     # Letter: at the left margin, as before
+
     def test_rest_line_takes_the_full_width(self):
         a = self.line([(70, 44), (110, 60)], [100, 198])
         b = self.line([(75, 60), (120, 52)], [105, 198])

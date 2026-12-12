@@ -8,6 +8,14 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.62.0 — 2026-12-11
+
+### Changed
+
+- Ledger paper: a part used only about half of the page width (0.44 to 0.61), all at the left. The lines now
+  stretch up to 1.35 times their width, never past the margins, and the music is centred on the page. The staff
+  size and the pages stay the same. Rebuild a part on ledger to get the new layout.
+
 ## 0.61.9 — 2026-12-11
 
 ### Fixed
