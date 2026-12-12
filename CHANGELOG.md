@@ -8,6 +8,8 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.62.2 — 2026-12-12
+
 ### Added
 
 - `docs/operator/guide-web.md`: the operator guide for the web app, with the same stages and sections as
