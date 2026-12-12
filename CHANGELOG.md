@@ -8,6 +8,18 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+### Added
+
+- `docs/operator/advanced-web.md`: the Advanced features for the web app. It names the buttons, forms and
+  fields of the page, not menu keys or commands. Its sections have the ids of `advanced.md`; `commands`
+  maps **Steps** and **All commands**. The website can show it as the default Advanced page. Tests check
+  the section ids, that each label it names is a label of the app, and that it names no key or command.
+
+### Changed
+
+- `docs/operator/guide-web.md` links to `advanced-web.md`, and its footer no longer says that the
+  Advanced page names the terminal keys.
+
 ## 0.63.1 — 2026-12-12
 
 ### Fixed

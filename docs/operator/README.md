@@ -2,14 +2,15 @@
 <!-- Copyright (C) 2026 Nathan Wilkes and partitor contributors -->
 # Operator guide: sources
 
-`guide.md`, `guide-web.md`, `advanced.md` and `help/problems.md` are the sources of the operator
+`guide.md`, `guide-web.md`, `advanced.md`, `advanced-web.md` and `help/problems.md` are the sources of the operator
 guide. The tool `tools/build-operator-doc.py` builds `docs/operator-flow.html` from `guide.md`,
 `help/problems.md`, `operator.css` and `VERSION`. Do not edit the HTML. The website reads these
 files. This file is the contract. `guide.md` is the first-time flow in the terminal only.
 `guide-web.md` is the same flow in the web app (`platforms/browser/`). `advanced.md` holds the
-features a new user does not need. The tool does not put `guide-web.md` or `advanced.md` in the
-HTML file; the website shows the Web guide (`guide-web.md`, the default) and the Terminal guide
-(`guide.md`) as two pages with a choice at the top, and `advanced.md` as its own page.
+features a new user does not need, for the terminal; `advanced-web.md` holds them for the web app.
+The tool does not put `guide-web.md`, `advanced.md` or `advanced-web.md` in the HTML file; the website shows the Web guide (`guide-web.md`, the default) and the Terminal guide
+(`guide.md`) as two pages with a choice at the top, and `advanced-web.md` (the default) and
+`advanced.md` in the same way.
 
 `help/` is the one help source: the general questions, the common problems and
 the problem kinds. `tools/help-export.py` builds `lib/partitor/help.json` from
@@ -87,10 +88,23 @@ Body: any number of `##` sections, each with a different id. The heading line
 is the same as in `guide.md`: `## Heading text {#id eyebrow="Menu key g"}`.
 Use `###` for sub-headings. The same rules for code, keys, tables, links and
 raw HTML apply. Link to the first-time flow with `[guide](guide.md)`, and to
-this file with `[Advanced](advanced.md)`.
+this file with `[Advanced](advanced.md)`. `guide-web.md` links to
+`advanced-web.md`; a link in `advanced-web.md` to `advanced.md` means the terminal text.
 
 Every command and option of `partitor` that a user needs is named in
 `guide.md` or `advanced.md`.
+
+## advanced-web.md
+
+The same front matter keys and heading lines as `advanced.md`. A section that exists in both has
+the same id, so that an anchor such as `#cues` holds on both pages. `commands` (the map of **Steps**
+and **All commands**) is in the web text only; `keys` and `macos` are in the terminal text only.
+
+- The rules for labels of `guide-web.md` apply: a button, a field or a step in bold with its exact
+  text, no `<kbd>`, no "press", no "item menu" and no `partitor` command. One sentence names the
+  fold for the terminal bar commands.
+- Do not say that a web user can type the commands: they do not run on the page.
+- A change to `advanced.md` that a web user sees also changes here.
 
 ## help/
 

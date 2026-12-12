@@ -102,6 +102,7 @@ A NAS as library, other folders, upgrade and removal: `docs/INSTALL.md`.
 | `docs/operator-flow.html` | Step by step: from a PDF to printed parts (generated from `docs/operator/guide.md`) |
 | `docs/operator/guide-web.md` | The same steps in the web app (shown on partitor.ca as the Web guide) |
 | `docs/operator/advanced.md` | Less common features: groups, cues, bar numbers, paper, page turns |
+| `docs/operator/advanced-web.md` | The same features in the web app (shown on partitor.ca as the Advanced page) |
 | `docs/OPERATING.md` | Daily use, commands, problems |
 | `docs/PLAN-AND-FOLDOUTS.md` | Paper, staff size, page turns, fold-outs; print and assemble |
 | `docs/INSTALL.md` | Install, settings, upgrade, uninstall |

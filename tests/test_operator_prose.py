@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 DOCS = Path(__file__).resolve().parent.parent / "docs" / "operator"
-FILES = ["guide.md", "guide-web.md", "advanced.md", "help/general.md", "help/problems.md", "help/kinds.md"]
+FILES = ["guide.md", "guide-web.md", "advanced.md", "advanced-web.md", "help/general.md", "help/problems.md", "help/kinds.md"]
 BANNED = [r"\bmeasures?\b", r"\bcue lines?\b", r"\bstave\b", r"\bsounding pitch\b", r"\btranspos\w*", r"\bsound(s|ed) an octave\b"]
 LINE_OK = [r"command-line", r"status line", r"heading line", r"dotted line", r"staff lines", r"ledger lines?", r"quoted line", r"`re-flow:` line", r"command line"]
 MAX_PARAGRAPH_WORDS = 120
@@ -97,19 +97,50 @@ class WebGuide(unittest.TestCase):
         self.assertEqual(self.ids("guide-web.md"), self.ids("guide.md"))
 
     def test_every_label_is_in_the_app(self):
+        self.check_labels("guide-web.md", self.PROSE)
+
+    def check_labels(self, name, prose=frozenset()):
         src = "".join(p.read_text(encoding="utf-8") for p in sorted(self.WEB.glob("*.js")))
         src += (self.WEB / "index.html").read_text(encoding="utf-8")
         src += "".join(p.read_text(encoding="utf-8") for p in sorted(self.ENGINE.glob("*.py")))   # the steps come from the engine
-        labels = {m for m in re.findall(r"\*\*([^*\n]+)\*\*", body("guide-web.md")) if not m.endswith((":", "."))}
+        labels = {m for m in re.findall(r"\*\*([^*\n]+)\*\*", body(name)) if not m.endswith((":", "."))}
         self.assertGreaterEqual(len(labels), 40)
-        for m in sorted(labels - self.PROSE):
+        for m in sorted(labels - prose):
             with self.subTest(label=m):
-                self.assertTrue(m in src, f"guide-web.md names **{m}**, but the web app has no such label")
+                self.assertTrue(m in src, f"{name} names **{m}**, but the web app has no such label")
 
     def test_no_terminal_keys(self):
         text = body("guide-web.md")
         self.assertNotIn("<kbd>", text)
         self.assertIsNone(re.search(r"\bpress\b|\bitem menu\b|`partitor ", text, re.I))
+
+
+class WebAdvanced(unittest.TestCase):
+    """advanced-web.md: advanced.md in the web app (the website shows it at /advanced/)."""
+    WEB_ONLY = {"commands"}                           # the map of All commands and Steps
+    TERMINAL_ONLY = {"keys", "macos"}                 # no menu keys and no install in a browser
+
+    @staticmethod
+    def ids(name):
+        return re.findall(r'^## .*\{#([a-z][a-z0-9-]*) eyebrow="[^"]*"\}$', body(name), re.M)
+
+    def test_sections_are_those_of_advanced(self):
+        web, term = self.ids("advanced-web.md"), self.ids("advanced.md")
+        self.assertEqual(len(web), sum(l.startswith("## ") for l in body("advanced-web.md").splitlines()))
+        self.assertEqual(len(web), len(set(web)))
+        self.assertEqual(set(web) - set(term), self.WEB_ONLY)
+        self.assertEqual(set(term) - set(web), self.TERMINAL_ONLY)
+
+    def test_every_label_is_in_the_app(self):
+        WebGuide.check_labels(WebGuide("test_every_label_is_in_the_app"), "advanced-web.md")
+
+    def test_no_terminal_keys(self):
+        text = body("advanced-web.md")
+        expert = "The fold **For experts: the bar commands as text** takes the terminal bar commands"
+        self.assertEqual(text.count(expert), 1)
+        text = text.replace(expert, "")
+        self.assertNotIn("<kbd>", text)
+        self.assertIsNone(re.search(r"\bpress\b|\bitem menu\b|`partitor\b|\bterminal bar commands\b", text, re.I))
 
 
 if __name__ == "__main__":

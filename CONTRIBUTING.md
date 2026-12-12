@@ -116,6 +116,7 @@ a test compares the two.
 `docs/operator/guide-web.md` is the same flow in the web app (no generated file). A new or renamed
 label of the page (`platforms/browser/web/`) that it names changes there in the same commit: a test
 finds each bold label of the text in the page.
+The same rule holds for `docs/operator/advanced-web.md`, the web text of `advanced.md`.
 
 Corpus tests (slow): `PARTITOR_CORPUS=/path/to/folder venv/bin/python3 -m
 unittest -v tests/test_analysis.py`. The folder holds your own PDFs with the

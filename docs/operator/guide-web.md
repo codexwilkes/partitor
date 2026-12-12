@@ -18,8 +18,7 @@ legend: >-
   often as you like. Nothing is built until you build.
 footer: >-
   partitor {version}, web app (public beta). The browser, its limits and the speed: `platforms/browser/README.md`.
-  Less common features: [Advanced](advanced.md) (it names the terminal keys; the app has the same commands under
-  **All commands**).
+  Less common features: [Advanced](advanced-web.md).
 ---
 
 ## What you need {#before eyebrow="Before you start"}
@@ -95,7 +94,7 @@ For each uncertain system the page shows the system, cut from the proof, and a l
 | **New part…** | (in the list) makes a new part: type its name, then **Add the part** |
 | **Stop for now** | stops. **Continue** on the card goes on |
 
-A corrected answer becomes the suggestion for the next systems with the same clefs. The proof is drawn again after each answer. More: [Advanced](advanced.md).
+A corrected answer becomes the suggestion for the next systems with the same clefs. The proof is drawn again after each answer. More: [Advanced](advanced-web.md).
 
 ### Bar numbers
 
@@ -139,7 +138,7 @@ Choose **Continue** on the card of a piece to open it. **Steps** at the top open
 | **Take back the last change** | asks first. **History of changes** takes back any change |
 | **Build the parts** | build (stage 5) |
 
-Cues, fit and page turns are under **All commands** too. Details: [Advanced](advanced.md).
+Cues, fit and page turns are under **All commands** too. Details: [Advanced](advanced-web.md).
 
 ## Review everything {#review eyebrow="Stage 4"}
 
@@ -184,4 +183,4 @@ After the build the page says “Parts built” with the number. **Download part
 - **Normal copy:** Letter (or A4), double-sided.
 - **Large-print copy** (`-11x17`): print on 11×17 in (ledger) paper at 100 %. Cut at the dotted line. A4 scores give an `-A3` copy instead, with no cut.
 
-**Save zip** on the card keeps a copy of the whole piece. Other paper and print options: [Advanced](advanced.md).
+**Save zip** on the card keeps a copy of the whole piece. Other paper and print options: [Advanced](advanced-web.md).
