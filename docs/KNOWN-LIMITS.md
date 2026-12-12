@@ -45,7 +45,9 @@ When printed, the lowest and highest note of each part stand on the first system
 note counts, so a false notehead changes the range. Causes seen: a beam or flag
 start near a head (the flag curl of a stem-down eighth is dropped by its width, also when a staff line cuts its head in two), a staff-line remnant in an empty stretch, an accidental
 counted as a head, a head on a line that is missed (the range narrows). Whole
-and half notes on a line can be missed.
+and half notes on a line can be missed. A bar rest block alone in its bar is
+not a note (0.62.1); a rest block in a bar that also holds notes can still be
+read as a note in the space under the 4th line.
 
 The operator is the defence. The proof rings each extreme in green with its bar
 and page. `partitor show` lists them, doubtful ones with `?`. Menu `k` sets a

@@ -653,6 +653,54 @@ class TestClefsAndSpacing(unittest.TestCase):
         r = pt.note_steps(owner, line_px, st, idx, float(sp), thick, barxs=[])
         self.assertEqual(r[:2], (3, 5))
 
+    def _rest_bar_staff(self, bar1: str, bar2: str = "block"):
+        """A staff (sp 20) with three barlines and two bars. Each bar holds `block`
+        (a rest block that fills the space under the 4th line, 1.25 x 0.9 sp, as score
+        D p27), `dot` (the block and the dot of a dotted rest), `head` (one filled
+        stemless notehead in that space), `block-left` (the block near the start of
+        the bar, not centred), `block+note` (the block and a stemmed head
+        on the 2nd line) or nothing. Barlines and the staff end are blanked as
+        ownership blanks them. Returns note_steps of the staff."""
+        sp, thick, idx, top = 20, 2, 0, 150
+        img = np.zeros((400, 900), bool)
+        for k in range(5):
+            img[top + k * sp - 1:top + k * sp + 1, 20:880] = True
+        line_px = img.copy()
+        bars = [200, 520, 860]
+        for b in bars:
+            img[top:top + 4 * sp, b - 1:b + 2] = True
+        y4, y3 = top + sp, top + 2 * sp        # the 4th and the 3rd line (from the bottom)
+        for (xa, xb), kind in zip(((200, 520), (520, 860)), (bar1, bar2)):
+            cx = (xa + xb) // 2 if kind != "block-left" else xa + 60
+            if kind in ("block", "dot", "block+note", "block-left"):
+                img[y4 - 1:y3 + 1, cx - 12:cx + 13] = True
+            if kind == "dot":
+                cv2.circle(img.view(np.uint8), (cx + 24, y4 + sp // 2), 3, 1, -1)
+            if kind == "head":
+                cv2.ellipse(img.view(np.uint8), (cx, y4 + sp // 2), (13, 9), -20, 0, 360, 1, -1)
+            if kind == "block+note":
+                hx, hy = cx + 80, top + 3 * sp
+                cv2.ellipse(img.view(np.uint8), (hx, hy), (13, 9), -20, 0, 360, 1, -1)
+                img[hy - 3 * sp:hy, hx + 10:hx + 13] = True
+        owner = np.where(img, idx, pt.OWN_NONE).astype(np.int32)
+        st = pt.Staff(0, 0, [top + k * sp for k in range(5)], 20, 880)
+        blank = [(int(b - 1.2 * sp), int(top - 6 * sp), int(b + 1.2 * sp), int(top + 10 * sp)) for b in bars]
+        return pt.note_steps(owner, line_px, st, idx, float(sp), thick, blank=blank, barxs=bars[:2])
+
+    def test_note_steps_rest_bars_give_no_head(self):
+        # P-088: a bar that holds only a rest block (score D p27-28, staves of rests) gave a
+        # head at step 5; the part got a false lowest or highest note
+        self.assertIsNone(self._rest_bar_staff("block", "block"))
+        self.assertIsNone(self._rest_bar_staff("dot", "block"))
+
+    def test_note_steps_rest_bar_test_keeps_real_heads(self):
+        # a stemless filled head alone in its bar is an ellipse, not a block: it counts
+        self.assertEqual(self._rest_bar_staff("head", "")[:3], (5, 5, 1))
+        # a block that is not centred in its bar is not judged a bar rest (it stays as before)
+        self.assertEqual(self._rest_bar_staff("block-left", "")[:3], (5, 5, 1))
+        # a block in a bar with music is not judged: the heads of that bar stay as before
+        self.assertEqual(self._rest_bar_staff("block+note", "block")[:3], (2, 5, 2))
+
     def test_note_steps_ignores_letters_and_time_signature(self):
         sp, thick, idx = 20, 2, 0
         img = np.zeros((400, 700), bool)

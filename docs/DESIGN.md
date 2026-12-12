@@ -663,7 +663,14 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
       0.7-6 sp high with at least 35 % real ink are noteheads (a taller blob:
       a chord or a head with filled ledger lines; its top and bottom bands of
       real ink 0.45 sp or more high are the heads). A block (fill > 0.88,
-      under 0.9 sp) is a rest. Printed bar numbers are blanked.
+      under 0.9 sp) is a rest. A bar whose real ink on the staff (lines
+      removed) is one filled block 0.8-2.2 sp wide and 0.25-1.2 sp high
+      (fill 0.85 or more), its middle inside the staff and in the middle half
+      of the bar, with at most the dot of a dotted rest, is a rest bar and
+      gives no head (`clef._rest_bars`, 0.62.1): a breve rest that fills the
+      space under the 4th line read as a head at step 5. It is the rule of the
+      rest-bar test of build (§4.2 item 9), read on the page. A rest
+      beside notes in one bar is not judged. Printed bar numbers are blanked.
     - Ring gaps are closed with a 0.4 sp round kernel before the fill; a
       single head is 1.1 times as wide as high or more; 1.2 sp each side of
       every barline and the staff end are blanked; a candidate whose columns

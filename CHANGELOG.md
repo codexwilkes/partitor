@@ -8,6 +8,19 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.62.1 — 2026-12-12
+
+### Fixed
+
+- Ambitus on scans of early music: a bar rest drawn as a filled block (a whole or breve rest, also one that fills
+  the space between the 3rd and 4th line) was read as a note in the space under the 4th line. A staff of rests
+  then gave its part a false lowest or highest note. A bar whose staff holds only one filled block, centred in the
+  bar, with no stem and no other note, is now read as a rest bar: it gives no note. A rest beside notes in the
+  same bar is read as before. A staff that holds only such rests in a system now becomes part of a multi-bar rest
+  in the part (`rests=compress`), as a staff of other rests already did; a part that only rests gets no file.
+- Every piece analyses its pages again once, at its next build (the analysis code changed). The ambitus of a part
+  with bar rests can change: check it on the proof after the next build.
+
 ## 0.62.0 — 2026-12-11
 
 ### Changed

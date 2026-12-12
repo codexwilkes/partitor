@@ -467,6 +467,54 @@ def _ledger_beside(own: np.ndarray, ly: float, x: int, w: int, sp: float,
     return True
 
 
+REST_BAR_BLOCK_W = (0.8, 2.2)   # sp: width of the one block of a rest bar (as lines._only_measure_rests)
+REST_BAR_BLOCK_H = (0.25, 1.2)  # sp: its height (whole rest 0.5 sp, a block that fills a space 0.9 sp)
+REST_BAR_BLOCK_FILL = 0.85      # the block fills its box this much or more (a filled head: about 0.78)
+REST_BAR_SPECK = 0.06           # sp^2: smaller ink pieces of a bar are scan noise
+REST_BAR_CENTRE = (0.25, 0.75)  # the block's middle lies in the middle half of the bar (a bar rest is centred)
+
+
+def _rest_bars(ink: np.ndarray, edges: list[int], top: float, bottom: float,
+               sp: float) -> list[tuple[int, int]]:
+    """_rest_bars -> the column spans (window columns) of the bars that hold only a rest
+    block: the staff's real ink of the bar (staff lines removed; window rows 6 sp above and
+    below the staff) is one filled block REST_BAR_BLOCK_W wide, REST_BAR_BLOCK_H high,
+    filling REST_BAR_BLOCK_FILL of its box, with its middle inside the staff and in the middle
+    half of the bar (REST_BAR_CENTRE: a rest that fills the bar is centred), and at most
+    the dot of a dotted rest (0.6 sp or less, up to 1.5 sp right of it). Pieces 0.2 sp high
+    or less (remnants of a staff line) and specks under REST_BAR_SPECK sp^2 do not count.
+    Any other ink (a note, stem, text, key or time signature) makes the bar a bar of music.
+    The same rule as the rest-bar test of build (lines._only_measure_rests), read on the
+    page at analysis time, where note_steps runs (P-088)."""
+    import cv2
+    import numpy as np
+    k = int(0.2 * sp) + 1
+    thin = cv2.morphologyEx(ink.astype(np.uint8), cv2.MORPH_OPEN,
+                            cv2.getStructuringElement(cv2.MORPH_RECT, (1, k)))
+    out = []
+    for a, b in zip(edges, edges[1:]):
+        if b - a < 2 * sp:
+            continue
+        n, _, stt, _ = cv2.connectedComponentsWithStats(thin[:, a:b], connectivity=8)
+        keep = [tuple(int(v) for v in stt[j]) for j in range(1, n)
+                if stt[j][4] >= REST_BAR_SPECK * sp * sp]
+        if len(keep) not in (1, 2):
+            continue
+        keep.sort(key=lambda c: -c[4])
+        x, y, w, h, area = keep[0]
+        if not (REST_BAR_BLOCK_W[0] * sp <= w <= REST_BAR_BLOCK_W[1] * sp
+                and REST_BAR_BLOCK_H[0] * sp <= h <= REST_BAR_BLOCK_H[1] * sp
+                and area >= REST_BAR_BLOCK_FILL * w * h and top <= y + h / 2.0 <= bottom
+                and REST_BAR_CENTRE[0] <= (x + w / 2.0) / (b - a) <= REST_BAR_CENTRE[1]):
+            continue
+        if len(keep) == 2:
+            dx, _, dw, dh, _ = keep[1]
+            if not (dw <= 0.6 * sp and dh <= 0.6 * sp and 0 <= dx - (x + w) <= 1.5 * sp):
+                continue
+        out.append((a, b))
+    return out
+
+
 def note_steps(owner: np.ndarray, line_px: np.ndarray, st: "Staff", idx: int,
                sp: float, thick: int, heads_out: list | None = None,
                blank: list | None = None, barxs: list | None = None,
@@ -482,7 +530,9 @@ def note_steps(owner: np.ndarray, line_px: np.ndarray, st: "Staff", idx: int,
     needs the ledger line nearest the staff beside it (lyrics and figures
     have none). A single head is 1.1 times as wide as high or more
     (letters and time-signature digits are not); printed bar numbers and
-    the barlines (1.2 sp each side) are blanked. Accidentals are not
+    the barlines (1.2 sp each side) are blanked. A bar that holds only a
+    rest block (_rest_bars) gives no head: a block that fills a space read
+    as a head at step 5 (P-088, score D p27-28). Accidentals are not
     read: the steps are letter names. ledgers=False drops the ledger-line
     rule: a head far outside the staff counts without a ledger line (the
     empty-staff check of build: a breve or whole note under a staff whose
@@ -502,6 +552,8 @@ def note_steps(owner: np.ndarray, line_px: np.ndarray, st: "Staff", idx: int,
         own[max(0, by0 - y0):max(0, by1 - y0 + 1), max(0, bx0 - x0):max(0, bx1 - x0 + 1)] = False
     m = (own & ~line_px[y0:y1, x0:x1]).astype(np.uint8)
     orig = m.astype(bool)
+    edges = [0] + sorted(int(b) - x0 for b in barxs or [] if x0 < b < x1) + [x1 - x0]
+    rests = _rest_bars(orig, edges, st.top - y0, st.bottom - y0, sp)
     # rejoin a head cut by line removal (thick + 2: a larger kernel bridged
     # line remnants into blobs on empty staves, score C p7 Tenore I)
     m = cv2.morphologyEx(m, cv2.MORPH_CLOSE,
@@ -545,6 +597,8 @@ def note_steps(owner: np.ndarray, line_px: np.ndarray, st: "Staff", idx: int,
         x, y, w, h, a = stt[j]
         if not (0.9 * sp <= w <= 2.0 * sp and 0.7 * sp <= h <= 6.0 * sp):
             continue
+        if any(ra <= x + w / 2.0 < rb for ra, rb in rests):
+            continue                               # a rest bar: its block is no head (P-088)
         if a < 0.5 * w * h:
             continue
         if a > 0.88 * w * h and h < 0.9 * sp:
