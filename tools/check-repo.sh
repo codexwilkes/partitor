@@ -65,7 +65,7 @@ logver="$(sed -n 's/^## \([0-9][0-9.]*[0-9a-z.-]*\) — .*/\1/p' CHANGELOG.md | 
 [ "$logver" = "$ver" ] || bad "the newest CHANGELOG release is ${logver:-none}, VERSION is ${ver}"
 # No other version in the user docs: "partitor X.Y.Z" or "release X.Y.Z" must be VERSION (history files are exempt).
 for doc in README.md docs/INSTALL.md docs/OPERATING.md docs/KNOWN-LIMITS.md docs/STORAGE-LOCAL.md docs/STORAGE-SMB.md docs/SANDBOX.md \
-           docs/operator/guide.md docs/operator/advanced.md docs/operator/help/*.md platforms/windows/README.md; do
+           docs/operator/guide.md docs/operator/guide-web.md docs/operator/advanced.md docs/operator/help/*.md platforms/windows/README.md; do
   [ -f "$doc" ] || continue
   while IFS= read -r v; do
     [ "$v" = "$ver" ] || bad "${doc} names version ${v}, VERSION is ${ver}"

@@ -2,12 +2,14 @@
 <!-- Copyright (C) 2026 Nathan Wilkes and partitor contributors -->
 # Operator guide: sources
 
-`guide.md`, `advanced.md` and `help/problems.md` are the sources of the operator guide. The tool
-`tools/build-operator-doc.py` builds `docs/operator-flow.html` from them and from
-`operator.css` and `VERSION`. Do not edit the HTML. The website reads these
-files. This file is the contract. `guide.md` is the first-time flow only.
-`advanced.md` holds the features a new user does not need. The tool does not
-put `advanced.md` in the HTML file; the website shows it as its own page.
+`guide.md`, `guide-web.md`, `advanced.md` and `help/problems.md` are the sources of the operator
+guide. The tool `tools/build-operator-doc.py` builds `docs/operator-flow.html` from `guide.md`,
+`help/problems.md`, `operator.css` and `VERSION`. Do not edit the HTML. The website reads these
+files. This file is the contract. `guide.md` is the first-time flow in the terminal only.
+`guide-web.md` is the same flow in the web app (`platforms/browser/`). `advanced.md` holds the
+features a new user does not need. The tool does not put `guide-web.md` or `advanced.md` in the
+HTML file; the website shows the Web guide (`guide-web.md`, the default) and the Terminal guide
+(`guide.md`) as two pages with a choice at the top, and `advanced.md` as its own page.
 
 `help/` is the one help source: the general questions, the common problems and
 the problem kinds. `tools/help-export.py` builds `lib/partitor/help.json` from
@@ -62,6 +64,20 @@ Body: one `##` section per id, in this order: `before`, `drop`, `analyse`,
 
 No other raw HTML. A raw block holds no blank line. Links: `#anchors` and
 links into this repo only. No link to an external host. No script.
+
+## guide-web.md
+
+The same front matter and the same `##` sections as `guide.md`: the same stage ids and section ids,
+in the same order, so that an anchor such as `#analyse` holds on both pages. The stage names, the
+headings and the text say what to choose on the page, not what to type.
+
+- Name a button, a field or a step of the app in bold, with its exact text (`**Build parts**`).
+  A test finds each bold text in `platforms/browser/web/` or in the step names of the engine.
+  When a label of the app changes, change it here in the same commit.
+- No `<kbd>`, no "press", no "item menu" and no `partitor` command: the app has none of them.
+- A `###` heading that the website puts a screenshot under is the same as in `guide.md`, or the
+  slot of the website names it (`web_heading` in `content/guide-media.yml` of the website repo).
+- No link to the app: the address is not allowed here. The website links to it.
 
 ## advanced.md
 

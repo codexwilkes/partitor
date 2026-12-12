@@ -113,6 +113,9 @@ The tool needs `markdown-it-py` and `PyYAML` on the developer machine only
 (`sudo apt install python3-markdown-it python3-yaml`); users need nothing new.
 A new key in `item_menu` (`lib/partitor/cli_main.py`) needs a row in the item-menu table of `guide.md`:
 a test compares the two.
+`docs/operator/guide-web.md` is the same flow in the web app (no generated file). A new or renamed
+label of the page (`platforms/browser/web/`) that it names changes there in the same commit: a test
+finds each bold label of the text in the page.
 
 Corpus tests (slow): `PARTITOR_CORPUS=/path/to/folder venv/bin/python3 -m
 unittest -v tests/test_analysis.py`. The folder holds your own PDFs with the

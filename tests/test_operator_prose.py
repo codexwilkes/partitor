@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 DOCS = Path(__file__).resolve().parent.parent / "docs" / "operator"
-FILES = ["guide.md", "advanced.md", "help/general.md", "help/problems.md", "help/kinds.md"]
+FILES = ["guide.md", "guide-web.md", "advanced.md", "help/general.md", "help/problems.md", "help/kinds.md"]
 BANNED = [r"\bmeasures?\b", r"\bcue lines?\b", r"\bstave\b", r"\bsounding pitch\b", r"\btranspos\w*", r"\bsound(s|ed) an octave\b"]
 LINE_OK = [r"command-line", r"status line", r"heading line", r"dotted line", r"staff lines", r"quoted line", r"`re-flow:` line", r"command line"]
 MAX_PARAGRAPH_WORDS = 120
@@ -63,7 +63,9 @@ class OperatorProse(unittest.TestCase):
                     self.assertLessEqual(len(para.split()), MAX_PARAGRAPH_WORDS)
 
     def test_guide_stays_short(self):
-        self.assertLessEqual(len(body("guide.md").split()), GUIDE_MAX_WORDS)
+        for name in ("guide.md", "guide-web.md"):
+            with self.subTest(file=name):
+                self.assertLessEqual(len(body(name).split()), GUIDE_MAX_WORDS)
 
     def test_advanced_headings_have_ids(self):
         heads = [l for l in body("advanced.md").splitlines() if l.startswith("## ")]
@@ -76,6 +78,38 @@ class OperatorProse(unittest.TestCase):
         self.assertTrue((DOCS / "advanced.md").is_file())
         self.assertIn("(advanced.md)", body("guide.md"))
         self.assertIn("(guide.md)", (DOCS / "advanced.md").read_text(encoding="utf-8"))
+
+
+class WebGuide(unittest.TestCase):
+    """guide-web.md: the same flow in the web app (the website shows it as the Web guide)."""
+    WEB = DOCS.parent.parent / "platforms" / "browser" / "web"
+    ENGINE = DOCS.parent.parent / "lib" / "partitor"
+    PROSE = {"Normal copy", "Large-print copy"}       # emphasis in the text, not a label of the app
+
+    @staticmethod
+    def ids(name):
+        text = (DOCS / name).read_text(encoding="utf-8")
+        front, rest = text.split("\n---\n", 1)
+        return (re.findall(r"\{id: ([a-z]+),", front), re.findall(r"^## .*\{#([a-z]+) ", rest, re.M))
+
+    def test_same_stages_and_sections_as_the_guide(self):
+        # the website keeps the anchors (#analyse) when the reader changes from Terminal to Web
+        self.assertEqual(self.ids("guide-web.md"), self.ids("guide.md"))
+
+    def test_every_label_is_in_the_app(self):
+        src = "".join(p.read_text(encoding="utf-8") for p in sorted(self.WEB.glob("*.js")))
+        src += (self.WEB / "index.html").read_text(encoding="utf-8")
+        src += "".join(p.read_text(encoding="utf-8") for p in sorted(self.ENGINE.glob("*.py")))   # the steps come from the engine
+        labels = {m for m in re.findall(r"\*\*([^*\n]+)\*\*", body("guide-web.md")) if not m.endswith((":", "."))}
+        self.assertGreaterEqual(len(labels), 40)
+        for m in sorted(labels - self.PROSE):
+            with self.subTest(label=m):
+                self.assertTrue(m in src, f"guide-web.md names **{m}**, but the web app has no such label")
+
+    def test_no_terminal_keys(self):
+        text = body("guide-web.md")
+        self.assertNotIn("<kbd>", text)
+        self.assertIsNone(re.search(r"\bpress\b|\bitem menu\b|`partitor ", text, re.I))
 
 
 if __name__ == "__main__":

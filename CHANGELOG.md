@@ -8,6 +8,13 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+### Added
+
+- `docs/operator/guide-web.md`: the operator guide for the web app, with the same stages and sections as
+  the terminal guide (`guide.md`). It names the buttons and steps of the page, not keys or commands. The
+  website shows it as the default guide, with the Terminal guide one click away. A test checks that each
+  label it names is a label of the app, and that it has the stages and sections of `guide.md`.
+
 ## 0.62.1 — 2026-12-12
 
 ### Fixed
