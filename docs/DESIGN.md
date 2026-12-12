@@ -278,7 +278,10 @@ notehead, slur or word goes whole to one owner.
      (consecutive).
    - Printed source numbers: when they follow the plain count they are
      converted; when they already follow these rules they are used as they
-     are (on a tie in a score with a split bar: as they are, 0.59.0).
+     are (on a tie in a score with a split bar: as they are, 0.59.0). A printed number moves the
+     count from its system on when it lies within 3 bars of the count as moved so far (0.61.6: before,
+     of the plain count from the movement start; after a drift of 4 bars every later printed number
+     was left out, and the systems started late although the operator kept the numbers).
    - The CLI asks about each proposal (`new`): a pickup (Enter), an incipit
      (`i`) or neither (`n`), and Y/n for a split bar. `partitor bars ID`
      corrects by hand: pickup on/off (`p N`), incipit on/off (`i N`), split on/off (`s N:I`), line start fixed

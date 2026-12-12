@@ -8,6 +8,15 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.61.6 — 2026-12-11
+
+### Fixed
+
+- Bar numbers: in a piece with a pickup or a split bar, the printed numbers that you kept were left out once the
+  count of barlines had drifted more than 3 bars from them in all, and every later system started late (a string
+  quartet minuet: from page 3 on, one bar late). A printed number is now compared with the count as the numbers
+  before it have moved it.
+
 ## 0.61.5 — 2026-12-11
 
 ### Fixed

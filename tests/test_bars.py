@@ -828,6 +828,16 @@ class TestBarRules(unittest.TestCase):
         self.assertTrue(pt.bar_mismatches(sy, {"incipit": []}))
         self.assertEqual([m["key"] for m in pt.bar_mismatches(sy, {"incipit": ["a"]})], ["a:1:2"])
 
+    def test_kept_printed_numbers_resync_after_a_drift_of_more_than_3_bars(self):
+        # 0.61.6, a vector shape score: each system counts one bar more than the print (numbers
+        # kept); after the 4th the drift from the plain count passed 3 and the numbers were left out
+        sy = [{"id": "p1.s1", "bars": 5, "widths": [8.0] + [20.0] * 4, "restart": True}]
+        for k in range(1, 7):
+            sy.append({"id": f"p{k + 1}.s1", "bars": 5, "widths": [20.0] * 5, "anchors": [[0, 4 * k + 1]]})
+        rules = {"pickup": ["p1.s1"], "split": [], "fix": {}}
+        starts = pt.number_bars(sy, rules)[0]
+        self.assertEqual(starts[1:], [4 * k + 1 for k in range(1, 7)])
+
     def test_a_false_barline_after_a_pickup_is_asked(self):
         # VEC-1 (0.61.4), the vector benchmark: printed numbers count the pickup as bar 0; a false
         # barline in the third system made every later system start one bar late, and nothing asked

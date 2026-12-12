@@ -240,9 +240,12 @@ def number_bars(systems: list[dict], rules: dict | None) -> tuple[list[int], dic
                 if first[k] is None:
                     starts[k] = starts[k - 1] if k else 0
                     continue
+                # a printed number within 3 bars of the count as resynced so far moves it (0.61.6:
+                # before, of the plain count from the movement start, so after a drift of 4 bars
+                # every printed number was left out and the systems started late)
                 sh = 0
                 for kk, d in shifts:
-                    if kk <= k and abs(d) <= 3:
+                    if kk <= k and abs(d - sh) <= 3:
                         sh = d
                 starts[k] = num[first[k]] + sh
             # rehearsal letters
