@@ -467,3 +467,26 @@ class AmbitusPickTest(unittest.TestCase):
         from partitor import proof
         self.assertEqual(proof.ambitus_label("A", "low", "B3", 4, 1), "A low 1: B3, bar 4")
         self.assertEqual(proof.ambitus_label("A", "low", "B3", 4), "A low B3, bar 4")
+
+
+@needs_deps
+class AmbitusUnreadOnceTest(unittest.TestCase):
+    def test_k_after_an_analysis_asks_the_ledger_question_once(self):
+        # 0.64.0: confirm_ambitus, answer k, opened menu k, which asked the same question again
+        from partitor import cli_parts
+        from test_clef import amb_score
+        d = amb_score(ledger=[0, 40])
+        pt.refresh_ambitus(d)
+        keys = []
+
+        def ask(prompt, default="", **kw):
+            keys.append(kw.get("key"))
+            return "k" if kw.get("key") == "ambitus.unread" else ""
+        with mock.patch.object(cli_parts, "ask", ask), \
+                mock.patch.object(cli_parts, "load_item", lambda i: copy.deepcopy(d)), \
+                mock.patch.object(cli_parts, "_item_or_die", lambda i: i), \
+                mock.patch.object(cli_parts, "staff_place", lambda *a: None), \
+                mock.patch("builtins.print"):
+            cli_parts.confirm_ambitus("item")
+        self.assertEqual(keys.count("ambitus.unread"), 1, keys)
+        self.assertIn("ambitus.part", keys)                       # then the ranges

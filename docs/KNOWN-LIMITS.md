@@ -60,6 +60,13 @@ lines out) is seldom read. A fix of the ledger test was tried
 for 0.63.0 and not released: it added the missed notes, but also dropped a real
 note on a page where a stem stands close to the head.
 
+Measured again with the 0.63.0 checks (three benchmark scores, the operator strikes
+only what is not a note): one range was still printed wrong. On one scanned
+page a B-flat in the space above the first ledger line is not read, so the
+check shows the A and G under it, both real notes, and the range ends one note
+too low. The note is in the picture of the A, but nothing points to it. A new
+piece still prints no ambitus read from the notes.
+
 The operator is the defence. The proof rings each extreme in green with its bar
 and page. For a doubtful side (0.63.0) it rings the first two notes in doubt
 with numbers (1, 2): in menu `k`, `x1` says ring 1 is not a note and the next

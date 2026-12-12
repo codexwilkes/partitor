@@ -342,7 +342,7 @@ def confirm_ambitus(item: Path) -> None:
     not read (ask_unread), then each doubtful side of each part with its candidates
     (check_ambitus_side: numbered rings on the proof). Answers are kept as by hand."""
     if ask_unread(item) == "k":
-        ambitus_menu(load_item(item))
+        ambitus_menu(load_item(item), unread_asked=True)     # the ledger question is answered
         return
     data = load_item(item)
     asks = [(p, s_) for p in (data.get("ambitus") or {}) for s_ in open_sides(data, p)]
@@ -1066,17 +1066,19 @@ def accept_clef(data: dict, part: str, clef_: str) -> bool:
     return on
 
 
-def ambitus_menu(data: dict) -> None:
+def ambitus_menu(data: dict, unread_asked: bool = False) -> None:
     """Menu key k: each part's ambitus, numbered; pick one and give
     LOW-HIGH (C4-F5, F#3-Bb4; # sharp, b flat), auto (read from the notes), off or on (a continuo
     part), or clef G2 (the clef read for that part is right: the problem 'another clef than the
-    usual clef' goes; the same answer takes it back). Saved, not built; the proof is redrawn."""
+    usual clef' goes; the same answer takes it back). Saved, not built; the proof is redrawn.
+    The ledger question (ask_unread) comes first, unless the caller has just asked it
+    (unread_asked: confirm_ambitus, answer k)."""
     amb = data.get("ambitus") or {}
     names = [p for p in data.get("parts") or [] if p in amb]
     if not names:
         _warn("ambitus:  none yet (analyse again with partitor 0.3.0-dev.15 or later)")
         return
-    if ledger_unread(data) and _from_notes(data):     # AMB-PICK: the ledger question first
+    if ledger_unread(data) and _from_notes(data) and not unread_asked:   # AMB-PICK: the ledger question first
         ask_unread(_item_or_die(data["id"]))
         data = load_item(_item_or_die(data["id"]))
         amb = data.get("ambitus") or {}

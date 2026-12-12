@@ -8,6 +8,18 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.63.1 — 2026-12-12
+
+### Fixed
+
+- Ambitus: after an analysis, the question "The notes on ledger lines are not read in this piece" was asked a
+  second time when you chose to type the ranges (`k`). It is asked once.
+
+### Changed
+
+- `docs/KNOWN-LIMITS.md`: the ambitus measurement with the 0.63.0 checks. The ambitus default stays `off`.
+  Tests: 2094 → 2095.
+
 ## 0.63.0 — 2026-12-12
 
 ### Added
