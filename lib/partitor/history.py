@@ -17,14 +17,14 @@ HISTORY_FORMAT = 1
 # keys that the analysis or the build set, not the operator: not in the history
 NOT_CHOICES = frozenset({"id", "slug", "created", "source", "sha256", "dpi", "systems", "built",
                          "pending", "bar_rules_status", "page_header_sp", "join_undo",
-                         "format", "written_by", "analysed_by"})
+                         "format", "written_by", "analysed_by", "ledger"})
 MAP_KEY = "map:"                     # map:p3.s2 = the parts of the staves of that system
 # the words of `history` for a key (the list never shows a key of score.yaml)
 KEY_WORDS = {"title": "title", "subtitle": "subtitle", "composer": "composer",
              "composer_short": "short composer", "parts": "part names", "groups": "groups",
              "skip": "parts not extracted", "ambitus": "ambitus", "bar_rules": "bar numbers",
              "layout": "settings", "cues": "cues", "systems_drop": "systems left out",
-             "pages": "pages of the score"}
+             "pages": "pages of the score", "ambitus_ledger_ok": "ambitus"}
 
 
 def choices(data: dict) -> dict:

@@ -187,7 +187,7 @@ class ProblemsTest(unittest.TestCase):
                 mock.patch.object(cli_parts, "load_item", lambda i: copy.deepcopy(saved[-1] if saved else d)), \
                 mock.patch.object(cli_parts, "save_item", lambda i, data, what="": saved.append(
                     (copy.deepcopy(data), what)) or None), \
-                mock.patch.object(cli_parts, "ambitus_report", lambda *a: {"low": [], "high": [], "doubts": []}), \
+                mock.patch.object(cli_parts, "ambitus_report", lambda *a: {"low": [], "high": [], "doubts": [], "sides": []}), \
                 mock.patch.object(cli_parts, "staff_place", lambda *a: None), \
                 mock.patch("builtins.print"):
             cli_parts.ambitus_menu(d)
@@ -198,7 +198,7 @@ class ProblemsTest(unittest.TestCase):
 
     def test_a_part_without_a_name_and_a_doubtful_ambitus(self):
         d = score(parts=["A", "Staff 2"], ambitus={"A": {"range": "C4-C6", "from": "auto"}})
-        rep = {"doubts": ["high C6 (bar 3 (page 1, system 1)): seen once"]}
+        rep = {"doubts": ["high C6 (bar 3 (page 1, system 1)): seen once"], "sides": ["high"]}
         with mock.patch("partitor.checks.ambitus_report", return_value=rep):
             ps = pt.problems(d)
         self.assertIn("parts.name:Staff 2", [p["id"] for p in ps])
@@ -346,3 +346,124 @@ class FormDataTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@needs_deps
+class AmbitusPickTest(unittest.TestCase):
+    """AMB-PICK (0.63.0): the problems ambitus.unread and ambitus.doubt with candidates, the CLI
+    loop of one doubtful side, and the ledger question."""
+
+    def setUp(self):
+        from test_clef import amb_score
+        self.score = amb_score
+
+    def test_unread_is_a_look_problem_with_three_fixes(self):
+        d = self.score(ledger=[0, 40])
+        pt.refresh_ambitus(d)
+        p = next(p for p in pt.problems(d) if p["kind"] == "ambitus.unread")
+        self.assertEqual((p["severity"], p["basis"]), ("look", "uncertain"))
+        self.assertEqual(p["text"], "The notes on ledger lines are not read in this piece: "
+                                    "the lowest and highest notes may be wrong.")
+        self.assertEqual([f["answer"] for f in p["fixes"]], ["k", "off", "keep"])
+        self.assertEqual({f["in"] for f in p["fixes"]}, {"ambitus.unread"})
+        for kw in ({"ambitus_ledger_ok": True}, {"ledger": [10, 40]}, {"ledger": [0, 29]},
+                   {"layout": {"ambitus": "off"}}):
+            with self.subTest(kw=kw):
+                d2 = {**d, **kw}
+                self.assertNotIn("ambitus.unread", kinds(pt.problems(d2)))
+        clefs = next(s for s in pt.JOB_STEPS if s[0] == "clefs")
+        self.assertEqual(clefs[1:], ("Clefs and ambitus", "k", ("clef.odd", "ambitus.unread", "ambitus.doubt")))
+
+    def test_a_doubtful_side_carries_its_candidates_and_closes_when_checked(self):
+        d = self.score()
+        pt.refresh_ambitus(d)
+        p = next(p for p in pt.problems(d) if p["id"] == "ambitus.doubt:A:low")
+        self.assertEqual(p["data"]["side"], "low")
+        self.assertEqual([c["number"] for c in p["data"]["cands"]], [1, 2])     # AMB_SHOW pictures
+        self.assertEqual(p["fixes"][0]["in"], "ambitus.check")
+        pt.strike(d, "A", "low", 1)
+        pt.refresh_ambitus(d)
+        self.assertNotIn("ambitus.doubt:A:low", [q["id"] for q in pt.problems(d)])   # -2 is no doubt
+        pt.strike(d, "A", "low", 1, on=False)
+        pt.check_side(d, "A", "low")
+        pt.refresh_ambitus(d)
+        self.assertNotIn("ambitus.doubt:A:low", [q["id"] for q in pt.problems(d)])   # checked
+
+    def test_side_cands_lists_the_struck_ones_and_the_next_two(self):
+        d = self.score()
+        pt.strike(d, "A", "low", 1)
+        cs = pt.side_cands(d, "A", "low", pages=[1])
+        self.assertEqual([(c["number"], c["struck"]) for c in cs], [(1, True), (2, False), (3, False)])
+        v = cs[1]["view"]
+        self.assertEqual(v["page"], 0)
+        self.assertAlmostEqual(v["x"], 0.3)                              # x 300 of a page 1000 high
+        self.assertLess(v["x0"], v["x"])
+        self.assertLess(v["top"], v["bottom"])
+
+    def run_side(self, d, said):
+        from partitor import cli_parts
+        saved, store = [], [copy.deepcopy(d)]
+        answers_ = iter(said)
+        with mock.patch.object(cli_parts, "ask", lambda *a, **k: next(answers_)), \
+                mock.patch.object(cli_parts, "load_item", lambda i: copy.deepcopy(store[-1])), \
+                mock.patch.object(cli_parts, "save_item", lambda i, data, what="": (
+                    store.append(copy.deepcopy(data)), saved.append(what))), \
+                mock.patch.object(cli_parts, "annotate_proof", lambda *a, **k: None), \
+                mock.patch("builtins.print"):
+            cli_parts.check_ambitus_side("item", "A", "low")
+        return store[-1], saved
+
+    def test_the_cli_strikes_takes_back_and_checks_a_side(self):
+        d = self.score()
+        pt.refresh_ambitus(d)
+        low = pt.pitch_name(30 - 6)
+        data, saved = self.run_side(d, ["x1", "u1", "x 1", ""])
+        self.assertEqual(saved, [f"A: {low} in bar 1 is not a note", f"A: {low} in bar 1 is a note again",
+                                 f"A: {low} in bar 1 is not a note", "A: the lowest note checked"])
+        self.assertEqual(data["ambitus"]["A"]["struck"], [["p1.s1", 0, -6, 100]])
+        self.assertEqual(data["ambitus"]["A"]["checked"], [["low", "p1.s1", 0, -2, 300]])
+
+    def test_the_cli_gives_a_wrong_number_back_as_an_error(self):
+        d = self.score()
+        pt.refresh_ambitus(d)
+        with mock.patch("partitor.cli_parts._warn") as warn:
+            data, saved = self.run_side(d, ["x99", ""])
+        warn.assert_called_once_with("ambitus:  no candidate 99 (1-9)")
+        self.assertEqual(saved, ["A: the lowest note checked"])
+
+    def test_the_cli_takes_a_range_as_by_hand(self):
+        from partitor import cli_parts
+        d = self.score()
+        pt.refresh_ambitus(d)
+        with mock.patch.object(cli_parts, "cmd_set") as cs:
+            self.run_side(d, ["G3-E5"])
+        self.assertEqual(cs.call_args[0][0].pairs, ["A:ambitus=G3-E5"])
+
+    def test_the_ledger_question_keep_and_off(self):
+        from partitor import cli_parts
+        d = self.score(ledger=[0, 40])
+        pt.refresh_ambitus(d)
+        for said, want in (("keep", True), ("", None)):
+            with self.subTest(said=said):
+                store = [copy.deepcopy(d)]
+                with mock.patch.object(cli_parts, "ask", lambda *a, **k: said), \
+                        mock.patch.object(cli_parts, "load_item", lambda i: copy.deepcopy(store[-1])), \
+                        mock.patch.object(cli_parts, "save_item", lambda i, data, what="": store.append(data)), \
+                        mock.patch.object(cli_parts, "annotate_proof", lambda *a, **k: None), \
+                        mock.patch("builtins.print"):
+                    cli_parts.ask_unread("item")
+                self.assertEqual(store[-1].get("ambitus_ledger_ok"), want)
+        with mock.patch.object(cli_parts, "ask", lambda *a, **k: "off"), \
+                mock.patch.object(cli_parts, "load_item", lambda i: copy.deepcopy(d)), \
+                mock.patch.object(cli_parts, "cmd_set") as cs, mock.patch("builtins.print"):
+            self.assertEqual(cli_parts.ask_unread("item"), "off")
+        self.assertEqual(cs.call_args[0][0].pairs, ["ambitus=off"])
+        with mock.patch.object(cli_parts, "ask") as ask, \
+                mock.patch.object(cli_parts, "load_item", lambda i: copy.deepcopy(self.score())):
+            self.assertEqual(cli_parts.ask_unread("item"), "")          # health not judged: no question
+        ask.assert_not_called()
+
+    def test_a_numbered_ring_label(self):
+        from partitor import proof
+        self.assertEqual(proof.ambitus_label("A", "low", "B3", 4, 1), "A low 1: B3, bar 4")
+        self.assertEqual(proof.ambitus_label("A", "low", "B3", 4), "A low B3, bar 4")

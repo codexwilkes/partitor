@@ -299,9 +299,15 @@ While the engine works, **Stop** stands at the end of the status line (a questio
   on the proof (so does the problem "Staff N has no name"). The typed commands stay under **For
   experts: type a partitor command**.
 - Forms in place of typed answers (0.50.0):
-  - **Ambitus of** a part after an analysis (`ambitus.check`): the doubtful notes, **Use** the
-    suggestion, **Keep** the range as read, **Set this range**, **No ambitus**; the part's staff is
-    framed. In the ambitus form (menu **k**) a list beside each range: by hand, from the notes
+  - **Lowest note** or **highest note** of a part (`ambitus.check`, 0.63.0): one doubtful side at a
+    time. Each note in doubt shows in a picture of its bar, with a ring and the number of its green
+    ring on the proof (at most 2 pictures; side by side when the form is 34rem wide or more). **✕ Not a note** strikes a
+    sign that is not a note, and the next note takes its place; **Undo** takes a strike back.
+    **Use LOW–HIGH** takes the range, **Type a range…** opens a field, **No ambitus** sets `off`.
+    The buttons of this form are 44 px or higher (an operator decision of 2026-12-12).
+  - **Notes on ledger lines** (`ambitus.unread`, 0.63.0): the notes on ledger lines of the piece are
+    not read, so the lowest and highest notes may be wrong. **Type the ranges** opens the ambitus
+    form, **Use the ranges as read**, **No ambitus**, or **Later**. In the ambitus form (menu **k**) a list beside each range: by hand, from the notes
     (`auto`), from the notes also for a continuo part (`on`), no ambitus (`off`). A piece made from
     0.61.0 on prints no range from the notes (`auto`) until **Settings** has `ambitus` = `auto`.
   - The bar form adds **First bar of a movement** (**Pickup**, **Incipit**: `p N`, `i N`), **Number of a
@@ -395,7 +401,8 @@ form was rated good on a score where no system had more staves than the referenc
 | `parts.drop_above` | leave out the systems above a title? | yes/no (the systems framed: `views`) | `yes`, `no` | Riccio, Canzon La Finetta, 0.51.0 (the two systems framed; Yes) |
 | `parts.staff_numbers` | the part of each staff of a system | form (`systemForm`) | `numbers`, `new-part`, `back`, `join-below`, `drop-system` | Magnificat, 0.48.0 (numbers, new part, suggestion) |
 | `parts.new_name` | the name of a new part | form (`systemForm`: the box under the rows; a refused name comes back as text) | `name` | Magnificat, 0.48.0 (Add the part) |
-| `ambitus.check` | the ambitus of a part with a doubtful note | form (`ambitusCheckForm`) | `keep`, `off`, `range` | Magnificat, 0.48.0 (Enter); 0.50.0 (the form for Orgel: Use, Keep, No ambitus, Set this range; the staff framed) |
+| `ambitus.check` | one doubtful side (lowest or highest note) of a part | form (`ambitusCheckForm`: a picture of the bar of each note in doubt, numbered as the green rings of the proof) | `strike`, `unstrike`, `off`, `range` | Magnificat, 0.48.0 (Enter); 0.50.0 (the form for Orgel); 0.63.0 (the pictures: ✕ Not a note, Undo, Use, Type a range…, No ambitus): not yet |
+| `ambitus.unread` | the notes on ledger lines of the piece are not read | form (`ambitusUnreadForm`: Type the ranges, Use the ranges as read, No ambitus, Later) | `keep`, `off`, `type` | not yet |
 | `bars.pickup` | a short first bar: pickup, incipit or neither | buttons (no text box: the choices are the answers; the bar framed: `at`) | `incipit`, `neither`, `pickup` | Riccio, Canzon La Rubina, 0.51.0 (i: incipit) |
 | `bars.split` | a bar after a repeat completes the bar before it? (bar 1 of a system: completes the last bar of the system before, 0.61.1) | yes/no (the bar framed: `at`) | `yes`, `no` | Schein, Maria, gegrüßet seist du, 0.51.0 (the bar framed; Yes) |
 | `bars.remove_barline` | remove a doubtful barline? | yes/no | `yes`, `no` | Schein, Maria, gegrüßet seist du, 0.51.0 (the barline framed; No once, then Yes 4 times) |

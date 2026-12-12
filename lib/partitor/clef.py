@@ -238,14 +238,12 @@ def part_clef_steps(data: dict, part: str) -> tuple[str | None, list[int]]:
     a clef unlike both neighbouring systems of the part, which agree (at
     either end: unlike the next three, which agree), takes theirs. A clef is
     never changed to G8: the clef is the one read from the score. Real clef
-    changes last."""
-    seq = part_clef_seq(data, part)
-    clef, nums = None, []
-    for c, st_, _, _ in seq:
-        if clef is None and c in CLEF_BOTTOM:
-            clef = c
-        if st_ and c in CLEF_BOTTOM:
-            nums += [CLEF_BOTTOM[c] + int(st_[0]), CLEF_BOTTOM[c] + int(st_[1])]
+    changes last. A place the operator struck out (not a note) does not
+    count: the staff's end is its next candidate (_staff_ends)."""
+    clef = next((c for c, _, _, _ in part_clef_seq(data, part) if c in CLEF_BOTTOM), None)
+    nums = []
+    for c, _, _, lo, hi in _staff_ends(data, part):
+        nums += [CLEF_BOTTOM[c] + int(p[0]) for p in (lo, hi) if p]
     return clef, nums
 
 
@@ -292,15 +290,25 @@ def ambitus_report(data: dict, part: str) -> dict:
     on one staff only and stands 3 or more steps beyond the next, or 2 or
     more ledger lines out, or 4 or more steps beyond the next at all
     (lyrics, figures, "Cap." gave such values; 0.3.0-dev.19). A doubt is
-    a question, not a cut: every note counts."""
-    seq = [it for it in part_clef_seq(data, part) if it[1] and it[0] in CLEF_BOTTOM]
+    a question, not a cut: every note counts. Each staff gives its end that
+    is not struck out (_staff_ends). 'sides': the doubtful sides."""
+    ends_ = _staff_ends(data, part)
     out = {"low": [], "high": [], "doubts": [], "low_at": [], "high_at": [],
-           "suggest": "", "why": ""}
-    if not seq:
+           "suggest": "", "why": "", "sides": []}
+    if not ends_:
         return out
     ends = {}
-    for which, k, sign in (("low", 0, 1), ("high", 1, -1)):
-        vals = [(CLEF_BOTTOM[c] + int(st_[k]), int(st_[k]), sid, st_) for c, st_, sid, _ in seq]
+    for which, sign in (("low", 1), ("high", -1)):
+        vals = []
+        for c, sid, k, lo, hi in ends_:
+            p = lo if which == "low" else hi
+            if not p:
+                continue
+            st_ = [int(p[0]), int(p[0]), int(p[1]), int(p[1])] + (
+                [int(p[2]), int(p[2])] if p[2] is not None else [])
+            vals.append((CLEF_BOTTOM[c] + int(p[0]), int(p[0]), sid, st_))
+        if not vals:
+            continue
         vals.sort(key=lambda v: sign * v[0])
         ext = vals[0][0]
         at = [v for v in vals if v[0] == ext]
@@ -329,28 +337,216 @@ def ambitus_report(data: dict, part: str) -> dict:
             if ledgers >= 2:
                 why.append(f"{ledgers} ledger lines")
             out["doubts"].append(f"{which} {pitch_name(ext)} ({bars}): {', '.join(why)}")
-    if out["doubts"] and out["why"]:
+            out["sides"].append(which)
+    if out["doubts"] and out["why"] and "low" in ends and "high" in ends:
         out["suggest"] = f"{pitch_name(ends['low'])}-{pitch_name(ends['high'])}"
     return out
 
 
-def part_extremes(data: dict, part: str) -> list[tuple[str, int, str, int, int]]:
-    """part_extremes -> [(system id, staff, 'low' | 'high', x, diatonic)]:
-    where the part's computed lowest and highest notes stand (for the
-    proof)."""
-    seq = [it for it in part_clef_seq(data, part) if it[1] and it[0] in CLEF_BOTTOM]
-    if not seq:
+def part_extremes(data: dict, part: str) -> list[tuple]:
+    """part_extremes -> [(system id, staff, 'low' | 'high', x, diatonic, step, bar index)]:
+    where the part's computed lowest and highest notes stand (for the proof). Struck places
+    do not count (_staff_ends)."""
+    ends_ = _staff_ends(data, part)
+    lows = [CLEF_BOTTOM[c] + int(lo[0]) for c, _, _, lo, _ in ends_ if lo]
+    highs = [CLEF_BOTTOM[c] + int(hi[0]) for c, _, _, _, hi in ends_ if hi]
+    if not lows or not highs:
         return []
-    lows = [CLEF_BOTTOM[c] + int(st_[0]) for c, st_, _, _ in seq]
-    highs = [CLEF_BOTTOM[c] + int(st_[1]) for c, st_, _, _ in seq]
-    lo, hi = min(lows), max(highs)
+    lo_, hi_ = min(lows), max(highs)
     out = []
-    for (c, st_, sid, k), a_, b_ in zip(seq, lows, highs):
-        if a_ == lo:
-            out.append((sid, k, "low", int(st_[2]) if len(st_) > 2 else 0, a_))
-        if b_ == hi:
-            out.append((sid, k, "high", int(st_[3]) if len(st_) > 3 else 0, b_))
+    for c, sid, k, lo, hi in ends_:
+        if lo and CLEF_BOTTOM[c] + int(lo[0]) == lo_:
+            out.append((sid, k, "low", int(lo[1]), lo_, int(lo[0]), lo[2]))
+        if hi and CLEF_BOTTOM[c] + int(hi[0]) == hi_:
+            out.append((sid, k, "high", int(hi[1]), hi_, int(hi[0]), hi[2]))
     return out
+
+
+AMB_CANDS = 3                # distinct steps kept on each side of a staff (Staff.ext, systems[].ext)
+LEDGER_FIRST = (-2, 10)      # the first ledger step below and above the staff (the ledger health)
+LEDGER_FAIL_SHARE = 0.10     # heads accepted there / heads read without the ledger rule: under this
+LEDGER_MIN_LOOSE = 30        # ... with this many loose heads or more, the health fails; fewer: too few
+AMB_SHOW = 2                 # candidates of a doubtful side to look at, before any strike
+
+
+def staff_ext(heads: list, barxs: list | None = None) -> tuple | None:
+    """staff_ext -> ([[step, x, bar index], ...], [...]): the AMB_CANDS lowest and the AMB_CANDS
+    highest distinct steps of a staff's noteheads (note_steps heads_out: (x, y, step)), extreme
+    first, each with its first place in read order (the place `steps` keeps for an extreme);
+    bar index = the barlines left of x. None without heads. The candidates of a part side are the merge of its staves (AMB-PICK)."""
+    if not heads:
+        return None
+    first: dict[int, float] = {}
+    for x, _, s in heads:
+        s = int(s)
+        if s not in first:          # the first in read order: the place steps keeps
+            first[s] = float(x)
+    bls = sorted(barxs or [])
+    def one(s: int) -> list:
+        x = first[s]
+        return [s, int(x), sum(1 for b in bls if b < x)]
+    steps = sorted(first)
+    return ([one(s) for s in steps[:AMB_CANDS]], [one(s) for s in steps[::-1][:AMB_CANDS]])
+
+
+def ledger_counts(heads: list, loose: list) -> tuple[int, int]:
+    """ledger_counts -> (heads at LEDGER_FIRST with the ledger rule, heads there without it)."""
+    return (sum(1 for h in heads if int(h[2]) in LEDGER_FIRST),
+            sum(1 for h in loose if int(h[2]) in LEDGER_FIRST))
+
+
+def ledger_health(data: dict) -> str | None:
+    """ledger_health -> 'ok', 'fail' or 'few' for a piece; None when it is not judged (an item
+    analysed before AMB-PICK has no `ledger`). Of the heads at the first ledger step (-2 and 10)
+    read without the ledger-line rule, the share that the rule accepts: under LEDGER_FAIL_SHARE
+    with LEDGER_MIN_LOOSE or more loose heads is 'fail' (the notes on ledger lines are not read:
+    a range from the notes may be too narrow); under LEDGER_MIN_LOOSE loose heads is 'few'."""
+    led = data.get("ledger")
+    if not isinstance(led, (list, tuple)) or len(led) != 2:
+        return None
+    acc, loose = int(led[0] or 0), int(led[1] or 0)
+    if loose < LEDGER_MIN_LOOSE:
+        return "few"
+    return "fail" if acc < LEDGER_FAIL_SHARE * loose else "ok"
+
+
+def ledger_unread(data: dict) -> bool:
+    """ledger_unread -> True when the ledger health fails and the operator has not accepted the
+    ranges as read (ambitus_ledger_ok): no range from the notes is printed."""
+    return ledger_health(data) == "fail" and not data.get("ambitus_ledger_ok")
+
+
+def _staff_sp(e: dict, k: int) -> float:
+    st = ((e.get("geom") or {}).get("staves") or [])
+    if k < len(st):
+        return max(1.0, (float(st[k][2]) - float(st[k][1])) / 4.0)
+    return 1.0
+
+
+def _same_place(s: list, sid: str, k: int, step: int, x: float, sp: float) -> bool:
+    """A stored place [system id, staff, step, x] is the candidate: same system, staff and step,
+    and x within 1 staff space (a new analysis may move x a little)."""
+    try:
+        return (str(s[0]) == sid and int(s[1]) == k and int(s[2]) == step
+                and abs(float(s[3]) - float(x)) <= sp)
+    except (TypeError, ValueError, IndexError):
+        return False
+
+
+def _staff_cands(data: dict, part: str) -> list[list]:
+    """_staff_cands -> [[clef, system entry, staff, low places, high places], ...] of a part in
+    score order (clef smoothed as part_clef_seq), only staves with a known clef and notes. Places
+    are [step, x, bar index]: systems[].ext, or for an item analysed before AMB-PICK the one end
+    of steps."""
+    sysd = {e["id"]: e for e in data.get("systems") or []}
+    out = []
+    for c, st_, sid, k in part_clef_seq(data, part):
+        if not st_ or c not in CLEF_BOTTOM:
+            continue
+        e = sysd[sid]
+        ext = e.get("ext")
+        ex = ext[k] if isinstance(ext, list) and k < len(ext) else None
+        if ex:
+            lo, hi = [list(p) for p in ex[0]], [list(p) for p in ex[1]]
+        else:
+            g = lambda i, z=0: int(st_[i]) if len(st_) > i else z
+            lo, hi = [[g(0), g(2), g(4, None)]], [[g(1), g(3), g(5, None)]]
+        out.append([c, e, k, lo, hi])
+    return out
+
+
+def ambitus_candidates(data: dict, part: str, side: str) -> list[dict]:
+    """ambitus_candidates -> the candidate notes of a part side ('low' or 'high'), extreme first
+    (then score order): the merge of the places its staves keep (systems[].ext), each with
+    d (diatonic number, clef smoothed), pitch, step, system id, staff, x, bar index, bar
+    (printed number), page (source, from 1), system (number on its page) and struck (the operator
+    said it is not a note: ambitus.<part>.struck). An old item gives one place a staff."""
+    a_ = (data.get("ambitus") or {}).get(part) or {}
+    strikes = a_.get("struck") or []
+    sign = 1 if side == "low" else -1
+    out = []
+    for n_, (c, e, k, lo, hi) in enumerate(_staff_cands(data, part)):
+        sp = _staff_sp(e, k)
+        nums = e.get("bar_nums") or []
+        for step, x, bi in (lo if side == "low" else hi):
+            out.append({"d": CLEF_BOTTOM[c] + int(step), "pitch": pitch_name(CLEF_BOTTOM[c] + int(step)),
+                        "step": int(step), "sid": e["id"], "staff": k, "x": int(x),
+                        "bi": None if bi is None else int(bi),
+                        "bar": int(nums[min(int(bi), len(nums) - 1)]) if nums and bi is not None else None,
+                        "page": int(e["id"][1:].split(".")[0]), "system": int(e["id"].split(".s")[-1]),
+                        "struck": any(_same_place(s, e["id"], k, int(step), x, sp) for s in strikes),
+                        "_order": n_})
+    out.sort(key=lambda c_: (sign * c_["d"], c_["_order"], c_["x"]))
+    for c_ in out:
+        del c_["_order"]
+    return out
+
+
+def _staff_ends(data: dict, part: str) -> list[tuple]:
+    """_staff_ends -> [(clef, system id, staff, low, high), ...]: for each staff of the part its
+    lowest and highest place that is not struck ([step, x, bar index]), or None for a side whose
+    places are all struck. Without strikes these are the stored steps (systems[].steps)."""
+    strikes = ((data.get("ambitus") or {}).get(part) or {}).get("struck") or []
+    out = []
+    for c, e, k, lo, hi in _staff_cands(data, part):
+        sp = _staff_sp(e, k)
+        ok = lambda p: not any(_same_place(s, e["id"], k, int(p[0]), p[1], sp) for s in strikes)
+        out.append((c, e["id"], k, next((p for p in lo if ok(p)), None),
+                    next((p for p in hi if ok(p)), None)))
+    return out
+
+
+def side_checked(data: dict, part: str, side: str) -> bool:
+    """side_checked -> True when the operator confirmed this side (ambitus.<part>.checked holds
+    [side, system id, staff, step, x]) and the best candidate that is not struck is still at
+    that place (a new analysis that moves the extreme asks again)."""
+    a_ = (data.get("ambitus") or {}).get(part) or {}
+    best = next((c_ for c_ in ambitus_candidates(data, part, side) if not c_["struck"]), None)
+    if best is None:
+        return False
+    sysd = {e["id"]: e for e in data.get("systems") or []}
+    sp = _staff_sp(sysd.get(best["sid"], {}), best["staff"])
+    return any(isinstance(ch, list) and ch and ch[0] == side
+               and _same_place(ch[1:], best["sid"], best["staff"], best["step"], best["x"], sp)
+               for ch in a_.get("checked") or [])
+
+
+def check_side(data: dict, part: str, side: str) -> None:
+    """check_side: the operator uses the range of a side as it is now (the best candidate that
+    is not struck): ambitus.<part>.checked gets [side, system id, staff, step, x] (one per side)."""
+    a_ = data.setdefault("ambitus", {}).setdefault(part, {})
+    best = next((c_ for c_ in ambitus_candidates(data, part, side) if not c_["struck"]), None)
+    ch = [x for x in a_.get("checked") or [] if not (isinstance(x, list) and x and x[0] == side)]
+    if best is not None:
+        ch.append([side, best["sid"], best["staff"], best["step"], best["x"]])
+    if ch:
+        a_["checked"] = ch
+    else:
+        a_.pop("checked", None)
+
+
+def strike(data: dict, part: str, side: str, n: int, on: bool = True) -> str:
+    """strike -> '' or an error: candidate n (from 1, as ambitus_candidates lists it) of a part
+    side is not a note (on), or is a note again (off). Stored by place in ambitus.<part>.struck
+    as [system id, staff, step, x], never by number."""
+    cands = ambitus_candidates(data, part, side)
+    if not 1 <= n <= len(cands):
+        return f"no candidate {n} (1-{len(cands)})" if cands else "no candidates"
+    c_ = cands[n - 1]
+    if c_["struck"] == on:
+        return f"candidate {n} is {'struck out' if on else 'not struck out'} already"
+    a_ = data.setdefault("ambitus", {}).setdefault(part, {})
+    sysd = {e["id"]: e for e in data.get("systems") or []}
+    sp = _staff_sp(sysd.get(c_["sid"], {}), c_["staff"])
+    keep = [s for s in a_.get("struck") or []
+            if not _same_place(s, c_["sid"], c_["staff"], c_["step"], c_["x"], sp)]
+    if on:
+        keep.append([c_["sid"], c_["staff"], c_["step"], c_["x"]])
+    if keep:
+        a_["struck"] = keep
+    else:
+        a_.pop("struck", None)
+    return ""
 
 
 def refresh_ambitus(data: dict) -> dict:
@@ -375,6 +571,15 @@ def refresh_ambitus(data: dict) -> dict:
         rng = f"{pitch_name(min(nums))}-{pitch_name(max(nums))}" if nums else ""
         out[part] = {**o, "range": rng, "from": frm}
     data["ambitus"] = out
+    for part, a_ in out.items():        # a check holds while its side's best candidate stays (AMB-PICK)
+        if a_.get("checked"):
+            keep = [ch for ch in a_["checked"] if isinstance(ch, list) and ch
+                    and ch[0] in ("low", "high") and side_checked(
+                        {**data, "ambitus": {part: {**a_, "checked": [ch]}}}, part, ch[0])]
+            if keep:
+                a_["checked"] = keep
+            else:
+                a_.pop("checked")
     return out
 
 
@@ -382,11 +587,15 @@ def ambitus_shown(data: dict, a: dict) -> bool:
     """ambitus_shown -> False when the ambitus entry a of a part is not printed: from off, or
     from auto in a piece whose layout key `ambitus` is off (the default of a piece made from
     0.61.0 on: the noteheads are read right in 79 % of the part extremes measured, under the
-    90 % a printed range needs; KNOWN-LIMITS.md). on and a range by hand are always printed.
-    A piece without the key keeps the ambitus it had."""
+    90 % a printed range needs; KNOWN-LIMITS.md). A range by hand is always printed, on also
+    in a piece with ambitus off. A piece without the key keeps the ambitus it had. auto and
+    on are not printed while the notes on ledger lines are not read and the operator has not
+    accepted the ranges as read (ledger_unread, 0.63.0)."""
     frm = a.get("from") or "auto"
     if frm == "off":
         return False
+    if frm in ("auto", "on") and ledger_unread(data):
+        return False                    # the notes on ledger lines are not read (AMB-PICK)
     return not (frm == "auto" and (data.get("layout") or {}).get("ambitus") == "off")
 
 

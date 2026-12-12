@@ -176,9 +176,14 @@ class GateTest(unittest.TestCase):
         if key == "bars.menu":
             return run(cli_bars.cmd_bars, [text, "x"], self.ns())
         if key == "ambitus.check":
-            rep = {"doubts": ["a note at bar 2"], "suggest": "C4-E5", "why": "w"}
+            rep = {"doubts": ["high E5 (bar 2): seen once"], "sides": ["high"], "suggest": "C4-E5", "why": "w"}
             with mock.patch.object(cli_parts, "ambitus_report", return_value=rep):
                 return run(cli_parts.confirm_ambitus, [text], item)
+        if key == "ambitus.unread":                # AMB-PICK: the notes on ledger lines are not read
+            data = pt.load_item(item)
+            data["ledger"] = [0, 40]
+            pt.save_item(item, data)
+            return run(cli_parts.ask_unread, [text], item)
         if key == "ambitus.value":
             return run(cli_parts.ambitus_menu, ["1", text, ""], pt.load_item(item))
         if key == "cues.cue":
@@ -235,6 +240,7 @@ class GateTest(unittest.TestCase):
         "groups.change": ("zz", "use Name=4,5,6 (or Name= to delete)"),
         "ambitus.check": ("zz", "set: ambitus: LOW-HIGH"),
         "ambitus.value": ("zz", "set: ambitus: LOW-HIGH"),
+        "ambitus.unread": ("zz", "ambitus:  zz: keep, off, k or Enter"),      # new in 0.63.0
         "cues.cue": ("zz", 'use 3=97-98 (a voice and its bars) or "Canto"=97 (a word at a bar)'),
         "pages.move": ("zz", "[pages move=['zz']]"),
         "item.set": ("zz", "set: not key=value: zz"),

@@ -180,7 +180,8 @@ Press <kbd>o</kbd> in the item menu, or run `partitor check ID`. partitor lists 
 | `bars.kept` | The printed numbers were kept, but barlines before them may be false (or the parts print some bar numbers twice). | Press `b`. Remove a false barline with `d N:I`. Confirm a real one with `r N:I`. |
 | `bars.doubtful` | A barline has no stroke between the staves. | Press `b`. Remove it with `d N:I`. Confirm a real barline with `r N:I`. |
 | `clef.odd` | A staff has another clef than the usual clef of its part. | If the score changes the clef there, nothing is wrong: in `k`, pick the part and type `clef G2` (the clef that was read). The problem goes for every system where the part has that clef. If not, check the ambitus of the part with `k`. |
-| `ambitus.doubt` | The lowest or the highest note of a part may be a misread note. | If the note is wrong, give the ambitus with `k`. |
+| `ambitus.doubt` | The lowest or the highest note of a part may be a misread note. | Press `k` and the part, then Enter: partitor shows the notes in doubt with their numbers. Type `x1` if note 1 is not a note: the next note takes its place. Type `u1` to take it back. Press Enter when the lowest (or highest) note is right. Or type the range (`F3-A4`), or `off` for none. |
+| `ambitus.unread` | The notes on ledger lines are not read in this piece: the lowest and highest notes may be wrong. | Press `k`. Type `k` to type the range of each part, `keep` to use the ranges as read, or `off` for no range in this piece. Enter asks again later. |
 | `turn.playing` | A page turn of a part comes while the part plays. | Press `f` and the part (`f Canto`) to compare paper, staff size and fold-outs; then give the number of the option to set. Or press `m` to move a system to the next page. |
 | `parts.name` | A part has no name. | Press `p` and give the name. The name is printed on the part and in its file name. |
 

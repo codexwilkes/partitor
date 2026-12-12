@@ -12,8 +12,10 @@ from .bars import (
     bar_mismatches, doubtful_barlines, effective_systems, mismatch_text, renumber,
     _movements, system_dropped, zero_first,
 )
-from .clef import ambitus_report, ambitus_shown, part_clefs
-from .proof import _proof_pages, proof_places, staff_place, unstroked_score
+from .clef import (
+    AMB_SHOW, ambitus_candidates, ambitus_report, ambitus_shown, ledger_unread, part_clefs, side_checked,
+)
+from .proof import _proof_pages, candidate_view, proof_places, staff_place, unstroked_score
 
 # kind -> (basis, severity). basis: uncertain (the analysis is not sure), missing (something is
 # not there), conflict (two readings disagree). severity: blocks (the parts are wrong until it
@@ -25,6 +27,7 @@ PROBLEM_KINDS = {
     "bars.doubtful": ("uncertain", "harm"),
     "clef.odd": ("conflict", "harm"),
     "ambitus.doubt": ("uncertain", "harm"),
+    "ambitus.unread": ("uncertain", "look"),
     "turn.playing": ("conflict", "harm"),
     "parts.name": ("uncertain", "look"),
 }
@@ -33,10 +36,13 @@ STAFF_NAME = re.compile(r"Staff \d+")
 
 
 def _problem(kind: str, key: str, place: dict, text: str, fixes: list[dict] | None = None,
-             severity: str = "") -> dict:
+             severity: str = "", data: "dict | None" = None) -> dict:
     basis, sev = PROBLEM_KINDS[kind]
-    return {"id": f"{kind}:{key}", "kind": kind, "basis": basis, "severity": severity or sev,
-            "state": "open", "place": place, "text": text, "fixes": fixes or [], "help": kind}
+    out = {"id": f"{kind}:{key}", "kind": kind, "basis": basis, "severity": severity or sev,
+           "state": "open", "place": place, "text": text, "fixes": fixes or [], "help": kind}
+    if data is not None:
+        out["data"] = data
+    return out
 
 
 def _fix(label: str, answer: str, where: str, keep: bool = False, part: str = "") -> dict:
@@ -223,6 +229,15 @@ def problems(data: dict) -> list[dict]:
                          severity="look" if octave else ""), a, j)
 
     skip = set(data.get("skip") or [])
+    from_notes = [p for p in data.get("parts") or [] if p not in skip and p != "-" and
+                  ((data.get("ambitus") or {}).get(p) or {}).get("from", "auto") in ("auto", "on")]
+    if from_notes and ledger_unread(data) and (data.get("layout") or {}).get("ambitus") != "off":
+        add(_problem("ambitus.unread", "piece", _place(""),          # ambitus.unread (AMB-PICK)
+                     "The notes on ledger lines are not read in this piece: the lowest and "
+                     "highest notes may be wrong.",
+                     [_fix("Type the ranges", "k", "ambitus.unread"),
+                      _fix("Keep no ambitus", "off", "ambitus.unread"),
+                      _fix("Use the ranges as read", "keep", "ambitus.unread", keep=True)]), "")
     for p in data.get("parts") or []:                  # ambitus.doubt, parts.name
         if STAFF_NAME.fullmatch(str(p)):
             sp_ = staff_place(data, p, pages)                # the staff framed on the proof
@@ -233,10 +248,14 @@ def problems(data: dict) -> list[dict]:
         if p in skip or a_.get("from", "auto") not in ("auto", "on") or not a_.get("range") \
                 or not ambitus_shown(data, a_):
             continue
-        for t in ambitus_report(data, p)["doubts"]:
-            add(_problem("ambitus.doubt", f"{p}:{t.split(' ')[0]}", _place("", part=p),
+        rep = ambitus_report(data, p)
+        for side, t in zip(rep["sides"], rep["doubts"]):
+            if side_checked(data, p, side):
+                continue                               # the operator used this side as it is
+            add(_problem("ambitus.doubt", f"{p}:{side}", _place("", part=p),
                          f"{p}: the ambitus {a_['range']} may be wrong: {t}.",
-                         [_fix("Give the ambitus", "", "ambitus.check")]), "")
+                         [_fix("Look at the notes", "", "ambitus.check", part=p)],
+                         data={"side": side, "cands": side_cands(data, p, side, pages)}), "")
 
     for r in (data.get("built") or {}).get("parts") or []:   # turn.playing
         if int(r.get("bad_turns") or 0):
@@ -246,10 +265,32 @@ def problems(data: dict) -> list[dict]:
     return [out[t[-1] - 1] for t in sorted(order)]
 
 
+
+
+def side_cands(data: dict, part: str, side: str, pages: "list[int] | None" = None) -> list[dict]:
+    """side_cands -> the candidates of a doubtful part side to show (AMB-PICK): every struck one,
+    then the first AMB_SHOW that are not struck, each with its number (from 1, in the list of
+    clef.ambitus_candidates: the number that x N strikes), pitch, bar, page, system, system id,
+    staff, x, step, struck and view (where it stands on the proof: proof.candidate_view)."""
+    pages = _proof_pages(data) if pages is None else pages
+    sysd = {e["id"]: e for e in data.get("systems") or []}
+    out, left = [], AMB_SHOW
+    for n, c in enumerate(ambitus_candidates(data, part, side), 1):
+        if not c["struck"]:
+            if left <= 0:
+                continue
+            left -= 1
+        out.append({"number": n, "pitch": c["pitch"], "bar": c["bar"], "page": c["page"],
+                    "system": c["system"], "sid": c["sid"], "staff": c["staff"], "x": c["x"],
+                    "step": c["step"], "struck": c["struck"],
+                    "view": candidate_view(data, sysd.get(c["sid"]) or {}, c, pages)})
+    return out
+
+
 # the steps of the work (a page shows them as a bar): id, label, item menu key, problem kinds
 JOB_STEPS = (("parts", "Parts and names", "p", ("system.parts", "parts.name")),
              ("bars", "Bar numbers", "b", ("bars.count", "bars.kept", "bars.doubtful")),
-             ("clefs", "Clefs and ambitus", "k", ("clef.odd", "ambitus.doubt")),
+             ("clefs", "Clefs and ambitus", "k", ("clef.odd", "ambitus.unread", "ambitus.doubt")),
              ("groups", "Groups", "g", ()),
              ("layout", "Page turns", "f", ("turn.playing",)),
              ("build", "Build", "r", ()))

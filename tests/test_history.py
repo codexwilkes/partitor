@@ -30,6 +30,7 @@ class ChangesTest(unittest.TestCase):
     def test_only_choices_count_and_a_map_is_one_change(self):
         a, b = score(), score()
         b["built"] = {"date": "y"}                        # the build, not a choice
+        b["ledger"] = [3, 40]                             # the analysis, not a choice (0.63.0)
         self.assertEqual(pt.changes(a, b), [])
         b["title"] = "U"
         b["systems"][1]["map"] = ["A", "B"]
@@ -50,6 +51,20 @@ class ChangesTest(unittest.TestCase):
         entry = {"format": 1, "n": 1, "changes": pt.changes(a, b)}
         back = pt.take_back([entry], 1, b)
         self.assertEqual(back, a)
+
+
+    def test_a_strike_and_the_ledger_answer_are_taken_back(self):
+        # AMB-PICK (0.63.0): history --back takes back a strike (ambitus.<part>.struck) and
+        # the answer "use the ranges as read" (ambitus_ledger_ok)
+        a = score()
+        a["ambitus"] = {"A": {"range": "B3-C5", "from": "auto"}}
+        b = copy.deepcopy(a)
+        b["ambitus"]["A"].update(range="D4-C5", struck=[["p1.s1", 0, -6, 100]])
+        b["ambitus_ledger_ok"] = True
+        ch = pt.changes(a, b)
+        self.assertEqual([c["key"] for c in ch], ["ambitus", "ambitus_ledger_ok"])
+        self.assertEqual(pt.take_back([{"format": 1, "n": 1, "changes": ch}], 1, b), a)
+        self.assertIn("ambitus", pt.history_line({"n": 1, "time": "t", "changes": ch}))
 
 
 @needs_deps

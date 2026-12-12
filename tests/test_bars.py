@@ -524,7 +524,7 @@ class TestProofBars(unittest.TestCase):
             data["ambitus"] = {"A": {"range": "C4-F5", "from": "auto"}}
             data["systems"][0]["steps"] = [[0, 8, 1500, 3300]]
             f = 840 / 4678                                   # page pt per image px (geom h)
-            ext = [("p1.s1", 0, "high", 3300, 40), ("p1.s1", 0, "low", 1500, 30)]
+            ext = [("p1.s1", 0, "high", 3300, 40, 8, 0), ("p1.s1", 0, "low", 1500, 30, 0, 0)]   # sid, staff, side, x, pitch, step, bar index
             with mock.patch.object(proof, "part_extremes", side_effect=lambda dt, part: ext):
                 pt.annotate_proof(item, data)
             pg = pymupdf.open(pt.item_file(item, "proof.pdf"))[0]

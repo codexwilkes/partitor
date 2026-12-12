@@ -27,6 +27,9 @@ class Staff:
     loose_heads: int = 0  # noteheads read without the ledger-line rule (stemless notes; build.staff_is_empty)
     x0_found: int = -1    # start as found by detect_staves, before extend_starts (-1: not known)
     ending: bool = False  # noteheads in the last bar of the system (the parts that go on; mapping)
+    ext: tuple | None = None     # ([[step, x, bar index], ...] lowest first, [...] highest first): the
+                                 # top 3 distinct steps on each side, one place each (clef.staff_ext)
+    ledger: tuple = (0, 0)       # heads at step -2 and 10: with the ledger-line rule, without it
 
     @property
     def top(self) -> float:

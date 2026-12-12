@@ -9,7 +9,11 @@ import re
 import time
 from pathlib import Path
 
-from .clef import CLEF_NAMES as VALID_CLEFS, ambitus_report, ambitus_shown, part_clefs
+from .checks import side_cands
+from .clef import (
+    CLEF_NAMES as VALID_CLEFS, ambitus_candidates, ambitus_report, ambitus_shown, check_side,
+    ledger_unread, part_clefs, side_checked, strike,
+)
 from .cli_common import _item_or_die, cmd_set, locks_item, note_time, saved
 from .config import PART_LAYOUT_KEY, SKIP_KEY
 from . import answers
@@ -215,46 +219,138 @@ def set_drop(item: Path, ids: list[str], on: bool = True) -> str:
     return ""
 
 
-def confirm_ambitus(item: Path) -> None:
-    """After an analysis (interactive): each part with a doubtful computed
-    extreme is shown with its bars (ringed on the proof); Enter accepts,
-    or a range (G3-E5), off or auto. Answers are kept as by hand."""
+def _from_notes(data: dict) -> list[str]:
+    """_from_notes -> the parts whose ambitus is read from the notes and printed if read right
+    (from auto or on, not left out); [] when the piece has ambitus off."""
+    if (data.get("layout") or {}).get("ambitus") == "off":
+        return []
+    skip = set(data.get(SKIP_KEY) or [])
+    return [p for p, a_ in (data.get("ambitus") or {}).items()
+            if p not in skip and a_.get("from", "auto") in ("auto", "on")]
+
+
+def ask_unread(item: Path) -> str:
+    """The notes on ledger lines are not read in this piece (clef.ledger_health fails): no range
+    from the notes is printed. Asks: keep (use the ranges as read: ambitus_ledger_ok), off (no
+    ambitus for the piece: set ambitus=off), k (type the ranges now) or Enter (later; the problem
+    ambitus.unread stays open). Returns the answer ('' or k: the caller goes on)."""
     data = load_item(item)
-    asks = []
-    for part, a_ in (data.get("ambitus") or {}).items():
-        if a_.get("from") not in ("auto", "on") or not ambitus_shown(data, a_):
-            continue                    # not printed: nothing to check (piece ambitus off, 0.61.0)
-        rep_ = ambitus_report(data, part)
-        if rep_["doubts"]:
-            asks.append((part, a_.get("range") or "none", rep_))
+    if not (ledger_unread(data) and _from_notes(data)):
+        return ""
+    _head("Ambitus: the notes on ledger lines are not read")
+    print("  The notes on ledger lines are not read in this piece: the lowest and highest notes "
+          "may be wrong.\n  No range read from the notes is printed until you type the ranges "
+          "or use them as read.")
+    form = {"text": "The notes on ledger lines are not read in this piece: the lowest and highest "
+                    "notes may be wrong.",
+            "parts": [{"name": p, "range": ((data.get("ambitus") or {}).get(p) or {}).get("range") or ""}
+                      for p in _from_notes(data)]}
+    while True:
+        v = ask("Enter = later, keep = use the ranges as read, off = no ambitus for this piece, "
+                "k = type the ranges now", "", key="ambitus.unread", item=data.get("id"), data=form)
+        f = answers.forms_of("ambitus.unread", v)
+        if f is None:
+            _warn(f"ambitus:  {v}: keep, off, k or Enter")
+            continue
+        break
+    if f == ["keep"]:
+        data["ambitus_ledger_ok"] = True
+        save_item(item, data, "ambitus: the ranges as read are used")
+        annotate_proof(item)
+        _ok("ambitus:  the ranges as read are used")
+    elif f == ["off"]:
+        try:
+            cmd_set(argparse.Namespace(id=data["id"], pairs=["ambitus=off"], build=False))
+        except SystemExit:
+            pass
+    return v.strip().lower()
+
+
+def _side_lines(data: dict, part: str, side: str, cands: list[dict], why: str) -> list[str]:
+    """The candidate list of a doubtful side (AMB-PICK): number, pitch, bar, page, system; the
+    doubt on the first that is not struck."""
+    first = next((c for c in cands if not c["struck"]), None)
+    rings = [str(c["number"]) for c in cands if not c["struck"]]
+    head = (f"  {part}: {'lowest' if side == 'low' else 'highest'} note: "
+            f"{first['pitch'] if first else 'none'} as read"
+            + (f" (green ring{'s' if len(rings) > 1 else ''} {'-'.join([rings[0], rings[-1]][:len(rings)])}"
+               " on the proof)" if rings else ""))
+    out = [head]
+    for c in cands:
+        out.append(f"    {c['number']:>2}  {c['pitch']:<4} bar {c['bar'] if c['bar'] is not None else '?':<4} "
+                   f"(page {c['page']}, system {c['system']})"
+                   + ("   not a note" if c["struck"] else (f"   {why}" if c is first and why else "")))
+    return out
+
+
+def check_ambitus_side(item: Path, part: str, side: str) -> None:
+    """One doubtful side of a part (AMB-PICK): its candidates, numbered as the proof rings them.
+    xN: N is not a note (strike, stored by place); uN: take it back; Enter (or k): use the range
+    as it is now and mark the side checked; a range (G3-E5), auto or off: set as by hand."""
+    err = ""
+    while True:
+        data = load_item(item)
+        a_ = (data.get("ambitus") or {}).get(part) or {}
+        rng = a_.get("range") or "none"
+        rep = ambitus_report(data, part)
+        why = next((t.split("): ", 1)[-1] for s_, t in zip(rep["sides"], rep["doubts"]) if s_ == side), "")
+        cands = side_cands(data, part, side)
+        print()
+        for ln in _side_lines(data, part, side, cands, why):
+            print(ln)
+        form = {"part": part, "side": side, "range": rng, "doubt": why, "cands": cands,
+                "place": staff_place(data, part), **({"error": err} if err else {})}
+        v = ask(f"Enter = {rng}, x1 = 1 is not a note, u1 = take it back, a range (G3-E5), off", "",
+                key="ambitus.check", item=data.get("id"), _shown=rng, data=form)
+        err = ""
+        f = answers.forms_of("ambitus.check", v)
+        if f in (["enter"], ["keep"]) or not v:
+            check_side(data, part, side)
+            save_item(item, data, f"{part}: the {'lowest' if side == 'low' else 'highest'} note checked")
+            annotate_proof(item)
+            return
+        if f in (["strike"], ["unstrike"]):
+            n = int(v.strip()[1:].strip())
+            c = next((x for x in cands if x["number"] == n), None)
+            err = strike(data, part, side, n, on=f == ["strike"])
+            if err:
+                _warn(f"ambitus:  {err}")
+                continue
+            c = ambitus_candidates(data, part, side)[n - 1] if c is None else c
+            save_item(item, data, f"{part}: {c['pitch']} in bar {c['bar']} is "
+                      + ("not a note" if f == ["strike"] else "a note again"))
+            annotate_proof(item)
+            continue
+        try:
+            cmd_set(argparse.Namespace(id=data["id"], pairs=[f"{part}:ambitus={v}"], build=False))
+        except SystemExit:
+            pass
+        return
+
+
+def open_sides(data: dict, part: str) -> list[str]:
+    """open_sides -> the doubtful sides of a part that are not checked, while its range is
+    printed (ambitus_shown) and read from the notes."""
+    a_ = (data.get("ambitus") or {}).get(part) or {}
+    if a_.get("from", "auto") not in ("auto", "on") or not ambitus_shown(data, a_):
+        return []
+    return [s_ for s_ in ambitus_report(data, part)["sides"] if not side_checked(data, part, s_)]
+
+
+def confirm_ambitus(item: Path) -> None:
+    """After an analysis (interactive): the ledger question when the notes on ledger lines are
+    not read (ask_unread), then each doubtful side of each part with its candidates
+    (check_ambitus_side: numbered rings on the proof). Answers are kept as by hand."""
+    if ask_unread(item) == "k":
+        ambitus_menu(load_item(item))
+        return
+    data = load_item(item)
+    asks = [(p, s_) for p in (data.get("ambitus") or {}) for s_ in open_sides(data, p)]
     if not asks:
         return
-    _head(f"Ambitus: {len(asks)} part(s) to check (green rings on the proof)")
-    for part, rng, rep_ in asks:
-        print(f"\n  {part}: {rng} as read")
-        form = {"part": part, "range": rng, "suggest": rep_.get("suggest") or "",     # the page's form (0.50.0)
-                "doubts": list(rep_["doubts"]), "place": staff_place(data, part)}
-        for d_ in rep_["doubts"]:
-            print(f"     {YLW}? {d_}{RST}")
-        sug = rep_.get("suggest")
-        if sug:
-            print(f"     suggested: {sug}  ({rep_['why']})")
-            v = ask(f"Enter = {sug}, k = keep {rng}, or the range (e.g. G3-E5), off", "",
-                    key="ambitus.check", item=data.get("id"), _shown=sug, data=form)
-            ok = answers.forms_of("ambitus.check", v)       # None: the setting below refuses it
-            if ok is not None and not v:
-                v = sug
-            elif ok is not None and v.lower() == "k":
-                continue
-        else:
-            v = ask("Enter = accept, or the range (e.g. G3-E5), off", "", key="ambitus.check",
-                    item=data.get("id"), _shown=rng, data=form)
-        if v:
-            try:
-                cmd_set(argparse.Namespace(id=data["id"], pairs=[f"{part}:ambitus={v}"],
-                                           build=False))
-            except SystemExit:
-                pass
+    _head(f"Ambitus: {len(asks)} note(s) to check (numbered green rings on the proof)")
+    for part, side in asks:
+        check_ambitus_side(item, part, side)
 
 
 def parts_data(data: dict, err: str = "") -> dict:
@@ -980,6 +1076,10 @@ def ambitus_menu(data: dict) -> None:
     if not names:
         _warn("ambitus:  none yet (analyse again with partitor 0.3.0-dev.15 or later)")
         return
+    if ledger_unread(data) and _from_notes(data):     # AMB-PICK: the ledger question first
+        ask_unread(_item_or_die(data["id"]))
+        data = load_item(_item_or_die(data["id"]))
+        amb = data.get("ambitus") or {}
     for i, p_ in enumerate(names, 1):
         a_ = amb[p_]
         frm = a_.get("from", "auto")
@@ -1015,9 +1115,16 @@ def ambitus_menu(data: dict) -> None:
         if part is None:
             _warn(f"ambitus:  no part {v}")
             continue
+        sides = open_sides(data, part)
         val = ask(f"{part}: LOW-HIGH (e.g. C4-F5, F#3-Bb4), auto, off, on, or clef G2 (the clef "
-                  "is right) (Enter = no change)", "", key="ambitus.value", item=data.get("id"))
+                  "is right) (Enter = " + ("look at the notes in doubt" if sides else "no change") + ")",
+                  "", key="ambitus.value", item=data.get("id"))
         if not val:
+            for side in sides:                  # AMB-PICK: the candidates of each doubtful side
+                check_ambitus_side(_item_or_die(data["id"]), part, side)
+            if sides:
+                data = load_item(_item_or_die(data["id"]))
+                amb = data.get("ambitus") or {}
             continue
         m_ = CLEF_OK.match(val.strip()) if answers.forms_of("ambitus.value", val) is not None else None
         if m_:                              # (an answer of no form: the setting below refuses it)

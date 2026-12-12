@@ -153,7 +153,7 @@ At the end of the questions partitor asks “Build now?”. Above it, the page s
 
 Check the parts, the groups and the title. If something is wrong, open its step (stage 3). Nothing is built yet.
 
-**Ambitus.** The lowest and highest note of each part, printed before the first system. The proof rings them in green, with the bar. Check them. Fix a wrong value in the step **Clefs and ambitus**.
+**Ambitus.** The lowest and highest note of each part, printed before the first system. The proof rings them in green, with the bar. Fix them in the step **Clefs and ambitus**; **✕ Not a note** drops a false ring.
 
 The card of each piece shows its status:
 

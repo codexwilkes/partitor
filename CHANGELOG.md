@@ -8,6 +8,49 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.63.0 — 2026-12-12
+
+### Added
+
+- Ambitus: pick the right lowest and highest note. When the lowest or highest note of a part is in doubt, the
+  proof rings the first two notes in doubt in green with a number (`Canto low 1: B3, bar 12`). Menu `k` (and
+  the question after an analysis) lists the same notes with their bar, page and system: `x1` says note 1 is not
+  a note (a rest, a letter, a dot), and the next note takes its place; `u1` takes it back; Enter uses the range
+  as it is; a range or `off` sets it as before. Each staff now keeps its three lowest and three highest notes,
+  so a struck note has a next one. A strike is kept by its place on the page: an analysis again keeps it while
+  the note stays there. `partitor show` lists the places struck out; `history --back` takes a strike back.
+- Web app: the same question as a form with a picture of the bar of each note in doubt (at most two, side by
+  side when there is room), the number of its ring, **✕ Not a note** and **Undo**, then **Use** with the range,
+  **Type a range…** or **No ambitus**. The buttons of this form are 44 px or higher.
+- The notes on ledger lines: partitor counts the noteheads at the first ledger line above and below the staff
+  that it reads as notes, and those it would read without the ledger-line test. When it reads under 10 % of
+  30 or more, the notes on ledger lines are not read in the piece: no range read from the notes is printed, and
+  the new problem `ambitus.unread` (look) says "The notes on ledger lines are not read in this piece: the
+  lowest and highest notes may be wrong." Its fixes: type the ranges (`k`), no ambitus (`off`), or use the
+  ranges as read (`keep`). The web app shows it as the form **Notes on ledger lines**. Both ambitus problems
+  are in the step **Clefs and ambitus**.
+
+### Changed
+
+- `ambitus.doubt` is one problem a side (`ambitus.doubt:Canto:low`), and it closes when you use the range of
+  that side or strike its note. Its fix **Look at the notes** opens the question of the part.
+- Web app: the ambitus question of a part shows one side; **Keep** is gone (**Use** takes the range as it is).
+- Every piece analyses its pages again once, at its next build (the analysis code changed). A piece analysed
+  before 0.63.0 is not judged for the notes on ledger lines until it is analysed again: the item menu says so.
+- Help: `partitor help ambitus.unread`; `ambitus.doubt` names the new answers. `docs/CLI-WEB-PARITY.md`: M33
+  changed; new rows M67 (strike), M68 (take back) and M69 (the notes on ledger lines).
+
+### Item record
+
+- `systems[].ext` (derived, 0.63.0): the three lowest and highest places of each staff. Missing: one place a
+  staff, from `steps`.
+- `ledger` (derived): `[accepted, loose]` heads at the first ledger step of the piece. Missing: not judged.
+- `ambitus_ledger_ok` (input): the ranges as read are used. Missing: false.
+- `ambitus.<part>.struck` (input): the places that are not a note. Missing: none.
+- `ambitus.<part>.checked` (input): the sides you looked at. Missing: none.
+
+- The test count rises from 2073 to 2094.
+
 ## 0.62.2 — 2026-12-12
 
 ### Added

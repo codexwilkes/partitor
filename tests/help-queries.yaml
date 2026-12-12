@@ -45,6 +45,9 @@
 - {q: wrong clef, id: clef.odd}
 - {q: lowest note is wrong, id: ambitus.doubt}
 - {q: green ring, id: ambitus.doubt}
+- {q: ring is not a note, id: ambitus.doubt}
+- {q: notes on ledger lines, id: ambitus.unread}
+- {q: high notes missing from the range, id: ambitus.unread}
 - {q: page turn while playing, id: turn.playing}
 - {q: bad page turn, id: turn.playing}
 - {q: bar numbers after a split bar, id: bars.off}

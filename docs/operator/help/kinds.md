@@ -75,16 +75,29 @@ do.web: If the score changes the clef there, nothing is wrong: choose The clef i
 
 ## The lowest or the highest note of a part may be a misread note. {#ambitus.doubt}
 
-asked: wrong range; lowest note wrong; highest note wrong; green ring on proof; ambitus
+asked: wrong range; lowest note wrong; highest note wrong; green ring on proof; not a note; ambitus
 screens: ambitus.part, ambitus.value, ambitus.check
 
 why: The note is far from the other notes of the part, or it was seen only once.
 
-check: The note that the proof rings in green.
+check: The notes that the proof rings in green with a number (1, 2). A ring can be on a sign that is not a note: a rest, a letter or a dot.
 
-do.cli: If the note is wrong, give the ambitus with `k`.
+do.cli: Press `k` and the part, then Enter: partitor shows the notes in doubt with their numbers. Type `x1` if note 1 is not a note: the next note takes its place. Type `u1` to take it back. Press Enter when the lowest (or highest) note is right. Or type the range (`F3-A4`), or `off` for none.
 
-do.web: If the note is wrong, choose Ambitus (lowest and highest note) and give the range of the part. After an analysis, the form Ambitus of the part asks: choose Use (the suggested range), Keep, or Set this range.
+do.web: In the problem, choose Look at the notes. The form shows each note in doubt in a picture of its bar. Choose ✕ Not a note under a picture that shows no note: the next note takes its place. Choose Undo to take it back. Then choose Use (the range), Type a range…, or No ambitus.
+
+## The notes on ledger lines are not read in this piece: the lowest and highest notes may be wrong. {#ambitus.unread}
+
+asked: notes on ledger lines; high notes missing; low notes missing; range too small; lowest note wrong; highest note wrong; ambitus
+screens: ambitus.unread, ambitus.part, ambitus.value
+
+why: partitor found many noteheads above or below the staff that it could not read as notes on ledger lines. The lowest and highest notes it read can then be too near the middle of the staff.
+
+check: The notes above and below the staff, in the score.
+
+do.cli: Press `k`. Type `k` to type the range of each part, `keep` to use the ranges as read, or `off` for no range in this piece. Enter asks again later.
+
+do.web: Choose Type the ranges and give the range of each part, Use the ranges as read, or No ambitus. Later asks again at the next build.
 
 ## A page turn of a part comes while the part plays. {#turn.playing}
 

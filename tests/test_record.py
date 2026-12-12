@@ -114,8 +114,10 @@ class StampTest(unittest.TestCase):
         self.assertIn("a newer partitor (format 99)", pt.newer_notice({"format": 99}, "x"))
 
     def test_analyse_note_names_derived_keys_of_a_later_analysis(self):
-        self.assertEqual(pt.analyse_note({}), "")           # none listed today
-        with mock.patch.dict(pt.DERIVED_SINCE, {"newkey": "0.38.0"}):
+        self.assertEqual(pt.DERIVED_SINCE, {"ledger": "0.63.0"})                # the ledger health
+        self.assertIn("(ledger)", pt.analyse_note({"analysed_by": "0.62.2"}))
+        self.assertEqual(pt.analyse_note({"analysed_by": "0.63.0"}), "")
+        with mock.patch.dict(pt.DERIVED_SINCE, {"newkey": "0.38.0"}, clear=True):
             self.assertIn("newkey", pt.analyse_note({"analysed_by": "0.37.0"}))
             self.assertIn("Analyse again", pt.analyse_note({}))
             self.assertEqual(pt.analyse_note({"analysed_by": "0.38.0"}), "")

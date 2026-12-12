@@ -697,7 +697,7 @@ def merge_item_keys(item: Path, keep: dict, again: bool = False,
                 br[k] = list(kr[k])
         data["bar_rules"] = br
         renumber(data)
-    for k in ("title", "subtitle", "composer", "composer_short", "pending"):
+    for k in ("title", "subtitle", "composer", "composer_short", "pending", "ambitus_ledger_ok"):
         if keep.get(k):
             data[k] = keep[k]
     if keep.get("join_undo"):

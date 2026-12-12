@@ -127,6 +127,19 @@
   /* the system form */
   #sys canvas { width: 100%; min-width: 36rem; display: block; background: var(--card); cursor: zoom-in; }
   .crop { overflow-x: auto; }
+  /* the ambitus card (AMB-PICK): a picture of each candidate note, its caption and Not a note */
+  .pick button { min-height: 44px; }
+  .pick .pair { display: grid; gap: var(--sp-2); }
+  .pick figure { margin: 0; border: var(--bw) solid var(--line); border-radius: var(--r); overflow: hidden; }
+  .pick figure canvas { display: block; width: 100%; height: auto; background: var(--card); cursor: zoom-in; }
+  .pick figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+                     gap: var(--sp-1); padding: var(--sp-1) var(--sp-2); background: var(--accent-soft); }
+  .pick .what { font-weight: 700; } .pick .where, .pick .struck { font-size: var(--fs-small); color: var(--muted); }
+  .pick .tag { font-size: var(--fs-small); color: var(--accent); }
+  .pick button.x { color: var(--proof); border-color: var(--proof); }
+  .pick button.link { border: 0; background: none; text-decoration: underline; padding-inline: 0.25rem; }
+  .pick .struck { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); margin: 0 0 var(--sp-1); }
+  .pick .range { font-weight: 700; white-space: nowrap; }
   #sys label { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); align-items: center; margin: var(--sp-1) 0; }
   #sys .where { font-size: var(--fs-small); color: var(--muted); margin: 0 0 var(--sp-1); }
   #sys:empty { display: none; }
@@ -144,6 +157,7 @@
      the rows stay as they were */
   @supports (grid-template-columns: subgrid) {
     #form, #sys { container-type: inline-size; }
+    @container (min-width: 34rem) { .pick .pair { grid-template-columns: 1fr 1fr; } }   /* two pictures side by side only when each is wide enough to judge a notehead */
     .rows { display: grid; grid-template-columns: max-content repeat(3, max-content) minmax(0, 1fr);
             gap: var(--sp-1) var(--sp-2); align-items: center; margin: var(--sp-2) 0; line-height: var(--lh-dense); }
     .rows.two { grid-template-columns: max-content minmax(0, max-content); }
@@ -539,7 +553,7 @@ $("hq").oninput = () => {
 };
 $("hq").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); const b = $("hhits").querySelector("button"); if (b) b.click(); } };
 const MENU_FOR = {"bars.menu": "b", "parts.staff_numbers": "p", "parts.names": "p", "ambitus.check": "k",
-                  "ambitus.part": "k", "layout.pages": "f"};
+                  "ambitus.part": "k", "ambitus.unread": "k", "layout.pages": "f"};
 const SEV = {blocks: "Must be fixed", harm: "May make the parts wrong", look: "Look at it once"};
 let probAt = 0, probItem = "", probLater = new Set(), fixFrom = null;     // fixFrom: {label, item, change}
 // The number of an output (item.menu data.outputs, library.build_names): a name may have a space.
@@ -550,6 +564,11 @@ function fixProblem(f, q, p) {
   if (f.answer && f.in === "bars.menu") then({key: "bars.menu", answer: f.answer}, {key: "bars.menu", answer: ""});
   if (f.answer && f.in === "ambitus.part")        // the part, its answer (clef G2), then out of the menu
     then({key: "ambitus.part", answer: f.part}, {key: "ambitus.value", form: "clef", answer: f.answer}, {key: "ambitus.part", answer: ""});
+  if (f.in === "ambitus.check" && f.part)         // the part, then Enter: its notes in doubt (AMB-PICK cards)
+    then({key: "ambitus.part", answer: f.part}, {key: "ambitus.value", answer: ""});
+  if (f.answer && f.in === "ambitus.unread")      // keep or off, then out of the menu; k: the ranges form
+    then({key: "ambitus.unread", form: {keep: "keep", off: "off", k: "type"}[f.answer], answer: f.answer},
+         ...(f.answer === "k" ? [] : [{key: "ambitus.part", answer: ""}]));
   if (f.in === "parts.staff_numbers")             // menu p: Enter passes the names, then the systems are asked
     then({key: "parts.names", answer: ""});
   fixFrom = {label: f.label, item: q.item, change: q.data.change};
@@ -854,22 +873,60 @@ function ambitusForm(d) {
     sendAnswer("ambitus.part", "part", String(ch[0][0].number)); }, true)));
   return out;
 }
-// The ambitus of one part after an analysis (ambitus.check data, Q1): the doubts, the suggestion,
-// the range as read; Use, Keep, a range of your own, or no ambitus. The part's staff is framed.
+// One doubtful side of a part (ambitus.check data, AMB-PICK): the range, a picture of the note as
+// read and of the next one (noteCrop), each with Not a note (x N); a struck one folds into a line
+// with Undo (u N); Use (Enter) takes the range as it is now; Type a range…; No ambitus.
+const dash = r => String(r || "").replace("-", "\u2013");
 function ambitusCheckForm(d) {
-  const out = [el("p", `${d.part}: ${d.range} as read from the notes. Some notes may not be the part's own `
-    + "(green rings on the proof):")];
-  const ul = el("ul"); ul.append(...(d.doubts || []).map(x => el("li", x))); out.push(ul);
+  const side = d.side === "low" ? "lowest" : "highest", out = [], box = el("div"); box.className = "pick";
+  if (d.error) box.append(alertText(d.error));
+  const lead = el("p"); const r = el("span", dash(d.range)); r.className = "range";
+  lead.append("Range ", r, `. Is the ringed sign a note of the ${d.part}? Strike out what is not a note.`);
+  box.append(lead);
+  const where = c => `bar ${c.bar ?? "?"}, page ${c.page}, system ${c.system}`;
+  for (const c of (d.cands || []).filter(c => c.struck)) {
+    const line = el("p"); line.className = "struck"; line.append(el("s", `${c.pitch}, ${where(c)}`), " not a note ");
+    const u = button("Undo", () => sendAnswer("ambitus.check", "unstrike", `u${c.number}`)); u.className = "link";
+    u.setAttribute("aria-label", `Undo: ${c.pitch} in ${where(c)} is a note`); line.append(u); box.append(line);
+  }
+  const pair = el("div"); pair.className = "pair";
+  (d.cands || []).filter(c => !c.struck).slice(0, 2).forEach((c, k) => {
+    const f = el("figure"), cap = el("figcaption"), t = el("span");
+    const pic = noteCrop(c.view, `${c.pitch}, bar ${c.bar ?? "?"}, page ${c.page}, system ${c.system}: `
+      + `the ringed sign on the staff of ${d.part}`);
+    if (pic) f.append(pic);
+    const w = el("span", `${c.number}: ${c.pitch}`); w.className = "what"; const p = el("span", where(c)); p.className = "where";
+    const g = el("span", k === 0 ? `(the ${side} note as read)` : "(next)"); g.className = "tag";
+    t.append(w, " ", p, " ", g);
+    const x = button("✕ Not a note", () => sendAnswer("ambitus.check", "strike", `x${c.number}`)); x.className = "x";
+    x.setAttribute("aria-label", `${c.pitch} in ${where(c)} is not a note`);
+    cap.append(t, x); f.append(cap); pair.append(f);
+  });
+  box.append(pair);
+  const typed = el("div"); typed.hidden = true;
   const t = el("input"); t.type = "text"; t.className = "range"; t.placeholder = "G3-E5"; t.setAttribute("aria-label", `Ambitus of ${d.part}`);
   const say = el("p"); say.setAttribute("role", "alert");
-  out.push(row(...(d.suggest ? [button(`Use ${d.suggest}`, () => answer(""), true),
-                                 button(`Keep ${d.range}`, () => sendAnswer("ambitus.check", "keep", "k"))]
-                             : [button(`Keep ${d.range}`, () => answer(""), true)]),
-               button("No ambitus", () => sendAnswer("ambitus.check", "off", "off"))),
-    row(t, button("Set this range", () => { const v = t.value.trim();
-      if (!/-/.test(v)) { say.textContent = "Give the lowest and the highest note, such as G3-E5."; return; }
-      sendAnswer("ambitus.check", "range", v); })), say);
+  const ty = button("Type a range…", () => { typed.hidden = !typed.hidden; if (!typed.hidden) t.focus(); }); ty.className = "link";
+  box.append(row(button(`Use ${dash(d.range)}`, () => answer(""), true), ty,
+                 button("No ambitus", () => sendAnswer("ambitus.check", "off", "off"))));
+  typed.append(row(t, button("Set this range", () => { const v = t.value.trim();
+    if (!/-/.test(v)) { say.textContent = "Give the lowest and the highest note, such as G3-E5."; return; }
+    sendAnswer("ambitus.check", "range", v); })), say);
+  box.append(typed); out.push(box);
   return out;
+}
+// The notes on ledger lines are not read in this piece (ambitus.unread data, AMB-PICK): no range
+// read from the notes is printed until the ranges are typed or used as read.
+function ambitusUnreadForm(d) {
+  const box = el("div"); box.className = "pick";
+  box.append(el("p", d.text + " No range read from the notes is printed until you type the ranges or use them as read."));
+  if ((d.parts || []).length) { const ul = el("ul");
+    ul.append(...d.parts.map(p => el("li", `${p.name}: ${dash(p.range) || "none"} as read`))); box.append(ul); }
+  box.append(row(button("Type the ranges", () => sendAnswer("ambitus.unread", "type", "k"), true),
+                 button("Use the ranges as read", () => sendAnswer("ambitus.unread", "keep", "keep")),
+                 button("No ambitus", () => sendAnswer("ambitus.unread", "off", "off")),
+                 button("Later", () => answer(""))));
+  return [box];
 }
 // The short names of the parts (short.part data, Q7): a field a part; Set sends the part, then
 // its text (short.value); auto gives the rule's name back.
@@ -1140,7 +1197,8 @@ function showQuestion(q, context) {
   const FORMS = {"parts.names": ["Part names", namesForm], "groups.change": ["Groups", groupsForm],
                  "ambitus.part": ["Ambitus", ambitusForm], "item.set": ["Settings", settingsForm],
                  "plan.option": [d => `Page turns of ${d.part}`, planForm],
-                 "ambitus.check": [d => `Ambitus of ${d.part}`, ambitusCheckForm], "short.part": ["Short names", shortForm],
+                 "ambitus.check": [d => `${d.part}: ${d.side === "low" ? "lowest" : "highest"} note`, ambitusCheckForm],
+                 "ambitus.unread": ["Notes on ledger lines", ambitusUnreadForm], "short.part": ["Short names", shortForm],
                  "cues.cue": [d => `Cues of ${d.target}`, cuesForm], "pages.move": [d => `Pages of ${d.part}`, pagesForm]};
   const form = q && q.data && FORMS[q.key];
   $("qrow").hidden = !!(bars || sys || form || yn || menu);
@@ -1224,6 +1282,21 @@ function button(text, fn, primary) { const b = el("button", text); b.type = "but
 function picker(label, options) { const s = el("select"); s.setAttribute("aria-label", label);
   s.append(...options.map(([v, t]) => { const o = el("option", t); o.value = v; return o; })); return s; }
 function row(...parts) { const d = el("div"); d.className = "row"; d.append(...parts); return d; }
+// noteCrop(view, alt): one candidate note (checks.side_cands view: fractions of the page height, as the
+// rings of the proof), cut from its page of the proof: about 2 bars, 22 px a staff space, the head
+// ringed; no text on the picture (the caption says it).
+function noteCrop(view, alt) {
+  const src = view && proofPages[view.page]; if (!src) return null;
+  const c = el("canvas"), img = new Image(); c.setAttribute("role", "img"); c.setAttribute("aria-label", alt);
+  img.onload = () => { const H = img.naturalHeight, k = 22 / Math.max(1e-6, view.sp * H);
+    const sx = view.x0 * H, sy = view.top * H, sw = (view.x1 - view.x0) * H, sh = (view.bottom - view.top) * H;
+    c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k));
+    const g = c.getContext("2d"); g.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    g.strokeStyle = "#0060c8"; g.lineWidth = 3; g.beginPath();
+    g.ellipse((view.x * H - sx) * k, (view.y * H - sy) * k, 1.35 * 22 * 1.2, 1.35 * 22, 0, 0, 2 * Math.PI); g.stroke(); };
+  c.onclick = () => window.open(`${proofPdf}#page=${view.page + 1}`, "_blank");
+  img.src = src; return c;
+}
 function systemCrop(view) {                     // the system, cut from its page of the proof
   const src = view && proofPages[view.page]; if (!src) return null;
   const box = el("div"), c = el("canvas"), img = new Image(); box.className = "crop"; box.append(c);

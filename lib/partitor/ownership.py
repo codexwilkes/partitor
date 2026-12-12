@@ -10,7 +10,7 @@ import numpy as np
 import pymupdf
 
 from . import config
-from .clef import clef_signature, note_steps
+from .clef import clef_signature, ledger_counts, note_steps, staff_ext
 from .config import (
     BAND_MARGIN, BARNUM_ZONE_SP, BRACKET_MAX_SP, BRACKET_ZONE_SP, CHAIN_SP, CLOSE_SP,
     DISCARD_NAMES, DUST_AREA_SP2, D_BARNUM, D_BRACKET, D_CONNECTOR, D_EDGE, D_FOOTER, D_HEADER,
@@ -1478,6 +1478,14 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
                         barxs=res.barlines.get(st.system, []), heads_out=heads_)
         inner_ = [b for b in res.barlines.get(st.system, []) if b < st.x1 - 2 * sp]
         st.ending = any(h[0] > max(inner_, default=st.x0) for h in heads_)
+        # the heads without the ledger-line rule, on every staff: the ledger health of the
+        # piece (clef.ledger_health, AMB-PICK) and the stemless notes of an empty staff
+        loose_: list = []
+        r2_ = note_steps(owner, line_px, st, i, sp, thick,
+                         blank=res.num_boxes.get(st.system, []) + bl_boxes,
+                         barxs=res.barlines.get(st.system, []), ledgers=False, heads_out=loose_)
+        st.ledger = ledger_counts(heads_, loose_)
+        st.ext = staff_ext(heads_, res.barlines.get(st.system, []))
         if r_:
             bls_ = res.barlines.get(st.system, [])
             bix = lambda xx: sum(1 for b in bls_ if b < xx)      # bar index in the system
@@ -1487,9 +1495,6 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
             # no head read: stemless notes far outside the staff with no
             # ledger line printed (score D p32 Bassus) are not rests
             # (build.staff_is_empty checks this count)
-            r2_ = note_steps(owner, line_px, st, i, sp, thick,
-                             blank=res.num_boxes.get(st.system, []) + bl_boxes,
-                             barxs=res.barlines.get(st.system, []), ledgers=False)
             st.loose_heads = r2_[2] if r2_ else 0
 
     _gate_discards(res, ink, thick, sp)

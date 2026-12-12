@@ -21,7 +21,7 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {}
 # derived key -> the version whose analysis first writes it. An item analysed by an older
 # version lacks it until an analysis again; the item menu says so (analyse_note).
 # Keys from before the stamp (0.38.0) are not listed: an item cannot show their absence.
-DERIVED_SINCE: dict[str, str] = {}
+DERIVED_SINCE: dict[str, str] = {"ledger": "0.63.0"}   # the ledger health (AMB-PICK)
 
 # The top-level keys of score.yaml that this version knows (docs/SCORE-YAML.md, "Top level").
 # An analysis again keeps every other key as it is (merge_item_keys).
@@ -29,7 +29,7 @@ KNOWN_KEYS = frozenset({
     *STAMP_KEYS, "id", "slug", "created", "source", "sha256", "dpi", "pages", "title", "subtitle",
     "composer", "composer_short", "parts", "page_header_sp", "bar_rules", "bar_rules_status",
     "systems", "layout", "system_joins", "built", "pending", "groups", "skip", "ambitus", "cues",
-    "systems_drop", "title_asked", "join_undo", "join_restore"})
+    "systems_drop", "title_asked", "join_undo", "join_restore", "ledger", "ambitus_ledger_ok"})
 # The keys of bar_rules that this version knows; an analysis again keeps every other one.
 BAR_RULES_KEYS = frozenset({"pickup", "split", "fix", "incipit", "marks_add", "marks_drop",
                             "bar_edits", "bars_ack", "bars_found", "bars_real", "answered"})

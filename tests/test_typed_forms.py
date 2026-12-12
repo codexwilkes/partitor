@@ -44,21 +44,23 @@ class AnswerFormsTest(unittest.TestCase):
 
 @needs_deps
 class AmbitusCheckTest(_Base):
-    def test_the_question_sends_the_part_its_range_the_suggestion_and_the_doubts(self):
+    def test_the_question_sends_the_part_its_side_range_doubt_and_candidates(self):
         from partitor import cli_parts
-        rep = {"doubts": ["a note at bar 2"], "suggest": "C4-E5", "why": "w"}
+        rep = {"doubts": ["high E5 (bar 2 (page 1, system 1)): seen once"], "sides": ["high"],
+               "suggest": "C4-E5", "why": "w"}
         s = self.ask(["k"])
         with mock.patch.object(cli_parts, "ambitus_report", return_value=rep):
             s.run(cli_parts.confirm_ambitus, self.item)
         d = s.q("ambitus.check")[0].data
-        self.assertEqual({k: d[k] for k in ("part", "range", "suggest", "doubts")},
-                         {"part": "A", "range": "none", "suggest": "C4-E5", "doubts": ["a note at bar 2"]})
+        self.assertEqual({k: d[k] for k in ("part", "side", "range", "doubt")},
+                         {"part": "A", "side": "high", "range": "none", "doubt": "seen once"})
         self.assertIn("place", d)
+        self.assertIsInstance(d["cands"], list)
         self.assertEqual(pt.load_item(self.item)["ambitus"]["A"]["from"], "auto")       # k keeps it
 
     def test_off_and_a_range_are_set(self):
         from partitor import cli_parts
-        rep = {"doubts": ["x"], "suggest": "", "why": ""}
+        rep = {"doubts": ["low C4 (bar 1): seen once"], "sides": ["low"], "suggest": "", "why": ""}
         for answer, want in (("off", "off"), ("D4-G5", "operator")):
             with self.subTest(answer=answer):
                 self.tearDown()
@@ -66,7 +68,7 @@ class AmbitusCheckTest(_Base):
                 s = self.ask([answer])
                 with mock.patch.object(cli_parts, "ambitus_report", return_value=rep):
                     s.run(cli_parts.confirm_ambitus, self.item)
-                self.assertEqual(s.q("ambitus.check")[0].data["suggest"], "")
+                self.assertEqual(s.q("ambitus.check")[0].data["side"], "low")
                 self.assertEqual(pt.load_item(self.item)["ambitus"]["A"]["from"], want)
 
 

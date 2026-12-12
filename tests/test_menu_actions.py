@@ -245,6 +245,7 @@ class ItemMenuDataTest(_Base):
         data = pt.load_item(self.item)
         data["groups"] = {"Low": ["B", "C"]}
         data["skip"] = ["C"]
+        data["analysed_by"] = pt.VERSION                            # no note "a new analysis finds more"
         pt.save_item(self.item, data)
         s, _ = self.menu([""])
         d = s.q("item.menu")[0].data
@@ -290,20 +291,20 @@ class ItemMenuDataTest(_Base):
 
     def test_the_notes_before_the_menu_are_in_its_data(self):
         """G18 (0.54.0): the note "a new analysis finds more" (record.analyse_note) goes with the
-        item.menu data; the CLI prints it as before. DERIVED_SINCE is empty in the code: the test
-        patches one key in."""
+        item.menu data; the CLI prints it as before. The test patches its own key in."""
         from partitor import record
         data = pt.load_item(self.item)
         data["analysed_by"] = "0.1.0"
         pt.save_item(self.item, data)
         record.new_command()                                          # the note prints once per command
-        with mock.patch.dict(record.DERIVED_SINCE, {"clefs": "9.0.0"}):
+        with mock.patch.dict(record.DERIVED_SINCE, {"clefs": "9.0.0"}, clear=True):
             s, out = self.menu([""])
             note = record.analyse_note(pt.load_item(self.item))
         self.assertIn("can find more on this piece (clefs)", note)
         self.assertEqual(s.q("item.menu")[0].data["notes"], [{"kind": "note", "text": note}])
         self.assertIn(note, out)                                      # the printed text stays
-        s, _ = self.menu([""])
+        with mock.patch.dict(record.DERIVED_SINCE, {}, clear=True):
+            s, _ = self.menu([""])
         self.assertEqual(s.q("item.menu")[0].data["notes"], [])
 
     def test_z_n_takes_back_change_n_after_the_question(self):

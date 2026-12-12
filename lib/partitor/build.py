@@ -254,6 +254,8 @@ def cmd_detect(a: argparse.Namespace) -> int:
             e["anchors"] = [[int(x[0]), int(x[1])] for x in r["anchors"]]
         if any(r.get("steps") or []):
             e["steps"] = r["steps"]
+        if any(r.get("ext") or []):
+            e["ext"] = r["ext"]                 # the candidate notes of each staff (AMB-PICK)
         if r.get("restart"):
             e["restart"] = True
         if r.get("title_above"):
@@ -373,6 +375,11 @@ def cmd_detect(a: argparse.Namespace) -> int:
             "systems": entries,
             "layout": {},
         }
+        if sysrecs and all(isinstance(r.get("ledger"), list) for r in sysrecs):
+            # the ledger health of the piece (clef.ledger_health, AMB-PICK): heads at step -2
+            # and 10 with the ledger-line rule, and without it
+            lay["ledger"] = [sum(int(r["ledger"][0]) for r in sysrecs),
+                             sum(int(r["ledger"][1]) for r in sysrecs)]
         if sys_joins:
             lay["system_joins"] = sys_joins
         # the stamp: this analysis; the format never lower than the file had (record.stamped)

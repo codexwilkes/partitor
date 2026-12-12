@@ -53,13 +53,13 @@ not change; a row that goes away keeps its ID with the status of the time.
 
 | Status | Rows |
 |---|---|
-| Yes | 172 |
+| Yes | 175 |
 | Typed | 2 |
 | Partial | 4 |
 | No | 0 |
 | Dev | 9 |
 | N/A | 25 |
-| Total | 212 |
+| Total | 215 |
 
 The counts are of the rows of sections 1 to 6. Section 7 lists 9 functions of the web app only.
 
@@ -249,16 +249,19 @@ test of the question table does not see a missing option.
 | M31 | The bar questions after an analysis | `bars.remove_barline`, `bars.add_barline`, `bars.keep_printed`, `bars.split` (yes or no) | Yes | Yes and No, the place framed on the proof. A question whose count proves nothing has no default (0.45.0). |
 | M32 | A short first bar: pickup, incipit or neither | `p`, `i`, `n` (`bars.pickup` `pickup`, `incipit`, `neither`) | Yes | **Pickup**, **Incipit**, **Neither**; the bar framed. |
 
-### 3.4 Ambitus (`ambitus.check`, `ambitus.part`, `ambitus.value`)
+### 3.4 Ambitus (`ambitus.check`, `ambitus.unread`, `ambitus.part`, `ambitus.value`)
 
 | ID | Function | CLI | Status | Web app (musician page) |
 |---|---|---|---|---|
-| M33 | After an analysis: use the suggestion, keep the range as read, give a range, or no ambitus | Enter, `k`, `G3-E5`, `off` (`ambitus.check` `keep`, `range`, `off`) | Yes | The form **Ambitus of** the part: **Use**, **Keep**, **Set this range**, **No ambitus**; the staff framed. |
+| M33 | After an analysis: one doubtful side (lowest or highest note) of a part: use the range, give a range, or no ambitus | Enter, `G3-E5`, `off` (`ambitus.check` `range`, `off`; `keep` is N/A on the web since 0.63.0: Enter takes the range as it is) | Yes | The form *Part: lowest note* (or *highest note*): a picture of the bar of each note in doubt, **Use** with the range, **Type a range…**, **No ambitus** (0.63.0). |
 | M34 | After an analysis: read the ambitus from the notes | `auto`, `on` (`ambitus.check` `auto`) | N/A | The range of this question is read from the notes already. |
 | M35 | Choose the part | the part number (`ambitus.part` `part`) | Yes | A row a part in the **Ambitus** form. |
 | M36 | The lowest and the highest note | `C4-F5` (`ambitus.value` `range`) | Yes | The range field, **Set**, **Done**; **Use** the suggestion. |
 | M37 | From the notes; also for a continuo part; no ambitus | `auto`, `on`, `off` (`ambitus.value`) | Yes | The list beside each range: by hand, from the notes, from the notes also for a continuo part, no ambitus. |
 | M38 | The clef read for a part is right | `clef G2` (`ambitus.value` `clef`) | Yes | The fix of the clef problem sends it. The **Ambitus** form has no clef control. |
+| M67 | A note in doubt is not a note: the next note takes its place | `x1` (`ambitus.check` `strike`) | Yes | **✕ Not a note** under its picture (0.63.0). |
+| M68 | Take a strike back | `u1` (`ambitus.check` `unstrike`); `history --back` | Yes | **Undo** beside the struck note (0.63.0). |
+| M69 | The notes on ledger lines of the piece are not read: type the ranges, use the ranges as read, or no ambitus | `k`, `keep`, `off`, Enter (`ambitus.unread` `type`, `keep`, `off`) | Yes | The form **Notes on ledger lines**: **Type the ranges**, **Use the ranges as read**, **No ambitus**, **Later** (0.63.0). The problem `ambitus.unread` (look) has the same three fixes. |
 
 ### 3.5 Groups, short names, layout and settings
 

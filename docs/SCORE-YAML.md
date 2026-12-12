@@ -72,6 +72,8 @@ Columns:
 | `title_asked` | list of sid | the title-drop question is asked | 0.8.64 | state | asked once per analysis; an analysis resets it |
 | `join_undo` | list of map | a join cannot be taken back with its names | 0.20.2 | input | per join: `cut`, `names`, and copies of `parts`, `groups`, `skip`, `cues`, `ambitus` |
 | `join_restore` | map | nothing to restore | 0.20.2 | input | one `join_undo` entry that waits for the next analysis |
+| `ledger` | list `[accepted, loose]` | no ledger health: the lowest and highest notes are used as read | 0.63.0 | derived | noteheads on ledger lines in the piece: accepted by the ledger test, and all heads outside the staff (`clef.ledger_health`) |
+| `ambitus_ledger_ok` | bool | false | 0.63.0 | input | the operator said to use the ranges as read, although the ledger health fails (`ambitus.unread`, answer `keep`) |
 
 ## bar_rules
 
@@ -117,6 +119,7 @@ One map per system, in page order. Detect writes all of them (`build.cmd_detect`
 | `maybe` | list of `[bar, percent]` | none | 0.19.0 | derived | uncertain barlines, not counted |
 | `tail` | float | 0 | ≤0.4.0 | derived | width after the last barline |
 | `title_above` | bool | false | 0.8.64 | derived | |
+| `ext` | list per staff of `[low, high]` | the extremes come from `steps` (one place per side) | 0.63.0 | derived | per side, at most `AMB_CANDS` (3) places `[step, bar index, x, y]`, the most extreme first |
 
 ## layout
 
@@ -169,6 +172,8 @@ each with the type and default of the same key in `layout`), and `short` and `pi
 | `from` | `auto` \| `on` \| `off` \| `operator` | `auto` (`off` for a continuo name) | ≤0.4.0 | input | |
 | `range` | str `C4-F5` | computed from the notes | ≤0.4.0 | mixed | input when `from: operator`, else derived |
 | `clefs_ok` | list of str `[G2]` | none | 0.46.0 | input | clefs the operator said are right for the part (`k`, `clef G2`): no `clef.odd` problem for them |
+| `struck` | list of `[sid, staff, step, x]` | no place struck | 0.63.0 | input | places the operator said are not a note (`xN`); a place matches with the same sid, staff and step, and \|dx\| ≤ 1 staff space |
+| `checked` | list of `[side, sid, staff, step, x]` | no side checked | 0.63.0 | input | sides the operator looked at (Enter at the note question); dropped when the extreme place moves |
 
 ## built
 

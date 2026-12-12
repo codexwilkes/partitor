@@ -461,7 +461,10 @@ class MusicianPageStyleTests(unittest.TestCase):
         self.assertEqual(bad, [])
 
     def test_one_control_height_and_a_default_choice_that_is_not_a_focus_ring(self):
-        self.assertNotIn("min-height: 44px", self.css)
+        # one control height; the one exception: the buttons of the note pictures (AMB-PICK,
+        # an operator decision of 2026-12-12: 44 px or higher)
+        self.assertEqual(self.css.count("min-height: 44px"), 1)
+        self.assertIn(".pick button { min-height: 44px; }", self.css)
         rules = [body for sel, body in re.findall(r"([^{}]*)\{([^{}]*)\}", self.css) if "button.def" in sel]
         self.assertTrue(rules)
         for body in rules:                                  # no own frame (V2): a colour only, not a width
@@ -783,21 +786,42 @@ class TypedFormsPageTests(unittest.TestCase):
         self.assertRegex(self.html, r"#form input\.bar, #bars input\.bar \{ width: 5em; \}")
 
     def test_the_forms_of_the_question_keys(self):
-        for pin in ('"ambitus.check": [d => `Ambitus of ${d.part}`, ambitusCheckForm]', '"short.part": ["Short names", shortForm]',
+        for pin in ('"ambitus.check": [d => `${d.part}: ${d.side === "low" ? "lowest" : "highest"} note`, ambitusCheckForm]',
+                    '"ambitus.unread": ["Notes on ledger lines", ambitusUnreadForm]', '"short.part": ["Short names", shortForm]',
                     '"cues.cue": [d => `Cues of ${d.target}`, cuesForm]', '"pages.move": [d => `Pages of ${d.part}`, pagesForm]'):
             self.assertIn(pin, self.js)
         self.assertIn("const form = q && q.data && FORMS[q.key];", self.js)
 
     def test_q1_the_ambitus_check_and_the_list_beside_each_range(self):
         f = self.part("function ambitusCheckForm", "// The short names")
-        self.assertIn("button(`Use ${d.suggest}`, () => answer(\"\"), true)", f)
-        self.assertIn('sendAnswer("ambitus.check", "keep", "k")', f)
+        # AMB-PICK (0.63.0): one side; a picture of the bar of each note in doubt; strike and undo
+        self.assertIn("button(`Use ${dash(d.range)}`, () => answer(\"\"), true)", f)
+        self.assertNotIn('"ambitus.check", "keep"', f)                 # Enter (Use) takes the range as it is
+        self.assertIn('sendAnswer("ambitus.check", "strike", `x${c.number}`)', f)
+        self.assertIn('sendAnswer("ambitus.check", "unstrike", `u${c.number}`)', f)
+        self.assertIn('button("✕ Not a note"', f)
+        self.assertIn('button("Undo"', f)
+        self.assertIn('button("Type a range…"', f)
+        self.assertIn(".filter(c => !c.struck).slice(0, 2)", f)          # at most 2 pictures
+        self.assertIn("`the ringed sign on the staff of ${d.part}`", f)  # the alt text of the mock
+        self.assertIn("noteCrop(c.view, ", f)
+        self.assertIn('el("span", `${c.number}: ${c.pitch}`)', f)       # the number of its ring on the proof
         self.assertIn('sendAnswer("ambitus.check", "off", "off")', f)
         self.assertIn('sendAnswer("ambitus.check", "range", v)', f)
         a = self.part("function ambitusForm", "function ambitusCheckForm")
         self.assertIn('[["operator", "by hand"], ["auto", "from the notes"]', a)
         for v in ("auto", "on", "off"):
             self.assertIn(f'{{key: "ambitus.value", form: "{v}", answer: "{v}"}}', a)
+
+    def test_the_unread_form_and_the_note_picture(self):
+        u = self.part("function ambitusUnreadForm", "function noteCrop")
+        for pin in ('sendAnswer("ambitus.unread", "type", "k")', 'sendAnswer("ambitus.unread", "keep", "keep")',
+                    'sendAnswer("ambitus.unread", "off", "off")', 'button("Later", () => answer(""))'):
+            self.assertIn(pin, u)
+        self.assertIn('"ambitus.unread": "k"', self.js)                 # the fix opens the ambitus menu
+        n = self.part("function noteCrop", "function systemCrop")
+        self.assertIn('c.setAttribute("aria-label", alt)', n)
+        self.assertIn("@container (min-width: 34rem) { .pick .pair { grid-template-columns: 1fr 1fr; } }", self.html)
 
     def test_q2_the_bar_commands_as_forms(self):
         b = self.part("function barNumberForms", "$(\"q\").onsubmit")

@@ -49,10 +49,25 @@ and half notes on a line can be missed. A bar rest block alone in its bar is
 not a note (0.62.1); a rest block in a bar that also holds notes can still be
 read as a note in the space under the 4th line.
 
+Notes on ledger lines are often not read on engraved editions (0.63.0 measure:
+an engraved string quartet read 4 of 328 heads at the first ledger step; the
+ledger lines there are thinner than the test needs). A piece where the ledger
+test accepts under 10 % of 30 or more heads at the first ledger step prints no
+range read from the notes and shows the problem "The notes on ledger lines are
+not read in this piece" (`ambitus.unread`): type the ranges, use them as read,
+or set no ambitus. A head in a space outside a ledger line (one or more ledger
+lines out) is seldom read. A fix of the ledger test was tried
+for 0.63.0 and not released: it added the missed notes, but also dropped a real
+note on a page where a stem stands close to the head.
+
 The operator is the defence. The proof rings each extreme in green with its bar
-and page. `partitor show` lists them, doubtful ones with `?`. Menu `k` sets a
-range by hand; a hand value is never overwritten. Accidentals are not read, so
-a range has letter names only.
+and page. For a doubtful side (0.63.0) it rings the first two notes in doubt
+with numbers (1, 2): in menu `k`, `x1` says ring 1 is not a note and the next
+note takes its place, `u1` takes it back, and Enter uses the range. The web app
+shows the same notes in pictures of their bars (**✕ Not a note**, **Undo**).
+`partitor show` lists the extremes, doubtful ones with `?`, and the places
+struck out. Menu `k` sets a range by hand; a hand value is never overwritten.
+Accidentals are not read, so a range has letter names only.
 
 Ideas not built: reject accidentals and beams by shape, require ink on 60 % of
 the rows of a blob, a usual range per instrument as a doubt signal only,

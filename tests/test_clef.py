@@ -804,3 +804,128 @@ class TestClefModuleState(unittest.TestCase):
         self.assertIsNone(re.search(r"\b(ask|yes|_die|_ok|_warn|cmd_set|load_item|input)\(", src))
         self.assertFalse(hasattr(clef, "confirm_ambitus"))
 
+
+
+def amb_score(**kw):
+    """AMB-PICK: part A (G2) on three systems, staff space 10 px. systems[].ext holds the three
+    lowest and highest places [step, x, bar index] of each staff; steps holds the extremes."""
+    def sy(i, ext, clef="G2", bars=(1, 2, 3)):
+        lo, hi = ext
+        return {"id": f"p1.s{i}", "staves": 1, "map": ["A"], "clefs": [clef], "bar_nums": list(bars),
+                "steps": [[lo[0][0], hi[0][0], lo[0][1], hi[0][1], lo[0][2], hi[0][2]]],
+                "ext": [[lo, hi]], "geom": {"page": 1, "h": 1000, "staves": [[0, 100, 140]]}}
+    systems = [
+        sy(1, ([[-6, 100, 0], [-2, 300, 1], [0, 50, 0]], [[12, 400, 1], [8, 500, 2], [7, 90, 0]])),
+        sy(2, ([[-1, 100, 0], [0, 200, 0], [1, 300, 1]], [[9, 150, 0], [8, 250, 1], [6, 350, 1]]), bars=(4, 5, 6)),
+        sy(3, ([[0, 100, 0], [1, 200, 1], [2, 300, 2]], [[8, 150, 0], [7, 250, 1], [6, 350, 2]]), bars=(7, 8, 9)),
+    ]
+    d = {"id": "2026-12-0001", "parts": ["A"], "systems": systems, "ambitus": {"A": {"from": "auto"}}}
+    d.update(kw)
+    return d
+
+
+@needs_deps
+class TestAmbitusPick(unittest.TestCase):
+    """AMB-PICK (0.63.0): candidates of each side, strikes by place, checked sides, ledger health."""
+
+    def test_staff_ext_keeps_three_distinct_steps_a_side_at_their_first_place(self):
+        heads = [(50, 0, 3), (60, 0, -1), (70, 0, 9), (80, 0, -1), (90, 0, 0), (95, 0, 1), (99, 0, 8), (120, 0, 10)]
+        lo, hi = clef.staff_ext(heads, [65, 100])
+        self.assertEqual(lo, [[-1, 60, 0], [0, 90, 1], [1, 95, 1]])   # -1 twice: the first place
+        self.assertEqual(hi, [[10, 120, 2], [9, 70, 1], [8, 99, 1]])
+        self.assertEqual(clef.AMB_CANDS, 3)
+        self.assertIsNone(clef.staff_ext([]))
+
+    def test_the_ledger_health_thresholds(self):
+        h = lambda acc, loose: clef.ledger_health({"ledger": [acc, loose]})
+        self.assertEqual(h(9, 100), "fail")                 # 9 % of 100
+        self.assertEqual(h(10, 100), "ok")                  # 10 %: not under the share
+        self.assertEqual(h(2, 30), "fail")                  # 30 loose heads: judged
+        self.assertEqual(h(0, 29), "few")                   # 29: too few to judge
+        self.assertIsNone(clef.ledger_health({}))           # analysed before 0.63.0
+        self.assertEqual((clef.LEDGER_FAIL_SHARE, clef.LEDGER_MIN_LOOSE, clef.LEDGER_FIRST), (0.10, 30, (-2, 10)))
+
+    def test_ledger_counts_take_the_first_ledger_step_only(self):
+        self.assertEqual(clef.ledger_counts([(0, 0, -2), (0, 0, 10), (0, 0, 3)],
+                                            [(0, 0, -2), (0, 0, -2), (0, 0, 10), (0, 0, -4), (0, 0, 12)]), (2, 3))
+
+    def test_unread_hides_the_range_from_the_notes_until_it_is_accepted(self):
+        d = amb_score(ledger=[0, 40])
+        self.assertTrue(clef.ledger_unread(d))
+        self.assertFalse(clef.ambitus_shown(d, {"from": "auto"}))
+        self.assertFalse(clef.ambitus_shown(d, {"from": "on"}))
+        self.assertTrue(clef.ambitus_shown(d, {"from": "operator", "range": "C4-C5"}))   # by hand: printed
+        d["ambitus_ledger_ok"] = True
+        self.assertFalse(clef.ledger_unread(d))
+        self.assertTrue(clef.ambitus_shown(d, {"from": "auto"}))
+        self.assertFalse(clef.ledger_unread(amb_score(ledger=[0, 29])))           # few: not judged
+
+    def test_the_candidates_of_a_side_merge_the_staves_extreme_first(self):
+        c = clef.ambitus_candidates(amb_score(), "A", "low")
+        self.assertEqual([x["step"] for x in c], [-6, -2, -1, 0, 0, 0, 1, 1, 2])
+        self.assertEqual((c[0]["sid"], c[0]["x"], c[0]["bar"], c[0]["pitch"]), ("p1.s1", 100, 1, clef.pitch_name(30 - 6)))
+        self.assertEqual([x["sid"] for x in c if x["step"] == 0], ["p1.s1", "p1.s2", "p1.s3"])   # score order
+        self.assertEqual((c[1]["page"], c[1]["system"], c[1]["bar"]), (1, 1, 2))
+        self.assertFalse(any(x["struck"] for x in c))
+        hi = clef.ambitus_candidates(amb_score(), "A", "high")
+        self.assertEqual(hi[0]["step"], 12)
+
+    def test_a_clef_change_gives_the_pitch_of_its_own_clef(self):
+        d = amb_score()
+        d["systems"][1]["clefs"] = ["C3"]
+        d["systems"][2]["clefs"] = ["C3"]              # two systems agree: a real change, not smoothed
+        c = clef.ambitus_candidates(d, "A", "low")
+        self.assertEqual(c[0]["sid"], "p1.s2")          # C3 step -1 is below G2 step -6
+        self.assertEqual(c[0]["d"], clef.CLEF_BOTTOM["C3"] - 1)
+
+    def test_a_strike_moves_the_end_to_the_next_candidate(self):
+        d = amb_score()
+        clef.refresh_ambitus(d)
+        self.assertEqual(d["ambitus"]["A"]["range"].split("-")[0], clef.pitch_name(30 - 6))
+        self.assertEqual(clef.strike(d, "A", "low", 1), "")
+        self.assertEqual(d["ambitus"]["A"]["struck"], [["p1.s1", 0, -6, 100]])
+        clef.refresh_ambitus(d)
+        self.assertEqual(d["ambitus"]["A"]["range"].split("-")[0], clef.pitch_name(30 - 2))
+        self.assertTrue(clef.ambitus_candidates(d, "A", "low")[0]["struck"])
+        self.assertEqual(clef.strike(d, "A", "low", 1), "candidate 1 is struck out already")
+        self.assertEqual(clef.strike(d, "A", "low", 1, on=False), "")
+        self.assertNotIn("struck", d["ambitus"]["A"])
+        self.assertEqual(clef.strike(d, "A", "low", 99), "no candidate 99 (1-9)")
+
+    def test_a_strike_matches_by_place_not_by_number(self):
+        for place, struck in ((["p1.s1", 0, -6, 108], True),     # x moved 0.8 staff space: the same place
+                              (["p1.s1", 0, -6, 111], False),    # 1.1 staff space: another place
+                              (["p1.s1", 0, -5, 100], False),    # another step
+                              (["p9.s1", 0, -6, 100], False)):   # a new system id: the strike is lost
+            with self.subTest(place=place):
+                d = amb_score(ambitus={"A": {"from": "auto", "struck": [place]}})
+                self.assertEqual(clef.ambitus_candidates(d, "A", "low")[0]["struck"], struck)
+
+    def test_a_checked_side_holds_while_its_best_candidate_stays(self):
+        d = amb_score()
+        self.assertFalse(clef.side_checked(d, "A", "low"))
+        clef.check_side(d, "A", "low")
+        self.assertEqual(d["ambitus"]["A"]["checked"], [["low", "p1.s1", 0, -6, 100]])
+        self.assertTrue(clef.side_checked(d, "A", "low"))
+        self.assertFalse(clef.side_checked(d, "A", "high"))
+        clef.strike(d, "A", "low", 1)                 # the best place changes: ask again
+        self.assertFalse(clef.side_checked(d, "A", "low"))
+        clef.refresh_ambitus(d)
+        self.assertNotIn("checked", d["ambitus"]["A"])  # the old check is pruned
+
+    def test_the_report_names_the_doubtful_sides_and_skips_struck_places(self):
+        d = amb_score()
+        rep = clef.ambitus_report(d, "A")
+        self.assertIn("low", rep["sides"])            # -6 seen once, 4 steps beyond -2
+        clef.strike(d, "A", "low", 1)
+        self.assertNotIn("low", clef.ambitus_report(d, "A")["sides"])
+        ext = clef.part_extremes(d, "A")
+        self.assertIn(("p1.s1", 0, "low", 300, 30 - 2, -2, 1), ext)
+
+    def test_an_item_analysed_before_ext_has_one_candidate_a_staff(self):
+        d = amb_score()
+        for e in d["systems"]:
+            del e["ext"]
+        c = clef.ambitus_candidates(d, "A", "low")
+        self.assertEqual([(x["sid"], x["step"]) for x in c], [("p1.s1", -6), ("p1.s2", -1), ("p1.s3", 0)])
+        self.assertEqual(c[0]["bar"], 1)

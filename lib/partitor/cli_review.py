@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 from .checks import problem_count, problem_lines, problems
-from .clef import ambitus_report, part_clefs
+from .clef import ambitus_candidates, ambitus_report, part_clefs
 from .cli_common import _item_or_die, bar_summary, locks_item
 from .history import history_line, read_history, take_back
 from .helptext import help_lines, kind_entries
@@ -51,6 +51,15 @@ def review_lines(item: Path, data: dict) -> list[str]:
             tags.append(f"ambitus {a_.get('range') or 'none'}{extra}"
                         + ("" if frm == "auto" else f" ({'by hand' if frm == 'operator' else frm})"))
         out.append(f"     {i}  {p}  ({clefs.get(p, '?')}){'  — ' + ', '.join(tags) if tags else ''}")
+        if a_.get("struck"):                           # AMB-PICK: the places that are not notes
+            seen = list({(c["sid"], c["staff"], c["step"], c["x"]): c for sd in ("low", "high")
+                         for c in ambitus_candidates(data, p, sd) if c["struck"]}.values())
+            for c in seen:
+                out.append(f"          not a note: {c['pitch']} in bar {c['bar']} "
+                           f"(page {c['page']}, system {c['system']})")
+            if len(a_["struck"]) > len(seen):
+                out.append(f"          {len(a_['struck']) - len(seen)} struck place(s) not found by "
+                           "the last analysis (no effect)")
     nums = {nm: n for n, nm in build_names(data)}
     for g, ps in (data.get("groups") or {}).items():
         out.append(f"  group:     {g}: {', '.join(ps)}"

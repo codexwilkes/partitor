@@ -117,7 +117,11 @@ ANSWERS: dict[str, tuple[Form, ...]] = {
         Form("leave", r"x", "leave and save nothing", "x", "button"),
     ),
     "ambitus.check": (
-        Form("keep", r"k", "keep the ambitus as read", "k", "form"),
+        Form("strike", r"x\s*\d+", "candidate N is not a note: the range ends at the next one", "x1",
+             "button"),
+        Form("unstrike", r"u\s*\d+", "take back the strike of candidate N", "u1", "button"),
+        Form("keep", r"k", "keep the ambitus as read (as Enter)", "k", "n/a",
+             "Use (Enter) takes the range as it is (0.63.0)"),
         Form("auto", r"auto|on", "read the ambitus from the notes", "auto", "n/a",
              "the ambitus of this question is read from the notes already: Use or Keep"),
         Form("off", r"off", "no ambitus for this part", "off", "form"),
@@ -129,6 +133,12 @@ ANSWERS: dict[str, tuple[Form, ...]] = {
         Form("off", r"off", "no ambitus", "off", "form"),
         Form("on", r"on", "an ambitus also for a continuo part", "on", "form"),
         Form("range", r"[^-]*-.*", "the lowest and the highest note, such as G3-E5", "G3-E5", "form"),
+    ),
+    "ambitus.unread": (
+        Form("keep", r"keep", "use the ranges as read (the notes on ledger lines are read right)",
+             "keep", "button"),
+        Form("off", r"off", "no ambitus for this piece", "off", "button"),
+        Form("type", r"k", "type the ranges now, part by part", "k", "button"),
     ),
     "groups.change": (
         Form("delete", r"[^=]*[^=\s][^=]*=\s*", "delete the group", "Low=", "button"),
@@ -185,8 +195,8 @@ SPLIT: dict[str, str] = {"parts.names": ";"}      # keys whose answer holds seve
 
 # the keys whose parser checks forms_of first (DESIGN.md §12.6); the others the console reads
 GATED = ("item.menu", "library.menu", "bars.menu", "parts.staff_numbers", "parts.names",
-         "parts.new_name", "groups.change", "ambitus.check", "ambitus.value", "cues.cue", "pages.move",
-         "item.set", "new.pages", "layout.pages", "bars.pickup", "new.pdf", "plan.option")
+         "parts.new_name", "groups.change", "ambitus.check", "ambitus.value", "ambitus.unread",
+         "cues.cue", "pages.move", "item.set", "new.pages", "layout.pages", "bars.pickup", "new.pdf", "plan.option")
 
 _RE: dict[str, list[tuple[str, re.Pattern]]] = {}
 

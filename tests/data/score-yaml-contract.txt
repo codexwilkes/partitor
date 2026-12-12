@@ -130,3 +130,8 @@ ambitus.*.range	str `C4-F5`
 built.date	str `YYYY-MM-DD HH:MM`
 built.parts	list of map, one per part file
 ambitus.*.clefs_ok	list of str `[G2]`
+ledger	list `[accepted, loose]`
+ambitus_ledger_ok	bool
+systems[].ext	list per staff of `[low, high]`
+ambitus.*.struck	list of `[sid, staff, step, x]`
+ambitus.*.checked	list of `[side, sid, staff, step, x]`

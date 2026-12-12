@@ -10,7 +10,10 @@ from pathlib import Path
 
 from . import outfile
 from .bars import effective_systems, renumber, system_dropped
-from .clef import ambitus_shown, extreme_bar, part_extremes, pitch_name
+from .clef import (
+    AMB_SHOW, ambitus_candidates, ambitus_report, ambitus_shown, part_extremes, pitch_name,
+    side_checked,
+)
 from .config import SCORE_FILE
 from .console import event
 from .library import item_file, load_item, natural_key
@@ -66,6 +69,47 @@ def proof_places(e: dict, ef: dict, pages: list[int]) -> list["dict | None"]:
                     "top": round(float(st[0][1]) / h, 4), "bottom": round(float(st[-1][2]) / h, 4)})
         edge += w * sp
     return out
+
+
+CROP_W_SP = 26.0        # a candidate picture: at most this wide (staff spaces), about 2 bars
+CROP_ABOVE_SP, CROP_BELOW_SP = 3.0, 2.6     # and from this far above the staff (or the head) to below
+
+
+def candidate_view(data: dict, e: dict, c: dict, pages: "list[int] | None" = None) -> "dict | None":
+    """candidate_view -> where a candidate note (clef.ambitus_candidates: staff, x, step) stands
+    on the proof, for its picture (AMB-PICK): page (from 0); x and y of the head; x0, x1, top,
+    bottom of the crop (the head's bar and the nearer neighbour bar, at most CROP_W_SP wide, from
+    CROP_ABOVE_SP above the staff or the head to CROP_BELOW_SP below); sp. All fractions of the
+    page HEIGHT, as proof_places and the rings of annotate_proof (x and y of the analysis page
+    times the proof page height / geom h). None without positions."""
+    g = e.get("geom") or {}
+    st = g.get("staves") or []
+    k = int(c.get("staff", 0))
+    if not (st and g.get("h") and g.get("page")) or k >= len(st):
+        return None
+    pages = _proof_pages(data) if pages is None else pages
+    h, pno = float(g["h"]), int(g["page"])
+    x0s, top, bot = (float(v) for v in st[k][:3])
+    sp = (bot - top) / 4.0
+    x, y = float(c["x"]), bot - int(c["step"]) * (bot - top) / 8.0
+    edges = [min(float(s_[0]) for s_ in st)]
+    for w in e.get("widths") or []:
+        edges.append(edges[-1] + float(w) * (float(st[0][2]) - float(st[0][1])) / 4.0)
+    i = max([j for j, v in enumerate(edges) if v <= x] or [0])
+    a, b = (edges[i], edges[i + 1]) if i + 1 < len(edges) else (x - 6 * sp, x + 6 * sp)
+    if i > 0 and x - a < b - x:                     # the nearer neighbour bar
+        a = edges[i - 1]
+    elif i + 2 < len(edges):
+        b = edges[i + 2]
+    half = CROP_W_SP / 2.0 * sp
+    a, b = max(a, x - half), min(b, x + half)
+    if b - a < 10 * sp:
+        a, b = x - 5 * sp, x + 5 * sp
+    r = lambda v: round(v / h, 4)
+    return {"page": pages.index(pno) if pno in pages else pno - 1, "x": r(x), "y": r(y),
+            "x0": r(max(0.0, a - 0.6 * sp)), "x1": r(b + 0.6 * sp),
+            "top": r(max(0.0, min(top, y) - CROP_ABOVE_SP * sp)),
+            "bottom": r(min(h, max(bot, y) + CROP_BELOW_SP * sp)), "sp": r(sp)}
 
 
 def system_view(data: dict, e: dict) -> "dict | None":
@@ -240,9 +284,11 @@ def ring_label_at(cx: float, ly: float, width: float, page_w: float, page_h: flo
     return x, y
 
 
-def ambitus_label(part: str, which: str, pitch: str, bar) -> str:
-    """The label of a ringed lowest or highest note. It stands on its system: no system id."""
-    return f"{part} {which} {pitch}" + (f", bar {bar}" if bar else "")
+def ambitus_label(part: str, which: str, pitch: str, bar, number: int = 0) -> str:
+    """The label of a ringed lowest or highest note. It stands on its system: no system id.
+    number: a candidate of a doubtful side (AMB-PICK), as the CLI lists it (x N strikes it)."""
+    return f"{part} {which}" + (f" {number}:" if number else "") + f" {pitch}" + (
+        f", bar {bar}" if bar else "")
 
 
 def annotate_proof(item: Path, data: dict | None = None) -> None:
@@ -279,12 +325,22 @@ def annotate_proof(item: Path, data: dict | None = None) -> None:
     # the proof before printing; operator request 2026-10-25)
     amb = {p_: (a_ if ambitus_shown(data, a_) else {**a_, "from": "off"})
            for p_, a_ in (data.get("ambitus") or {}).items()}      # not printed: not on the proof
-    ext: dict[tuple[str, int], list[tuple[str, str, int]]] = {}
+    ext: dict[tuple[str, int], list[tuple]] = {}
     for part, a_ in amb.items():
         if a_.get("from") == "off":
             continue
-        for sid, kk, which, xx, d in part_extremes(data, part):
-            ext.setdefault((sid, kk), []).append((part, which, xx, d))
+        # a doubtful side that is not checked: each candidate to look at gets a numbered ring
+        # (struck ones none); the other sides: the lowest and highest note (AMB-PICK)
+        doubt = [s_ for s_ in ambitus_report(data, part)["sides"] if not side_checked(data, part, s_)]
+        for sid, kk, which, xx, d, stp, bi in part_extremes(data, part):
+            if which not in doubt:
+                ext.setdefault((sid, kk), []).append((part, which, xx, d, stp, bi, 0))
+        for side in doubt:
+            shown = [(n, c) for n, c in enumerate(ambitus_candidates(data, part, side), 1)
+                     if not c["struck"]][:AMB_SHOW]
+            for n, c in shown:
+                ext.setdefault((c["sid"], c["staff"]), []).append(
+                    (part, side, c["x"], c["d"], c["step"], c["bi"], n))
     amb_line = ambitus_line(amb)
     prev_last: dict[str, int] = {}              # system id -> the last number of the system before it (same movement)
     last = None
@@ -354,16 +410,15 @@ def annotate_proof(item: Path, data: dict | None = None) -> None:
                 page.draw_rect(r, color=None, fill=(1, 1, 1), fill_opacity=0.85)
                 page.insert_text((x0 + 4, t - 3), txt, fontsize=fs, fontname="helv",
                                  color=(0.8, 0, 0) if name == "?" else (0, 0, 0))
-                st_ = (e.get("steps") or [None] * (j + 1))[j] if j < len(e.get("steps") or []) else None
-                for part, which, xx, d in ext.get((e["id"], j), []):
-                    if not st_ or not xx:
+                bnums = e.get("bar_nums") or []
+                for part, which, xx, d, stp, bi, num in ext.get((e["id"], j), []):
+                    if not xx:
                         continue
-                    stp = st_[0] if which == "low" else st_[1]
                     cx, cy = xx * f, b - stp * (b - t) / 8.0
                     rad = max(3.0, 0.22 * (b - t))
                     page.draw_circle((cx, cy), rad, color=(0, 0.55, 0), width=1.5)
-                    bn = extreme_bar(data, e["id"], st_, which)
-                    lbl = ambitus_label(part, which, pitch_name(d), bn)
+                    bn = int(bnums[min(int(bi), len(bnums) - 1)]) if bnums and bi is not None else None
+                    lbl = ambitus_label(part, which, pitch_name(d), bn, num)
                     ly = cy + rad + AMBITUS_FS if which == "low" else cy - rad - 3
                     lw_ = pymupdf.get_text_length(lbl, fontname="helv", fontsize=AMBITUS_FS)
                     lx, ly = ring_label_at(cx, ly, lw_, page.rect.width, page.rect.height)

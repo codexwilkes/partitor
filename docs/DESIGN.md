@@ -683,10 +683,37 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
       beside the head on both sides (letters and figures have tall strokes).
     - Each extreme stores its bar index. The proof label, `show` and menu `k`
       give the bar. An extreme seen on one staff only and 3+ steps beyond the
-      next, 2+ ledger lines out, or 4+ steps beyond the next, is a doubt,
-      asked after an interactive analysis (`confirm_ambitus`; Enter accepts, a
-      range or `off` sets it by hand). The question suggests a range without
-      the doubtful note.
+      next, 2+ ledger lines out, or 4+ steps beyond the next, is a doubt
+      (one per side: `ambitus_report(...)["sides"]`).
+    - Candidates (AMB-PICK, 0.63.0): each staff keeps its `AMB_CANDS` (3) lowest
+      and highest distinct steps, each at its first place in read order
+      (`clef.staff_ext`, `systems[].ext`: `[step, x, bar index]`). The candidates
+      of a part side are the merge of its staves, extreme first, then score order
+      (`ambitus_candidates`). An item analysed before 0.63.0 has no `ext`: one
+      place a staff, from `steps`. A doubtful side that is not checked is asked
+      after an interactive analysis and in menu `k` (`check_ambitus_side`): its
+      candidates are listed with numbers, and the proof rings the first `AMB_SHOW`
+      (2) that are not struck with the same numbers. `xN` strikes candidate N (not
+      a note): `ambitus.<part>.struck` holds its place `[sid, staff, step, x]`,
+      never the number; a place matches with the same system id, staff and step
+      and |dx| ≤ 1 staff space, so a new analysis keeps the strike while the
+      place stays, and loses it on a new system id. The staff's end is then its
+      next candidate that is not struck. `uN` takes a strike back, as does
+      `history --back`. Enter uses the range as it is and marks the side checked
+      (`ambitus.<part>.checked`: `[side, sid, staff, step, x]`); a check holds
+      while the side's best candidate stays at that place (`refresh_ambitus`
+      prunes it). A range, `auto`, `on` or `off` sets the part as before.
+    - Ledger health (AMB-PICK, 0.63.0): each staff counts its heads at the first
+      ledger step (-2 and 10) with the ledger-line rule (accepted) and without it
+      (loose: `ledger_counts`); the analysis writes the sum of the piece
+      (`ledger: [accepted, loose]`). With 30 or more loose heads
+      (`LEDGER_MIN_LOOSE`) and accepted under 10 % of them
+      (`LEDGER_FAIL_SHARE`), the notes on ledger lines are not read
+      (`ledger_unread`): a range from the notes (`auto`, `on`) is not printed
+      (`ambitus_shown`) and the problem `ambitus.unread` asks to type the ranges,
+      use them as read (`ambitus_ledger_ok`) or set no ambitus. Under 30 loose
+      heads the health is not judged ("few"). An item without `ledger` is not
+      judged (`DERIVED_SINCE`: the item menu offers an analysis again).
     - Steps are stored per staff (`systems[].steps`: [lowest, highest] above
       the bottom line). The part's range follows its maps and clefs. Clefs are
       smoothed along the part first: a clef unlike both neighbouring systems,
@@ -1718,7 +1745,7 @@ This map comes from function names and headings. Check it when a module exists.
 - **`global`.** `global NAME` is allowed only for a name that the same module assigns
   or defines at top level. For a name of another module write `owner.NAME = value`.
 - **Size.** At most 1 100 definition lines per module. One module is exempt
-  (`ownership`: `analyse_page` is one function of 948 lines).
+  (`ownership`: `analyse_page` is one function of 953 lines).
 - **Pickles.** Saved `.lines` files hold class paths. Files of 0.4.2 say `__main__.Strip`;
   files written since 0.5.0-dev.2 say `partitor.model.Strip`. The reader (`_LinesUnpickler`, in `lines`)
   accepts `__main__`, `partitor`, `pt` and every `partitor.*` path for `Strip` and `RestRun`
@@ -1986,7 +2013,10 @@ Policy of the maintainer (keep it):
   `refused` list; P-590). `new.build` (the
   question "Build now?" of `new`) gives `problems`, as `item.menu` does.
   Since 0.50.0 (forms in place of typed answers): `ambitus.check` gives `part`, `range`,
-  `suggest`, `doubts` and `place` (the part's first staff); the page shows the `from` of
+  and `place` (the part's first staff); since 0.63.0 (AMB-PICK) one doubtful side: `side`,
+  `doubt` (why), `cands` (`checks.side_cands`, with the `view` of each note: `proof.candidate_view`,
+  the bar of the note and its nearer neighbour bar, fractions of the page height) and `error`
+  (a strike refused); `ambitus.unread` gives `text` and `parts` (name, range as read); the page shows the `from` of
   `ambitus.part` as a list, and `ambitus.value` gets `auto`, `on` or `off` from it. `bars.menu` gives `systems` (n, id, where,
   first bar, pickup, incipit, movement, fixed; for `p N`, `i N`, `f N=B`) and `completes` (cmd
   `s N:I`, system, bar, on: the bars after a repeat sign). `bars.add_barline`, `bars.split` and
@@ -2058,7 +2088,8 @@ Severity: `blocks` (the parts are wrong until it is answered), `harm` (the parts
 | `bars.kept` | conflict | harm | a kept count difference (`bars_ack`) with doubtful barlines before it, or with the count ahead of the printed number (the parts print those numbers twice) |
 | `bars.doubtful` | uncertain | harm | a barline without a stroke between the staves (`weak`, not confirmed) outside a count difference; fixes `d`, `r`. look when a printed number later in the movement checks it (the count agrees there). None in a score without strokes |
 | `clef.odd` | conflict | harm | a run of systems where a staff has another clef than the usual clef of its part (`clef.part_clefs`); only the octave (G2, G8): look. Fix "The clef is correct": `clef <clef>` for the part in `k` (`ambitus.<part>.clefs_ok`); no run of that part and clef stays a problem. A part that is not extracted has none (0.46.2) |
-| `ambitus.doubt` | uncertain | harm | `clef.ambitus_report(...)["doubts"]` of an ambitus that is not set by hand |
+| `ambitus.unread` | uncertain | look | the notes on ledger lines are not read (`clef.ledger_unread`, 0.63.0) in a piece with a part whose range is from the notes and printed; one problem a piece. Fixes: `k` (type the ranges), `off`, keep (`keep`: `ambitus_ledger_ok`), in `ambitus.unread` |
+| `ambitus.doubt` | uncertain | harm | each doubtful side (`clef.ambitus_report(...)["sides"]`) that is not checked (`side_checked`), of an ambitus that is not set by hand; id `ambitus.doubt:<part>:<side>`. Fix "Look at the notes" opens `ambitus.check` for the part; `data`: `side` and `cands` (`checks.side_cands`: every struck candidate and the first 2 that are not, with number, pitch, bar, page, system and `view`, the place of the note on the proof) |
 | `turn.playing` | conflict | harm | `built.parts[].bad_turns` |
 | `parts.name` | uncertain | look | a part with the name `Staff N` |
 
