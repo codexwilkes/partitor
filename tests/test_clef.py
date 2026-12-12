@@ -116,6 +116,61 @@ class TestClefsAndSpacing(unittest.TestCase):
         # of the window top to the bottom line, below the barline share
         self.assertGreater(pt.CLEF_BAR_SPAN, (3 + 4 - 0.7) / (3 + 4))
 
+    def _bent_staff(self, kind, line, bend_sp, sp=21, page_sp=None):
+        """An owner image: one staff whose 5 lines run bend_sp spaces low in the first 4 sp
+        and rise back to the fitted rows by 12 sp (a scan that bends near the binding), with
+        a Bravura clef on the local lines. Staff-line pixels only near the fitted rows, as
+        ownership finds them."""
+        x0, thick, w = 60, 3, 900
+        tpl, base = clef._clef_template(kind, sp, 1.0)
+        if tpl is None:
+            self.skipTest("Bravura not installed")
+        owner = np.full((420, w), -1, np.int32)
+        line_px = np.zeros(owner.shape, bool)
+        st = pt.Staff(0, 0, [140 + sp * k for k in range(5)], x0, w - 10)
+        for x in range(x0, w - 10):
+            t = (x - x0) / sp
+            off = bend_sp * sp * (1.0 if t <= 4 else max(0.0, 1 - (t - 4) / 8))
+            for y in st.lines:
+                yy = int(round(y + off))
+                owner[yy:yy + thick, x] = 0
+                if abs(off) <= thick:
+                    line_px[yy:yy + thick, x] = True
+        cx = x0 + int(0.6 * sp)
+        ty = int(round(st.top + bend_sp * sp + (5 - line) * sp)) - base
+        th, tw = tpl.shape
+        owner[ty:ty + th, cx:cx + tw][tpl] = 0
+        return owner, line_px, st, sp, thick
+
+    def test_clef_at_a_bent_staff_start(self):
+        # R8: the lines at the start ran a space below the rows fitted along the staff, and
+        # the clef was matched one line off (G2 read as G1, F4 as F3). The 5 lines are traced
+        # from where the staff-line pixels are found, to the clef window.
+        for kind, line in (("G", 2), ("F", 4)):
+            with self.subTest(clef=f"{kind}{line}"):
+                owner, line_px, st, sp, thick = self._bent_staff(kind, line, 1.0)
+                loc = clef.local_lines(owner, line_px, st, 0, sp, thick)
+                self.assertIsNotNone(loc)
+                for a, b in zip(loc, st.lines):
+                    self.assertAlmostEqual(a - b, sp, delta=0.2 * sp)
+                self.assertEqual(clef.clef_signature(owner, line_px, st, 0, sp, thick), f"{kind}{line}")
+                with mock.patch.object(clef, "local_lines", return_value=None):
+                    self.assertNotEqual(clef.clef_signature(owner, line_px, st, 0, sp, thick),
+                                        f"{kind}{line}")
+
+    def test_straight_staff_has_no_local_rows(self):
+        # a staff without a bend keeps its rows: local_lines gives None
+        owner, line_px, st, sp, thick = self._bent_staff("G", 2, 0.0)
+        self.assertIsNone(clef.local_lines(owner, line_px, st, 0, sp, thick))
+        self.assertEqual(clef.clef_signature(owner, line_px, st, 0, sp, thick), "G2")
+
+    def test_clef_read_at_the_staff_own_spacing(self):
+        # P-685: a page of staves in three sizes; the clef of a staff 1.3 times the page's
+        # space was matched at the page's space and read G2 as G1
+        owner, line_px, st, sp, thick = self._bent_staff("G", 2, 0.0, sp=22)
+        self.assertEqual(clef.clef_signature(owner, line_px, st, 0, 17, thick), "G2")
+        self.assertGreater(abs(22 - 17), pt.CLEF_OWN_SP * 17)
+
     def test_rare_clef_needs_a_lead(self):
         self.assertIn("G2", pt.CLEF_COMMON)
         self.assertNotIn("G1", pt.CLEF_COMMON)
@@ -314,6 +369,17 @@ class TestClefsAndSpacing(unittest.TestCase):
         cv2.ellipse(owner, (x0 + int(2.0 * sp), int(st.bottom + 2.5 * sp)), (8, 10), 0, 0, 360, 0, 3)
         clef_x = (st.x0 + int(0.9 * sp), st.x0 + int(3.4 * sp))
         self.assertFalse(clef._octave_eight_below(owner, st, 0, sp, clef_x))
+
+    def test_eight_below_large_digit(self):
+        # score X: a large 8 (1.8 x 1.2 sp) under the clef was over the size limit (1.7 x 1.2);
+        # a piece of that size must be 1.35 times as high as wide (a letter is not)
+        sp, x0 = 22, 40
+        for (rx, ry), want in (((12, 18), True), ((15, 15), False)):
+            with self.subTest(size=(rx, ry)):
+                owner = np.full((440, 260), -1, np.int32)
+                st = pt.Staff(0, 0, [60 + sp * k for k in range(5)], x0, 250)
+                cv2.ellipse(owner, (x0 + int(1.8 * sp), int(st.bottom + 2.6 * sp)), (rx, ry), 0, 0, 360, 0, 3)
+                self.assertEqual(clef._octave_eight_below(owner, st, 0, sp), want)
 
     def test_eight_below_plain_treble(self):
         # a plain treble clef (curl only): no 8

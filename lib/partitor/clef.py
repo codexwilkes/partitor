@@ -659,6 +659,81 @@ def note_steps(owner: np.ndarray, line_px: np.ndarray, st: "Staff", idx: int,
 
 
 CLEF_SHIFTS = (0.0, 0.5, 1.0)   # staff start offsets tried, sp (right only: left takes in the barline)
+CLEF_BEND_MIN = 0.15            # sp: a smaller offset of the local line rows is not a bend
+CLEF_TRACE_FROM = 40.0          # sp after the staff start: the furthest start of the line trace
+CLEF_OWN_SP = 0.08              # a staff's line spacing this far from the page's space: read at its own
+
+
+def local_lines(owner: np.ndarray, line_px: np.ndarray, st: Staff, idx: int, sp: float,
+                thick: int) -> list[float] | None:
+    """local_lines -> the 5 line rows in the clef window (centre 1.8 sp
+    after the staff start), or None when they are within CLEF_BEND_MIN sp
+    of the staff's rows or cannot be traced. A scanned page bends or turns:
+    the rows are fitted along the whole staff, and at its start the lines
+    can run up to a space off them. The clef was then matched one line off
+    (G2 read as G1, F4 as F3 or C3; R8).
+
+    The trace starts at the first column band (from 3.4 sp after the start,
+    up to CLEF_TRACE_FROM sp) where the staff-line pixels cover all 5 rows,
+    and moves left in steps of half a space. At each step one common shift
+    (within 0.3 sp) puts the 5 rows on the profile of the staff's ink in
+    horizontal runs (the 5 lines vote together, so a clef stroke does not
+    pull one line away). A shift of a whole space cannot happen in one step."""
+    import cv2
+    import numpy as np
+    H, W = owner.shape
+    half = max(2, int(round(0.5 * sp)))
+    m = int(round(1.6 * sp)) + thick
+    y0, y1 = max(0, int(st.top) - m), min(H, int(st.bottom) + m + 1)
+    rows = [ly - y0 for ly in st.lines]
+    band = owner[y0:y1] == idx
+    lp = line_px[y0:y1]
+    xs = int(st.x0 + 3.4 * sp)
+    xe = min(W - half, int(st.x0 + CLEF_TRACE_FROM * sp))
+    start = None
+    for x in range(xs, xe, half):
+        ok = 0
+        for r in rows:
+            a, b = max(0, int(r) - thick), int(r) + thick + 1
+            ok += lp[a:b, x:x + half].any(axis=0).mean() >= 0.8
+        if ok == 5:
+            start = x
+            break
+    if start is None:
+        return None
+    k = cv2.getStructuringElement(cv2.MORPH_RECT, (max(3, half), 1))
+    lim = max(1, int(round(0.3 * sp)))
+    cur = list(rows)
+    target = int(st.x0 + 1.8 * sp)
+    x = start
+    while x > target:
+        x = max(target, x - half)
+        a, b = max(0, x - half), min(W, x + half)
+        prof = cv2.morphologyEx(band[:, a:b].astype(np.uint8), cv2.MORPH_OPEN, k).sum(axis=1).astype(float)
+
+        def score(d: int) -> float:
+            return float(sum(prof[int(round(r + d))] for r in cur if 0 <= int(round(r + d)) < len(prof)))
+        best = max(range(-lim, lim + 1), key=lambda v: (score(v), -abs(v)))
+        if score(best) < 2.5 * (b - a):          # fewer than about half the lines seen: keep the rows
+            continue
+        cur = [r + best for r in cur]
+    out = [y0 + r for r in cur]
+    if max(abs(p - q) for p, q in zip(out, st.lines)) < CLEF_BEND_MIN * sp:
+        return None
+    return out
+
+
+def _clef_best(owner: np.ndarray, line_px: np.ndarray, st: Staff, idx: int, sp: float,
+               thick: int, rows: list[float] | None) -> tuple[str, float, Staff]:
+    """_clef_best -> (clef, score, staff copy) of the best start offset (CLEF_SHIFTS)."""
+    best_lab, best_sc, best_st = "?", -1.0, st
+    for d in CLEF_SHIFTS:
+        s2 = copy.copy(st)
+        s2.x0 = int(round(st.x0 + d * sp))
+        lab, sc = _clef_once(owner, line_px, s2, idx, sp, thick, rows)
+        if sc > best_sc + 0.01:                 # ties: the measured start
+            best_lab, best_sc, best_st = lab, sc, s2
+    return best_lab, best_sc, best_st
 
 
 def clef_signature(owner: np.ndarray, line_px: np.ndarray, st: Staff,
@@ -666,14 +741,27 @@ def clef_signature(owner: np.ndarray, line_px: np.ndarray, st: Staff,
     """clef_signature -> the clef read at several staff-start offsets
     (CLEF_SHIFTS), the one with the best glyph match. A start 0.57 sp off
     turned G2 and F4 into C3 (score B p6.s1, 0.3.0-dev.12): the
-    window is fixed to the measured start."""
-    best_lab, best_sc, best_st = "?", -1.0, st
-    for d in CLEF_SHIFTS:
-        s2 = copy.copy(st)
-        s2.x0 = int(round(st.x0 + d * sp))
-        lab, sc = _clef_once(owner, line_px, s2, idx, sp, thick)
-        if sc > best_sc + 0.01:                 # ties: the measured start
-            best_lab, best_sc, best_st = lab, sc, s2
+    window is fixed to the measured start. At a bent staff start the clef
+    is read against the local line rows (local_lines). A staff whose line
+    spacing differs from sp by more than CLEF_OWN_SP is read at its own
+    spacing (a page of staves in three sizes: the clef of a 1.3 x larger
+    staff, matched at the page's space, read G2 as G1; P-685)."""
+    own = (st.bottom - st.top) / 4.0
+    if sp > 0 and abs(own - sp) > CLEF_OWN_SP * sp:
+        sp = own
+    loc = local_lines(owner, line_px, st, idx, sp, thick)
+    best_lab, best_sc, best_st = _clef_best(owner, line_px, st, idx, sp, thick, None)
+    if loc is not None:
+        # a bent start: the reading against the local rows wins when it is a common clef that
+        # matches (score X: G2 at 0.79 where the staff's rows gave G1 at 0.86). A start that
+        # curves inside the clef window fits neither row set well and gave a rare clef (C5 for
+        # G2): the staff's rows then stay.
+        s_loc = copy.copy(st)
+        s_loc.lines = loc
+        lab2, sc2, st2 = _clef_best(owner, line_px, s_loc, idx, sp, thick, loc)
+        if lab2 in CLEF_COMMON and sc2 >= CLEF_MIN_NCC:
+            best_lab, best_sc, best_st = lab2, sc2, st2
+            st = s_loc
     if best_lab == "G2":
         eight = _octave_eight_below(owner, st, idx, sp)
         if not eight:                            # the 8 under the clef as found (it may start late)
@@ -690,7 +778,8 @@ def clef_signature(owner: np.ndarray, line_px: np.ndarray, st: Staff,
 def _octave_eight_below(owner: np.ndarray, st: Staff, idx: int, sp: float,
                         clef_x: "tuple[int, int] | None" = None) -> bool:
     """A small '8' under a G clef (vocal tenor): a piece 0.5-1.7 sp high,
-    0.3-1.2 sp wide, with a hole, 1.2-4 sp below the bottom line, centred
+    0.3-1.2 sp wide, with a hole (up to 2.0 x 1.4 sp when 1.35 times as
+    high as wide: a scan with a large 8), 1.2-4 sp below the bottom line, centred
     under the clef (0.8-2.6 sp after the staff start; lyrics start later).
     Some engravings let the 8 touch the clef's curl: the window then cuts
     the curl and the blob is curl + 8, too wide. A second window starts
@@ -717,8 +806,10 @@ def _octave_eight_below(owner: np.ndarray, st: Staff, idx: int, sp: float,
         n, lab, stt, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
         for j in range(1, n):
             x, y, w, h, a = stt[j]
-            if not (0.5 * sp <= h <= 1.7 * sp and 0.3 * sp <= w <= 1.2 * sp):
+            if not (0.5 * sp <= h <= 2.0 * sp and 0.3 * sp <= w <= 1.4 * sp):
                 continue
+            if (h > 1.7 * sp or w > 1.2 * sp) and h < 1.35 * w:
+                continue                              # a large 8 (score X: 1.8 x 1.2 sp) is tall, a letter not
             cx = x0 + x + w / 2.0 - st.x0
             if not lo <= cx <= hi:
                 continue
@@ -735,7 +826,8 @@ def _octave_eight_below(owner: np.ndarray, st: Staff, idx: int, sp: float,
 
 
 def _clef_once(owner: np.ndarray, line_px: np.ndarray, st: Staff,
-               idx: int, sp: float, thick: int = 3) -> tuple[str, float]:
+               idx: int, sp: float, thick: int = 3,
+               rows: list[float] | None = None) -> tuple[str, float]:
     """_clef_once -> (clef, match score) at one staff start:
     'G2', 'G1', 'C1'..'C5', 'F3', 'F4', 'F5' or '?'.
 
@@ -751,6 +843,8 @@ def _clef_once(owner: np.ndarray, line_px: np.ndarray, st: Staff,
     b = clef_blob(owner, line_px, st, idx, sp, thick)
     if b is None:
         return "?", -1.0
+    # line rows: the local rows at a bent start (local_lines), else evenly spaced from the top line
+    rows = rows if rows is not None else [st.top + kk * sp for kk in range(5)]
     cands = list(CLEF_CANDIDATES)
     if _clef_template("G", sp, 1.0) is None:
         lab = clef_signature_rules(owner, line_px, st, idx, sp, thick)
@@ -768,7 +862,7 @@ def _clef_once(owner: np.ndarray, line_px: np.ndarray, st: Staff,
     colmask[:, m:w - m] = True
     lines = np.zeros_like(A)
     for kk in range(5):
-        y = int(round(st.top + kk * sp - ay0))
+        y = int(round(rows[kk] - ay0))
         lines[max(0, y - thick // 2):y + thick - thick // 2 + 1, :] = True
     lines &= colmask
     step = max(1, int(round(0.2 * sp)))
@@ -777,7 +871,7 @@ def _clef_once(owner: np.ndarray, line_px: np.ndarray, st: Staff,
     for kind, line in cands:
         for scale in (0.85, 1.0, 1.15):
             tpl, base = _clef_template(kind, sp, scale)
-            ty = int(round(st.top + (5 - line) * sp - ay0 - base))
+            ty = int(round(rows[5 - line] - ay0 - base))
             th, tw = tpl.shape
             ys0, ys1 = max(0, ty), min(h, ty + th)
             if ys1 <= ys0:
@@ -809,7 +903,7 @@ def _clef_once(owner: np.ndarray, line_px: np.ndarray, st: Staff,
     elif len(dl) == 1 and 0.8 <= dl[0][3] / sp <= 1.6 and dl[0][2] <= 0.7 * sp:
         fline = dl[0][1] + dl[0][3] / 2
     if fline is not None:
-        ln = int(round(5 - (fline + b["y0"] - st.top) / sp))
+        ln = int(round(5 - (fline + b["y0"] - rows[0]) / ((rows[4] - rows[0]) / 4)))
         if ln in (3, 4, 5):
             label = f"F{ln}"
             best = max(best, per.get(label, best))

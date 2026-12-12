@@ -522,7 +522,15 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
      or of the lower half (top line to window bottom): a barline that ends at
      this staff, at the last or first staff of a bracket or system (0.46.0;
      it touched an F clef and read as G2 or C3). The clef is read at start offsets 0, +0.5, +1 sp and the
-     best match wins. G8: a G2 clef with a small 8 below (item 13). Rare clefs
+     best match wins. A staff whose line spacing differs from the page's space by more than 8 % is read at
+     its own spacing (0.61.8; a page with staves in three sizes read G2 as G1). At a bent staff start (a
+     scan that curls near the binding, or a turned page) the lines can run up to a space off the rows fitted
+     along the staff: the 5 lines are traced from the first band where the staff-line pixels cover all 5
+     rows (up to 40 sp after the start) to the clef window, in steps of half a space with one common shift
+     of at most 0.3 sp a step. The clef read against these local rows wins when it is a common clef with a
+     match of 0.55 or more; a start that curves inside the clef window fits neither row set well, and a rare
+     clef read there gives way to the reading on the staff's rows (0.61.8). G8: a G2 clef with a small 8
+     below (item 13; up to 2.0 x 1.4 sp when 1.35 times as high as wide, 0.61.8). Rare clefs
      (G1, C2, C5, F3, F5) need a lead of 0.05 over the best common one,
      because scattered misreads break the mapping. A part's clef in the CLI is
      the one read most often over its systems. Without Bravura: shape rules

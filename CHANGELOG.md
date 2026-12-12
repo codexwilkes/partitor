@@ -8,6 +8,17 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.61.8 — 2026-12-11
+
+### Fixed
+
+- Clefs on scans: where the page curls near the binding and the staff lines run lower or higher at the staff
+  start, the clef is read against the lines as they run there. Before, it was read one line off: a treble clef
+  as G1, a bass clef as F3 or C3. On a page with staves of more than one size, each clef is read at the size
+  of its own staff (a treble clef on a larger staff was read as G1). A larger 8 under a tenor clef is found.
+- Every piece analyses its pages again once, at its next build (the analysis code changed). A part's clef can
+  change: check the parts of a scanned piece after the next build.
+
 ## 0.61.7 — 2026-12-11
 
 ### Changed
