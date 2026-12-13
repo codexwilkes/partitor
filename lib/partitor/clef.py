@@ -7,6 +7,7 @@ import copy
 import re
 
 from .config import OWN_NONE, SKIP_KEY
+from .ledgerlines import NOTE_STEP_HI, NOTE_STEP_LO, _joined_head, _ledgers_there
 from .mapping import CONTINUO_RE
 from .model import Staff
 from .typography import _font
@@ -652,30 +653,6 @@ def _wide_run(ink: np.ndarray, x: int, y: int, w: int, h: int, sp: float,
     return float(bot - top + 1)
 
 
-def _ledger_beside(own: np.ndarray, ly: float, x: int, w: int, sp: float,
-                   thick: int) -> bool:
-    """A ledger line at row ly: on both sides of the head (0.3 sp beside
-    it), ink in a thin band around ly and none 0.35 sp above or below it
-    (letters and figures have tall strokes there)."""
-    H, W = own.shape
-    r0, r1 = int(ly - thick - 1), int(ly + thick + 2)
-    q0, q1 = int(ly - 0.45 * sp), int(ly + 0.45 * sp)
-    if q0 < 0 or q1 > H:
-        return False
-    for c0, c1 in ((int(x - 0.3 * sp), x - 1), (x + w + 1, int(x + w + 0.3 * sp))):
-        c0, c1 = max(0, c0), min(W, c1)
-        if c1 - c0 < 2:
-            return False
-        band = own[r0:r1, c0:c1].any(axis=0)
-        if band.mean() < 0.8:
-            return False
-        outside = own[q0:q1, c0:c1].copy()
-        outside[r0 - q0:r1 - q0] = False
-        if outside.any(axis=0).mean() > 0.3:
-            return False
-    return True
-
-
 REST_BAR_BLOCK_W = (0.8, 2.2)   # sp: width of the one block of a rest bar (as lines._only_measure_rests)
 REST_BAR_BLOCK_H = (0.25, 1.2)  # sp: its height (whole rest 0.5 sp, a block that fills a space 0.9 sp)
 REST_BAR_BLOCK_FILL = 0.85      # the block fills its box this much or more (a filled head: about 0.78)
@@ -757,6 +734,7 @@ def note_steps(owner: np.ndarray, line_px: np.ndarray, st: "Staff", idx: int,
     if x1 - x0 < 2 * sp:
         return None
     own = owner[y0:y1, x0:x1] == idx
+    full = own.copy()       # before blanking: the blank of a barline cuts the ledger line of a note beside it
     for bx0, by0, bx1, by1 in blank or []:     # printed bar numbers
         own[max(0, by0 - y0):max(0, by1 - y0 + 1), max(0, bx0 - x0):max(0, bx1 - x0 + 1)] = False
     m = (own & ~line_px[y0:y1, x0:x1]).astype(np.uint8)
@@ -798,6 +776,10 @@ def note_steps(owner: np.ndarray, line_px: np.ndarray, st: "Staff", idx: int,
     xlo = xhi = 0
     count = 0
     cands: list[tuple[float, float, int]] = []
+    # heads that only the newer rules find (a short ledger line, a head joined to
+    # its ledger line, steps beyond -8..16): added at the end, so that they never
+    # remove a head of `cands`
+    extra: list[tuple[float, float, int]] = []
     # half a line spacing from the staff's own lines: sp (line thickness +
     # gap) can differ from it by 3 % and put a ledger line 4 px off at step 12
     # (cb-003 Alto: every head on a ledger line was missed)
@@ -816,8 +798,12 @@ def note_steps(owner: np.ndarray, line_px: np.ndarray, st: "Staff", idx: int,
             continue                               # a digit (time signature): wide ink
                                                    # 2 sp or more high (score C p10 3/2)
         if h <= 1.4 * sp and w < 1.1 * h:
-            continue                               # a head is wider than high; letters
-                                                   # ("Cap."), digits are not (score C p10)
+            # a head is wider than high; letters ("Cap."), digits are not (score
+            # C p10). A head joined to its ledger line is cut from it
+            got = _joined_head(full, orig, lab[y:y + h, x:x + w] == j, x, y, bot_y, half, sp, thick)
+            if got:
+                extra.append((x0 + x + w / 2.0, y0 + got[0], got[1]))
+            continue
         if orig[y:y + h, x:x + w][lab[y:y + h, x:x + w] == j].mean() < 0.35:
             continue                               # mostly filled space, little ink
         if h > 1.4 * sp:
@@ -878,39 +864,49 @@ def note_steps(owner: np.ndarray, line_px: np.ndarray, st: "Staff", idx: int,
                 continue                           # floats above: text, not a head
             if step == -1 and y > bot_y + 2 * thick:
                 continue
-            if ledgers and (step >= 10 or step <= -2):   # needs every ledger line
-                # between the staff and the head (a lyric under a ledger
-                # note passed with the first one only: score C p11 F1)
-                need = range(10, step + 1, 2) if step >= 10 else range(-2, step - 1, -2)
-                if not all(_ledger_beside(own, bot_y - ls * half, x, w, sp, thick)
-                           for ls in need):
-                    continue
-            if step > 16 or step < -8:
+            newer = step > 16 or step < -8
+            if step > NOTE_STEP_HI or step < NOTE_STEP_LO:
                 continue
-            cands.append((x0 + x + w / 2.0, y0 + yc, step))
+            if ledgers and (step >= 10 or step <= -2) and not _ledgers_there(
+                    own, bot_y, half, step, x, w, sp, thick):
+                if not _ledgers_there(full, bot_y, half, step, x, w, sp, thick, stub=True):
+                    continue
+                newer = True
+            (extra if newer else cands).append((x0 + x + w / 2.0, y0 + yc, step))
     # a time signature after the clef or a barline: two "heads" at one x,
     # one in the upper half of the staff, one in the lower (score C p10 3/2)
     starts = [st.x0 + 3.5 * sp] + [float(b) for b in barxs or []]
     drop = set()
     half_rows = int(2 * sp)
-    for i_, (xa, _, sa) in enumerate(cands):
-        if not any(0 <= xa - b <= 7 * sp for b in starts):
-            continue
+
+    def near_start(xa: float) -> bool:
+        return any(0 <= xa - b <= 7 * sp for b in starts)
+
+    def stacked(xa: float) -> bool:
         # stacked digits fill both halves of the staff in these columns
         # (rows 0.2 sp wide or more; a stem is narrower)
         ca, cb = int(xa - 0.6 * sp - x0), int(xa + 0.6 * sp - x0)
         band = orig[:, max(0, ca):max(0, cb)].sum(axis=1) >= max(4, 0.2 * sp)
         t_, b_ = int(top_y), int(bot_y)
         mid = (t_ + b_) // 2
-        if band[t_:mid].sum() >= 0.45 * half_rows and band[mid:b_].sum() >= 0.45 * half_rows:
+        return bool(band[t_:mid].sum() >= 0.45 * half_rows and band[mid:b_].sum() >= 0.45 * half_rows)
+
+    for i_, (xa, _, sa) in enumerate(cands):
+        if not near_start(xa):
+            continue
+        if stacked(xa):
             drop.add(i_)
             continue
         for j_, (xb, _, sb) in enumerate(cands):
             if j_ != i_ and abs(xa - xb) <= 0.4 * sp and 5 <= sa <= 7 and 1 <= sb <= 3:
                 drop |= {i_, j_}
-    for i_, (xc, yc, step) in enumerate(cands):
-        if i_ in drop:
-            continue
+    kept = [c for i_, c in enumerate(cands) if i_ not in drop]
+    for c in extra:
+        if not (near_start(c[0]) and stacked(c[0])) and not any(
+                abs(c[0] - k[0]) < 0.5 * sp and abs(c[2] - k[2]) <= 1 for k in kept):
+            kept.append(c)
+    cands = kept
+    for xc, yc, step in cands:
         count += 1
         if heads_out is not None:
             heads_out.append((xc, yc, step))

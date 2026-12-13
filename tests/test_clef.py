@@ -444,6 +444,75 @@ class TestClefsAndSpacing(unittest.TestCase):
         self.assertEqual(pt.note_steps(owner, line_px, st, 0, sp, thick), want)
         self.assertEqual(pt.note_steps(owner, line_px, st, 0, sp, thick, ledgers=False), want_nl)
 
+    def _ledger_staff(self, heads, ledger_px=4, joined=(), extra=(), blank=None):
+        """A staff (sp 20) with filled heads of 25 x 19 px at (x, step), a short
+        ledger line at every ledger step of each head (ledger_px past the head, as
+        LilyPond draws it), and the boxes of `extra` as ink. `joined`: the x of
+        heads that sit on their ledger line with no gap."""
+        sp, thick, top = 20, 4, 260
+        img = np.zeros((600, 900), bool)
+        for k in range(5):
+            img[top + k * sp - 2:top + k * sp + 2, 20:880] = True
+        line_px = img.copy()
+        for cx, step, ledgers in heads:
+            cy = int(top + 4 * sp - step * sp / 2)
+            tall = 11 if cx in joined else 9  # a joined head: its blob with the line is 1.25 sp high
+            cv2.ellipse(img.view(np.uint8), (cx, cy), (12, tall), 0, 0, 360, 1, -1)
+            need = range(10, step + 1, 2) if step > 8 else range(-2, step - 1, -2)
+            for ls in need if ledgers else ():
+                y = top + 4 * sp - ls * sp // 2
+                img[y - 2:y + 2, cx - 12 - ledger_px:cx + 13 + ledger_px] = True
+        for x0, y0, x1, y1 in extra:
+            img[y0:y1, x0:x1] = True
+        owner = np.where(img, 0, pt.OWN_NONE).astype(np.int32)
+        st = pt.Staff(0, 0, [top + k * sp for k in range(5)], 20, 880)
+        out: list = []
+        pt.note_steps(owner, line_px, st, 0, float(sp), thick, out, blank=blank)
+        return sorted((int(round(x)), s) for x, _, s in out)
+
+    def _assert_heads(self, got, want):
+        self.assertEqual([s for _, s in got], [s for _, s in want], got)
+        for (x, _), (wx, _) in zip(got, want):
+            self.assertLess(abs(x - wx), 6, got)
+
+    def test_note_steps_short_ledger_lines(self):
+        # LilyPond: the ledger line reaches only 0.2 sp past the head on each side
+        got = self._ledger_staff([(200, 10, True), (400, 12, True), (600, -2, True), (700, -4, True)])
+        self._assert_heads(got, [(200, 10), (400, 12), (600, -2), (700, -4)])
+
+    def test_note_steps_short_ledger_with_a_stem_beside_the_blob(self):
+        # a stem 3 px past the blob stays outside the ledger test (a real note of a scan)
+        got = self._ledger_staff([(200, 10, True)], ledger_px=10, extra=[(184, 160, 187, 250)])
+        self._assert_heads(got, [(200, 10)])
+
+    def test_note_steps_no_head_without_its_ledger_line(self):
+        # a lyric or figure at the height of a ledger note, and a ledger line alone
+        self.assertEqual(self._ledger_staff([(200, 10, False), (400, -4, False)]), [])
+        self.assertEqual(self._ledger_staff([], extra=[(280, 248, 330, 252)]), [])
+
+    def test_note_steps_high_heads(self):
+        # C7 above a treble staff (step 19) with its ledger lines; ink there without them is no note
+        got = self._ledger_staff([(200, 17, True), (400, 19, True), (600, 19, False)], ledger_px=8)
+        self._assert_heads(got, [(200, 17), (400, 19)])
+
+    def test_note_steps_ledger_line_cut_by_a_barline_blank(self):
+        # Op. 18/4-1 bar 194: the blank round the next barline took the right end of the ledger line
+        got = self._ledger_staff([(200, 10, True)], ledger_px=10, blank=[(213, 0, 245, 599)])
+        self._assert_heads(got, [(200, 10)])
+
+    def test_note_steps_high_joined_head_cut_by_the_window(self):
+        # Op. 18/4-1 bar 194, a C7: the search window cuts the top of the head, and the rest of it is as
+        # full as a rest block
+        lines = [(284, y - 3, 320, y + 3) for y in (240, 220, 200, 180, 160)]
+        self._assert_heads(self._ledger_staff([], extra=lines + [(290, 134, 314, 160)]), [(302, 19)])
+
+    def test_note_steps_head_joined_to_its_ledger_line(self):
+        # a head in the space beyond a ledger line, joined to it into one blob:
+        # too high for its width until it is cut at the line
+        for step in (11, -3):
+            got = self._ledger_staff([(300, step, True)], ledger_px=8, joined=(300,))
+            self._assert_heads(got, [(300, step)])
+
     def test_note_steps_synthetic(self):
         sp, thick, idx = 20, 2, 0
         img = np.zeros((400, 700), bool)

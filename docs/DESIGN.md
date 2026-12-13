@@ -684,6 +684,18 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
     - A head just outside the staff touches the outer line; a head further out
       needs every ledger line between it and the staff, each a thin line
       beside the head on both sides (letters and figures have tall strokes).
+      LilyPond draws the ledger line only 0.2-0.3 sp past the head; a second
+      test accepts it (`ledgerlines._ledger_stub`, 0.63.4): a thin line unbroken from
+      the head, 0.15 sp (2 columns) or more, with no ink 0.45 sp above or below,
+      that starts 0.2 sp from the blob at most (past a stem). A head in the space
+      beyond a ledger line can join that line into one blob that is too high for
+      the shape test: the blob is cut at the line and the outer part is tested
+      (`ledgerlines._joined_head`). Heads at steps 17-19 and -9 to -11 count too (C7
+      above a treble staff is step 19). The newer ledger test reads the ink before
+      the barlines are blanked (the blank of 1.2 sp cut the ledger line of a note beside a
+      barline), and a joined head that the search window cuts is not judged by its fill (a
+      full rest is a full shape; a cut head is one too). What these newer rules find is added
+      after the older rules, so it never removes a head they read.
     - Each extreme stores its bar index. The proof label, `show` and menu `k`
       give the bar. An extreme seen on one staff only and 3+ steps beyond the
       next, 2+ ledger lines out, or 4+ steps beyond the next, is a doubt
@@ -1639,6 +1651,7 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | 0 | `mapping` | Staff label to part map, accent folding (`fold_accents`); `reference_key` (0.48.0) |
 | 0 | `answers` | The answer list: the Forms of each question, `forms_of` (§12.6, 0.48.0) |
 | 0 | `bars` | Bar numbers, bar marks, barline edits |
+| 0 | `ledgerlines` | The ledger lines beside a notehead; a head joined to its ledger line |
 | 1 | `console` | Output primitives, colours, counters, prompts, `Abort`; the help ids of a question (`helptext`) |
 | 1 | `vision` | Page render, tracking, dewarp, staff and system detect, OCR |
 | 1 | `clef` | Clef signature, notehead steps, ambitus |

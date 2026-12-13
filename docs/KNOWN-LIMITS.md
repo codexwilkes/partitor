@@ -49,23 +49,19 @@ and half notes on a line can be missed. A bar rest block alone in its bar is
 not a note (0.62.1); a rest block in a bar that also holds notes can still be
 read as a note in the space under the 4th line.
 
-Notes on ledger lines are often not read on engraved editions (0.63.0 measure:
-an engraved string quartet read 4 of 328 heads at the first ledger step; the
-ledger lines there are thinner than the test needs). A piece where the ledger
-test accepts under 10 % of 30 or more heads at the first ledger step prints no
-range read from the notes and shows the problem "The notes on ledger lines are
-not read in this piece" (`ambitus.unread`): type the ranges, use them as read,
-or set no ambitus. A head in a space outside a ledger line (one or more ledger
-lines out) is seldom read. A fix of the ledger test was tried
-for 0.63.0 and not released: it added the missed notes, but also dropped a real
-note on a page where a stem stands close to the head.
+Notes on ledger lines are read on scans and on engraved editions, where the
+ledger line reaches only a little past the head (0.63.4; before it an engraved
+string quartet read 4 of 319 heads at the first ledger step, now 225). Some are
+still missed. A piece where the ledger test accepts under 10 % of 30 or more
+heads at the first ledger step prints no range read from the notes and shows the
+problem "The notes on ledger lines are not read in this piece"
+(`ambitus.unread`): type the ranges, use them as read, or set no ambitus. Heads
+beyond D1 and C7 on a treble staff (the same distance on other clefs) are not
+counted.
 
-Measured again with the 0.63.0 checks (three benchmark scores, the operator strikes
-only what is not a note): one range was still printed wrong. On one scanned
-page a B-flat in the space above the first ledger line is not read, so the
-check shows the A and G under it, both real notes, and the range ends one note
-too low. The note is in the picture of the A, but nothing points to it. A new
-piece still prints no ambitus read from the notes.
+Measured with the checks (three benchmark scores, the operator strikes only what
+is not a note): every range printed was right. Three scores are a small sample,
+and a new piece still prints no ambitus read from the notes.
 
 The operator is the defence. The proof rings each extreme in green with its bar
 and page. For a doubtful side (0.63.0) it rings the first two notes in doubt

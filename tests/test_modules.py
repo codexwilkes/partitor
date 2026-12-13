@@ -236,14 +236,14 @@ class TestRealRepo(unittest.TestCase):
         r = subprocess.run([sys.executable, "-I", TOOL, "--static"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
-    def test_repo_modules_table_has_39_modules_with_known_levels(self):
+    def test_repo_modules_table_has_40_modules_with_known_levels(self):
         r = subprocess.run([sys.executable, "-I", TOOL, "--affected", "console"],
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("tests: *", r.stdout)
         with open(os.path.join(ROOT, "tools", "modules.txt"), encoding="utf-8") as fh:
             rows = [ln.split() for ln in fh if ln.strip() and not ln.startswith("#")]
-        self.assertEqual(len(rows), 39)                # answers: 0.48.0
+        self.assertEqual(len(rows), 40)                # ledgerlines: 0.63.4
         self.assertEqual(sorted({int(r[0]) for r in rows}), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
 
     def test_every_existing_module_imports_alone(self):

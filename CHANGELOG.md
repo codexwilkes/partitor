@@ -8,6 +8,22 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.63.4 — 2026-12-12
+
+Every piece analyses its pages again once, at its next build (the analysis code changed).
+
+### Fixed
+
+- Ambitus: notes on ledger lines are read on engraved editions, where the ledger line reaches only a little
+  past the head. On one engraved string quartet the heads read at the first ledger step rose from 4 to 212
+  of 328, so ranges can be read from the notes there again.
+- Ambitus: a note on a ledger line close to a barline is read.
+- Ambitus: a note in the space beyond a ledger line, joined to that line, is read (a B-flat 5 that was
+  missed on a scanned page).
+- Ambitus: notes from D1 to C7 on a treble staff are counted, and the same distance on other clefs
+  (up to 4 ledger lines below and 5 above).
+- A head that the version before read is still read.
+
 ## 0.63.3 — 2026-12-12
 
 Every piece analyses its pages again once, at its next build (the analysis code changed).
