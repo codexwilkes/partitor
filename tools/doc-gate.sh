@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 #
 # Gate for a change that touches only docs (docs/RELEASING.md, "Gates by kind of change").
 # It refuses a change outside README.md, CHANGELOG.md, VERSION, docs/ and the version line of

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Nathan Wilkes and partitor contributors
+// Copyright (C) 2026 Nathan Wilkes
 // The help search of partitor: one file for the website (partitor.ca), the web app and the tests
 // (DESIGN.md §12.8). It needs MiniSearch (vendor/minisearch.js) and help.json (format 2).
 //   const index = helpIndex(data, MiniSearch);   // data: help.json

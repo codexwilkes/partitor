@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Print the release notes of one version: its section of CHANGELOG.md.
 
 Usage: tools/release-notes.py TAG [--changelog FILE] [--version-file FILE]

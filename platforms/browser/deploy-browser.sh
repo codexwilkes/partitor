@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 #
 # deploy-browser.sh [--dry-run] [--allow-dirty] [--ref TAG]: build platforms/browser/dist/ and
 # upload it to a Cloudflare Pages project (Direct Upload with Wrangler). Put the project behind

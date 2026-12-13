@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Page-turn planner for bound parts: spreads, fold-outs, turn classes.
 
 Pure functions: no strips, no drawing. The caller says how tall a run of

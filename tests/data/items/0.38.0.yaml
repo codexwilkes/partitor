@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 # A synthetic item as 0.38.0 writes it, with operator keys (tests/test_record.py;
 # docs/SCORE-YAML.md). No real score. A release that adds a key adds a file here.
 format: 1

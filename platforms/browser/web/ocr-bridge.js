@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Nathan Wilkes and partitor contributors
+// Copyright (C) 2026 Nathan Wilkes
 // Synchronous OCR for the engine (partitor_browser.pack.ocr_runner). Runs in the Web Worker
 // (worker.js) or in Node (tests). setupOcr(TesseractCore, trainedData, opts) loads the
 // WebAssembly Tesseract of tesseract.js-core and sets three globals:

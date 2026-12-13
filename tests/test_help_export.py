@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """The help source docs/operator/help/*.md and its export lib/partitor/help.json
 (tools/help-export.py; contract in docs/operator/README.md, "help/"). Standard library only."""
 from __future__ import annotations

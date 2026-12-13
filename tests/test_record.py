@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Tests of the item record across versions (lib/partitor/record.py; docs/SCORE-YAML.md;
 DESIGN.md §12.10): the stamp, the migration frame, the warning for a newer item, keys that this
 version does not know, the bar answers that an analysis again keeps, the corpus of old items

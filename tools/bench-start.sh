@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 #
 # Start-up cost of the engine: wall time of `venv/bin/python lib/partitor-engine --version`.
 # Usage: tools/bench-start.sh [N]    N runs (default 5)

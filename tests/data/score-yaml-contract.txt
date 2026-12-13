@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 # The released keys of score.yaml and their types, as docs/SCORE-YAML.md names them (key path,
 # a tab, the type). A release adds the lines of its new keys; a line is never removed or changed
 # (tests/test_record.py, docs/RELEASING.md). Keys up to 0.38.0:

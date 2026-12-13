@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Nathan Wilkes and partitor contributors -->
+<!-- Copyright (C) 2026 Nathan Wilkes -->
 # CLI and web app: functions compared
 
 This document compares each function of the command line (the CLI, `partitor` on Linux) with

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Tests for name helpers and the staff-to-part mapping.
 
 Needs the venv packages (numpy, opencv, pymupdf, PyYAML); without them every test

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Nathan Wilkes and partitor contributors
+// Copyright (C) 2026 Nathan Wilkes
 // Used by worker.js, dev.html and index.html.
 // askContext(text, prompt) -> the lines that a question of the engine is about, for the blue box
 // of dev.html (worker.js; test_browser_page.py runs it in Node). text: the output since the last

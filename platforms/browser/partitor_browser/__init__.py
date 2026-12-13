@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """partitor_browser: the browser platform pack (experimental; platforms/browser/README.md).
 
 The engine runs inside a web browser with Pyodide (Python built for WebAssembly), in a Web Worker

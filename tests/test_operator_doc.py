@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """The operator guide: sources in docs/operator/*.md and docs/operator/help/problems.md, built by
 tools/build-operator-doc.py.
 

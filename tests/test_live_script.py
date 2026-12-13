@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """tools/test-live.sh, run without sudo: the engine of this tree on a temporary library."""
 from __future__ import annotations
 

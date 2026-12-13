@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """The answer list (lib/partitor/answers.py, DESIGN.md §12.6, 0.48.0): every form of each
 question once; a question with more than one form refuses an answer of no form with the text
 that it printed before the list existed."""

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Build docs/operator-flow.html from docs/operator/*.md.
 
 Reads docs/operator/guide.md, docs/operator/help/problems.md (the help source of the common

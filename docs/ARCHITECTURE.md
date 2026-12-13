@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Nathan Wilkes and partitor contributors -->
+<!-- Copyright (C) 2026 Nathan Wilkes -->
 # Architecture
 
 How partitor is built and how a score becomes parts. The rules and algorithms are in

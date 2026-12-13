@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Run log: a plain-text record of one CLI run, for diagnosis (DESIGN.md §12.5).
 
 Off unless PARTITOR_LOG_DIR names a folder. Then every run writes one file there

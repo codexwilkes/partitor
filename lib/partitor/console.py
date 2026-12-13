@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Output primitives, colours, counters, prompts and Abort.
 
 Questions as data (DESIGN.md §12.6, the question protocol): every question of the engine goes

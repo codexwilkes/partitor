@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Nathan Wilkes and partitor contributors -->
+<!-- Copyright (C) 2026 Nathan Wilkes -->
 # Plan a part: page size, page turns and fold-outs
 
 Use `partitor plan` to choose the paper and the staff size of a part before

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Shared helpers for the engine tests (tests/test_*.py) and for tools/g0_golden.py.
 
 What is here: the loader that makes the engine script importable as `pt`, the package

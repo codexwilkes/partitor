@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Every CLI action of the score process as data of the question protocol (0.49.0, DESIGN.md
 §12.6): the page-turn options of `f PART` (plan.option), the outputs and the history of the item
 menu (`r 2 5`, `z N`), a system asked again from the names (`s p7.s1`), and the settings of

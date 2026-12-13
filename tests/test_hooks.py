@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Tests for the platform seam (lib/partitor/hooks.py), lib/partitor/outfile.py and the rules
 that keep platform code out of the core (DESIGN.md §12.6). The Windows pack has its own tests
 in platforms/windows/tests (loaded by tests/test_packs.py).

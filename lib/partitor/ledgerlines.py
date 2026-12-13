@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Ledger lines beside a notehead, and a head joined to its ledger line (notehead steps, clef.note_steps)."""
 from __future__ import annotations
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Parity of the CLI and the musician page (0.48.0, the guard for the next missed function): every
 question key, menu key, fix target and answer form of the engine has its path on the page
 (web/index.html), and the table "What the page shows for each question" of the browser README

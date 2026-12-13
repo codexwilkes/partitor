@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Nathan Wilkes and partitor contributors -->
+<!-- Copyright (C) 2026 Nathan Wilkes -->
 # Overlays
 
 An overlay is a small wrapper that a site keeps outside this repository. It

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Integration test of the browser pack: `detect` on a small synthetic score, run with Pyodide in
 Node (node-run.mjs), gives the same layout.yaml as the native engine: once on the vector score
 (text layer), once on a raster copy (OCR through web/ocr-bridge.js). A second test makes the calls

@@ -1,5 +1,5 @@
 ; SPDX-License-Identifier: AGPL-3.0-or-later
-; Copyright (C) 2026 Nathan Wilkes and partitor contributors
+; Copyright (C) 2026 Nathan Wilkes
 ;
 ; Inno Setup 6 script of the Windows installer (platforms/windows/README.md, "Installer").
 ; build-windows.py --installer runs it:  ISCC /DAppVersion=<VERSION> /DDistDir=<dist\partitor> partitor.iss
@@ -21,7 +21,7 @@
 AppId={{6F0D3C2E-8B4A-4E57-9C1D-2A7B5E9F4C31}
 AppName=partitor
 AppVersion={#AppVersion}
-AppPublisher=partitor contributors
+AppPublisher=Nathan Wilkes
 AppPublisherURL=https://github.com/codexwilkes/partitor
 DefaultDirName={autopf}\partitor
 DisableProgramGroupPage=yes

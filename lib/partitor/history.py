@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """History of the saved choices of an item (DESIGN.md §12.9): each save of score.yaml that
 changes a choice of the operator appends one entry to <id>-history.jsonl, with the values before
 and after. `partitor history ID` lists them; `--back N` puts the values before entry N back.

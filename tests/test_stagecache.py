@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Tests for the stage cache of the page analysis (lib/partitor/stagecache.py).
 
 Run with the venv interpreter:

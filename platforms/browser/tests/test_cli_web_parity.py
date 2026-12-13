@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """The table docs/CLI-WEB-PARITY.md stays complete (gap G1 of that table).
 
 The inventory of the command line comes from the code, never from a list in this test:

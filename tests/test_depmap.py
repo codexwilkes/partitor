@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Tests for the input handling of tools/m0_depmap.py: one file as before, a folder
 (every *.py in it, merged), several inputs, and the error for a name defined twice.
 The edge logic is not tested here. The run through `main` needs networkx (not a

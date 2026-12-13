@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Tests for platforms/browser/deploy-browser.sh: settings, the env file, the clean-tree check,
 the Node check and the dry run. Nothing is built or uploaded: each test runs a copy of the
 script in a temporary git repository, with stub programs on PATH. tests/test_packs.py loads them.

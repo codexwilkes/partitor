@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """The clef and key signature at the start of each line of a part (find_prefixes, DESIGN.md
 §4.2 item 2): where the music of a line starts, and which line holds a clean copy of its clef
 and key. The rest merge and the cues use it."""

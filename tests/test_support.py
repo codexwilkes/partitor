@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Tests for tests/support.py and for how the engine starts: the loader must not hide a
 broken engine import, every engine test file must run with the synthetic logo,
 `mock_attr` must refuse a name that does not exist, and the engine script must find

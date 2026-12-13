@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Make partitor.ico (16 to 256 px) from neume.png, the neume of the author's logo (black on
 white, cropped). Needs Pillow and numpy; it is a maintainer tool, run by hand, not by the build:
     python make-icon.py

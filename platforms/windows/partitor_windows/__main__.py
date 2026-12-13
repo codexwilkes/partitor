@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Entry point of partitor on Windows: install the Windows hooks, then run the normal CLI.
 
 From a source tree:  set PYTHONPATH=lib;platforms\\windows  then  py -3.12 -m partitor_windows

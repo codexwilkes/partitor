@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Nathan Wilkes and partitor contributors -->
+<!-- Copyright (C) 2026 Nathan Wilkes -->
 # Operating
 
 `operator-flow.html` (built from `docs/operator/`) is the step-by-step guide for a piece: drop, analyse, edit,

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Tests for the lazy image-library imports (docs/DESIGN.md §12.3).
 
 Commands that never read an image start without cv2, numpy or pymupdf. Each case runs the

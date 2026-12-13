@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Tests for the CI files: the workflow parses, runs only scripts that exist,
 keeps minimal permissions, and uses pinned action versions. Needs PyYAML
 (skipped without it).

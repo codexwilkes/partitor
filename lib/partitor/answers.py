@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """The answers of each question (DESIGN.md §12.6): every form that an answer can take, once.
 
 A question with more than one form checks its answer here first (`forms_of`): an answer that

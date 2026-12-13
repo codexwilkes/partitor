@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Tests for tools/bench-start.sh. A temporary tree holds a copy of the script and a
 stub venv python, so the run is fast and needs no package.
 

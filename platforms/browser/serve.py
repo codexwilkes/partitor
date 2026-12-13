@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Serve the built browser version (dist/) on this computer only, for tests (README.md here).
 
     python3 platforms/browser/serve.py [--dir DIR] [--port N]

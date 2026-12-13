@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 # A synthetic item in the oldest shape partitor still reads: no stamp, no key added after
 # 0.4.0 (tests/test_record.py; docs/SCORE-YAML.md). No real score.
 id: 2026-01-0001

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Tests of the history of saved choices (lib/partitor/history.py; DESIGN.md §12.9)."""
 import argparse
 import contextlib

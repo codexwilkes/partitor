@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Stage cache: the PageResult of a page, stored in the item folder (cache/).
 
 `detect` and `build` run the same page analysis. An entry is keyed by every

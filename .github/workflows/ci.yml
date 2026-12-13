@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 #
 # CI: repo gate, module structure and shellcheck, tests on Ubuntu (Python 3.12 and
 # 3.13), and a best-effort run on macOS (failures there do not block). The tests use

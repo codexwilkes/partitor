@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """The hooks of the browser pack (partitor.hooks, DESIGN.md §12.6). Browser code lives only here.
 
 The pack runs in Pyodide, in the Web Worker of web/worker.js. JavaScript values come through the

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Nathan Wilkes and partitor contributors
+// Copyright (C) 2026 Nathan Wilkes
 // The calls of web/worker.js for the developer test page, in Node (test_browser_node.py):
 //   node node-page.mjs DIST ENGINE_ZIP LIBDIR ITEM_ZIP
 // LIBDIR is mounted at /partitor (NODEFS). The script imports ITEM_ZIP (import_item), takes the

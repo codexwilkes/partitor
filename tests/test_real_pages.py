@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Real pages (tools/real-pages.py): the helpers, tested on synthetic pages, and the check of the
 operator's folder of real scan pages.
 

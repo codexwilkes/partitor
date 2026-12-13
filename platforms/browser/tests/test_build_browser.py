@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Tests for platforms/browser/build-browser.py and serve.py: the manifest, the sha256 check,
 _headers, engine.zip and the assembled folder. No download: fetch is replaced by a local copy.
 tests/test_packs.py loads them.

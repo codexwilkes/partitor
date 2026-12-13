@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Writes of output files that a user may hold open, with one clear error (DESIGN.md §12.6).
 
 A part PDF, the proof PDF and the parts folder can be held by another program (a PDF viewer on

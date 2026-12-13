@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Entry point of partitor in the browser: web/worker.js calls run("new", "1") and so on, and the
 functions of the developer test page below (proof column, import and export of an item, a command
 line).

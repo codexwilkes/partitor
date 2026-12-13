@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Tests for the browser pack (platforms/browser/partitor_browser). They run on Linux with mocks:
 fake `js` and `pyodide.ffi` modules stand for Pyodide; no browser is needed.
 tests/test_packs.py loads them.

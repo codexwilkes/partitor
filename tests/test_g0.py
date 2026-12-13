@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Tests for the run control of tools/g0_golden.py: the timing table, the order in which cases
 start, and the default number of workers. The cases themselves (the engine runs) are not run here.
 They need the golden files and take minutes.

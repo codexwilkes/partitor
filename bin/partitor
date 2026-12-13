@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 # partitor — root front end (the file may be linked to /usr/local/sbin/partitor)
 #
 # The engine (lib/partitor-engine) parses PDFs from the internet, so it never

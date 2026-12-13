@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Prose rules of docs/operator/ (see the rules at the end of docs/operator/README.md)."""
 from __future__ import annotations
 

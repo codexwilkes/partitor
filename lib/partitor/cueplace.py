@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Cues in the lines of a part (docs/DESIGN.md §13): the bar of a rest that
 holds the last bar of a cue is split so that the cue's barline falls on a barline
 of the part (respan), and the cue is drawn above the staff (draw_cue)."""

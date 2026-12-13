@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """M0: static dependency map of the partitor engine (read-only).
 
 Usage: python3 -I m0_depmap.py INPUT [INPUT ...] OUT_DIR

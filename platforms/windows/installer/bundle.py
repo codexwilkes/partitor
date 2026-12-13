@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Build-time helpers of the Windows installer (platforms/windows/README.md, "Installer").
 
 Used by build-windows.py. They pin Tesseract and its language data by SHA-256, so every build and

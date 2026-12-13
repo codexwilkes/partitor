@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Nathan Wilkes and partitor contributors -->
+<!-- Copyright (C) 2026 Nathan Wilkes -->
 # score.yaml — the item record (developer reference)
 
 `<id>-score.yaml` is the master record of an item. The CLI and the browser app read and write it

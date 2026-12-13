@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Assemble the static browser version of partitor in platforms/browser/dist/ (README.md there).
 
     python3 platforms/browser/build-browser.py [--cache DIR] [--out DIR]

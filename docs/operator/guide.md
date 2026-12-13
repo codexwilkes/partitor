@@ -1,6 +1,6 @@
 ---
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 page_title: partitor Operator Flow
 title: From score to parts
 lede: >-

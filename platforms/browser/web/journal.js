@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Nathan Wilkes and partitor contributors
+// Copyright (C) 2026 Nathan Wilkes
 // The journal of a command (worker.js; platforms/browser/README.md, "Resume after a reload").
 // The library is in IndexedDB (IDBFS), and the worker can write it there only when a command ends:
 // a question holds the worker in Atomics.wait, and IDBFS writes are asynchronous. So during a

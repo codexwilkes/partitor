@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Nathan Wilkes and partitor contributors
+// Copyright (C) 2026 Nathan Wilkes
 // One tab only (gap G3 of docs/CLI-WEB-PARITY.md; platforms/browser/README.md, "Limits"). The
 // library is one IndexedDB folder for the whole site, and WebAssembly has no file lock, so two
 // tabs that run partitor can overwrite each other's work. index.html and dev.html hold the same

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Nathan Wilkes and partitor contributors
+// Copyright (C) 2026 Nathan Wilkes
 // Run one partitor command with the files of dist/ in Node (test_browser_node.py).
 //   node node-run.mjs DIST ENGINE_ZIP WORKDIR ARG...
 // It loads Pyodide and the packages from DIST, the engine from ENGINE_ZIP (the test builds it

@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Nathan Wilkes and partitor contributors -->
+<!-- Copyright (C) 2026 Nathan Wilkes -->
 # partitor — engine history
 
 Development history of the engine, newest first (0.1.0 to 0.5.0). Before 0.5.0 it was the

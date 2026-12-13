@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Part planning: the options of a part (paper, staff size) with their page turns.
 
 For `partitor plan` (DESIGN.md §5.8). The saved lines of a part (as the build makes

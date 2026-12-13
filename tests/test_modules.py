@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Tests for tools/check-modules.py. Each rule gets a small synthetic package in a
 temporary repo tree (tools/modules.txt, tests/patchable.txt, lib/partitor/*.py);
 the real repo must pass `--static`. No third-party package is needed.
@@ -18,7 +18,7 @@ ROOT = os.path.abspath(os.path.join(HERE, ".."))
 TOOL = os.path.join(ROOT, "tools", "check-modules.py")
 
 HEADER = ("# SPDX-License-Identifier: AGPL-3.0-or-later\n"
-          "# Copyright (C) 2026 Nathan Wilkes and partitor contributors\n")
+          "# Copyright (C) 2026 Nathan Wilkes\n")
 FUTURE = "from __future__ import annotations\n\n"
 
 

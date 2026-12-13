@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Tests for the Windows pack (platforms/windows/partitor_windows). They run on Linux with mocks
 (ctypes.windll, environment, PATH); no Windows is needed. tests/test_packs.py loads them.
 

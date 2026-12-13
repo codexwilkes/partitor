@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Tests for bin/partitor-init (guided setup). The installer is a stub that
 records its arguments and the config file it gets. No root, no systemd.
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Tests for tools/test-parallel.py (the local runner that splits the unit tests over
 processes): the split, the weights file, the discovery, and whole runs on small synthetic
 test folders (a pass, a failure, a process that dies, a file that does not import).

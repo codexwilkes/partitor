@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Real pages: single scan pages that once showed a defect, kept outside the repo.
 
 The repo ships no score (copyright). The operator keeps a folder of one-page PDFs, cut from

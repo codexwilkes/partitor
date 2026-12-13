@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 # Real phrasings of a question and the help entry that answers it (an id of help.json).
 # tests/test_help_search.py: MiniSearch (help-search.js) puts the entry in the top 3.
 # A missed question: add its words to `asked` of the entry, not a special case to the search.

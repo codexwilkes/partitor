@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Tests for the run log (lib/partitor/runlog.py, docs/DESIGN.md §12.5).
 
     venv/bin/python3 -m unittest -v tests/test_runlog.py

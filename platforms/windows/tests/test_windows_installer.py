@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Tests for the Windows installer helpers (platforms/windows/installer). They run on Linux with
 mocks; no Windows, no network and no Inno Setup are needed. tests/test_packs.py loads them."""
 import fnmatch

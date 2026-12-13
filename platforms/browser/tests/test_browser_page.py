@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Tests for platforms/browser/partitor_browser/page.py and the page functions of entry.py: the
 proof column, import and export of an item folder, the command line. They run natively, with
 temporary folders and real PyMuPDF; no browser. MusicianPageStyleTests reads the style block of

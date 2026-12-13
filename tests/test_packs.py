@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Loads the tests of every platform pack (platforms/<os>/tests/test_*.py), so that
 `python -m unittest discover -s tests` runs them and MIN_TESTS counts them (DESIGN.md §12.6).
 They run on Linux with mocks. The files are loaded by path (a nested discover with another

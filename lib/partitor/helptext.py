@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """The help of partitor (DESIGN.md §12.8): one entry per id in help.json beside this file, a data
 file that the website can read without the engine. help.json is built by tools/help-export.py
 from docs/operator/help/*.md. The engine sends ids; the terminal and a page look the text up

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Fonts and text measure; the cut and fold guides of printed sheets; the assembly text of fold-outs."""
 from __future__ import annotations
 

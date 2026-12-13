@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 #
 # Live test of an installed partitor: every command of docs/cli.json, every key of the item
 # menu and the keys of the bar and cue menus, on a synthetic score (docs/RELEASING.md,

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Build the experimental Windows console program and its installer (platforms/windows/README.md).
 
 Run it with the Windows Python, from the root of a copy of the repository on a Windows drive

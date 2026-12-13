@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Nathan Wilkes and partitor contributors
+// Copyright (C) 2026 Nathan Wilkes
 // Run engine unit tests inside Pyodide (32-bit WebAssembly) in Node (test_browser_node.py):
 //   node node-unittest.mjs DIST ENGINE_ZIP TESTS_DIR TEST_NAME...
 // TESTS_DIR (the tests/ folder of the repo) is mounted at /engine/tests (NODEFS), so that

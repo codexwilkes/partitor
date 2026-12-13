@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Forms in place of typed answers (0.50.0, DESIGN.md §12.6): the data that the questions send to
 a page (ambitus.check, the bar questions, bars.menu, cues.cue, pages.move, short.part, parts.names
 joins, parts.drop_above), and the new answers `unjoin p5:4` (parts.names), `clear` (pages.move)

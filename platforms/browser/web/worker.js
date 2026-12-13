@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Copyright (C) 2026 Nathan Wilkes and partitor contributors
+// Copyright (C) 2026 Nathan Wilkes
 // The Web Worker that runs the partitor engine in the browser (platforms/browser/README.md).
 // It loads Pyodide and its packages, the PyMuPDF wheel, engine.zip and the WebAssembly Tesseract,
 // all from the same folder (the page needs no other site). The library lives in the browser's

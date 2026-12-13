@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """G0: golden check for partitor builds and CLI behaviour (version 2).
 
 Purpose: prove that a change that must not alter behaviour (scrub, move,

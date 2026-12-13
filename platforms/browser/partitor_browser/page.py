@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Helpers of the developer test page (web/dev.html): the proof column, items in and out of the
 browser's storage, and a command line. Browser code only; the engine does not import it.
 

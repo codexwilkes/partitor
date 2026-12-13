@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """Tests for turnplan: spreads, fold-outs and turn classes (DESIGN.md §5.6).
 
 The module is pure (no numpy, no pymupdf), so these tests need no venv packages.

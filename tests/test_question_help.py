@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """The engine sends help ids (DESIGN.md §12.8, A2): Question.help for each question, the event
 "warning" with the id of a warning. help.json holds the text."""
 from __future__ import annotations

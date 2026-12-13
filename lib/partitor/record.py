@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """The item record across versions (docs/SCORE-YAML.md, docs/DESIGN.md §12.10): the stamp of
 <id>-score.yaml (`format`, `written_by`, `analysed_by`), the migrations of an older format, the
 notice for an item that a newer partitor saved, and the keys this version knows. Data only:

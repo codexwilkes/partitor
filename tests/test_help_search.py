@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """The help search (platforms/browser/web/help-search.js with MiniSearch) on help.json, in Node:
 every phrasing of tests/help-queries.yaml finds its entry in the top 3 (DESIGN.md §12.8)."""
 from __future__ import annotations

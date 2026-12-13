@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 #
 # Names that tests replace at run time (mock_attr or an assignment on `pt`).
 # No module may import one of them with `from ... import NAME`: the test would

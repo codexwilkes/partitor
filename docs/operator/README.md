@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Nathan Wilkes and partitor contributors -->
+<!-- Copyright (C) 2026 Nathan Wilkes -->
 # Operator guide: sources
 
 `guide.md`, `guide-web.md`, `advanced.md`, `advanced-web.md` and `help/problems.md` are the sources of the operator

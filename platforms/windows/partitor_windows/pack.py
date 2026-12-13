@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 """The hooks of the Windows pack (partitor.hooks, DESIGN.md §12.6). Windows code lives only here.
 
 API must equal partitor.hooks.API; HOOKS names the hooks this pack replaces."""

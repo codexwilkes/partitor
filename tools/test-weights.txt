@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Nathan Wilkes and partitor contributors
+# Copyright (C) 2026 Nathan Wilkes
 # Seconds per test class (its class and module setup included) in a serial run on an idle machine
 # (WSL2, 8 cores, 2026-11-29), rounded to 0.1.
 # tools/test-parallel.py uses them to balance its processes. A class that is not listed counts

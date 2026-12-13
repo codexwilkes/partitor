@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Nathan Wilkes and partitor contributors -->
+<!-- Copyright (C) 2026 Nathan Wilkes -->
 # Changelog
 
 Format: [SemVer](https://semver.org). Entries list user-visible changes. The
@@ -7,6 +7,11 @@ engine file (`lib/partitor-engine`) keeps the detailed history of the private
 development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
+
+### Changed
+
+- The copyright line names Nathan Wilkes only. The Windows setup names Nathan Wilkes as the publisher.
+- Every piece analyses its pages again once, at its next build (the analysis code changed).
 
 ## 0.63.8 — 2026-12-13
 
