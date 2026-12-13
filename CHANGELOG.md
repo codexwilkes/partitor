@@ -11,6 +11,7 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 ### Fixed
 
 - A movement that starts with an upbeat beside its time signature, and ends a repeated section with a short bar, is offered the pickup, so its bar numbers start at 0.
+- The printed staff is now the size that `plan` and the build report state. It was up to about 2 % larger: page counts and page turns of a part can differ from the last build.
 - A movement with an upbeat could ask whether to keep a printed bar number at its first system, where none is printed.
 - A repeat sign at a system start with an upbeat after it gave two rehearsal letters; now one.
 

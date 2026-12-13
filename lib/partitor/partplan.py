@@ -13,7 +13,8 @@ import math
 from dataclasses import dataclass, field
 
 from .config import PAPER
-from .render import (LARGE, RUN_HEAD, TITLE_BAND, flat_ok, fold_sides, line_spans, page_box, section_start, turns,
+from .render import (LARGE, RUN_HEAD, TITLE_BAND, flat_ok, fold_sides, line_spans, page_box, section_start,
+                     staff_sp, turns,
                      usable_width)
 from .strips import pitch_at, pitch_terms
 from .turnplan import Boundary, Costs, Plan, plan_turns
@@ -78,7 +79,7 @@ def read_source(strips: list, opts: dict, dpi: int, share: float = 1.0, label_px
     of a group."""
     terms = pitch_terms(strips, opts)
     pit = [pitch_at(t, opts["gap"]) for t in terms] + [0.0]
-    src = Source(dpi, float(strips[0].sp), exact=share >= 1.0, label_px=float(label_px))
+    src = Source(dpi, staff_sp(strips), exact=share >= 1.0, label_px=float(label_px))
     spans = line_spans(strips)
     for i, s in enumerate(strips):
         rest = s.rest_src[2].bars if s.rest_src is not None else 0

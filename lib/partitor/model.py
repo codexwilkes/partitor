@@ -103,6 +103,7 @@ class Strip:
     rest_in: int = 0            # bars of a merged rest at the start of the line (the player rests after a turn here)
     rest_out: int = 0           # bars of a merged rest at the end of the line (the player rests at a turn after it)
     rest_src: tuple | None = None       # (src, cw, RestRun): to rebuild at another width
+    line_sp: float = 0.0        # measured distance of the staff lines (px, sub-pixel; 0: sp). Printed sizes use it
     indent: int = 0             # px left of the staff start kept free (first line, labels)
     name_label: str | None = None       # full part name in the indent (small caps)
     staff_labels: list = field(default_factory=list)  # [(name, top row, bottom row)] group staves

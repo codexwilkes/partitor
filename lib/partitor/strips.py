@@ -57,6 +57,15 @@ def _codes_in_box(o: np.ndarray, boxes: dict, codes: list[int]) -> tuple[np.ndar
     return ys + r0, xs + c0
 
 
+def line_pitch_px(sts: list, sp: float) -> float:
+    """line_pitch_px -> the distance of the staff lines of sts in px, from the line rows (sub-pixel).
+    sp is the whole-pixel staff space of the page (line + gap), up to a pixel off; a measure far from it
+    is not trusted."""
+    got = [(s.lines[-1] - s.lines[0]) / 4.0 for s in sts if len(s.lines) == 5]
+    got = [g for g in got if abs(g - sp) <= 1.5]
+    return float(sum(got) / len(got)) if got else float(sp)
+
+
 def make_strip(res: PageResult, st_idx: list[int], header_owner: int,
                darker: bool = False, bar_no: int | None = None,
                marks: list | None = None, movement: bool = False) -> Strip:
@@ -121,7 +130,8 @@ def make_strip(res: PageResult, st_idx: list[int], header_owner: int,
                  int(round(sts[0].top)) - y0 + pad,
                  int(round(sts[-1].bottom)) - y0 + pad, sp, hcanvas, bar_no,
                  marks=[(int(mx) - x0 + pad, t) for mx, t in (marks or [])],
-                 movement=movement, num_mask=ncanvas if ncanvas.any() else None)
+                 movement=movement, num_mask=ncanvas if ncanvas.any() else None,
+                 line_sp=line_pitch_px(sts, sp))
 
 
 GROUP_BAR_COVER = 0.85   # a barline stroke covers this share of a staff's height
@@ -282,7 +292,7 @@ def group_strip(res: PageResult, sys_staves: list[int], runs: list[tuple[str, li
     out = Strip(img, subs[0][3] - left + first_sub.staff_x0, first_sub.staff_top,
                 ys[-1] + last_sub.staff_bottom, sp, hdr, bar_no,
                 marks=[(mx + subs[0][3] - left, t) for mx, t in first_sub.marks],
-                movement=movement, num_mask=num if num.any() else None)
+                movement=movement, num_mask=num if num.any() else None, line_sp=first_sub.line_sp)
     out.staff_labels = labels_ if labels else []
     return bars(out, -left)
 

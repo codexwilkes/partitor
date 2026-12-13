@@ -95,6 +95,13 @@ def layout_turns(strips: list[Strip], dpi: int, opts: dict) -> tuple[int, tuple[
     return n, (turns(n), 0)
 
 
+def staff_sp(strips: list[Strip]) -> float:
+    """staff_sp -> the staff space of a part in px for its printed size: the median of the measured
+    line distances of its lines (PRINT-1: the whole-pixel sp printed a staff 2 % above the size stated)."""
+    got = [s.line_sp for s in strips if s.line_sp > 0]
+    return float(np.median(got)) if got else float(strips[0].sp)
+
+
 def choose_layout(strips: list[Strip], dpi: int, opts: dict
                   ) -> tuple[float, float, int]:
     """choose_layout -> (scale, gap, pages). DESIGN.md §5.2:
@@ -103,7 +110,7 @@ def choose_layout(strips: list[Strip], dpi: int, opts: dict
     `min_staff_mm`), then the widest gap from `gap` down to `gap_min`.
     `page_count` (when set) is a hard target instead of the turn rule."""
     smax = fit_scale(strips, dpi, opts)
-    h_px = 4.0 * strips[0].sp       # one staff (a part may have two staves)
+    h_px = 4.0 * staff_sp(strips)   # one staff (a part may have two staves)
 
     def mm(sc: float) -> float:
         return h_px * 72.0 / dpi * sc * 25.4 / 72.0
@@ -158,7 +165,7 @@ def fit_scale(strips: list[Strip], dpi: int, opts: dict) -> float:
     widest = max(s.img.shape[1] for s in strips) * 72.0 / dpi
     # ceiling: `scale` when set, else the size that gives max_staff_mm
     cap = opts.get("scale") or (opts.get("max_staff_mm", 8.0) * dpi
-                                / (4 * strips[0].sp * 25.4))
+                                / (4 * staff_sp(strips) * 25.4))
     return min(cap, usable / widest)
 
 
@@ -180,7 +187,7 @@ def ledger_width(strips: list[Strip], dpi: int, opts: dict, extra_px: float = 0.
         return None
     base = max(music)
     pw, _ = PAPER[opts["paper"]]
-    cap = opts.get("scale") or (opts.get("max_staff_mm", 8.0) * dpi / (4 * strips[0].sp * 25.4))
+    cap = opts.get("scale") or (opts.get("max_staff_mm", 8.0) * dpi / (4 * staff_sp(strips) * 25.4))
     room = usable_width(opts, pw) * dpi / (72.0 * cap)              # text width in source px at that size
     over = max(s.img.shape[1] - (staff_end(s) - s.staff_x0) for s in strips)   # clef, key, ink past the end
     add = min((LEDGER_STRETCH - 1.0) * base, room - extra_px - over - base)

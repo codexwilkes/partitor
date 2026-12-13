@@ -48,7 +48,7 @@ from .parallel import RENDER_WORKER_GB, job_count, page_worker_gb, worker_memory
 from .prefixes import find_prefixes
 from .render import (
     LARGE, LAST_RENDER, choose_layout, fit_scale, large_copies, ledger_width, lines_sig, render_part, sheet_text,
-    turns,
+    staff_sp, turns,
 )
 from .strips import group_strip, make_strip, own_group_gap, set_bar_geometry
 
@@ -889,8 +889,8 @@ def cmd_build(a: argparse.Namespace) -> int:
                 plan_src = read_source(strips, opts, dpi, label_px=plan_lbl).to_dict()
             except Exception as e:            # noqa: BLE001  (plan data never stops a build)
                 _warn(f"plan data:  {name}: {e}")
-        h_max = 4.0 * strips[0].sp * 72.0 / dpi * fit_scale(strips, dpi, opts) * 25.4 / 72.0
-        h_width = 4.0 * strips[0].sp * 72.0 / dpi * fit_scale(
+        h_max = 4.0 * staff_sp(strips) * 72.0 / dpi * fit_scale(strips, dpi, opts) * 25.4 / 72.0
+        h_width = 4.0 * staff_sp(strips) * 72.0 / dpi * fit_scale(
             strips, dpi, {**opts, "scale": 1e9}) * 25.4 / 72.0   # page width only
         group = bool(extra.get("members"))
         # one line width, indent, labels: before the layout choice (labels
@@ -922,7 +922,7 @@ def cmd_build(a: argparse.Namespace) -> int:
         if opts.get("page_count") and n_est > opts["page_count"]:
             _warn(f"page-count:  {name}  (cannot fit {opts['page_count']} page(s) above "
                   f"{opts['min_staff_mm']} mm staff and gap {opts['gap_min']} sp)")
-        h_px = 4.0 * strips[0].sp   # one staff, top line to bottom line
+        h_px = 4.0 * staff_sp(strips)   # one staff, top line to bottom line, as measured
         h_mm = h_px * 72.0 / dpi * sc * 25.4 / 72.0
         fn = parts_dir / (part_file_name(num, name, tail) if tail
                           else f"{num:02d}-{file_part_name(name)}.pdf")

@@ -867,6 +867,11 @@ Size ceiling: `max_staff_mm` (default 8 mm). `scale` has no default: the staff
 can be larger than in the source, up to the ceiling or the page width,
 whichever is smaller.
 
+A staff height in mm (the ceiling, the floor, `plan`, the build report) is taken
+from the measured distance of the staff lines (`Strip.line_sp`, sub-pixel; the
+median of the part's lines). The whole-pixel staff space of the page printed a
+staff about 2 % above the size stated. Other layout distances keep whole pixels.
+
 ### 5.3 Staff gap
 
 - A line that starts a movement gets double leading above it, so the eye sees

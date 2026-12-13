@@ -444,7 +444,7 @@ def make_rest_strip(tpl: Strip, src: Strip | None, cw: int, run: RestRun,
                  rest_bar=style,
                  movement=run.movement,
                  rest_label=((x0 + x1) / 2, str(run.bars)) if run.bars > 1 else None,
-                 rest_src=(src, cw, run),
+                 rest_src=(src, cw, run), line_sp=tpl.line_sp,
                  marks=[(x_staff, run.mark)] if run.mark else [])
 
 
@@ -824,7 +824,7 @@ LINES_FORMAT = 1
 # written before the field loads (the lines have none of it); any other
 # difference in the fields still means "rebuild the part".
 _FIELD_DEFAULTS = {"name_labels": list, "rest_labels": list, "rest_in": int, "rest_out": int, "rest_counts": list,
-                   "rest_bar": lambda: "engraved", "courtesy": bool, "cue_labels": list, "cue_todo": list, "cue_boxes": list}
+                   "rest_bar": lambda: "engraved", "courtesy": bool, "cue_labels": list, "cue_todo": list, "cue_boxes": list, "line_sp": float}
 _NP_OK = {"_reconstruct", "ndarray", "dtype", "scalar", "_frombuffer"}
 
 

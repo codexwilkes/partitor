@@ -182,6 +182,39 @@ class TestRendering(unittest.TestCase):
 
 
 @needs_deps
+class TestStaffSize(unittest.TestCase):
+    """PRINT-1: the printed staff is the size stated, also when the lines stand a half pixel off."""
+
+    PITCH = 27.5                # px at 400 dpi; the page's whole-pixel staff space is 27
+
+    def page_strip(self):
+        owner = np.full((600, 2000), pt.OWN_NONE, np.int32)
+        st = pt.Staff(0, 0, [200 + self.PITCH * k for k in range(5)], 100, 1900, system=0)
+        for ly in st.lines:
+            owner[int(ly), 100:1901] = 0
+        res = pt.PageResult(0, (600, 2000), 27.0, 3, 0.0, 0.0, [st], [[st]], owner)
+        return pt.make_strip(res, [0], pt.OWN_NONE - 1)
+
+    def test_strip_keeps_the_measured_line_distance(self):
+        self.assertAlmostEqual(self.page_strip().line_sp, self.PITCH, places=2)
+
+    def test_printed_staff_and_plan_match_the_stated_size(self):
+        strips, dpi = [self.page_strip()], 400
+        opts = {**pt.LAYOUT_DEFAULTS, "max_staff_mm": 7.0}
+        sc = render.fit_scale(strips, dpi, opts)
+        printed = 4 * self.PITCH * sc * 25.4 / dpi
+        self.assertLess(abs(printed - 7.0) / 7.0, 0.005)
+        from partitor import partplan
+        src = partplan.read_source(strips, opts, dpi)
+        self.assertAlmostEqual(src.sp, self.PITCH, places=2)
+
+    def test_line_distance_far_from_the_page_is_not_trusted(self):
+        from partitor.strips import line_pitch_px
+        st = pt.Staff(0, 0, [10, 20, 30, 40, 60], 0, 100)
+        self.assertEqual(line_pitch_px([st], 10.0), 10.0)
+
+
+@needs_deps
 class TestLayoutModel(unittest.TestCase):
     def strip(self, low=False, sp=10.0):
         img = np.zeros((120, 600), bool)
