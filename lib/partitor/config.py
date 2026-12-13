@@ -290,8 +290,10 @@ def make_slug(composer: str, title: str) -> str:
 
 def composer_surname(composer: str) -> str:
     """Short composer name for interior pages: the last word ('Johann
-    Hermann Schein' -> 'Schein'; 'J.S. Bach' -> 'Bach')."""
-    words = re.findall(r"[^\s.]+(?:-[^\s.]+)*", composer.strip())
+    Hermann Schein' -> 'Schein'; 'J.S. Bach' -> 'Bach'; dates are left out)."""
+    name = re.sub(r"[\(\[][^\)\]]*[\)\]]?", " ", composer)          # "(1756-1791)": the life dates
+    words = [w for w in re.findall(r"[^\s.,]+(?:-[^\s.,]+)*", name)
+             if any(ch.isalpha() for ch in w)]
     return words[-1] if words else ""
 
 

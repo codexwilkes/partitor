@@ -1979,6 +1979,9 @@ class TestLibrary(unittest.TestCase):
     def test_composer_short(self):
         self.assertEqual(pt.composer_surname("Johann Hermann Schein"), "Schein")
         self.assertEqual(pt.composer_surname("J.S. Bach"), "Bach")
+        self.assertEqual(pt.composer_surname("W. A. Mozart (1756-1791)"), "Mozart")     # not the years
+        self.assertEqual(pt.composer_surname("Giovanni Gabrieli [c. 1555-1612]"), "Gabrieli")
+        self.assertEqual(pt.composer_surname("Orlando Gibbons 1583-1625"), "Gibbons")
         self.assertEqual(pt.composer_surname(""), "")
         data = {"parts": ["A"], "systems": [{"map": ["A"]}], "built": {"parts": []}}
         pt.mark_pending(data, "gap", "gap", "title")
