@@ -6,7 +6,9 @@ Format: [SemVer](https://semver.org). Entries list user-visible changes. The
 engine file (`lib/partitor-engine`) keeps the detailed history of the private
 development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
-## Unreleased
+## 0.64.0 — 2026-12-13
+
+Every piece analyses its pages again once, at its next build (the analysis code changed).
 
 ### Added
 
@@ -17,6 +19,10 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 - Web app: the number fields of **Settings** have the height and the text size of the other fields (they were small and hard to tap on a phone).
 - Joining two systems (`j` in the part choices, or `analyse --join`) keeps your part names and the choices of the other systems, also when the joined system is the one the names are taken from; taking the join back does the same. partitor says which systems it asks again. When the two systems name the same parts, the names are read from the page again, as before.
+
+### Item record
+
+- `layout.page_header_sp` (float, 2-20; missing: the top-level `page_header_sp`, 6).
 
 ## 0.63.9 — 2026-12-13
 

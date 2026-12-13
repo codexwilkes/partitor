@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Nathan Wilkes
+# A synthetic item as 0.64.0 writes it: layout.page_header_sp. Also as 0.63.0: systems[].ext, ledger, ambitus_ledger_ok, and
+# ambitus.<part>.struck and .checked (AMB-PICK)
+# (tests/test_record.py; docs/SCORE-YAML.md). No real score. A release that adds a key adds a
+# file here.
+format: 1
+written_by: 0.64.0
+analysed_by: 0.64.0
+id: 2026-01-0001
+slug: composer-test
+created: '2026-01-01'
+source: 2026-01-0001-source.pdf
+sha256: '0000000000000000000000000000000000000000000000000000000000000000'
+dpi: 400
+pages: 1-1
+title: Test Piece
+subtitle: ''
+composer: A. Composer
+parts: [A, T, B]
+page_header_sp: 6.0
+bar_rules:
+  pickup: []
+  split: []
+  fix: {}
+bar_rules_status: confirmed
+systems:
+- id: p1.s1
+  staves: 3
+  map: [A, T, B]
+  why: reference
+  labels: [Alto, Tenor, Bass]
+  clefs: [G2, G8, F4]
+  bar: 1
+  bars: 3
+  widths: [28.7, 23.58, 23.58]
+  weak: [0, 1]
+  steps:
+  - [0, 10, 855, 1760, 0, 1]
+  - [0, 8, 855, 1049, 0, 0]
+  - [0, 8, 855, 1049, 0, 0]
+  restart: true
+  ext:
+  - - [[0, 855, 0], [1, 900, 0], [2, 950, 1]]
+    - [[10, 1760, 1], [8, 1049, 0], [7, 1000, 0]]
+  - - [[0, 855, 0], [1, 900, 0], [2, 950, 1]]
+    - [[8, 1049, 0], [7, 1000, 0], [6, 980, 0]]
+  - - [[0, 855, 0]]
+    - [[8, 1049, 0]]
+  geom:
+    page: 1
+    h: 4400
+    staves:
+    - [609, 943, 1077]
+    - [609, 1377, 1510]
+    - [609, 1810, 1943]
+  bar_nums: [1, 2, 3]
+- id: p1.s2
+  staves: 3
+  map: [A, T, B]
+  why: same as previous system
+  ext:
+  - - [[0, 855, 0]]
+    - [[8, 1049, 0]]
+  - - [[0, 855, 0], [1, 900, 0]]
+    - [[8, 1049, 0], [7, 1000, 0]]
+  - - [[0, 855, 0]]
+    - [[8, 1049, 0]]
+  clefs: [G2, G8, F4]
+  bar: 4
+  bars: 3
+  widths: [28.7, 23.58, 23.58]
+  weak: [0, 1]
+  steps:
+  - [0, 8, 855, 1049, 0, 0]
+  - [0, 8, 855, 1049, 0, 0]
+  - [0, 8, 855, 1049, 0, 0]
+  geom:
+    page: 1
+    h: 4400
+    staves:
+    - [609, 2510, 2643]
+    - [609, 2943, 3077]
+    - [609, 3377, 3510]
+  bar_nums: [4, 5, 6]
+ledger: [12, 40]
+ambitus_ledger_ok: true
+layout:
+  gap: 12.0
+  page_header_sp: 4.0
+  parts:
+    A: {short: Alt}
+composer_short: Composer
+groups:
+  Low: [T, B]
+ambitus:
+  A: {range: C4-F5, from: operator}
+  T: {range: '', from: auto, clefs_ok: [G8], struck: [[p1.s1, 1, 0, 855]],
+      checked: [[low, p1.s2, 1, 0, 855]]}
+  B: {range: '', from: auto}
+cues:
+  A:
+  - {text: solo, bar: 2}

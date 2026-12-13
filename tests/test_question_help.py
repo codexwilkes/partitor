@@ -32,7 +32,6 @@ NO_HELP = {
     "meta.": "title, subtitle and composer (meta.title, meta.subtitle, ...)",
     "meta.composer_short": "the short composer name",
     "item.rename": "a new folder name",
-    "item.set": "one setting, named in the question",
     "part.pick": "which part, from a list",
     "short.part": "which part gets a short name",
     "short.value": "the short name",
