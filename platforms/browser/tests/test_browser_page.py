@@ -536,6 +536,16 @@ class MusicianPageScriptTests(unittest.TestCase):
         f = self.part("function problemPanel(q)", "let resume = null")
         self.assertIn("!f.keep && f === fixes[0] && !(afterBuild && built)", f)
 
+    def test_build_the_parts_is_the_main_action_of_a_piece_that_is_ready(self):
+        """S-16: the default of item.menu is the empty answer (Back to your pieces), and it was the
+        filled button also when the piece waited for a build."""
+        ready = self.part("const readyToBuild", "function problemPanel(q)")
+        self.assertIn('!q.data.problems.some(p => p.severity === "blocks")', ready)
+        self.assertIn('(q.data.steps || []).some(s => s.id === "build" && s.open)', ready)
+        self.assertIn('b.classList.toggle("def", b.dataset.v === "r");', self.js)
+        f = self.part("function problemPanel(q)", "let resume = null")
+        self.assertIn("!(afterBuild && built) && !readyToBuild(q)", f)
+
     def test_a_question_about_the_proof_stands_over_the_proof(self):
         self.assertIn('p.classList.toggle("onproof", true);', self.part("function propose(", "let markFocus"))
         self.assertIn('p.classList.toggle("onproof", !!onproof);', self.part("function ask2(text, choices, onproof)", "function barSpots"))

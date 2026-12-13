@@ -620,6 +620,10 @@ function menuNotes(q) {
   return (q.data.notes || []).map(n => { const p = el("p", n.text); p.className = `menunote ${n.kind}`;
     if (n.kind === "warning") p.setAttribute("role", "alert"); return p; });
 }
+// A piece with no problem that blocks and parts that are not built as set: Build the parts is the
+// main action, not the engine default (Back to your pieces) and not a fix of a smaller problem.
+const readyToBuild = q => !q.data.problems.some(p => p.severity === "blocks")
+  && (q.data.steps || []).some(s => s.id === "build" && s.open);
 function problemPanel(q) {
   const probs = q.data.problems, box = el("div"); box.id = "probs";
   if (q.item !== probItem) { probItem = q.item; probAt = 0; probLater = new Set(); }
@@ -650,7 +654,7 @@ function problemPanel(q) {
   if (h.check) card.append(el("p", `Check: ${h.check}`));
   const fixes = p.fixes.filter(f => MENU_FOR[f.in]);
   const acts = fixes.map(f => button(f.answer ? f.label : `${f.label}…`, () => fixProblem(f, q, p),
-    !f.keep && f === fixes[0] && !(afterBuild && built)));          // after a build, Download parts is the main action
+    !f.keep && f === fixes[0] && !(afterBuild && built) && !readyToBuild(q)));   // after a build, Download parts is the main action
   const later = button("Later", () => { c.list.forEach(x => probLater.add(x.id)); showQuestion(q, ""); });
   later.title = "Put this aside until you open the piece again"; acts.push(later);
   if (open.length > 1) { const nx = button("Next problem", () => { probAt += 1; showQuestion(q, ""); });
@@ -1250,6 +1254,8 @@ function showQuestion(q, context) {
   if (probs) {                                  // the problems lead; the menu keys wait under a fold
     $("qt").textContent = "";
     const all = el("details"), keep = ["r", ""];
+    if (readyToBuild(q)) for (const b of $("qch").querySelectorAll("button"))
+      b.classList.toggle("def", b.dataset.v === "r");
     all.append(el("summary", "All commands"), row(...[...$("qch").children].filter(b => !keep.includes(b.dataset.v)
       && b.textContent !== "Stop")));
     if ((q.data.outputs || []).length) all.append(row(someParts(q, "Build some parts…", "r", "Build these parts", all),

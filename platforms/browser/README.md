@@ -222,7 +222,9 @@ While the engine works, **Stop** stands at the end of the status line (a questio
   question (a long explanation in brackets shows as a short list under it), a field with the default in grey italic (an empty field and **OK** takes it; the page
   says "blank" where the engine says "Enter"), a button for each
   known answer (Yes and No, without the engine's `[y/N]`; the keys of the item menu, the default one
-  focused, and filled as the main action when the screen has no other; a yes/no without a default (the two bar questions where the count proves
+  focused, and filled as the main action when the screen has no other; in the item menu of a piece that
+  has no problem that blocks and waits for a build, **Build the parts** is that button in place of
+  the default; a yes/no without a default (the two bar questions where the count proves
   nothing, 0.45.0) marks and focuses none, and a note says what the count shows; parts; the inbox PDFs), and **Stop** (the answer `q`), after those buttons.
 - **An uncertain system** shows as a form: the system cut from the proof, a list of the parts for
   each staff with the suggestion chosen, **Accept the suggestion** (or **Use these parts**), **Back
