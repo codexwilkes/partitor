@@ -58,7 +58,7 @@
           letter-spacing: 0.08em; color: var(--accent); border: var(--bw) solid currentColor; border-radius: var(--r-pill);
           padding: 0.15em 0.6em 0.25em; }
   /* controls: one height from the type and the padding (38.9 px), not a fixed 44 px */
-  button, .btn, input[type=text], input[type=search], select {
+  button, .btn, input[type=text], input[type=number], input[type=search], select {
     font: 400 var(--fs-text)/var(--lh-dense) var(--body); color: var(--ink); box-sizing: border-box;
     padding: calc(0.5rem - 1px) 0.75rem; border: var(--bw) solid var(--field-line); border-radius: var(--r);
     background: var(--card); max-width: 100%; }
@@ -166,7 +166,7 @@
             align-items: center; margin: 0; }
     .rows > label > .lab { text-align: right; text-wrap: balance; }
     .rows > label > .rest { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
-    .rows select, .rows input[type=text] { width: 100%; }
+    .rows select, .rows input[type=text], .rows input[type=number] { width: 100%; }
     .rows input.range { width: 9em; }                 /* a range: C4-F5, auto, off */
     @container (max-width: 560px) {
       .rows { grid-template-columns: repeat(3, minmax(0, max-content)) minmax(0, 1fr); row-gap: var(--sp-1); }

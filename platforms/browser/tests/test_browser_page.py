@@ -1250,5 +1250,13 @@ class EngineDataPageTests(unittest.TestCase):
         self.assertLess(panel.index("...menuNotes(q)"), panel.index("...problemCount(probs)"))
 
 
+class NumberFieldTest(unittest.TestCase):
+    def test_number_fields_are_styled_as_the_other_fields(self):
+        """The settings form makes number inputs; they had the small default look of the browser."""
+        css = (Path(__file__).resolve().parent.parent / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("input[type=text], input[type=number], input[type=search], select {", css)
+        self.assertIn(".rows input[type=number] { width: 100%; }", css)
+
+
 if __name__ == "__main__":
     unittest.main()
