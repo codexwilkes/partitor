@@ -1597,7 +1597,8 @@ lists what a run would change (exit 0).
   each case and the sum against the wall time. Measured on 8 cores (0.8.67): 597 s with 2
   workers, 347 s with 4; five long-score builds are over half of the summed time.
   `record` also keeps each page as a PNG named by its hash (`<golden>-pages/`); `check` writes
-  one image per changed page (golden | run | changed pixels in red) to `<golden>-diffs/` and prints
+  one image per changed page (golden | run | changed pixels in red) to a new folder `<golden>-diffs/<UTC time>/`
+  for each run (0.63.8; `--diff-dir` names another folder) and prints
   the pixel count and box. `pages` fills the folder for an older golden (no re-record).
 - Real pages (0.8.72). `PARTITOR_REAL_PAGES=<folder>` names a folder of the operator with one-page
   scan PDFs (each once showed a defect) and a `corpus.yaml` of expected values: the staves of each

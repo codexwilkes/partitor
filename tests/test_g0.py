@@ -36,6 +36,17 @@ class TestG0RunControl(unittest.TestCase):
     def setUp(self):
         self.g0 = load_tool()
 
+    def test_a_check_does_not_overwrite_the_images_of_an_earlier_one(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stem = os.path.join(tmp, "golden-1.0.0")
+            first = self.g0.diff_dir(None, stem, now=0)
+            first.mkdir(parents=True)
+            (first / "a.png").write_bytes(b"x")
+            second = self.g0.diff_dir(None, stem, now=0)
+            self.assertNotEqual(first, second)
+            self.assertEqual(first.parent, Path(stem + "-diffs"))
+            self.assertTrue((first / "a.png").is_file())
+
     def test_help_cases_cover_every_command(self):
         import argparse
         import sys

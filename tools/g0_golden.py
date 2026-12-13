@@ -20,7 +20,8 @@ Usage (use the engine's venv python):
            --corpus DIR    optional local corpus (see below)
            --fixtures DIR  stored input PDFs (default <golden>-fixtures)
            --diff-dir DIR  where `check` writes images of the changed pages
-                           (default <golden>-diffs)
+                           (emptied first; default a new folder for each run,
+                           <golden>-diffs/<UTC time>/, so that nothing is overwritten)
 ENGINE is a file (run as `python ENGINE ...`) or a command string such as
 "python -m partitor" for the later modular layout.
 
@@ -653,6 +654,22 @@ def diff_image(old_png, new_png, out_png):
     return info
 
 
+def diff_dir(arg: str | None, stem: str, now: float | None = None) -> Path:
+    """The folder for the images of this check. arg (--diff-dir): that folder, emptied first.
+    Else a new folder <stem>-diffs/<UTC time>/: the images of an earlier run stay."""
+    if arg:
+        out = Path(arg)
+        if out.is_dir():
+            shutil.rmtree(out)
+        return out
+    base = Path(stem + "-diffs") / time.strftime("%Y%m%d-%H%M%S", time.gmtime(now))
+    out, n = base, 1
+    while out.exists():
+        n += 1
+        out = base.with_name(f"{base.name}-{n}")
+    return out
+
+
 def write_diff_images(changes, ref_store, run_store, out_dir):
     """One image per changed page. -> (lines to print, number of images)."""
     lines, n = [], 0
@@ -746,9 +763,7 @@ def main():
         if d and run_store is None:
             print(f"g0: no page images for this golden: run `pages` once to get them ({ref_store})")
         elif d:
-            out = Path(a.diff_dir or stem + "-diffs")
-            if out.is_dir():
-                shutil.rmtree(out)                 # the images of an older check are not wanted
+            out = diff_dir(a.diff_dir, stem)
             lines, n = write_diff_images(page_changes(old, res), ref_store, run_store, out)
             for x in lines:
                 print("  ", x)
