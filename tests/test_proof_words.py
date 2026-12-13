@@ -83,6 +83,12 @@ class AmbitusTest(unittest.TestCase):
         self.assertEqual(proof.ambitus_line(self.AMB),
                          "range: Canto C4-F5 (by hand)  ·  Tenore C3-G4  ·  Basso none")
 
+    def test_no_line_when_no_part_prints_a_range(self):
+        for amb in ({}, {"Orgel": {"range": "G1-D6", "from": "off"}, "Canto": {"range": "", "from": "off"}},
+                    {"Basso": {"range": "", "from": "auto"}}):
+            with self.subTest(amb=list(amb)):
+                self.assertEqual(proof.ambitus_line(amb), "")
+
     def test_the_length_rule(self):
         cases = [self.AMB, {"Canto": {"range": "D4-B5", "from": "auto"}},
                  {"A": {"range": "C4-F5", "from": "operator"}, "B": {"range": "C3-G4", "from": "operator"}}]

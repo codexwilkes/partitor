@@ -265,7 +265,11 @@ def proof_head(pno: int, need: int, plain: bool) -> str:
 
 
 def ambitus_line(amb: dict) -> str:
-    """The line of page 1: the lowest and highest note of each part (not the parts with ambitus off)."""
+    """The line of page 1: the lowest and highest note of each part (not the parts with ambitus off).
+    Empty when no part prints a range: a bare "range:" says nothing."""
+    shown = [a_ for a_ in amb.values() if a_.get("from") != "off"]
+    if not any(a_.get("range") for a_ in shown):
+        return ""
     return "range: " + "  ·  ".join(
         f"{p_} {a_.get('range') or 'none'}" + (" (by hand)" if a_.get("from") == "operator" else "")
         for p_, a_ in amb.items() if a_.get("from") != "off")

@@ -8,6 +8,13 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.63.6 — 2026-12-13
+
+### Fixed
+
+- Proof page 1 printed `range:` with nothing after it when no part printed a range (the ambitus off, the default
+  for a new piece). It is now left out.
+
 ## 0.63.5 — 2026-12-12
 
 ### Fixed

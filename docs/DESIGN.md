@@ -1455,7 +1455,7 @@ Details:
      lowest and highest note in green, named with its bar (the label stands on
      its system: no system id since 0.51.0; near an edge of the page it moves in, so the
      whole label and its white box stay on the page, `proof.ring_label_at`, 0.58.2), and page 1 lists every part's
-     range (`range: Canto C4-F5 (by hand)  ·  …`). The header of each proof page
+     range (`range: Canto C4-F5 (by hand)  ·  …`; no line when no part prints a range, 0.63.6). The header of each proof page
      says in plain words what the marks mean (`proof.proof_head`, 0.51.0). A failed analysis still turns its preview into
      the proof (the gate marks in red), so the proof PDF is the one place to
      look. G2 and G8 count as one clef for the part mapping.

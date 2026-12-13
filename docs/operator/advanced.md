@@ -62,7 +62,7 @@ The proof shows barline ticks, bar numbers (magenta) and rehearsal letters (in a
 
 A tick is orange and its number has a `?` where the barline has no stroke through the gaps between the staves: a note stem, a time-signature digit or the edge of a clef that stands at one place on several staves looks the same. Most orange ticks are real barlines, but a false one is nearly always orange. When no barline of the score has such a stroke, none is orange.
 
-The header of each proof page says what the marks mean, for example `source page 7  ·  2 systems: choose the parts (red)  |  bar numbers in magenta (red: not as printed)  ·  orange ?: maybe no barline  ·  letter in a box: rehearsal letter`; for a score without such strokes, `no barline is marked: none has a stroke`. Page 1 lists the range of each part (`range: Canto C4-F5 (by hand)  ·  …`). `partitor proof 12` draws it again from the saved file.
+The header of each proof page says what the marks mean, for example `source page 7  ·  2 systems: choose the parts (red)  |  bar numbers in magenta (red: not as printed)  ·  orange ?: maybe no barline  ·  letter in a box: rehearsal letter`; for a score without such strokes, `no barline is marked: none has a stroke`. Page 1 lists the range of each part (`range: Canto C4-F5 (by hand)  ·  …`); it lists nothing when no part prints a range. `partitor proof 12` draws it again from the saved file.
 
 ## Groups {#groups eyebrow="Menu key g"}
 
