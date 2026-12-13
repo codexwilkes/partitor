@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import difflib
 import itertools
+import math
 import re
 import unicodedata
 
@@ -166,56 +167,120 @@ def map_system(rec: dict, slots: list[str], slot_clefs: list[str],
     # every combination (24310 for 8 staves in 17 slots)
     ok = [[label_match(lbl, slots[j]) >= 0.7 for j in range(m)] if lbl else None
           for lbl in rec["labels"][:n]]
+    rb = rec.get("braces") or []
+    braced = bool(slot_braces) and len(rb) == n
+
+    def cont_cost(c: float, k: int, j: int) -> float:
+        """c plus the continuo cost of staff k on slot j; all of them are added first."""
+        if cont is not None and (j != cont if k == n - 1 else j == cont):
+            c += 1.0
+        return c
+
+    def staff_cost(c: float, k: int, j: int) -> float:
+        """c plus the other cost of staff k on slot j."""
+        if ok[k] is not None:
+            c += 0.0 if ok[k][j] else 2.0
+        else:
+            # bottom alignment, capped: in a short system it outweighed
+            # the labels below (score A p46: violins above "Vla I")
+            c += 0.3 + min(0.9, 0.3 * abs((n - 1 - k) - (m - 1 - j)))
+        ck, cj = rec["clefs"][k], slot_clefs[j]
+        if not _clef_same(ck, cj):
+            # another clef family (G / C / F) weighs more than another
+            # line of the same clef (often a misread)
+            c += 0.8 if ck[:1] != cj[:1] else 0.3
+        if prev is not None:
+            if len(prev) == n and prev[k] == j:
+                c -= 0.2
+            if j in prev:           # the part goes on from the system before
+                c -= 0.4
+        return c
+
+    def brace_cost(k: int, j1: int, j2: int) -> float:
+        """Staves k and k + 1 on the slots j1 and j2. Two staves in one brace (keyboard,
+        continuo) map to two slots in one brace of the reference, and the reverse (score B
+        p3.s1: misread clefs took the braced continuo for two trombones)."""
+        if not braced:
+            return 0.0
+        br = rb[k] >= 0 and rb[k] == rb[k + 1]
+        bs = slot_braces[j1] >= 0 and slot_braces[j1] == slot_braces[j2]
+        if br and not bs:
+            return 1.0              # a brace found is a strong sign
+        return 0.2 if bs and not br else 0.0      # a brace missed is common
+
+    def misfit(k: int, j: int) -> tuple[int, int]:
+        a, b = rec["clefs"][k], slot_clefs[j]
+        return (int(not _clef_same(a, b) and a[:1] != b[:1]), int("?" not in (a, b) and a != b))
+
+    if math.comb(m, n) > EXHAUSTIVE_MAX:
+        return _map_large(n, m, lambda c, k, j: staff_cost(cont_cost(c, k, j), k, j),
+                          brace_cost, misfit, near)
     costs = []
     for combo in itertools.combinations(range(m), n):
         c = 0.0
-        if cont is not None:
-            if combo[-1] != cont:
-                c += 1.0
-            if cont in combo[:-1]:
-                c += 1.0
         for k, j in enumerate(combo):
-            if ok[k] is not None:
-                c += 0.0 if ok[k][j] else 2.0
-            else:
-                # bottom alignment, capped: in a short system it outweighed
-                # the labels below (score A p46: violins above "Vla I")
-                c += 0.3 + min(0.9, 0.3 * abs((n - 1 - k) - (m - 1 - j)))
-            ck, cj = rec["clefs"][k], slot_clefs[j]
-            if not _clef_same(ck, cj):
-                # another clef family (G / C / F) weighs more than another
-                # line of the same clef (often a misread)
-                c += 0.8 if ck[:1] != cj[:1] else 0.3
-            if prev is not None:
-                if len(prev) == n and prev[k] == j:
-                    c -= 0.2
-                if j in prev:           # the part goes on from the system before
-                    c -= 0.4
-        # braces: two staves in one brace (keyboard, continuo) map to two
-        # slots in one brace of the reference, and the reverse (score B
-        # p3.s1: misread clefs took the braced continuo for two trombones)
-        rb = rec.get("braces") or []
-        if slot_braces and len(rb) == n:
-            for k in range(n - 1):
-                br = rb[k] >= 0 and rb[k] == rb[k + 1]
-                j1, j2 = combo[k], combo[k + 1]
-                bs = slot_braces[j1] >= 0 and slot_braces[j1] == slot_braces[j2]
-                if br and not bs:
-                    c += 1.0            # a brace found is a strong sign
-                elif bs and not br:
-                    c += 0.2            # a brace missed is common
+            c = cont_cost(c, k, j)
+        for k, j in enumerate(combo):
+            c = staff_cost(c, k, j)
+        for k in range(n - 1):
+            c += brace_cost(k, combo[k], combo[k + 1])
         costs.append((c, combo))
     costs.sort(key=lambda t: t[0])
     best = costs[0]
     second = costs[1][0] if len(costs) > 1 else float("inf")
     pick = best[1]
     if near > 0:
-        def misfit(t):
-            cl = [(rec["clefs"][k], slot_clefs[j]) for k, j in enumerate(t[1])]
-            return (sum(1 for a, b in cl if not _clef_same(a, b) and a[:1] != b[:1]),
-                    sum(1 for a, b in cl if "?" not in (a, b) and a != b), t[0])
-        pick = min((t for t in costs if t[0] <= best[0] + near + 1e-9), key=misfit)[1]
+        def worst(t):
+            each = [misfit(k, j) for k, j in enumerate(t[1])]
+            return (sum(a for a, _ in each), sum(b for _, b in each), t[0])
+        pick = min((t for t in costs if t[0] <= best[0] + near + 1e-9), key=worst)[1]
     return list(pick), best[0], second
+
+
+EXHAUSTIVE_MAX = 1_000_000   # more ordered subsets than this: `_map_large` (C(28, 14) took 7 GB)
+
+
+def _map_large(n: int, m: int, staff_cost, brace_cost, misfit, near: float
+               ) -> tuple[list[int], float, float]:
+    """_map_large -> the answer of `map_system` for a large system, staff by staff from the
+    bottom (a full score: 14 staves in 28 slots). For each staff and slot it keeps only what can
+    still win: the two cheapest rows below, and each row that no other row beats in clef family,
+    clef and cost together."""
+    order = lambda e: (round(e[0], 9), e[3])            # cost, then the slots, as the full list sorts
+    rows: dict[int, list] = {}
+    for k in range(n - 1, -1, -1):
+        here = {}
+        for j in range(k, m - n + k + 1):
+            fam, clef = misfit(k, j)
+            found = []
+            for j2, below in (rows.items() if k < n - 1 else [(None, [(0.0, 0, 0, ())])]):
+                if j2 is not None and j2 <= j:
+                    continue
+                for c, f, cl, slots in below:
+                    total = staff_cost(c, k, j) + (brace_cost(k, j, j2) if j2 is not None else 0.0)
+                    found.append((total, f + fam, cl + clef, (j, *slots)))
+            here[j] = _can_win(found, order)
+        rows = here
+    ends = sorted((e for v in rows.values() for e in v), key=order)
+    best = ends[0]
+    second = ends[1][0] if len(ends) > 1 else float("inf")
+    pick = best
+    if near > 0:
+        pick = min((e for e in ends if e[0] <= best[0] + near + 1e-9),
+                   key=lambda e: (e[1], e[2], round(e[0], 9), e[3]))
+    return list(pick[3]), best[0], second
+
+
+def _can_win(found: list, order) -> list:
+    found.sort(key=order)
+    keep = found[:2]
+    front = [(found[0][1], found[0][2])] if found else []
+    for e in found[1:]:
+        if not any(f <= e[1] and c <= e[2] for f, c in front):
+            front.append((e[1], e[2]))
+            if e not in keep:
+                keep.append(e)
+    return keep
 
 
 SUGGEST_NEAR = 0.3      # a suggestion may cost this much more than the cheapest, for better clefs

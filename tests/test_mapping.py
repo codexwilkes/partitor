@@ -13,6 +13,7 @@ import argparse
 import contextlib
 import io
 import os
+import random
 import sys
 import tempfile
 import unittest
@@ -30,6 +31,52 @@ from support import (  # noqa: E402,F401
     setUpModule,
     tearDownModule,
 )
+
+try:
+    from partitor import mapping  # noqa: E402
+except ImportError:          # no venv packages: needs_deps skips
+    mapping = None
+
+
+@needs_deps
+class TestMapLargeSystem(unittest.TestCase):
+    """A full score whose reference has many more staves than a system: every ordered subset of
+    the slots cannot be listed (C(28, 14) = 40 million, out of memory on the MFO overture)."""
+
+    def test_the_large_path_answers_as_the_full_list_does(self):
+        rng = random.Random(7)
+        names = ["Flute", "Oboe", "Horn", "Viola", "Cello", "Basso continuo"]
+        for _ in range(80):
+            m = rng.randint(2, 8)
+            n = rng.randint(1, m)
+            slots = [rng.choice(names) for _ in range(m)]
+            clefs = [rng.choice(["G2", "F4", "C3", "?"]) for _ in range(m)]
+            rec = {"staves": list(range(n)), "labels": [rng.choice(["", "", *names]) for _ in range(n)],
+                   "clefs": [rng.choice(["G2", "F4", "C3", "?"]) for _ in range(n)],
+                   "braces": [rng.choice([-1, -1, 0, 1]) for _ in range(n)]}
+            braces = [rng.choice([-1, -1, 0, 1]) for _ in range(m)]
+            prev = rng.choice([None, sorted(rng.sample(range(m), n))])
+            for near in (0.0, 0.3, 1.5):
+                full = mapping.map_system(rec, slots, clefs, prev, braces, near=near)
+                with mock.patch.object(mapping, "EXHAUSTIVE_MAX", 0):
+                    large = mapping.map_system(rec, slots, clefs, prev, braces, near=near)
+                # equal sums differ in the last bit by the order of the additions: the slots
+                # may differ only where they cost the same
+                costs = []
+                for idx in (large[0], full[0]):
+                    with mock.patch.object(mapping.itertools, "combinations", return_value=[tuple(idx)]):
+                        costs.append(mapping.map_system(rec, slots, clefs, prev, braces)[1])
+                self.assertAlmostEqual(costs[0], costs[1], msg=(rec, slots, clefs, prev, braces, near))
+                self.assertAlmostEqual(large[1], full[1])
+                self.assertAlmostEqual(large[2], full[2])
+
+    def test_fourteen_staves_in_28_slots_are_mapped(self):
+        slots = [f"Staff {i + 1}" for i in range(28)]
+        rec = {"staves": list(range(14)), "labels": [""] * 14, "clefs": ["G2"] * 14}
+        with mock.patch.object(mapping.itertools, "combinations", side_effect=AssertionError("full list")):
+            idx, best, second = mapping.map_system(rec, slots, ["G2"] * 28, None)
+        self.assertEqual(len(idx), 14)
+        self.assertLessEqual(best, second)
 
 
 @needs_deps
