@@ -19,7 +19,7 @@ check: The system on the proof, framed in red.
 
 do.cli: Press `p`, Enter at the names, then give the part of each staff of that system. `0` leaves a staff out; `n` makes a new part.
 
-do.web: Choose Part names, then give the part of each staff in the form “Which parts are these?”. For a staff whose part is not in the list, pick New part… in its list.
+do.web: Choose Give the part of each staff in the card of the problem, then give the part of each staff in the form “Which parts are these?”. For a staff whose part is not in the list, pick New part… in its list.
 
 ## The barlines give another bar number than the number printed in the score. {#bars.count}
 
@@ -58,7 +58,7 @@ check: The orange barline on the proof.
 
 do.cli: Press `b`. Remove it with `d N:I`. Confirm a real barline with `r N:I`.
 
-do.web: Choose Bar numbers, then Check the barline (orange ? on the proof): Yes, it is real, or No, remove it.
+do.web: Choose Remove the barline, or It is a real barline, in the card of the problem. The orange ? on the proof marks the barline.
 
 ## A staff has another clef than the usual clef of its part. {#clef.odd}
 

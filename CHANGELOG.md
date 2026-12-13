@@ -8,6 +8,14 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.63.5 — 2026-12-12
+
+### Fixed
+
+- Help for the web app: "A staff of a system has no part" and "A barline has no stroke between the staves"
+  name the buttons in the card of the problem (**Give the part of each staff**, **Remove the barline**,
+  **It is a real barline**).
+
 ## 0.63.4 — 2026-12-12
 
 Every piece analyses its pages again once, at its next build (the analysis code changed).

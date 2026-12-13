@@ -115,6 +115,12 @@ class SourceTest(unittest.TestCase):
         for b in forms:
             self.assertIn(f'"{b}"', html)
         labels += forms
+        # the fix buttons of a problem card (checks._fix): the help of that problem names them
+        for kid, buttons in (("system.parts", ("Give the part of each staff",)),
+                             ("bars.doubtful", ("Remove the barline", "It is a real barline"))):
+            for b in buttons:
+                self.assertIn(b, HELP[kid].get("web") or HELP[kid].get("steps", {}).get("web", ""), kid)
+                labels.append(b)
         for k, e in HELP.items():
             web = e.get("web") or e.get("steps", {}).get("web", "")
             for at in re.finditer(r"\bChoose ", web):
