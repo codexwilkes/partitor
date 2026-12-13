@@ -264,7 +264,12 @@ notehead, slur or word goes whole to one owner.
      spacing). A line with fewer than 3 inner bars uses the geometric mean of
      its own and the movement's median bar.
    - Pickup: the first bar of a movement, less clef and key width, is at
-     least 0.4 of a bar short -> bar 0; the next bar is 1.
+     least 0.4 of a bar short -> bar 0; the next bar is 1. The first system of a movement also holds the
+     time signature (2.5 staff spaces): the bar is judged without it only when a repeat sign closes a short
+     bar that the upbeat completes (both together at most 1.35 of a bar). Without that second sign a narrow
+     first bar stays a bar.
+   - Letters after a repeat go to the first bar that is not the second half of a split bar: a repeat-sign
+     stub and an upbeat that stand together give one letter.
    - Incipit (0.8.59): a first bar that shows the original notation of the
      opening (an edition's old clefs and note values above the modern
      score) is not a measure. `bar_rules.incipit` lists the movement-first

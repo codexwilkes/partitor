@@ -777,6 +777,41 @@ class TestBarRules(unittest.TestCase):
               {"id": "p2.s1", "bars": 3, "widths": [54.1, 47.2, 47.0]}]
         self.assertEqual(pt.propose_bar_rules(sy)["pickup"], [])
 
+    @staticmethod
+    def menuetto():
+        # a minuet with an upbeat: the first system also holds the time signature, its last bar
+        # before the repeat is short, system 2 starts with a repeat-sign stub and the upbeat
+        return [{"id": "p1.s1", "bars": 9, "widths": [15.52, 10.3, 9.78, 10.96, 11.19, 10.56, 9.96, 10.22, 6.78],
+                 "repeats": [[8, "end"]], "restart": True},
+                {"id": "p1.s2", "bars": 10, "widths": [8.85, 6.52, 11.48, 11.22, 11.04, 11.81, 10.59, 10.59,
+                                                      10.59, 12.19], "repeats": [[0, "start"]]},
+                {"id": "p2.s1", "bars": 8, "widths": [19.81, 11.85, 11.85, 14.33, 11.81, 11.67, 11.7, 11.85]},
+                {"id": "p2.s2", "bars": 9, "widths": [18.33, 10.89, 10.41, 10.33, 10.93, 10.33, 11.04, 11.81, 10.81]},
+                {"id": "p2.s3", "bars": 9, "widths": [17.78, 11.15, 10.48, 11.04, 10.93, 10.89, 10.56, 10.74, 11.33]}]
+
+    def test_pickup_beside_a_time_signature(self):
+        self.assertEqual(pt.propose_bar_rules(self.menuetto())["pickup"], ["p1.s1"])
+
+    def test_time_signature_alone_makes_no_pickup(self):
+        # no short bar before a repeat: a narrow first bar stays a bar (a page from mid-piece)
+        sy = self.menuetto()
+        sy[0]["repeats"], sy[1]["repeats"] = [], []
+        self.assertEqual(pt.propose_bar_rules(sy)["pickup"], [])
+
+    def test_repeat_stub_and_upbeat_get_one_letter(self):
+        sy = self.menuetto()
+        rules = pt.propose_bar_rules(sy)
+        self.assertEqual(rules["split"], ["p1.s2:0", "p1.s2:1"])
+        _, marks, _ = pt.number_bars(sy, rules)
+        self.assertEqual(marks, {"p1.s2": [[2, "A"]]})   # the first full bar
+
+    def test_no_question_where_no_number_is_printed(self):
+        # the pickup is bar 0; the first system prints no number, so nothing there can differ
+        sy = self.menuetto()
+        sy[2]["anchors"], sy[3]["anchors"] = [[0, 16]], [[0, 24]]
+        rules = pt.propose_bar_rules(sy)
+        self.assertEqual([m["id"] for m in pt.bar_mismatches(sy, rules)], ["p2.s1"])
+
     def test_naive_source_numbers_converted(self):
         sy = bach_like()
         starts, marks, scheme = pt.number_bars(sy, pt.propose_bar_rules(sy))

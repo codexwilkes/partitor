@@ -8,6 +8,12 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+### Fixed
+
+- A movement that starts with an upbeat beside its time signature, and ends a repeated section with a short bar, is offered the pickup, so its bar numbers start at 0.
+- A movement with an upbeat could ask whether to keep a printed bar number at its first system, where none is printed.
+- A repeat sign at a system start with an upbeat after it gave two rehearsal letters; now one.
+
 ### Changed
 
 - The copyright line names Nathan Wilkes only. The Windows setup names Nathan Wilkes as the publisher.

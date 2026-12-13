@@ -77,6 +77,7 @@ def assign_bars(sysrecs: list[dict]) -> tuple[list[int], list[str], int]:
 
 
 PICKUP_SHORT = 0.4    # a first bar this many bars short is a pickup
+TIME_SIG_SP = 2.5     # a time signature: in a movement's first bar, in no other system's prefix
 SPLIT_PART = 0.85     # each half of a split bar is at most this of a bar
 SPLIT_SUM = 1.35      # ... and both halves together at most this
 
@@ -169,8 +170,17 @@ def propose_bar_rules(systems: list[dict]) -> dict:
             return ((w - prefix) if i == 0 else w) / typical(k)
 
         k0 = seg[0]
-        if systems[k0].get("widths") and content(k0, 0) <= 1.0 - PICKUP_SHORT:
-            rules["pickup"].append(systems[k0]["id"])
+        if systems[k0].get("widths"):
+            first = content(k0, 0)
+            timed = first - TIME_SIG_SP / typical(k0)    # without the time signature (PU-1)
+            # that alone is no evidence (a page from mid-piece has none): a repeat sign must also
+            # close a short bar that the upbeat completes
+            closing = [content(k, int(i)) for k in seg for i, kind in systems[k].get("repeats") or []
+                       if kind == "end" and 0 <= int(i) < int(systems[k].get("bars", 0) or 0)
+                       and (int(i) > 0 or k != k0)]
+            if first <= 1.0 - PICKUP_SHORT or (timed <= 1.0 - PICKUP_SHORT and any(
+                    c <= SPLIT_PART and timed + c <= SPLIT_SUM for c in closing)):
+                rules["pickup"].append(systems[k0]["id"])
         for b in _boundaries(systems, seg, flat):
             before, after = content(*flat[b - 1]), content(*flat[b])
             if before <= SPLIT_PART and after <= SPLIT_PART and before + after <= SPLIT_SUM:
@@ -253,8 +263,9 @@ def number_bars(systems: list[dict], rules: dict | None) -> tuple[list[int], dic
             used = set()
             for b in _boundaries(systems, seg, flat):
                 k, i = flat[b]
-                if f"{systems[k]['id']}:{i}" in split:
-                    b += 1
+                while f"{systems[k]['id']}:{i}" in split and b + 1 < len(flat):   # a repeat-sign stub and
+                    b += 1                                                      # an upbeat stand together
+                    k, i = flat[b]
                 if b >= len(flat) or b in used:
                     continue
                 used.add(b)
@@ -700,7 +711,8 @@ def bar_mismatches(systems: list[dict], rules: dict | None) -> list[dict]:
                      "short": d - delta,
                      "span": [systems[i]["id"] for i in seg[seen:j]]}
                 m["key"] = f"{m['id']}:{m['counted']}:{m['printed']}"
-                if m["key"] not in ack:
+                invented = not j and not recs[k]["anchors"] and s0 == plain    # no number printed here
+                if m["key"] not in ack and not invented:
                     out.append(m)
                 delta = d
             if sid in fix or recs[k]["anchors"]:
