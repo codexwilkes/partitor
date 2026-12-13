@@ -28,6 +28,7 @@ from .cli_parts import ambitus_menu, ask_part, cmd_groups, cmd_parts, short_menu
 from .config import LAYOUT_DEFAULTS, PAGE_HEADER_SP, PAPER, PART_LAYOUT_KEY, SKIP_KEY
 from .console import Abort, BOLD, DIM, RST, YLW, _die, _note, _warn, ask, columns
 from .library import (
+    ItemBusy,
     SET_KEYS, _id_parts, find_item, id_order, inbox_pdfs, item_dirs, item_id, item_line,
     item_mtime, item_status, library_root, load_item, parse_parts, part_layout, set_value, work_mark,
 )
@@ -124,6 +125,12 @@ def item_menu(item: Path) -> None:
     """Menu for one item (DESIGN.md §6.2 sketch). Letters act at once."""
     iid = item_id(item)
     said, trial = "", {}
+    try:                                  # an unfinished new: its next question first
+        cli_items.resume_new(item)
+    except ItemBusy:
+        _warn(f"{iid}: in use by another partitor command")
+    except SystemExit:                    # _die inside: the menu shows the item
+        pass
     while True:
         if not item.is_dir():                 # renamed (t, rename): find it by its id
             try:
@@ -544,7 +551,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("plan", help="choose paper, staff size and fold-outs of a part by its page turns "
                    "(read-only until you pick an option; partitor plan --help)")
     rb = sub.add_parser("rebuild", help="build; with parts or groups: only those "
-                        "(the other part files stay)")
+                        "(the other part files stay); an interrupted new goes on first")
     rb.add_argument("id", help="12 or 2026-10-0012")
     rb.add_argument("parts", nargs="*", metavar="PART",
                     help="numbers (3, 2-4), names (Trombones, Bass Trombone) or all; "

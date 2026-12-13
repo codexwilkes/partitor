@@ -371,7 +371,8 @@ While the engine works, **Stop** stands at the end of the status line (a questio
   puts back the last complete point and the page asks **Continue where you stopped?** (**Continue**,
   **Not now**). **Continue** runs a command again with the answers given to it (stored in `localStorage`);
   they stop at the first question that differs. For a new score it opens the piece: its analysed pages are
-  in the page cache, and its answers saved so far are kept. A browser without sync access handles keeps
+  in the page cache, and the engine gives the answers of the unfinished new score again
+  from `journal.jsonl` of the item (DESIGN.md §12.11): the next question is asked. A browser without sync access handles keeps
   no journal; it still offers to run the command again.
 
 ### What the page shows for each question

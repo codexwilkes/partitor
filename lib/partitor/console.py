@@ -19,7 +19,7 @@ import sys
 import time
 from dataclasses import asdict, dataclass
 
-from . import helptext
+from . import helptext, journal
 
 
 # ── Output primitives (CLI-STYLE-GUIDE §4, Python port) ─────────────────────
@@ -239,14 +239,21 @@ def ask(prompt: str, default: str = "", *, key: str | None = None, kind: str = "
 
     `?` prints the help of the question (helptext.help_screen: the entries of help_pick) and
     asks again; `? words` searches the help. Neither reaches the caller or the run log. qhelp
-    False: the question has its own `?` (bars.menu), which then prints the same entries."""
+    False: the question has its own `?` (bars.menu), which then prints the same entries.
+
+    While the journal of a `new` is open (journal.py), each answer is kept there before it is
+    returned, and a resume answers from it without input()."""
     if kind not in KINDS:
         raise ValueError(f"ask: unknown kind {kind!r}")
     shown = f" [{default}]" if default else ""
     line = f"  {prompt}{shown}: "
     ids = None
+    fp = journal.fingerprint(key, prompt, data)
+    saved, say = journal.replay(key, fp)
+    if say:
+        print(f"  {say}")
     try:
-        while True:
+        while saved is None:
             handler = _UI["ask"]
             if handler is None:
                 ans = input(line).strip()
@@ -260,7 +267,15 @@ def ask(prompt: str, default: str = "", *, key: str | None = None, kind: str = "
             show_help(key, help, ans[1:].strip())
     except (EOFError, KeyboardInterrupt):
         print()
+        journal.stopped(key, fp)
         raise Abort()
+    if saved is not None:
+        ans = saved
+        print(f"{line}{ans}")
+    elif ans.lower() == "q":
+        journal.stopped(key, fp)
+    else:
+        journal.answer(key, ans, fp)
     for log in _ANSWER_LOG:
         log(prompt, ans)
     if ans.lower() == "q":

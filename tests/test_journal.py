@@ -1,0 +1,233 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Nathan Wilkes
+"""P-689: an interrupted `new` keeps the answers given (journal.py, DESIGN.md §12.11).
+
+    venv/bin/python3 -m unittest -v tests/test_journal.py
+"""
+import argparse
+import contextlib
+import io
+import json
+import os
+import select
+import shutil
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+from support import LIB, console, make_score_pdf, needs_deps, pt, setUpModule, tearDownModule  # noqa: E402,F401
+
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
+
+GIVEN = {"new.title": "Test Chorale", "new.composer": "J. H. Schein", "new.composer_short": "Schein",
+         "parts.names": "A,T,B", "new.build": "n"}
+
+
+class Reload(BaseException):
+    """The process ends at a question (a closed terminal, a reload of the web page)."""
+
+
+class JournalTest(unittest.TestCase):
+    def setUp(self):
+        from partitor import journal
+        self.journal = journal
+        self.tmp = tempfile.TemporaryDirectory()
+        self.item = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.journal.close()
+        self.tmp.cleanup()
+
+    def lines(self):
+        return [json.loads(x) for x in (self.item / "journal.jsonl").read_text().splitlines()]
+
+    def test_one_line_per_answer_and_a_stopped_question_only_before_another_answer(self):
+        j = self.journal
+        j.begin(self.item, {"start": "id: x\n"})
+        j.stopped("new.title", "a")
+        j.answer("new.composer", "Bach", "b")
+        j.stopped("parts.names", "c")
+        self.assertEqual([(e["q"], e["a"]) for e in self.lines()[1:]],
+                         [("new.title", "q"), ("new.composer", "Bach")])
+
+    def test_a_line_cut_short_is_left_out(self):
+        self.journal.begin(self.item, {"start": "id: x\n"})
+        self.journal.answer("new.title", "A", "a")
+        with open(self.item / "journal.jsonl", "a") as fh:
+            fh.write('{"q":"new.comp')
+        self.assertEqual(len(self.journal.load(self.item)["answers"]), 1)
+
+    def test_a_save_outside_the_wizard_removes_the_journal(self):
+        self.journal.begin(self.item, {"start": "id: x\n"})
+        self.journal.saved_outside(self.item)               # the wizard itself: kept
+        self.assertIsNotNone(self.journal.load(self.item))
+        self.journal.close()
+        self.journal.saved_outside(self.item)
+        self.assertIsNone(self.journal.load(self.item))
+
+
+class _Wizard(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.share = Path(self.tmp.name)
+        for d in ("inbox", "library"):
+            (self.share / d).mkdir()
+        make_score_pdf(str(self.share / "inbox" / "chorale.pdf"))
+        self.env = mock.patch.dict(os.environ, {"PARTITOR_LIBRARY": str(self.share), "PARTITOR_JOBS": "1"})
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop()
+        self.tmp.cleanup()
+
+    def item(self):
+        return next((self.share / "library").iterdir())
+
+    def record(self):
+        data = pt.load_item(self.item())
+        return {k: v for k, v in data.items() if k not in ("created", "written_by", "analysed_by")}
+
+    def run_(self, fn, *args, given=None, stop_after=None, stop=Reload):
+        """fn with scripted answers -> (keys asked, output); after stop_after answers: stop."""
+        asked, buf = [], io.StringIO()
+        left = dict(GIVEN if given is None else given)
+
+        def reply(q):
+            asked.append(q.key)
+            if q.key == "item.menu":
+                return ""
+            if stop_after is not None and len(asked) > stop_after:
+                raise stop
+            return left.pop(q.key, "")
+        ui = dict(console._UI)
+        console._UI["ask"] = reply
+        try:
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+                try:
+                    fn(*args)
+                except Reload:
+                    pass
+        finally:
+            console._UI.update(ui)
+        return asked, buf.getvalue()
+
+    def new(self, **kw):
+        return self.run_(pt._engine_step, pt.cmd_new, argparse.Namespace(n="1", jobs=None), **kw)
+
+
+@needs_deps
+class ResumeTest(_Wizard):
+    def straight(self):
+        pdf = (self.share / "inbox" / "chorale.pdf").read_bytes()
+        self.new()
+        rec = self.record()
+        shutil.rmtree(self.item())
+        (self.share / "inbox" / "chorale.pdf").write_bytes(pdf)      # the same source again
+        return rec
+
+    def test_the_menu_asks_the_next_question_and_the_record_is_the_same(self):
+        want = self.straight()
+        asked, _ = self.new(stop_after=4)                 # pages, title, composer, short
+        self.assertEqual(asked[-1], "parts.names")
+        asked, out = self.run_(pt.item_menu, self.item())
+        self.assertEqual(asked[0], "parts.names")
+        self.assertIn("Resumed at question 4 (3 answers kept).", out)
+        got = self.record()
+        got["id"] = want["id"]
+        self.assertEqual(got, want)
+        self.assertFalse((self.item() / "journal.jsonl").exists())
+
+    def test_reload_after_two_answers_shows_question_three(self):
+        self.new(stop_after=3)                            # pages, title, composer
+        asked, out = self.run_(pt.item_menu, self.item())
+        self.assertEqual(asked[0], "new.composer_short")
+        self.assertIn("Resumed at question 3 (2 answers kept).", out)
+
+    def test_rebuild_resumes_too(self):
+        self.new(stop_after=4, stop=KeyboardInterrupt)
+        iid = pt.load_item(self.item())["id"]
+        asked, _ = self.run_(pt._engine_step, pt.cmd_rebuild,
+                             argparse.Namespace(id=iid, parts=[], jobs=None, build=False))
+        self.assertEqual(asked[0], "parts.names")
+
+    def test_an_answer_that_does_not_fit_stops_the_replay(self):
+        self.new(stop_after=4)
+        path = self.item() / "journal.jsonl"
+        lines = [json.loads(x) for x in path.read_text().splitlines()]
+        lines[2]["f"] = "other"                           # the composer question changed
+        path.write_text("".join(json.dumps(x) + "\n" for x in lines))
+        asked, out = self.run_(pt.item_menu, self.item(), stop_after=0)
+        self.assertEqual(asked[0], "new.composer")
+        self.assertIn("The saved answer to question 2 does not fit now (1 answer kept).", out)
+        self.assertEqual(len(path.read_text().splitlines()), 2)
+
+    def test_a_change_by_a_command_ends_the_resume(self):
+        self.new(stop_after=4)
+        iid = pt.load_item(self.item())["id"]
+        self.run_(pt._engine_step, pt.cmd_set,
+                  argparse.Namespace(id=iid, pairs=["gap=11"], build=False))
+        asked, _ = self.run_(pt.item_menu, self.item())
+        self.assertEqual(asked, ["item.menu"])
+        self.assertEqual(pt.load_item(self.item())["layout"]["gap"], 11.0)
+
+    def test_an_item_without_a_journal_opens_its_menu_as_before(self):
+        self.new(stop_after=4)
+        (self.item() / "journal.jsonl").unlink()
+        asked, _ = self.run_(pt.item_menu, self.item())
+        self.assertEqual(asked, ["item.menu"])
+
+
+@needs_deps
+@unittest.skipUnless(os.name == "posix", "needs a terminal")
+class TerminalTest(_Wizard):
+    """Ctrl-C at a real terminal, then `partitor rebuild`."""
+
+    def drive(self, args, script, end=None):
+        """script: (text to wait for, keys to send). -> the whole output."""
+        import pty
+        pid, fd = pty.fork()
+        if pid == 0:
+            os.execv(sys.executable, [sys.executable, os.path.join(LIB, "partitor-engine"), *args])
+        out, done, limit = b"", 0, time.monotonic() + 240
+        try:
+            while time.monotonic() < limit:
+                if script and script[0][0].encode() in out[done:]:
+                    done = len(out)
+                    os.write(fd, script.pop(0)[1])
+                if select.select([fd], [], [], 0.2)[0]:
+                    try:
+                        chunk = os.read(fd, 4096)
+                    except OSError:
+                        break
+                    if not chunk:
+                        break
+                    out += chunk
+        finally:
+            with contextlib.suppress(ProcessLookupError):
+                if time.monotonic() >= limit:
+                    os.kill(pid, 9)
+            os.waitpid(pid, 0)
+            os.close(fd)
+        self.assertEqual(script, [], out.decode(errors="replace")[-2000:])
+        return out.decode(errors="replace")
+
+    def test_ctrl_c_after_three_answers_then_question_four(self):
+        out = self.drive(["new", "1"], [("pages (", b"\n"), ("title [", b"Test Chorale\n"),
+                                        ("composer, full", b"J. H. Schein\n"),
+                                        ("composer, short", b"Schein\n"), ("change", b"\x03")])
+        self.assertIn("Continue: partitor rebuild", out)
+        iid = pt.load_item(self.item())["id"]
+        out = self.drive(["rebuild", iid], [("change", b"\x03")])
+        self.assertIn("Resumed at question 4 (3 answers kept).", out)
+        data = pt.load_item(self.item())
+        self.assertEqual((data["title"], data["composer"]), ("Test Chorale", "J. H. Schein"))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -139,7 +139,7 @@
   },
   {
    "name": "rebuild",
-   "help": "build; with parts or groups: only those (the other part files stay)",
+   "help": "build; with parts or groups: only those (the other part files stay); an interrupted new goes on first",
    "args": [
     {
      "flags": [

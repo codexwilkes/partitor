@@ -141,6 +141,7 @@ flowchart TB
     outfile["outfile"]
     typography["typography"]
     hbars["hbars"]
+    journal["journal"]
     ledgerlines["ledgerlines"]
   end
   cli_main ~~~ cli_items

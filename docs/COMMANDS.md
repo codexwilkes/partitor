@@ -75,7 +75,7 @@ Choose paper, staff size and fold-outs of a part by its page turns (read-only un
 
 ## `partitor rebuild`
 
-Build; with parts or groups: only those (the other part files stay).
+Build; with parts or groups: only those (the other part files stay); an interrupted new goes on first.
 
 | Argument | Meaning |
 |---|---|

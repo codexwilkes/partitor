@@ -69,3 +69,5 @@
 - {q: open a piece from the NAS in the web app, id: general.to-web}
 - {q: take a piece from the web app back to Linux, id: general.to-linux}
 - {q: unzip the saved zip into the library, id: general.to-linux}
+- {q: Ctrl-C during the questions of a new score, id: new.resume}
+- {q: are my answers lost after a reload, id: new.resume}

@@ -6,6 +6,12 @@ Format: [SemVer](https://semver.org). Entries list user-visible changes. The
 engine file (`lib/partitor-engine`) keeps the detailed history of the private
 development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
+## Unreleased
+
+### Added
+
+- A new score that was interrupted during its questions (Ctrl-C, a closed terminal, a reload of the web page) goes on at the next question when you open the piece or run `rebuild`; the answers given are kept (`journal.jsonl` in the item folder).
+
 ## 0.63.9 — 2026-12-13
 
 ### Fixed

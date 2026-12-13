@@ -14,7 +14,7 @@ from pathlib import Path
 
 import yaml
 
-from . import config, history, outfile, record
+from . import config, history, journal, outfile, record
 
 try:
     import fcntl
@@ -322,6 +322,7 @@ def save_item(item: Path, data: dict, what: str = "", before: dict | None = None
     The ambitus of every part follows the maps (refresh_ambitus). A change of a
     choice of the operator adds an entry to <id>-history.jsonl (what: its label),
     against the saved file, or against `before` (the score before an analysis)."""
+    journal.saved_outside(item)                   # a change by another command ends a resume
     if data.get("systems"):
         refresh_ambitus(data)
     dst = item_file(item, SCORE_FILE)

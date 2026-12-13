@@ -1664,6 +1664,7 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | 0 | `answers` | The answer list: the Forms of each question, `forms_of` (§12.6, 0.48.0) |
 | 0 | `bars` | Bar numbers, bar marks, barline edits |
 | 0 | `ledgerlines` | The ledger lines beside a notehead; a head joined to its ledger line |
+| 0 | `journal` | The answers of an unfinished `new`, and their resume (§12.11) |
 | 1 | `console` | Output primitives, colours, counters, prompts, `Abort`; the help ids of a question (`helptext`) |
 | 1 | `vision` | Page render, tracking, dewarp, staff and system detect, OCR |
 | 1 | `clef` | Clef signature, notehead steps, ambitus |
@@ -2252,6 +2253,22 @@ an analysis again; every key of a full run is in the reference; the contract fil
 migration frame. `platforms/browser/tests/test_browser_node.py`: the warning on import, and
 the hybrid cycle (analyse on Linux, edit in the browser, build on Linux equals all on Linux).
 G0 leaves the stamp lines out when it compares.
+
+### 12.11 The answers of an unfinished new score (`journal`)
+
+`<item>/journal.jsonl`, written by `new` from the end of the analysis to the last question
+("Build now?"). The first line holds what a resume needs: the score record before the first
+question, the size of the history file, the page range and the suggested title and composer.
+Each next line is one answer, `{"q": key, "a": typed answer, "t": time, "f": id of the question}`,
+written and flushed by `console.ask` before the answer is applied. `q` and Ctrl-C are not kept,
+except where `new` goes on after them and gets another answer.
+
+The item menu and `rebuild` of an item with a journal put the record of the first line back and
+run the questions again; `ask` answers them from the lines, in order. When the question at a line
+is not the question asked (its key, text or subject differs), the replay stops there, one line says
+so and the lines after it go. A save of the record by any other command removes the journal, so a
+resume never undoes a later change. No journal: the item opens as before. The zip of a piece
+leaves the journal out.
 
 ## 13. Cues
 

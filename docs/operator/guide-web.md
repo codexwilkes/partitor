@@ -42,7 +42,7 @@ The piece gets an id: `2026-10-0001` (year, month, number). It shows under **You
 
 ## Analyse and check the proof {#analyse eyebrow="Stage 2 · takes minutes"}
 
-partitor reads every page. It makes no parts yet. The status line shows what partitor does. Keep the page open. If it closes, partitor keeps the pages analysed so far and asks **Continue where you stopped?** when you open it again.
+partitor reads every page. It makes no parts yet. The status line shows what partitor does. Keep the page open. If it closes, partitor keeps your answers and asks **Continue where you stopped?** when you open it again.
 
 When the analysis ends, the proof shows beside the questions. Click a page to open it larger.
 

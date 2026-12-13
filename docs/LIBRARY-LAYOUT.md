@@ -59,5 +59,5 @@ new one; on an SMB library the server decides what the sync means.
 ## Internal (do not depend on it)
 
 `<id>-score.yaml`, `<id>-source.pdf`, `<id>-proof.pdf`, `lines/`,
-`parts.new/`, `parts.prev/`, `work/`, and every key in `score.yaml`.
+`parts.new/`, `parts.prev/`, `work/`, `journal.jsonl` (an unfinished `new`), and every key in `score.yaml`.
 `score.yaml` stays internal; its own rules across partitor versions are in `SCORE-YAML.md`.

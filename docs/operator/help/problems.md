@@ -38,6 +38,13 @@ screens: library.menu, item.menu
 
 The item is kept. Open it from the menu and continue; <kbd>r</kbd> asks what is still open.
 
+## A new score was interrupted {#new.resume}
+
+asked: Ctrl-C during the questions; closed the terminal; reloaded the page; answers lost; resume a new score
+screens: library.menu, item.menu
+
+The answers given are kept. Open the piece from the menu (or run `partitor rebuild ID`): partitor says “Resumed at question N” and asks the next one. In the browser: choose **Continue**, or open the piece. A change to the piece by a command ends this: then its menu opens as usual.
+
 ## A part is missing on some systems {#part.missing}
 
 asked: part missing; staff without part; red system; part not on every system

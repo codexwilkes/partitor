@@ -148,6 +148,7 @@ name. The modules and their import levels (`tools/modules.txt`):
 | 0 | `typography` | Fonts, text measure |
 | 0 | `hbars` | H-bar of a multi-bar rest: look, drawing, merged measure |
 | 0 | `ledgerlines` | Ledger lines beside a notehead; a head joined to its ledger line |
+| 0 | `journal` | The answers of an unfinished `new`, and their resume |
 | 0 | `mapping` | Staff label to part map |
 | 0 | `answers` | The answer list: every form of the answer of each question |
 | 0 | `bars` | Bar numbers, barline edits |

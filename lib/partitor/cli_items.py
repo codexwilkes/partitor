@@ -13,7 +13,7 @@ from pathlib import Path
 
 import yaml
 
-from . import VERSION, answers
+from . import VERSION, answers, journal
 from .cli_bars import confirm_bar_rules
 from .cli_common import _cmd_step, _item_or_die, _lib_or_die, locks_item, note_time, saved
 from . import cli_parts
@@ -26,7 +26,7 @@ from .console import (
     ask, yes,
 )
 from .library import (
-    PART_FILE_KEYS, PARTS_NEW, PARTS_PREV, REPAGE_KEYS, ItemBusy, _id_parts, apply_set, build_names,
+    HISTORY_NAME, PART_FILE_KEYS, PARTS_NEW, PARTS_PREV, REPAGE_KEYS, ItemBusy, _id_parts, apply_set, build_names,
     folder_name, id_order, inbox_pdfs, item_dirs, item_file, item_id, item_line, item_lock, item_status,
     keep_other_parts, library_logo, library_root, load_item, mark_pending, merge_item_keys,
     next_id, parse_parts, part_layout, part_pins, recover_parts, save_item, save_key,
@@ -129,70 +129,115 @@ def cmd_new(a: argparse.Namespace) -> int:
         c_sug = detected.get("composer") or comp0
         short = ""
         title, composer = t_sug, c_sug
-        try:
-            _head("Title and composer (Enter accepts)")
-            # each answer is saved at once: a stop, or a page reload in the browser (its journal
-            # keeps the files before each question), loses none of the answers given
-            title = ask("title", t_sug, key="new.title", item=iid)
-            save_key(item, "title", title)
-            composer = ask("composer, full name (page 1)", c_sug, key="new.composer", item=iid)
-            save_key(item, "composer", composer)
-            short = ask("composer, short (interior pages)", composer_surname(composer),
-                        key="new.composer_short", item=iid)
-        except Abort:
-            _warn("new:  stopped; the answers given are kept, the others as suggested")
-        slug = make_slug(composer, title)
-        final = lib / f"{iid}-{slug}"
-        os.replace(item, final)
-        item = final
-        keep.update(slug=slug, title=title, composer=composer)
-        if short and short != composer_surname(composer):
-            keep["composer_short"] = short
-        data = merge_item_keys(item, keep)
-        proof_from_preview(item)
-        try:
-            new = rename_parts(item, len(parse_pages(rng, npages)))
-            if new:
-                _note(f"{len(new)} names for {len(data.get('parts') or [])} parts: detecting again")
-                if run_detect(item, rng, title, composer, ",".join(new), jobs=jobs):
-                    _die("detect failed", f"partitor rebuild {iid}")
-                merge_item_keys(item, keep)
-                proof_from_preview(item)
-            choose_maps(item)
-            confirm_bar_rules(item)
-            confirm_ambitus(item)
-            # review, then build now or later (groups, settings first)
-            _reset_counts()
-            _head(f"Review: {item.name}")
-            for line in review_lines(item, load_item(item))[1:]:
-                print(line)
-            note_time(item, load_item(item), quiet_if_saved=True)
-            probs = problems(load_item(item))
-            go = yes("Build now? (n: edit first — groups, settings — then menu r)", True, key="new.build",
-                     item=iid, data={"problems": probs}, help=[pr["help"] for pr in probs])
-        except Abort:
-            _reset_counts()
-            _warn(f"new:  stopped; item {iid} kept (status: {item_status(load_item(item))})")
-            _note(f"Continue: partitor rebuild {iid}")
-            return _summary(start)
-        if not go:
-            _ok(f"saved:  {item.name} ({item_status(load_item(item))})")
-            _note(f"Edit in the menu (g groups, s set, t title/composer), then r to build; "
-                  f"or: partitor groups {iid}; partitor rebuild {iid}")
-            return _summary(start)
-        rc = build.run_build(item, jobs=jobs)
-        _reset_counts(keep_warnings=True)               # the build's warnings stay in the last verdict
-        _head(f"Result: {item.name}")
-        if rc:
-            _fail(f"build:  failed (see above); item kept. Retry: partitor rebuild {iid}")
-        else:
-            _ok(f"built:  {item_line(item, load_item(item))}")
-            build_report(item)
-            problem_note(item)
-            _note(f"Parts: {item / 'parts'}   Proof: {item_file(item, 'proof.pdf')}")
-        return _summary(start)
+        # the questions, their answers kept in the journal until the last one (journal.py)
+        record_ = item_file(item, SCORE_FILE).read_text(encoding="utf-8")
+        hist = item_file(item, HISTORY_NAME)
+        journal.begin(item, {"start": record_, "history": hist.stat().st_size if hist.is_file() else 0,
+                             "range": rng, "pages": npages, "title": t_sug, "composer": c_sug})
+        return _new_questions(item, rng, npages, keep, t_sug, c_sug, jobs, start)
     finally:
+        journal.close()
         lock.close()
+
+
+def _new_questions(item: Path, rng: str, npages: int, keep: dict, t_sug: str, c_sug: str,
+                   jobs: int | None, start: float) -> int:
+    """_new_questions -> exit code: the questions of `new` after the analysis, then the build.
+    keep: the keys of the new item. A resume (resume_new) runs this again on the record of
+    before the first question; the answers come from the journal."""
+    from . import build
+    from .analysis import parse_pages
+    from .build import build_report, run_detect
+    lib, iid = item.parent, keep["id"]
+    short = ""
+    title, composer = t_sug, c_sug
+    try:
+        _head("Title and composer (Enter accepts)")
+        # each answer is saved at once: a stop, or a page reload in the browser (its journal
+        # keeps the files before each question), loses none of the answers given
+        title = ask("title", t_sug, key="new.title", item=iid)
+        save_key(item, "title", title)
+        composer = ask("composer, full name (page 1)", c_sug, key="new.composer", item=iid)
+        save_key(item, "composer", composer)
+        short = ask("composer, short (interior pages)", composer_surname(composer),
+                    key="new.composer_short", item=iid)
+    except Abort:
+        _warn("new:  stopped; the answers given are kept, the others as suggested")
+    slug = make_slug(composer, title)
+    final = lib / f"{iid}-{slug}"
+    os.replace(item, final)
+    item = final
+    journal.moved(item)
+    keep.update(slug=slug, title=title, composer=composer)
+    if short and short != composer_surname(composer):
+        keep["composer_short"] = short
+    data = merge_item_keys(item, keep)
+    proof_from_preview(item)
+    try:
+        new = rename_parts(item, len(parse_pages(rng, npages)))
+        if new:
+            _note(f"{len(new)} names for {len(data.get('parts') or [])} parts: detecting again")
+            if run_detect(item, rng, title, composer, ",".join(new), jobs=jobs):
+                _die("detect failed", f"partitor rebuild {iid}")
+            merge_item_keys(item, keep)
+            proof_from_preview(item)
+        choose_maps(item)
+        confirm_bar_rules(item)
+        confirm_ambitus(item)
+        # review, then build now or later (groups, settings first)
+        _reset_counts()
+        _head(f"Review: {item.name}")
+        for line in review_lines(item, load_item(item))[1:]:
+            print(line)
+        note_time(item, load_item(item), quiet_if_saved=True)
+        probs = problems(load_item(item))
+        go = yes("Build now? (n: edit first — groups, settings — then menu r)", True, key="new.build",
+                 item=iid, data={"problems": probs}, help=[pr["help"] for pr in probs])
+        journal.close(finished=True)         # the last question is answered
+    except Abort:
+        _reset_counts()
+        _warn(f"new:  stopped; item {iid} kept (status: {item_status(load_item(item))})")
+        _note(f"Continue: partitor rebuild {iid}")
+        return _summary(start)
+    if not go:
+        _ok(f"saved:  {item.name} ({item_status(load_item(item))})")
+        _note(f"Edit in the menu (g groups, s set, t title/composer), then r to build; "
+              f"or: partitor groups {iid}; partitor rebuild {iid}")
+        return _summary(start)
+    rc = build.run_build(item, jobs=jobs)
+    _reset_counts(keep_warnings=True)               # the build's warnings stay in the last verdict
+    _head(f"Result: {item.name}")
+    if rc:
+        _fail(f"build:  failed (see above); item kept. Retry: partitor rebuild {iid}")
+    else:
+        _ok(f"built:  {item_line(item, load_item(item))}")
+        build_report(item)
+        problem_note(item)
+        _note(f"Parts: {item / 'parts'}   Proof: {item_file(item, 'proof.pdf')}")
+    return _summary(start)
+
+
+def resume_new(item: Path, jobs: int | None = None) -> int | None:
+    """resume_new -> the exit code of the rest of an unfinished `new`, or None when the item has
+    no journal (an older item, or all questions answered)."""
+    j = journal.load(item)
+    if j is None:
+        return None
+    head, start = j["head"], time.monotonic()
+    with item_lock(item):
+        item_file(item, SCORE_FILE).write_text(head["start"], encoding="utf-8", newline="\n")
+        hist = item_file(item, HISTORY_NAME)
+        if hist.is_file():
+            os.truncate(hist, min(hist.stat().st_size, int(head.get("history") or 0)))
+        data = load_item(item)
+        keep = {k: data[k] for k in ("id", "created", "layout") if k in data} | {"slug": "new"}
+        _head(f"Continue the new score {keep['id']}")
+        journal.resume(item, j)
+        try:
+            return _new_questions(item, head["range"], head["pages"], keep, head["title"],
+                                  head["composer"], jobs, start)
+        finally:
+            journal.close()
 
 
 def item_matches(item: Path, words: str, data: dict | None = None) -> bool:
@@ -1114,10 +1159,13 @@ def cmd_repage(a: argparse.Namespace) -> int:
 @locks_item
 def cmd_rebuild(a: argparse.Namespace) -> int:
     """rebuild <id>: detect again when score.yaml has no systems (failed
-    new), ask open choices, then build."""
+    new), ask open choices, then build. An unfinished new goes on where it stopped."""
     from .build import _rebuild_report, run_detect
     start = time.monotonic()
     item = _item_or_die(a.id)
+    rc = resume_new(item, getattr(a, "jobs", None))
+    if rc is not None:
+        return rc
     data = load_item(item)
     try:
         if "systems" not in data:

@@ -393,7 +393,7 @@ need them (the operator's rule: the same functions, another way of work).
 |---|---|---|---|
 | W01 | Delete a piece | **More** > **Delete this piece…** (it offers **Save zip first**) | Delete the item folder by hand. |
 | W02 | Keep a copy of a piece, and bring it back | **Save zip**, **Open a saved zip** | The folder is on the disk. |
-| W03 | Continue after a reload | The journal (`web/journal.js`) and **Continue where you stopped?** | A stopped build leaves `parts/` as it was; run the command again. |
+| W03 | Continue after a reload | The journal (`web/journal.js`) and **Continue where you stopped?** | A stopped build leaves `parts/` as it was; run the command again. An interrupted new score goes on at its next question: open the piece, or `rebuild ID` (`journal.jsonl`, both sides). |
 | W04 | Change bars by a tap on the proof | Tap a barline (remove) or inside a bar (split) | `d S:B`, `a S:B P` in the bar menu. |
 | W05 | One problem at a time | **Later**, **Next problem**, **Show all problems again**, **Changed** and **Undo** | `partitor check`, menu key `o`. |
 | W06 | The steps of the work with their counts | **Steps**: Parts and names, Bar numbers, Clefs and ambitus, Groups, Page turns, Build | The problem list. |
