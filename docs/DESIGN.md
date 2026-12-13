@@ -572,7 +572,8 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
    item 0003: 1225 MB, while the whole run peaked at 1.84 GB with 3 workers). Checked on item 0001:
    range 127-326 MB, sampled private memory of the worker 162 MB.
 9. **Page-edge artefacts.** Book-spine shadow, dark scan borders and corner
-   marks are found and discarded as a known class.
+   marks are found and discarded as a known class. A letter of the text layer at the place of a staff
+   name is not one, though it touches the edge (0.63.7).
 10. **Scan conditioning (poor scans, light grey print).** The engine tolerates
     poor phone scans (low resolution, uneven light, grey or colour paper,
     light grey print). Steps before staff detection:
@@ -1761,7 +1762,7 @@ This map comes from function names and headings. Check it when a module exists.
 - **`global`.** `global NAME` is allowed only for a name that the same module assigns
   or defines at top level. For a name of another module write `owner.NAME = value`.
 - **Size.** At most 1 100 definition lines per module. One module is exempt
-  (`ownership`: `analyse_page` is one function of 953 lines).
+  (`ownership`: `analyse_page` is one function of 959 lines).
 - **Pickles.** Saved `.lines` files hold class paths. Files of 0.4.2 say `__main__.Strip`;
   files written since 0.5.0-dev.2 say `partitor.model.Strip`. The reader (`_LinesUnpickler`, in `lines`)
   accepts `__main__`, `partitor`, `pt` and every `partitor.*` path for `Strip` and `RestRun`

@@ -8,6 +8,14 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.63.7 — 2026-12-13
+
+### Fixed
+
+- A staff name printed up to the edge of the page lost its first letter ("Bass Trombone" read as "ass
+  Trombone"): the letter was taken for an edge mark of a scan. A letter of the text layer at a name's place is kept.
+- Every piece analyses its pages again once, at its next build (the analysis code changed).
+
 ## 0.63.6 — 2026-12-13
 
 ### Fixed

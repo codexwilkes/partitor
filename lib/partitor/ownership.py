@@ -603,6 +603,9 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
     sx0 = min(s.x0 for s in staves)
     sx1 = max(s.x1 for s in staves)
     em = max(3, int(0.004 * max(h, w)))
+    # the words of the text layer (px): a letter of a label printed to the page edge is text,
+    # not an edge artefact (LBL-1, "ass Trombone")
+    words = [[v * dpi / 72.0 for v in w_[:4]] for w_ in page.get_text("words")] if vector_text else []
     noise_ids, edge_ids = [], []
     for c in range(1, n0):
         x, y, cw, ch, area = st0[c]
@@ -617,7 +620,10 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
         touches = x <= em or y <= em or x + cw >= w - em or y + ch >= h - em
         in_band = any(y <= s.bottom + sp and y + ch >= s.top - sp and
                       x <= s.x1 and x + cw >= s.x0 for s in staves)
-        if touches and not in_band:
+        label_letter = (x + cw < sx0 - 0.3 * sp and ch < 3 * sp and cw < 8 * sp
+                        and any(s.top - 2.5 * sp <= y + ch / 2 <= s.bottom + 1.5 * sp for s in staves)
+                        and any(a <= x + cw / 2 <= b and t <= y + ch / 2 <= u for a, t, b, u in words))
+        if touches and not in_band and not label_letter:
             edge_ids.append(c)
     for ids, code in ((noise_ids, D_NOISE), (edge_ids, D_EDGE)):
         if ids:

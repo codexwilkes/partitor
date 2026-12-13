@@ -1118,6 +1118,21 @@ def group_line(notes, bars, width=200, key=True, first=False, parts=("A", "B", "
 
 
 @needs_deps
+class TestLabelAtThePageEdge(unittest.TestCase):
+    """0.63.7 (LBL-1): the first letter of a label printed to the page edge was dropped as an edge
+    artefact ("Bass Trombone" read as "ass Trombone")."""
+
+    def test_the_label_keeps_its_first_letter(self):
+        def extra(page, tops):
+            page.insert_text((1, tops[0] + 2.5 * 6), "Bass Trombone", fontsize=11)
+        with tempfile.TemporaryDirectory() as tmp:
+            pdf = os.path.join(tmp, "s.pdf")
+            make_score_pdf(pdf, labels=("", "Tenor", "Bass"), extra=extra)
+            doc = pymupdf.open(pdf)
+            res = pt.analyse_page(doc[0], 0, 400, 0)
+            self.assertEqual(res.staves[0].label, "Bass Trombone")
+
+
 class TestLineEndAtBarline(unittest.TestCase):
     """A final or repeat barline (thin + thick) is found at its middle, up to
     2.2 sp before the staff end: the line still ends at a barline."""
