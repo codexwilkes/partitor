@@ -836,6 +836,24 @@ class TestRestsAndTitles(unittest.TestCase):
 
 
 @needs_deps
+class TestRestLinePrefix(unittest.TestCase):
+    def test_a_rest_line_copies_no_word_from_above_the_clef(self):
+        # the clef and key of a rest line are cut from a line of the part; a tempo word above
+        # that clef was cut with them and printed half ("Adagio" on the line at bar 8)
+        from partitor import lines
+        from partitor.model import RestRun
+        img = np.zeros((140, 300), bool)
+        for k in range(5):
+            img[60 + 10 * k, :] = True
+        img[45:105, 10:20] = True                  # the clef: it crosses the staff
+        img[28:44, 5:50] = True                    # a word above it
+        src = pt.Strip(img, 0, 60, 100, 10.0, np.zeros_like(img))
+        out = lines.make_rest_strip(src, src, 40, RestRun(4, 9, False, None, None), dict(pt.LAYOUT_DEFAULTS))
+        top = out.staff_top
+        self.assertFalse(out.img[:top - 16, :40].any())      # the word is gone
+        self.assertTrue(out.img[top - 10:top, 10:20].all())  # the top of the clef stays
+
+
 class TestEngravedLook(unittest.TestCase):
     """One line width, first-line indent, group labels, dust, gap barline."""
 

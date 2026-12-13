@@ -383,6 +383,15 @@ def finish_lines(strips: list[Strip], name: str, group: bool,
 REST_ONE_SP = 12.0      # width of a one-bar rest measure
 
 
+def _on_the_staff(part: np.ndarray, staff_top: int, sp: float) -> np.ndarray:
+    """_on_the_staff -> the clef and key columns without ink that stands wholly above the
+    staff (0.6 sp or more over its top line): a tempo word of the source line."""
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(part.astype(np.uint8), connectivity=8)
+    above = [j for j in range(1, n)
+             if stats[j, cv2.CC_STAT_TOP] + stats[j, cv2.CC_STAT_HEIGHT] <= staff_top - 0.6 * sp]
+    return part & ~np.isin(lab, above) if above else part
+
+
 def make_rest_strip(tpl: Strip, src: Strip | None, cw: int, run: RestRun,
                     opts: dict, staff_len: int | None = None) -> Strip:
     """make_rest_strip -> one line with a multi-bar rest: clef and key
@@ -411,7 +420,7 @@ def make_rest_strip(tpl: Strip, src: Strip | None, cw: int, run: RestRun,
             clean &= ~src.num_mask
         r0 = src.staff_top - top                   # src row of img row 0
         a0, a1 = max(0, r0), min(src.img.shape[0], r0 + h)
-        img[a0 - r0:a1 - r0, :cw] = clean[a0:a1, :cw]
+        img[a0 - r0:a1 - r0, :cw] = _on_the_staff(clean[a0:a1, :cw], src.staff_top - a0, sp)
         col = img[:, cw - 1].copy()                # the prefix ends in a blank gap:
     if not col[top:top + h4 + 1].any():            # staff lines only
         for kk in range(5):
