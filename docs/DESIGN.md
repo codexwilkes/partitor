@@ -1430,7 +1430,12 @@ Details:
      `analyse ID --yes` asks nothing (open choices stay for `rebuild`);
      `analyse ID --join p5:4` says that no system ends after staff 4 of source
      page 5 (two systems taken apart are one; `--unjoin` takes it back): saved
-     as `system_joins`, kept by every later analysis, then the analysis runs
+     as `system_joins`, kept by every later analysis. Before that analysis, `reanalyse` regroups
+     the saved systems as it will take them (`mapping.regroup_systems`: the two entries of a cut
+     become one, its names in staff order from the top; a join taken back splits it; the ids of the
+     page, `systems_drop` and `title_asked` follow), so the names and the maps of the other systems
+     stay (P-697; not when both halves name the same part: then the names are read from the page
+     again); it says `join:  names kept: N, asked again: …`. Then the analysis runs
      again. In the choices, `j` does the same for the system asked about and
      the one below it, and the questions start over.
      A join changes the staff count, so the analysis reads the part names from

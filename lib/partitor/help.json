@@ -371,7 +371,7 @@
    "screens": [
     "parts.staff_numbers"
    ],
-   "answer": "Answer <kbd>j</kbd> in the choices, or `partitor analyse ID --join p5:4`. The bar numbers of that page are then counted once."
+   "answer": "Answer <kbd>j</kbd> in the choices, or `partitor analyse ID --join p5:4`. The bar numbers of that page are then counted once. Your part names and the choices of the other systems stay; partitor says which systems it asks again. When the two halves name the same parts, check the names."
   },
   "bars.off": {
    "section": "problems",

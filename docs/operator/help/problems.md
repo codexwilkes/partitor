@@ -64,7 +64,7 @@ A system with more staves than the part list has parts: answer <kbd>n</kbd> in t
 asked: two systems on one page; system split in two; join systems
 screens: parts.staff_numbers
 
-Answer <kbd>j</kbd> in the choices, or `partitor analyse ID --join p5:4`. The bar numbers of that page are then counted once.
+Answer <kbd>j</kbd> in the choices, or `partitor analyse ID --join p5:4`. The bar numbers of that page are then counted once. Your part names and the choices of the other systems stay; partitor says which systems it asks again. When the two halves name the same parts, check the names.
 
 ## Bar numbers are off from some system on {#bars.off}
 

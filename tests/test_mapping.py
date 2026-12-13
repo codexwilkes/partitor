@@ -9,15 +9,21 @@ is skipped. Run with the venv interpreter:
 
 Shared helpers: tests/support.py.
 """
+import argparse
+import contextlib
+import io
 import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 from support import (  # noqa: E402,F401
+    make_score_pdf,
     mock_attr,
     needs_deps,
     pt,
@@ -304,3 +310,68 @@ class TestMapping(unittest.TestCase):
         self.assertEqual(idx, [])
         self.assertEqual(best, float("inf"))
         del full
+
+
+@needs_deps
+class TestJoinKeepsMaps(unittest.TestCase):
+    """P-697: a join that changes the reference system keeps the saved names and maps."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        share = Path(self.tmp.name)
+        for d in ("inbox", "library"):
+            (share / d).mkdir()
+        make_score_pdf(str(share / "inbox" / "choirs.pdf"), systems=3)
+        self.env = mock.patch.dict(os.environ, {"PARTITOR_LIBRARY": str(share), "PARTITOR_JOBS": "1"})
+        self.env.start()
+        with mock.patch("builtins.input", lambda *_: ""), contextlib.redirect_stdout(io.StringIO()):
+            pt._engine_step(pt.cmd_new, argparse.Namespace(n="1", jobs=None))
+        self.item = next((share / "library").iterdir())
+        data = pt.load_item(self.item)
+        # the answers of the operator: two choirs on the first two systems (one system, cut in two)
+        data["parts"] = ["S1", "A1", "T1", "S2", "A2", "T2"]
+        for e, m in zip(data["systems"], (["S1", "A1", "T1"], ["S2", "A2", "T2"], ["T2"])):         # the third: one staff
+            e["map"] = m
+            e.pop("suggest", None)
+        pt.save_item(self.item, data)
+        self.iid = data["id"]
+
+    def tearDown(self):
+        self.env.stop()
+        self.tmp.cleanup()
+
+    def analyse(self, **kw):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            pt._engine_step(pt.cmd_analyse, argparse.Namespace(id=self.iid, all=False, yes=True, **kw))
+        data = pt.load_item(self.item)
+        return data["parts"], [e["map"] for e in data["systems"]], out.getvalue()
+
+    def test_join_of_the_reference_system_keeps_the_names_and_the_other_maps(self):
+        parts, maps, out = self.analyse(join=["p1:3"])
+        self.assertEqual(parts, ["S1", "A1", "T1", "S2", "A2", "T2"])
+        self.assertEqual(maps, [["S1", "A1", "T1", "S2", "A2", "T2"], ["T2"]])
+        self.assertIn("names kept: 6, asked again: none", out)
+        # taken back: the names and the maps of before
+        parts, maps, _ = self.analyse(unjoin=["p1:3"])
+        self.assertEqual(parts, ["S1", "A1", "T1", "S2", "A2", "T2"])
+        self.assertEqual(maps, [["S1", "A1", "T1"], ["S2", "A2", "T2"], ["T2"]])
+
+    def test_halves_with_the_same_parts_are_not_joined_to_two_staff_parts(self):
+        data = pt.load_item(self.item)
+        data["systems"][1]["map"] = ["S1", "A1", "T1"]
+        pt.save_item(self.item, data)
+        parts, _, out = self.analyse(join=["p1:3"])
+        self.assertIn("both have A1, S1, T1", out)
+        self.assertEqual(len(parts), 6)
+
+    def test_regroup_renumbers_the_page_and_the_dropped_systems(self):
+        from partitor import mapping
+        data = {"systems": [{"id": "p1.s1", "staves": 1, "map": ["S"]},
+                            {"id": "p1.s2", "staves": 1, "map": ["?"], "suggest": ["A"]},
+                            {"id": "p1.s3", "staves": 1, "map": ["-"]}], "systems_drop": ["p1.s3"]}
+        got = mapping.regroup_systems(data, ["p1:1"])
+        self.assertEqual([(e["id"], e["map"]) for e in got["systems"]], [("p1.s1", ["S", "?"]), ("p1.s2", ["-"])])
+        self.assertEqual(got["systems"][0]["suggest"], ["S", "A"])
+        self.assertEqual(got["systems_drop"], ["p1.s2"])
+        self.assertIsNone(mapping.regroup_systems(got, ["p1:5"]))

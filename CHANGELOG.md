@@ -12,6 +12,10 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 - A new score that was interrupted during its questions (Ctrl-C, a closed terminal, a reload of the web page) goes on at the next question when you open the piece or run `rebuild`; the answers given are kept (`journal.jsonl` in the item folder).
 
+### Fixed
+
+- Joining two systems (`j` in the part choices, or `analyse --join`) keeps your part names and the choices of the other systems, also when the joined system is the one the names are taken from; taking the join back does the same. partitor says which systems it asks again. When the two systems name the same parts, the names are read from the page again, as before.
+
 ## 0.63.9 — 2026-12-13
 
 ### Fixed

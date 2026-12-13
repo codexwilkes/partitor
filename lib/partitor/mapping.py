@@ -304,3 +304,98 @@ def assign_maps(sysrecs: list[dict], parts: list[str]) -> tuple[list[str], list[
         prev_rec = rec
         prev_certain = idx is not None and "?" not in entry["map"]
     return list(dict.fromkeys(slots)), out
+
+
+# =============================================================================
+# Saved systems across a join (P-697)
+# =============================================================================
+def _join_two(a: dict, b: dict) -> dict:
+    """One saved system from two halves, staves in order from the top: the names of the upper
+    system, then of the lower one."""
+    na, nb = int(a.get("staves") or 0), int(b.get("staves") or 0)
+    out = {**a, "staves": na + nb}
+    for key, fill in (("map", "?"), ("suggest", "?"), ("clefs", "?"), ("labels", None)):
+        if key not in a and key not in b:
+            continue
+        both = []
+        for e, n in ((a, na), (b, nb)):
+            v = list(e.get(key) or [])
+            if key == "suggest" and len(v) != n:          # an answered half suggests its map
+                v = list(e.get("map") or [])
+            both += (v + [fill] * n)[:n]
+        out[key] = both
+    return out
+
+
+def shared_names(a: dict, b: dict) -> list[str]:
+    """The parts that both halves of a join name: their names cannot say what each staff is."""
+    def names(e: dict) -> set[str]:
+        m = e.get("map") or []
+        return set(m if "?" not in m else e.get("suggest") or m) - {"-", "?"}
+    return sorted(names(a) & names(b))
+
+
+def _split_two(e: dict, k: int) -> tuple[dict, dict]:
+    """The two halves of a saved system, the upper one with k staves."""
+    a, b = {**e, "staves": k}, {**e, "staves": int(e.get("staves") or 0) - k}
+    for key in ("map", "suggest", "clefs", "labels"):
+        if key in e:
+            a[key], b[key] = list(e[key] or [])[:k], list(e[key] or [])[k:]
+    return a, b
+
+
+def regroup_systems(data: dict, joins: list[str], unjoined: str = "",
+                    shared: list[str] | None = None) -> dict | None:
+    """regroup_systems -> the saved score with its systems as the next analysis takes them, or
+    None when it changes nothing: each cut of joins ('p5:4') at which a saved system still ends
+    joins it to the one below; unjoined (a join taken back) splits the system that spans it. The
+    ids of a page are numbered again, and systems_drop and title_asked follow (P-697). A copy;
+    pure.
+
+    Halves of a join that name the same part give None too: that join would put the part on two
+    staves without a question; shared (a list) receives those names."""
+    pages: dict[int, list[tuple[list[str], dict]]] = {}
+    for e in data.get("systems") or []:
+        m = re.fullmatch(r"p(\d+)\.s\d+", str(e.get("id") or ""))
+        if not m:
+            return None
+        pages.setdefault(int(m.group(1)), []).append(([e["id"]], dict(e)))
+    changed = False
+    for cut in [*joins, *([unjoined] if unjoined else [])]:
+        m = re.fullmatch(r"p(\d+):(\d+)", cut or "")
+        if not m or int(m.group(1)) not in pages:
+            continue
+        row, k, seen = pages[int(m.group(1))], int(m.group(2)), 0
+        for i, (ids, e) in enumerate(row):
+            end = seen + int(e.get("staves") or 0)
+            if cut != unjoined and end == k and i + 1 < len(row):
+                both = shared_names(e, row[i + 1][1])
+                if both:
+                    if shared is not None:
+                        shared.extend(both)
+                    return None
+                row[i:i + 2] = [(ids + row[i + 1][0], _join_two(e, row[i + 1][1]))]
+                changed = True
+                break
+            if cut == unjoined and seen < k < end:
+                row[i:i + 1] = [(ids, part) for part in _split_two(e, k - seen)]
+                changed = True
+                break
+            seen = end
+    if not changed:
+        return None
+    systems, new_ids = [], {}
+    for pno in pages:
+        for n, (ids, e) in enumerate(pages[pno], 1):
+            e["id"] = f"p{pno}.s{n}"
+            systems.append(e)
+            for old in ids:
+                new_ids.setdefault(old, []).append(e["id"])
+    out = {**data, "systems": systems}
+    for key in ("systems_drop", "title_asked"):
+        if key in data:
+            out[key] = list(dict.fromkeys(x for old in data[key] for x in new_ids.get(old, [old])))
+    if "systems_drop" in out:                 # a joined system is dropped only when both halves were
+        out["systems_drop"] = [e["id"] for e in systems if e["id"] in out["systems_drop"]
+                               and set(e.get("map") or ["-"]) <= {"-"}]
+    return out

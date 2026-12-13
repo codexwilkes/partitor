@@ -22,7 +22,7 @@ from .bars import system_dropped
 from .library import (
     build_names, drop_systems, item_file, load_item, mark_pending, merge_item_keys, part_names, save_item,
 )
-from .mapping import clefs_compatible, reference_key
+from .mapping import clefs_compatible, reference_key, regroup_systems
 from .proof import _proof_pages, annotate_proof, proof_from_preview, staff_place, system_view
 
 
@@ -64,6 +64,14 @@ def reanalyse(item: Path) -> int:
     from .build import run_detect          # lazy: light commands load no image package
     data = load_item(item)
     back = data.get("join_restore")          # a join was taken back: the names from before it
+    # a new join, or one taken back: the saved systems as this analysis takes them, so that the
+    # names and the maps of the operator still fit (P-697)
+    shared: list[str] = []
+    regrouped = regroup_systems(data, data.get("system_joins") or [], (back or {}).get("cut") or "", shared)
+    if shared:
+        _note(f"join:  the two systems both have {', '.join(shared)}: the names are read from the "
+              "page again; check them")
+    data = regrouped or data
     rc = run_detect(item, data.get("pages"), data.get("title", ""),
                     data.get("composer", ""), back["names"] if back else reference_names(data))
     if rc:
@@ -104,6 +112,12 @@ def reanalyse(item: Path) -> int:
         else:
             _warn("cues:  dropped, because the part names are not the same any more; they were: "
                   + "; ".join(f"{t}: {len(v)}" for t, v in data["cues"].items()))
+    if regrouped:
+        now = load_item(item)
+        ask_ = [e["id"] for e in now.get("systems") or [] if "?" in (e.get("map") or [])]
+        kept = len(set(data.get("parts") or []) & set(now.get("parts") or []))
+        _ok(f"join:  names kept: {kept}, asked again: "
+            + (f"systems {', '.join(ask_)}" if ask_ else "none"))
     proof_from_preview(item)
     _reset_counts()
     return 0
