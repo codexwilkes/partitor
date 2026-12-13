@@ -653,7 +653,9 @@ def group_systems(ink: np.ndarray, staves: list[Staff], sp: float, thick: int
     1.2 x the median joined gap on the page. A page with no joined gap
     falls back to gap-size clustering. Rule (c) needs some ink (0.15) in
     the system-start zone when two or more gaps on the page have a bracket
-    or barline (0.3.0-dev.21). Two small neighbouring groups that
+    or barline (0.3.0-dev.21). On a page where eight or more gaps have one
+    and each is solid (90% or more: a clean engraved full score), rule (c)
+    joins nothing: a gap without it is between two systems. Two small neighbouring groups that
     make a full system of the page are joined (_join_by_rhythm, 0.8.53)."""
     if not staves:
         return []
@@ -688,7 +690,10 @@ def group_systems(ink: np.ndarray, staves: list[Staff], sp: float, thick: int
         # four small systems joined into one of 18 staves). Broken scan
         # barlines leave some ink (0.15 or more).
         n_bar = sum(1 for zm in zone_max if zm >= 0.5)
-        joined = [True if j else bool(g <= lim and (zm >= 0.15 or n_bar < 2))
+        # many solid connectors and no weak one: two systems of a full score whose gap is as
+        # narrow as the gaps in them, with a few marks in it, stay two (MFO, 14 + 14 staves)
+        clean = n_bar >= 8 and min(zm for zm in zone_max if zm >= 0.5) >= 0.9
+        joined = [True if j else bool(not clean and g <= lim and (zm >= 0.15 or n_bar < 2))
                   for g, j, zm in zip(gaps_all, joined, zone_max)]
         # ... and not a cut inside a run of equal gaps: a gap with no ink at
         # all that equals (within 3%) a neighbouring gap the rules above

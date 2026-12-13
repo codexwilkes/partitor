@@ -456,6 +456,19 @@ class TestStaffTracking(unittest.TestCase):
             self._link(ink, st, i, 100)
         self.assertEqual([len(g) for g in pt.group_systems(ink, st, 20, 3)], [2, 2, 4, 4])
 
+    def test_group_systems_weak_ink_does_not_join_two_full_systems(self):
+        # two systems of a full score, narrowly set: every gap inside a system has the solid
+        # system barline, the gap between them only a few marks (names, a bracket end)
+        st = [pt.Staff(0, i, [t + k * 20 for k in range(5)], 100, 1800)
+              for i, t in enumerate(range(100, 100 + 160 * 12, 160))]
+        ink = np.zeros((2200, 1900), bool)
+        for i in range(11):
+            if i != 5:
+                self._link(ink, st, i, 100)
+        top, bottom = int(st[5].bottom), int(st[6].top)
+        ink[top:top + (bottom - top) // 3, 60:63] = True            # 0.15 to 0.5 of the column
+        self.assertEqual([len(g) for g in pt.group_systems(ink, st, 20, 3)], [6, 6])
+
     def test_join_groups(self):
         st = self._gap_staves(7)
         groups = [st[:2], st[2:4], st[4:]]
