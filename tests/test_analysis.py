@@ -335,6 +335,17 @@ class TestStaffTracking(unittest.TestCase):
         self.assertEqual(len(staves), 2)
         self.assertAlmostEqual(staves[0].lines[0], 300, delta=1.5)
 
+    def test_a_row_of_ledger_lines_above_the_staff_is_not_its_first_line(self):
+        # Op. 18/4-1 p5: the ledger lines of a high passage, at the staff spacing above line 1, filled
+        # half of the row: taken as line 1, so every note of the staff read two steps too low
+        img = self.engraved()
+        for x in range(230, 1760, 300):     # runs long enough for the line mask, over half the row
+            img[272:275, x:x + 180] = True
+        staves, _ = pt.detect_staves(img, 3, 24, 0)
+        self.assertEqual(len(staves), 2)
+        self.assertAlmostEqual(staves[0].lines[0], 300, delta=1.5)
+        self.assertAlmostEqual(staves[0].lines[4], 410, delta=1.5)
+
     def test_a_track_pulled_onto_the_bottom_line_is_its_staff(self):
         # VEC-1, Op. 18/4-1 p10: the track of a staff 659-770 centred at 770 (beams under it)
         from partitor import ownership

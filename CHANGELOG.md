@@ -8,6 +8,16 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.63.3 — 2026-12-12
+
+Every piece analyses its pages again once, at its next build (the analysis code changed).
+
+### Fixed
+
+- A row of ledger lines above a staff is not taken as the top line of the staff. On an engraved edition
+  with high passages, such a staff was found one line too high: its notes read two steps too low and its
+  bottom line was left out of the staff.
+
 ## 0.63.2 — 2026-12-12
 
 ### Added

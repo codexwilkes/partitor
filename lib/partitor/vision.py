@@ -370,8 +370,8 @@ def detect_staves(ink: np.ndarray, thick: int, gap: int, page: int
     while i + 4 < len(lines):
         grp = lines[i:i + 5]
         ds = np.diff([g[0] for g in grp])
-        if gaps_fit(ds, sp, 0.3) and _weak_first(lines, i, prof, sp):
-            i += 1                               # a beam above the staff, not its first line
+        if gaps_fit(ds, sp, 0.3) and (_weak_first(lines, i, prof, sp) or _ledger_first(lines, i, prof, sp)):
+            i += 1                               # a beam or ledger lines above the staff, not its first line
             continue
         if gaps_fit(ds, sp, 0.3):
             ext = staff_extent(hmask, grp, thick, sp)
@@ -410,6 +410,22 @@ def _weak_first(lines: list, i: int, prof: np.ndarray, sp: float) -> bool:
         return False
     w = lambda g: int(prof[g[1]:g[2]].max())          # noqa: E731
     return w(lines[i]) < w(lines[i + 5])
+
+
+LEDGER_ROW_SHARE = 0.75   # a top line weaker than this share of the lines under it is no staff line
+
+
+def _ledger_first(lines: list, i: int, prof: np.ndarray, sp: float) -> bool:
+    """_ledger_first -> True when the five runs from i + 1 fit the line gaps too and run i is under
+    LEDGER_ROW_SHARE of their median weight in the line mask: run i is a row of short ledger lines
+    (a high passage fills enough of the width to pass as a line) at the staff spacing, so it was
+    line 1 and the real fifth line was left out: every note on the staff read two steps too low.
+    Staves of a page stand 4 sp or more apart, so on a healthy page the five runs from i + 1
+    never fit."""
+    if i + 5 >= len(lines) or not gaps_fit(np.diff([g[0] for g in lines[i + 1:i + 6]]), sp, 0.3):
+        return False
+    w = [int(prof[g[1]:g[2]].max()) for g in lines[i:i + 6]]
+    return w[0] < LEDGER_ROW_SHARE * float(np.median(w[1:]))
 
 
 BEAM_SKIP = 2         # _beam_staves: at most this many runs inside one staff are passed over

@@ -600,7 +600,10 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
     Dense beams of an engraved score are long horizontal runs too (0.61.4). Five runs in a row
     whose first run is weaker in the line mask than the run after the five, while the five runs
     from the next one fit with gaps more even by 0.1 sp, start one run lower (a beam above the
-    staff is not its first line). A second pass (`_beam_staves`) reads the runs that no staff
+    staff is not its first line). They start one run lower too when
+    the first run is under 0.75 of the median weight of the five after it and those five fit
+    (0.63.3, `vision._ledger_first`): a row of short ledger lines of a high passage at the staff
+    spacing was line 1, and the notes read two steps too low. A second pass (`_beam_staves`) reads the runs that no staff
     took: five runs at line gaps among the next seven, the runs between them passed over (a
     beam inside the staff), and one run too tall for a line (a beam on a line) may take the
     place of a line when it covers the row the other four lines give. It adds nothing to a page
