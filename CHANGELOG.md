@@ -23,8 +23,8 @@ Every piece analyses its pages again once, at its next build (the analysis code 
 ### Fixed
 
 - Ambitus: notes on ledger lines are read on engraved editions, where the ledger line reaches only a little
-  past the head. On one engraved string quartet the heads read at the first ledger step rose from 4 to 212
-  of 328, so ranges can be read from the notes there again.
+  past the head. On one engraved string quartet the heads read at the first ledger step rose from 4 to 225
+  of 319, so ranges can be read from the notes there again.
 - Ambitus: a note on a ledger line close to a barline is read.
 - Ambitus: a note in the space beyond a ledger line, joined to that line, is read (a B-flat 5 that was
   missed on a scanned page).
