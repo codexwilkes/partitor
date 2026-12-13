@@ -134,7 +134,7 @@ text format does not change).
 | `turns` | `rest` | `any` (default) or `rest`: page turns only beside a multi-bar rest (§5.4). `repage` sets `rest`. |
 | `breaks` | `[45, 60]` | Per part: bar numbers after which a page ends (§5.4). |
 | `ambitus` | `{part: {range: C4-F5, from: auto}}` | Lowest and highest note of each part (§4.3 item 13). |
-| `page_header_sp` | `6.0` | Analysis tunable. The analysis writes the built-in value; the build uses the value of its analysis. |
+| `page_header_sp` | `6.0` | Analysis tunable. The analysis writes the built-in value at the top level; `set page_header_sp=N` (2-20, one piece, `layout.page_header_sp`) goes before it in every analysis and build (P-677). |
 | `format`, `written_by`, `analysed_by` | `1`, `0.38.0`, `0.38.0` | The stamp of the file (§12.10). Written at each save; not a setting. |
 
 `partitor set` rejects unknown keys and changes nothing (§6.2 lists them). A number key has a range,
@@ -1379,7 +1379,7 @@ Details:
 - `set` keys: title, subtitle, composer, composer_short, pages (auto or N), paper (letter, a4 or
   ledger), gap, min_gap, ink, scale, min_staff_mm, margin_top, margin_bottom,
   margin_side, gutter, binding, duplex, bar_numbers, bar_raise, bar_size, large, cutline (dotted, marks or off), logo,
-  max_staff_mm, title_page, group_gap, rests, rest_bar (engraved, bold or heavy), turns, foldouts, foldside, ambitus (auto or off: print the ranges read from the notes; a new piece has off, 0.61.0), and per part
+  max_staff_mm, title_page, group_gap, rests, rest_bar (engraved, bold or heavy), turns, foldouts, foldside, ambitus (auto or off: print the ranges read from the notes; a new piece has off, 0.61.0), page_header_sp (2-20), and per part
   breaks
   (per part, as `Name:key=value`: pages, gap, min_gap, scale, min_staff_mm, max_staff_mm,
   group_gap, title_page, bar_raise, bar_size, ink, turns, breaks, and since 0.8.4

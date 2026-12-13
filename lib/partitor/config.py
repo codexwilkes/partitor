@@ -86,6 +86,7 @@ LAYOUT_HELP = """\
 # page_header_sp: text above a page's first staff farther than this (staff
 #   spaces) is discarded (page title, running header); nearer text (movement
 #   title) is copied to every part. The analysis writes it; the build uses it.
+#   For a library piece: set page_header_sp=N (the layout key goes before it).
 # format, written_by, analysed_by: the stamp of the file (docs/SCORE-YAML.md).
 # systems[].map: part per staff, top first. A part name twice = a two-staff
 #   part. '-' drops a staff. '?' must be replaced before build; `suggest`
@@ -231,7 +232,8 @@ LAYOUT_DEFAULTS = {"paper": "letter", "scale": None, "gap": 10.0, "gap_min": 7.0
                    "title_page": "auto", "rests": "compress", "rest_bar": "engraved", "max_staff_mm": 8.0,
                    "group_gap": None,
                    "turns": "any", "breaks": None, "foldouts": "off",
-                   "foldside": "right", "ambitus": "auto"}
+                   "foldside": "right", "ambitus": "auto",
+                   "page_header_sp": 6.0}                  # PAGE_HEADER_SP (test_header_sp)
 
 HEADER_CLEAR_SP = 2.5  # min clearance above header ink (staff spaces)
 

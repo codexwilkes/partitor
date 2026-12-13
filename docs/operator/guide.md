@@ -65,7 +65,7 @@ To analyse again, press <kbd>a</kbd> in the item menu, or run `partitor analyse 
 
 ## Edit: names, choices, layout {#edit eyebrow="Stage 3"}
 
-The wizard asks these in order. Each answer is saved at once. Nothing is built. Press <kbd>q</kbd> to stop; open the piece to go on.
+The wizard asks these in order. Each answer is saved at once. Nothing is built. Press <kbd>q</kbd> to stop and come back later. After <kbd>q</kbd>, Ctrl-C or a closed terminal, open the piece again: the questions go on where they stopped, and your answers are kept.
 
 ### Title and composer
 

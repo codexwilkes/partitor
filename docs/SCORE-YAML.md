@@ -56,7 +56,7 @@ Columns:
 | `composer` | str | `""` | ≤0.4.0 | input | full name, page 1 |
 | `composer_short` | str | from `composer` (surname) | ≤0.4.0 | input | interior pages |
 | `parts` | list of str | none: build stops | ≤0.4.0 | mixed | part names, labels propose |
-| `page_header_sp` | float | `TUNE["page_header_sp"]` | ≤0.4.0 | derived | the value the analysis used; the build uses it; an analysis again writes the built-in value |
+| `page_header_sp` | float | `TUNE["page_header_sp"]` | ≤0.4.0 | derived | the built-in value of the analysis; `layout.page_header_sp` (the operator's) goes before it |
 | `bar_rules` | map | `{pickup: [], split: [], fix: {}}` | ≤0.4.0 | mixed | see [bar_rules](#bar_rules) |
 | `bar_rules_status` | `proposed` \| `confirmed` | proposed: the bar questions are asked | ≤0.4.0 | state | set again after each analysis: `confirmed` when every proposal has an answer |
 | `systems` | list of map | no music: detect again | ≤0.4.0 | mixed | see [systems](#systems) |
@@ -151,6 +151,7 @@ Kind: input (every key).
 | `breaks` | list of int or null | null | ≤0.4.0 |
 | `foldouts` | `off` \| `on` | off | 0.8.5 |
 | `foldside` | `right` \| `left` \| `auto` | right | 0.8.8 |
+| `page_header_sp` | float, 2-20 | none: the top-level `page_header_sp` (6). Text above the top staff of a page farther than this (staff spaces) is page header. Kept by every analysis (`set page_header_sp=`) | 0.64.0 |
 | `ambitus` | `auto` \| `off` | auto (a piece made from 0.61.0 on is written with `off`): with `off` a range read from the notes (`from: auto`) is not printed | 0.61.0 |
 | `parts` | map part or group -> map | none | ≤0.4.0 |
 

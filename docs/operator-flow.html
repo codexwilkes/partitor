@@ -205,7 +205,7 @@ html { scroll-behavior: smooth; }
 
 <section id="edit">
   <div class="sec-head"><span class="eyebrow">Stage 3</span><h2>Edit: names, choices, layout</h2></div>
-<p>The wizard asks these in order. Each answer is saved at once. Nothing is built. Press <kbd>q</kbd> to stop; open the piece to go on.</p>
+<p>The wizard asks these in order. Each answer is saved at once. Nothing is built. Press <kbd>q</kbd> to stop and come back later. After <kbd>q</kbd>, Ctrl-C or a closed terminal, open the piece again: the questions go on where they stopped, and your answers are kept.</p>
 <h3>Title and composer</h3>
 <p>Title, composer (full name, as printed on page 1), then the short form for the page heads (suggested: the surname). Change them later with <kbd>t</kbd>.</p>
 <h3>Part names</h3>
@@ -499,6 +499,7 @@ html { scroll-behavior: smooth; }
       <tr><td>“record: … was saved by partitor …; this is …”</td><td>A newer partitor saved this piece, for example the web app, which is always the latest release. This partitor keeps every setting it does not know and goes on, but the parts can differ. Update partitor (see <code>INSTALL.md</code>) for the same result.</td></tr>
       <tr><td>The wizard stopped (<kbd>q</kbd>, lost connection)</td><td>The item is kept. Open it from the menu and continue; <kbd>r</kbd> asks what is still open.</td></tr>
       <tr><td>A new score was interrupted</td><td>The answers given are kept. Open the piece from the menu (or run <code>partitor rebuild ID</code>): partitor says “Resumed at question N” and asks the next one. In the browser: choose <strong>Continue</strong>, or open the piece. A change to the piece by a command ends this: then its menu opens as usual.</td></tr>
+      <tr><td>A page header prints in the parts, or a movement title is missing</td><td>partitor takes text more than 6 staff spaces above the top staff of a page as a page header. A header that sits closer, or a title that sits higher, needs another value for this piece: <kbd>s</kbd> in the item menu, or <code>partitor set ID page_header_sp=4</code> (2 to 20). Then build. In the browser: <strong>Settings</strong>, field <code>page_header_sp</code>.</td></tr>
       <tr><td>A part is missing on some systems</td><td>Check the red systems on the proof; correct with <kbd>p</kbd> or analyse again with <kbd>a</kbd>.</td></tr>
       <tr><td>A choir or an instrument starts later in the score</td><td>A system with more staves than the part list has parts: answer <kbd>n</kbd> in the question of that system and give the name of the new part (for example Chor I), then give the part of each staff. The same part on two staves is one part on two staves. The new part goes into score order and is saved with the answer for that system; the next systems with the same staves get it as their suggestion. In the browser: choose New part… in the list of a staff. A name must be new: not the name of another part or of a group.</td></tr>
       <tr><td>A page shows two systems (for example 4 and 13 staves) where the score has one</td><td>Answer <kbd>j</kbd> in the choices, or <code>partitor analyse ID --join p5:4</code>. The bar numbers of that page are then counted once. Your part names and the choices of the other systems stay; partitor says which systems it asks again. When the two halves name the same parts, check the names.</td></tr>

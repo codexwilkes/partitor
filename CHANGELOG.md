@@ -10,6 +10,7 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ### Added
 
+- `set ID page_header_sp=N` (2-20, also in the web **Settings** form): text above the top staff of a page farther than N staff spaces is a page header and stays out of the parts. Kept by every analysis. partitor says how many pages the next build analyses again. Item record: `layout.page_header_sp` (missing: 6, as before).
 - A new score that was interrupted during its questions (Ctrl-C, a closed terminal, a reload of the web page) goes on at the next question when you open the piece or run `rebuild`; the answers given are kept (`journal.jsonl` in the item folder).
 
 ### Fixed

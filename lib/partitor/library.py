@@ -49,7 +49,8 @@ ITEM_HELP = """\
 #   Edits are saved, not built: `pending` lists them; partitor rebuild <id>
 #   builds. composer: full name (page 1); composer_short: interior pages.
 """
-SET_KEYS = {          # set key -> (layout key or None for metadata, parser)
+SET_KEYS = {
+    # set key -> (layout key or None for metadata, parser)
     "title": (None, str), "subtitle": (None, str), "composer": (None, str),
     "composer_short": (None, str),
     "pages": ("page_count", "pages"), "paper": ("paper", ("letter", "a4", "ledger")),
@@ -73,11 +74,13 @@ SET_KEYS = {          # set key -> (layout key or None for metadata, parser)
     "turns": ("turns", ("any", "rest")), "breaks": ("breaks", "breaks"),
     "foldouts": ("foldouts", ("off", "on")), "foldside": ("foldside", ("right", "left", "auto")),
     "ambitus": ("ambitus", ("auto", "off")),
+    "page_header_sp": ("page_header_sp", float),
 }
-SET_RANGES = {        # set key -> (low, high) of the number keys; wide on purpose (0.8.82)
+SET_RANGES = {    # set key -> (low, high) of the number keys; wide on purpose (0.8.82)
     "gap": (1.0, 40.0), "min_gap": (1.0, 40.0), "scale": (0.1, 4.0),
     "min_staff_mm": (2.0, 15.0), "max_staff_mm": (2.0, 15.0), "bar_raise": (0.0, 10.0),
     "bar_size": (0.5, 6.0), "gutter": (0.0, 50.0), "binding": (0.0, 50.0),
+    "page_header_sp": (2.0, 20.0),
 }
 GAP_MAX = 14.0        # expand never sets a wider gap (sp)
 PART_SET_KEYS = {"pages", "gap", "min_gap", "scale", "min_staff_mm", "max_staff_mm", "group_gap",

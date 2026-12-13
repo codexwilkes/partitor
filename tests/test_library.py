@@ -2353,7 +2353,7 @@ class TestItemLock(unittest.TestCase):
             if lk is not None:
                 self.assertRegex(text, rf"\n[ *] {name} ", name)
         self.assertRegex(text, r"\n\* gap +12\.0 +10\.0 +1-40\n")
-        self.assertIn("foldouts       off        off        off | on", text)
+        self.assertRegex(text, r"foldouts +off +off +off \| on")
         self.assertIn("A: pages=4, foldouts=on", text)                       # the names `set` takes
         self.assertEqual(Path(self.item, "2026-10-0007-score.yaml").read_text(encoding="utf-8"), before)
         r = subprocess.run([sys.executable, str(Path(LIB, "partitor-engine")), "set", "--help"],

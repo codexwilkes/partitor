@@ -201,6 +201,10 @@ def cmd_set(a: argparse.Namespace) -> int:
         refused.append(f"set: {e}")
         return 1
     mark_pending(data, *(c.split(": ")[0] for c in changes))
+    if any(c.startswith("page_header_sp:") for c in changes):
+        todo = analysis_estimate(item, data)[0]      # before the save: what the next build does
+        if todo:
+            _note(f"set:  {todo} page{'s' * (todo != 1)} will be analysed again at the next build")
     save_item(item, data)
     for c in changes:
         _ok(f"set:  {c}")
@@ -244,7 +248,8 @@ def analysis_estimate(item: Path, data: dict) -> tuple[int, int, "float | None"]
     if cache is None:
         return len(pages), len(pages), None
     old = config.TUNE["page_header_sp"]
-    config.TUNE["page_header_sp"] = float(data.get("page_header_sp", old))   # as detect and build key it
+    own = (data.get("layout") or {}).get("page_header_sp")                  # as detect and build key it
+    config.TUNE["page_header_sp"] = float(data.get("page_header_sp", old) if own is None else own)
     try:
         have = cache.present(pages, 0, parse_joins(data.get("system_joins")))
     finally:

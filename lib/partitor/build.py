@@ -158,7 +158,6 @@ def cmd_detect(a: argparse.Namespace) -> int:
         _warn("ocr:  tesseract not found; staff labels are not read", help="general.scans")
         _note("Fix: apt install tesseract-ocr")
     _font_warning("the clefs are read by shape rules: fewer clefs, less sure")
-    config.TUNE["page_header_sp"] = a.page_header_sp
     _head(f"Analysis: {pdf.name}  (dpi {a.dpi}, pages {pages[0] + 1}-{pages[-1] + 1})")
     sysrecs: list[dict] = []
     items: list[str] = []
@@ -170,13 +169,16 @@ def cmd_detect(a: argparse.Namespace) -> int:
     cache = stagecache.open_cache(out, sha256(pdf), a.dpi)
     # the operator's system joins of an earlier analysis stay (system_joins)
     sys_joins: list[str] = []
+    prev: dict = {}
     prev_lay = out / getattr(a, "layout_name", "layout.yaml")
     if prev_lay.is_file():
         try:
-            sys_joins = list((config.yaml_load(prev_lay.read_text(encoding="utf-8")) or {}
-                              ).get("system_joins") or [])
+            prev = config.yaml_load(prev_lay.read_text(encoding="utf-8")) or {}
+            sys_joins = list(prev.get("system_joins") or [])
         except yaml.YAMLError:
             sys_joins = []
+    # the operator's page-header distance of the piece (`set page_header_sp`, P-677)
+    config.TUNE["page_header_sp"] = header_sp({"layout": prev.get("layout"), "page_header_sp": a.page_header_sp})
     joins = parse_joins(sys_joins)
     if sys_joins:
         _note(f"systems:  {len(sys_joins)} join(s) kept from the earlier analysis: "
@@ -369,7 +371,7 @@ def cmd_detect(a: argparse.Namespace) -> int:
             "subtitle": a.subtitle,
             "composer": a.composer or (composers[0] if composers else ""),
             "parts": names,
-            "page_header_sp": config.TUNE["page_header_sp"],
+            "page_header_sp": a.page_header_sp,
             "bar_rules": bar_rules,
             "bar_rules_status": rules_status,
             "systems": entries,
@@ -395,6 +397,13 @@ def cmd_detect(a: argparse.Namespace) -> int:
     idx = write_preview_index(pdir, items, pdf.name)
     _ok(f"preview:  {idx}")
     return _summary(start)
+
+
+def header_sp(lay: dict) -> float:
+    """header_sp -> the page-header distance of a saved layout: the operator's setting
+    (layout.page_header_sp), else the value the analysis wrote."""
+    own = (lay.get("layout") or {}).get("page_header_sp")
+    return float(lay.get("page_header_sp", PAGE_HEADER_SP) if own is None else own)
 
 
 def load_layout(path: Path) -> dict:
@@ -523,7 +532,7 @@ def cmd_build(a: argparse.Namespace) -> int:
 
     _head("Analysis")
     dpi = int(lay["dpi"])
-    config.TUNE["page_header_sp"] = float(lay.get("page_header_sp", PAGE_HEADER_SP))
+    config.TUNE["page_header_sp"] = header_sp(lay)
     doc = pymupdf.open(pdf)
     pages = parse_pages(lay.get("pages"), doc.page_count)
     expect = {s["id"]: s["staves"] for s in lay["systems"]}

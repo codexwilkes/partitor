@@ -71,3 +71,5 @@
 - {q: unzip the saved zip into the library, id: general.to-linux}
 - {q: Ctrl-C during the questions of a new score, id: new.resume}
 - {q: are my answers lost after a reload, id: new.resume}
+- {q: the running header is printed in every part, id: set.page-header-sp}
+- {q: a movement title is missing from the parts, id: set.page-header-sp}

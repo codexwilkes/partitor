@@ -45,6 +45,13 @@ screens: library.menu, item.menu
 
 The answers given are kept. Open the piece from the menu (or run `partitor rebuild ID`): partitor says “Resumed at question N” and asks the next one. In the browser: choose **Continue**, or open the piece. A change to the piece by a command ends this: then its menu opens as usual.
 
+## A page header prints in the parts, or a movement title is missing {#set.page-header-sp}
+
+asked: running header in the parts; page header on every system; movement title lost; text above the top staff
+screens: item.set
+
+partitor takes text more than 6 staff spaces above the top staff of a page as a page header. A header that sits closer, or a title that sits higher, needs another value for this piece: <kbd>s</kbd> in the item menu, or `partitor set ID page_header_sp=4` (2 to 20). Then build. In the browser: **Settings**, field `page_header_sp`.
+
 ## A part is missing on some systems {#part.missing}
 
 asked: part missing; staff without part; red system; part not on every system
