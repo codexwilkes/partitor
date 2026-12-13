@@ -586,6 +586,19 @@ class TestPageAnalysis(unittest.TestCase):
         self.assertGreater(len(ys), 0)
         self.assertGreater((ys.max() - ys.min() + 1) / (res.sp * f), 2.4)
 
+    def test_a_tempo_word_that_starts_left_of_the_staff_keeps_its_first_letter(self):
+        # "Allegro" of an engraved score starts left of the staff start; the "A" was taken
+        # as a piece of the bracket and the part said "llegro" (MFO overture)
+        pdf = os.path.join(self.tmp.name, "tempo.pdf")
+        top = make_score_pdf(pdf, extra=lambda page, tops: page.insert_text(
+            (110 - 7, tops[3] - 4), "Allegro", fontsize=8))[3]
+        res = pt.analyse_page(pymupdf.open(pdf)[0], 0, 400, 0, ocr=False)
+        px = 400 / 72
+        box = res.owner[int((top - 10) * px):int((top - 3) * px), int(100 * px):int(150 * px)]
+        ink = box[box != -1]
+        self.assertGreater(ink.size, 500)
+        self.assertEqual(set(ink.tolist()), {3})
+
     def test_joins_make_one_system(self):
         # the synthetic page has two systems of three staves; "no system
         # ends after staff 3" joins them (the operator's correction)

@@ -548,6 +548,35 @@ def align_page_starts(systems: list[list[Staff]], sp: float, ink: np.ndarray, th
                     st.x0 = int(med)
 
 
+def word_starts(stats: np.ndarray, lab_owner: np.ndarray, staves: list[Staff],
+                win: dict[int, tuple[float, float]], sp: float) -> dict[int, int]:
+    """word_starts -> {component: staff} for the first letters, left of or across the window edge, of
+    a word above a staff ("Allegro" starts left of the staff start): wholly above the staff, at
+    most 3 sp high, and followed within 0.7 sp by ink of that staff, also above it, that reaches
+    into the window (straight or through more letters). They were taken as bracket pieces or as
+    part of the staff name. A bracket and a staff name stand beside their staff, not above."""
+    out: dict[int, int] = {}
+    for o, st in enumerate(staves):
+        a = win[st.system][0]
+        comps = [c for c in range(1, len(stats))
+                 if int(lab_owner[c]) in (o, D_LABEL)
+                 and stats[c][1] + stats[c][3] <= st.top - 0.5 * sp
+                 and stats[c][1] >= st.top - 6 * sp and stats[c][3] <= 3 * sp]
+        reached: list[int] = []
+        for c in sorted(comps, key=lambda c: -int(stats[c][0])):
+            x, y, cw, ch, _ = (int(v) for v in stats[c])
+            if x >= a:
+                if int(lab_owner[c]) == o:
+                    reached.append(c)
+                continue
+            if any(-cw <= int(stats[d][0]) - (x + cw) <= 0.7 * sp
+                   and min(y + ch, int(stats[d][1] + stats[d][3])) > max(y, int(stats[d][1]))
+                   for d in reached):
+                reached.append(c)
+                out[c] = o
+    return out
+
+
 def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
                  ocr: bool = True, joins: tuple[int, ...] = (),
                  blank: "tuple | list" = ()) -> PageResult:
@@ -1050,8 +1079,13 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
         a, _ = win[g]
         return D_BRACKET if a - BRACKET_ZONE_SP * sp <= x_right < a else D_EDGE
 
+    letters = word_starts(stats, lab_owner, staves, win, sp)
+    for c, o in letters.items():
+        lab_owner[c] = o
     for c in range(1, n):
         o = int(lab_owner[c])
+        if c in letters:
+            continue
         if 0 <= o < len(staves) and outside_win(staves[o].system, stats[c][0], stats[c][2]):
             lab_owner[c] = out_code(staves[o].system, stats[c][0] + stats[c][2] - 1)
         elif 0 <= o < len(staves) and stats[c][0] > win[staves[o].system][1] - \
@@ -1102,7 +1136,9 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
 
     # 4b. system window, pixel level: a component that reaches from the
     #     music into the page edge (spine joined to a slur or a border) is
-    #     cut at the window; the part outside is bracket or edge.
+    #     cut at the window; the part outside is bracket or edge. The first
+    #     letters of a word (word_starts) stay whole.
+    kept = np.isin(labels, list(letters))
     for i, st in enumerate(staves):
         a_, b_ = win[st.system]
         zb = max(0, int(a_ - BRACKET_ZONE_SP * sp))
@@ -1110,7 +1146,7 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
                              (min(w, int(b_) + 1), w, D_EDGE)):
             if c1 > c0:
                 blk = owner[:, c0:c1]
-                blk[blk == i] = code
+                blk[(blk == i) & ~kept[:, c0:c1]] = code
 
     # 5. labels left of staves (OCR or text layer), clef signatures.
     #    Only text-like components (lower than 2.6 sp, narrower than 8 sp,

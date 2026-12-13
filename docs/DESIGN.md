@@ -657,7 +657,8 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
 12. **System window.** A staff owns no ink left of its system start - 0.3 sp or
     right of the system's widest staff end + 1.5 sp (one staff's line end can
     be short on a scan, so the widest one counts). Outside: `bracket` (left,
-    within 2 sp) or `edge`. A component that reaches from the music into the
+    within 2 sp) or `edge`. The first letters of a word above a staff (a tempo mark
+    that starts left of the staff) stay whole and go to that staff (`word_starts`). A component that reaches from the music into the
     edge is cut at the window; a lone header stroke (narrower than 1 sp)
     outside the window is `edge`. A small speck (under 0.6 sp², under 1 sp)
     wholly right of the widest staff end + 0.25 sp is `edge` too.
