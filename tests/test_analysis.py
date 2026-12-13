@@ -354,6 +354,16 @@ class TestStaffTracking(unittest.TestCase):
         self.assertTrue(ownership.track_explained(770.4, st, 27.0))
         self.assertFalse(ownership.track_explained(900.0, st, 27.0))   # a missed staff below
 
+    def test_rows_of_ledger_lines_above_a_staff_are_no_missed_staff(self):
+        # three rows of ledger lines and the top two lines of the staff track as five lines,
+        # their centre one space above the staff (MFO overture p40, Violin I); a staff never
+        # shares a line with another
+        from partitor import ownership
+        from partitor.model import Staff
+        st = [Staff(0, 0, [2820.0, 2838.0, 2856.0, 2874.0, 2892.0], 157, 3151)]
+        self.assertTrue(ownership.track_explained(2802.5, st, 18.0))
+        self.assertFalse(ownership.track_explained(2784.0, st, 18.0))   # two spaces out: a staff
+
     def test_text_layer_numbers_come_from_a_text_font_only(self):
         # VEC-1 (0.61.4): LilyPond's music font encodes a notehead as "6"; the number "10" is text
         from partitor import ownership

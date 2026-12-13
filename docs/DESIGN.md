@@ -498,12 +498,18 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
      (0.8.22: seven equal gaps on a page without a start connector are one
      system; a neighbour with a bracket makes the blank gap a real break).
      The operator can join two systems the analysis took apart:
+     On a page where eight or more gaps have a solid connector and no
+     connector is weaker than 90 %, a gap without one is never joined by its width (two systems of
+     a full score, `group_systems`).
      `system_joins` in the layout (`p5:4` = no system ends after staff 4 of
      source page 5; `vision.join_groups`, applied right after `group_systems`).
      Safety gate: a staff track within 1.6 sp of
      an accepted staff counts as that staff, and so does a track whose centre lies on the lines
-     of an accepted staff, 0.5 sp out (beams under the staff pull its centre to the bottom line;
-     `track_explained`, 0.61.4).
+     of an accepted staff, 1.1 sp out (beams under the staff pull its centre to the bottom line,
+     0.61.4; rows of ledger lines over fast high notes track with two lines of the staff, centre
+     1 sp above it; a staff never shares a line with another; `track_explained`).
+   - A system with more than 1,000,000 ordered subsets of the reference staves (a full score: 14
+     staves in 28 slots) is mapped staff by staff (`_map_large`), with the same costs.
    - Costs: a part in the previous system -0.4 also when the staff count
      changes; clef of another family +0.8, another line +0.3; two braced
      staves on slots not braced in the reference +1.0, the reverse +0.2. A

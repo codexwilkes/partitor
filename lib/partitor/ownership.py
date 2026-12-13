@@ -309,10 +309,11 @@ def digit_word_at(words: list, rect_px: tuple, dpi: int, page_w: float):
 
 def track_explained(yc: float, staves: list, sp: float) -> bool:
     """track_explained -> True when a staff track centred at row yc is an accepted staff: a staff
-    centre within 1.6 sp, or the lines of a staff (0.5 sp out) hold yc (0.61.4; see the gate in
-    analyse_page)."""
+    centre within 1.6 sp, or the lines of a staff (1.1 sp out) hold yc (0.61.4; see the gate in
+    analyse_page). A centre 1 sp out is a track that shares two lines with the staff: rows of
+    ledger lines over fast high notes."""
     return any(abs((s.top + s.bottom) / 2 - yc) < 1.6 * sp
-               or s.top - 0.5 * sp <= yc <= s.bottom + 0.5 * sp for s in staves)
+               or s.top - 1.1 * sp <= yc <= s.bottom + 1.1 * sp for s in staves)
 
 
 def final_barline(ink: np.ndarray, sts: list[Staff], sp: float) -> int | None:
@@ -578,7 +579,7 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
     # centre by about one line (score A p41: 15 px at sp 14, a false FAIL);
     # a missed staff is always 4 sp or more from any accepted one. Dense beams under an engraved
     # staff pull its centre down to the bottom line (Op. 18/4-1 p10: 56 px at sp 27): a centre on
-    # the lines of an accepted staff (0.5 sp out) is that staff: a missed staff stands 2 sp or more
+    # the lines of an accepted staff (1.1 sp out) is that staff: a missed staff stands 2 sp or more
     # out of it (0.61.4).
     for t in tracks:
         yc = float(np.mean([c[1][2] for c in t]))
