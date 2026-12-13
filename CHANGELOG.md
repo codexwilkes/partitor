@@ -8,6 +8,15 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## Unreleased
 
+## 0.63.8 — 2026-12-13
+
+### Fixed
+
+- Web app: on the card that asks about the lowest or highest note, a label of the proof could lie over the
+  picture of a note. The picture is now cut from the page without labels.
+- For developers: `tools/g0_golden.py check` overwrote the difference images of an earlier run. Each run now
+  writes to a new folder.
+
 ## 0.63.7 — 2026-12-13
 
 ### Fixed
