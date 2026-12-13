@@ -6,12 +6,12 @@ Format: [SemVer](https://semver.org). Entries list user-visible changes. The
 engine file (`lib/partitor-engine`) keeps the detailed history of the private
 development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
-## Unreleased
+## 0.63.9 — 2026-12-13
 
 ### Fixed
 
 - A movement that starts with an upbeat beside its time signature, and ends a repeated section with a short bar, is offered the pickup, so its bar numbers start at 0.
-- The printed staff is now the size that `plan` and the build report state. It was up to about 2 % larger: page counts and page turns of a part can differ from the last build.
+- The printed staff is now the size that `plan` and the build report state. It was off by the rounding of a source pixel (most often 2 % too large, up to 5 % on small low-resolution staves): page counts and page turns of a part can differ from the last build.
 - A movement with an upbeat could ask whether to keep a printed bar number at its first system, where none is printed.
 - A repeat sign at a system start with an upbeat after it gave two rehearsal letters; now one.
 
