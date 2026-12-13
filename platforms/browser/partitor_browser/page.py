@@ -74,6 +74,20 @@ def render_pdf(path: Path, dpi: int = PROOF_DPI) -> list[bytes]:
         return [page.get_pixmap(dpi=dpi).tobytes("png") for page in doc]
 
 
+def clean_pages(pdf: bytes) -> list[bytes]:
+    """clean_pages(proof PDF) -> the page images of a proof without the labels and rings drawn on
+    them (the image each page holds), for the note pictures; [] when a page holds none."""
+    import pymupdf
+    out = []
+    with pymupdf.open(stream=pdf, filetype="pdf") as doc:
+        for p in doc:
+            imgs = p.get_images(full=True)
+            if not imgs:
+                return []
+            out.append(doc.extract_image(imgs[0][0])["image"])
+    return out
+
+
 class ProofWatcher:
     """check() -> (title, PNG pages, PDF bytes) when the file to show is another file or changed
     since the last check; None when nothing changed. title is 'Proof: <item folder>' or

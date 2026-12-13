@@ -159,6 +159,20 @@ class ProofTests(Tmp):
         self.assertTrue(all(x.startswith(b"\x89PNG") for x in pngs))
 
 
+    @unittest.skipIf(pymupdf is None, "needs pymupdf")
+    def test_clean_pages_hold_no_label(self):
+        doc = pymupdf.open()
+        pg = doc.new_page(width=200, height=100)
+        white = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 200, 100), False)
+        white.clear_with(255)
+        pg.insert_image(pg.rect, pixmap=white)
+        pg.insert_text((20, 50), "Canto high E5", fontsize=20)
+        got = page.clean_pages(doc.tobytes())
+        self.assertEqual(len(got), 1)
+        self.assertEqual(set(pymupdf.Pixmap(got[0]).samples), {255})
+        self.assertNotEqual(set(pg.get_pixmap().samples), {255})          # the proof page has the label
+
+
 class InputHookTests(Tmp):
     def test_hook_sends_a_changed_proof_before_the_question(self):
         self.item("2026-12-0001-a")

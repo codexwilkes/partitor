@@ -133,9 +133,9 @@ sys.path[:0] = ["/engine/lib", "/engine/platforms/browser"]
 `);
   await sync(py, false);
   const entry = py.pyimport("partitor_browser.entry");
-  entry.setup_page((title, pages, pdf) => {    // called from Python before a question
-    const p = pages.toJs(), d = pdf.toJs();     // copies; Pyodide frees the argument proxies
-    postMessage({proof: {title, pages: p, pdf: d}}, [...p.map(x => x.buffer), d.buffer]);
+  entry.setup_page((title, pages, pdf, clean) => {    // called from Python before a question
+    const p = pages.toJs(), d = pdf.toJs(), c = clean.toJs();     // copies; Pyodide frees the argument proxies
+    postMessage({proof: {title, pages: p, pdf: d, clean: c}}, [...p.map(x => x.buffer), d.buffer, ...c.map(x => x.buffer)]);
   });
   const lib = JSON.parse(entry.after_command());
   postMessage({ready: ((performance.now() - t0) / 1000).toFixed(1), ocr, version: build.version,

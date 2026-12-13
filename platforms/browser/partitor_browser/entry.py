@@ -53,7 +53,7 @@ def _bytes(x) -> bytes:
 def _send_proof() -> None:
     got = _watcher.check()
     if got is not None:
-        _post(*got)
+        _send(*got)
 
 
 def _on_event(kind: str, data: dict) -> None:
@@ -62,9 +62,19 @@ def _on_event(kind: str, data: dict) -> None:
         _watcher.focus(str(data["folder"]))
 
 
+def _send(title: str, pages: list, pdf: bytes) -> None:
+    """_send: a changed proof to the page, with its page images without labels (note pictures)."""
+    try:
+        clean = page.clean_pages(pdf) if title.startswith("Proof: ") else []
+    except Exception:                              # noqa: BLE001 - the proof matters more
+        clean = []
+    _post(title, pages, pdf, clean)
+
+
 def setup_page(post) -> None:
-    """setup_page(post): before each question, a changed proof goes to post(title, pages, pdf)
-    (title 'Proof: <item folder>' or 'Score: <file>'; PNG pages and the PDF as bytes). In the
+    """setup_page(post): before each question, a changed proof goes to post(title, pages, pdf, clean)
+    (title 'Proof: <item folder>' or 'Score: <file>'; PNG pages, the PDF as bytes, and the page
+    images of a proof without its labels). In the
     worker the questions come through the pack's ask_handler (BEFORE_ASK); input() keeps a hook
     too, for a run without the worker's partitorAsk. The event item of the item menu moves the
     column to that item. Called once; a second call changes only post."""
@@ -72,7 +82,7 @@ def setup_page(post) -> None:
     _post = post
     if _watcher is None:
         _watcher = page.ProofWatcher(_library())
-        page.install_input_hook(_watcher, lambda *a: _post(*a))
+        page.install_input_hook(_watcher, lambda *a: _send(*a))
         pack.BEFORE_ASK.append(lambda q: _send_proof())
         pack.ON_EVENT.append(_on_event)
 
@@ -100,7 +110,7 @@ def after_command() -> str:
         try:
             got = _watcher.check()
             if got is not None:
-                _post(*got)
+                _send(*got)
         except Exception as e:                     # noqa: BLE001 - the page goes on without it
             print(f"(proof not shown: {e})")
     return json.dumps({"items": page.item_folders(_library()), "info": page.item_info(_library())})

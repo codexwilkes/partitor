@@ -309,7 +309,7 @@ const sab = new SharedArrayBuffer(8 + 4096);
 const intr = new Int8Array(new SharedArrayBuffer(1));
 const flag = new Int32Array(sab, 0, 2), enc = new TextEncoder();
 window.partitorLog = [];
-let proofPages = [], proofPdf = "";
+let proofPages = [], cleanPages = [], proofPdf = "";    // cleanPages: the same pages without labels (noteCrop)
 let urls = [], lastImport = null, running = false, busy = true, auto = [], t0 = Date.now(), tick = null, info = [];
 
 // the text size of A- and A+ (removed in 0.46.0; the browser zoom does it): a size kept from before goes
@@ -414,7 +414,7 @@ function openItem(it) {                          // the item menu: the library m
   auto = [{key: "library.menu", form: "open", answer: it.id}, {key: "library.menu", answer: "q"}];
   start({line: "menu"}, `Opening ${it.title || it.id}…`);       // the engine's item event shows its proof
 }
-function showProof({title, pages, pdf}) {
+function showProof({title, pages, pdf, clean}) {
   urls.forEach(URL.revokeObjectURL);
   const pdfUrl = URL.createObjectURL(new Blob([pdf], {type: "application/pdf"}));
   urls = [pdfUrl];
@@ -423,6 +423,7 @@ function showProof({title, pages, pdf}) {
     : title.replace(/^Score: /, "Your score: ");          // the title of the piece, not its folder name (B3)
   $("pinfo").textContent = `${pages.length} page(s). Click a page to open it larger.`;
   proofPdf = pdfUrl; proofPages = [];
+  cleanPages = (clean || []).map(img => { const u = URL.createObjectURL(new Blob([img])); urls.push(u); return u; });
   $("proof").replaceChildren(...pages.map((png, i) => {
     const u = URL.createObjectURL(new Blob([png], {type: "image/png"})); urls.push(u); proofPages[i] = u;
     const box = el("div"), img = new Image(); box.className = "pg"; box.append(img);
@@ -1284,9 +1285,9 @@ function picker(label, options) { const s = el("select"); s.setAttribute("aria-l
 function row(...parts) { const d = el("div"); d.className = "row"; d.append(...parts); return d; }
 // noteCrop(view, alt): one candidate note (checks.side_cands view: fractions of the page height, as the
 // rings of the proof), cut from its page of the proof: about 2 bars, 22 px a staff space, the head
-// ringed; no text on the picture (the caption says it).
+// ringed; no text on the picture (the caption says it): the page image without the proof labels.
 function noteCrop(view, alt) {
-  const src = view && proofPages[view.page]; if (!src) return null;
+  const src = view && (cleanPages[view.page] || proofPages[view.page]); if (!src) return null;
   const c = el("canvas"), img = new Image(); c.setAttribute("role", "img"); c.setAttribute("aria-label", alt);
   img.onload = () => { const H = img.naturalHeight, k = 22 / Math.max(1e-6, view.sp * H);
     const sx = view.x0 * H, sy = view.top * H, sw = (view.x1 - view.x0) * H, sh = (view.bottom - view.top) * H;
