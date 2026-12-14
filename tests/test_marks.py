@@ -103,7 +103,7 @@ class PartsTest(unittest.TestCase):
         self.env.stop()
         self.tmp.cleanup()
 
-    def score(self, kind):
+    def score(self, kind, lower=False):
         import pymupdf
 
         def page(number, mark):
@@ -113,6 +113,8 @@ class PartsTest(unittest.TestCase):
                     if kind != "none":
                         closing(pg, tops, kind)
                     pg.insert_text((112, tops[3] - 9), "Allegro", fontsize=7)
+                    if lower:                # the Bass staff prints the mark itself
+                        pg.insert_text((112, tops[5] - 9), "Allegro", fontsize=7)
             path = str(self.share / f"{number}.pdf")
             make_score_pdf(path, title="", extra=extra, quiet={(0, 1), (1, 1)} if number == 1 else ())
             return pymupdf.open(path)
@@ -170,6 +172,13 @@ class PartsTest(unittest.TestCase):
             counts.append(int(line.hdr[:int(line.staff_top)].sum()))
         self.assertGreater(min(counts), 0)
         self.assertLess(max(counts), 1.2 * min(counts), counts)
+
+    def test_a_staff_that_prints_the_mark_gets_no_second_copy(self):
+        self.score("double", lower=True)
+        item, data, out = self.new()
+        self.assertEqual(data["systems"][1]["tempo"][0].get("own"), [2], out)
+        line = self.marked(item, "Bass")[0]
+        self.assertFalse(line.hdr.any(), "the header copy is printed above the own one")
 
     def test_the_proof_names_the_mark_and_its_bar(self):
         import pymupdf

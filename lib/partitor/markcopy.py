@@ -3,6 +3,7 @@
 """Marks that every part prints: rehearsal letters and tempo marks, in the lines and the rests."""
 from __future__ import annotations
 
+import contextlib
 from dataclasses import replace as dc_replace
 
 from .config import D_HEADER, OWN_HEADER_BASE
@@ -36,6 +37,26 @@ def system_tempo(res: PageResult, srec: dict, stored: dict, marks: list) -> list
         else:
             out.append((m, ink))
     return out
+
+
+@contextlib.contextmanager
+def own_copy_only(res: PageResult, srec: dict, idx: list, gsys: int, inks: list):
+    """own_copy_only: while the line of a part is cut, a mark that stands in the system header
+    and above the part's own staff too is taken out of the header: the part prints it once."""
+    head = OWN_HEADER_BASE + gsys
+    taken = []
+    for m, ink in inks:
+        if ink.header > 0.5 and any(srec["staves"][j] in idx for j in m["own"] if j < len(srec["staves"])):
+            h, w = ink.mask.shape
+            blk = res.owner[ink.y:ink.y + h, ink.x:ink.x + w]
+            sel = ink.mask & (blk == head)
+            blk[sel] = D_HEADER
+            taken.append((blk, sel))
+    try:
+        yield
+    finally:
+        for blk, sel in taken:
+            blk[sel] = head
 
 
 def copy_tempo(stp: Strip, res: PageResult, srec: dict, idx: list, gsys: int, inks: list) -> Strip:

@@ -545,6 +545,7 @@ class MarkInk:
     x: int
     header: float = 0.0
     staffs: dict = dataclasses.field(default_factory=dict)
+    y: int = 0                    # its top row on the page
 
     def held_by(self, staff_idx: list[int], header: bool = True) -> bool:
         """held_by -> True when a part of these staves prints the source ink already."""
@@ -572,7 +573,8 @@ def mark_ink(res: PageResult, gsys: int, top_idx: int, box: list, sp: float) -> 
     return MarkInk(sel[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
                    & np.isin(lab[ys.min():ys.max() + 1, xs.min():xs.max() + 1], keep),
                    x0 + int(xs.min()), float((own == head).mean()),
-                   {int(i): float((own == i).mean()) for i in np.unique(own) if 0 <= i < OWN_HEADER_BASE})
+                   {int(i): float((own == i).mean()) for i in np.unique(own) if 0 <= i < OWN_HEADER_BASE},
+                   y0 + int(ys.min()))
 
 
 def text_ink(text: str, sp: float) -> np.ndarray:

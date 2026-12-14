@@ -43,7 +43,7 @@ from .lines import (
 )
 from .partplan import read_source, with_drawn_cues
 from .mapping import assign_maps, reference_key
-from .markcopy import copy_tempo, late_marks, rest_runs, system_tempo
+from .markcopy import copy_tempo, late_marks, own_copy_only, rest_runs, system_tempo
 from .model import PageResult, RestRun, Strip
 from .typography import missing_fonts
 from .parallel import RENDER_WORKER_GB, job_count, page_worker_gb, worker_memory
@@ -724,17 +724,18 @@ def cmd_build(a: argparse.Namespace) -> int:
                 po = own_opts(part)
                 darker = po["ink"] == "darker"
                 gg = own_group_gap(lay, part, opts)
-                if gg is not None and len(idx) > 1:       # a part on two staves
-                    stp = group_strip(res, srec["staves"], [(part, [i]) for i in idx],
-                                      OWN_HEADER_BASE + gsys, darker,
-                                      bar_no=bar_of.get(srec["id"]), marks=mk,
-                                      movement=moves,
-                                      nums=nums_of.get(srec["id"], []), gap_sp=gg,
-                                      labels=False)
-                else:
-                    stp = make_strip(res, idx, OWN_HEADER_BASE + gsys, darker,
-                                     bar_no=bar_of.get(srec["id"]), marks=mk,
-                                     movement=moves)
+                with own_copy_only(res, srec, idx, gsys, tempo_ink):
+                    if gg is not None and len(idx) > 1:       # a part on two staves
+                        stp = group_strip(res, srec["staves"], [(part, [i]) for i in idx],
+                                          OWN_HEADER_BASE + gsys, darker,
+                                          bar_no=bar_of.get(srec["id"]), marks=mk,
+                                          movement=moves,
+                                          nums=nums_of.get(srec["id"], []), gap_sp=gg,
+                                          labels=False)
+                    else:
+                        stp = make_strip(res, idx, OWN_HEADER_BASE + gsys, darker,
+                                         bar_no=bar_of.get(srec["id"]), marks=mk,
+                                         movement=moves)
                 stp = copy_tempo(stp, res, srec, idx, gsys, tempo_ink)
                 stp.finals = list(finals_)
                 stp.bar_raise, stp.bar_size = po["bar_raise"], po["bar_size"]
