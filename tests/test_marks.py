@@ -179,6 +179,29 @@ class PartsTest(unittest.TestCase):
             text = doc[0].get_text()
         self.assertIn("tempo: Allegro (bar 4)", text)
 
+    def bars_menu(self, data, *answers):
+        replies = iter([*answers, ""])
+        out = io.StringIO()
+        with mock.patch("builtins.input", lambda *_: next(replies, "")), contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(out):
+            pt._engine_step(pt.cmd_bars, argparse.Namespace(id=data["id"], build=False, jobs=None))
+        return out.getvalue()
+
+    def test_the_bar_menu_adds_and_removes_a_mark(self):
+        self.score("double")
+        item, data, out = self.new()
+        screen = self.bars_menu(data, "t 1 Adagio molto", "t 4", "t 999 Presto")
+        rules = pt.load_item(item)["bar_rules"]
+        self.assertEqual(rules["tempo_add"], ["p1.s1:0 Adagio molto"], screen)
+        self.assertEqual(rules["tempo_drop"], ["p1.s2:0"], screen)
+        self.assertIn("no bar 999", screen)
+        with contextlib.redirect_stdout(io.StringIO()):
+            pt._engine_step(pt.cmd_rebuild, argparse.Namespace(id=data["id"], jobs=None))
+        for part in ("Alto", "Tenor", "Bass"):
+            self.assertEqual(len(self.marked(item, part)), 1, part)
+            line = self.marked(item, part)[0]
+            self.assertTrue(line.hdr[:int(line.staff_top)].any(), part)
+
     def test_a_removed_mark_is_in_no_part(self):
         self.score("double")
         item, data, out = self.new()

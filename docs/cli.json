@@ -291,7 +291,7 @@
   },
   {
    "name": "bars",
-   "help": "bar numbers and rehearsal marks (menu); saved, not built (--build: build too)",
+   "help": "bar numbers, rehearsal and tempo marks (menu); saved, not built (--build: build too)",
    "args": [
     {
      "flags": [

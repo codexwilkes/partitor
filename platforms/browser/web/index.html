@@ -1423,6 +1423,17 @@ function barNumberForms(d) {
   const m = el("input"); m.type = "text"; m.placeholder = "17 33 50"; m.setAttribute("aria-label", "Bars of the rehearsal letters");
   out.push(el("h4", "Rehearsal letters"), el("p", "The bars where a letter (A, B, C…) stands. A bar that has a letter loses it."),
     row(m, button("Set the letters", () => { const v = m.value.replace(/,/g, " ").trim(); if (v) sendAnswer("bars.menu", "letters", `m ${v}`); })));
+  const tb = el("input"); tb.type = "number"; tb.className = "bar"; tb.setAttribute("aria-label", "Bar of the tempo mark");
+  const tt = el("input"); tt.type = "text"; tt.placeholder = "Allegro"; tt.setAttribute("aria-label", "Text of the tempo mark");
+  const tsay = el("p"); tsay.setAttribute("role", "alert");
+  out.push(el("h4", "Tempo marks"), el("p", "Every part prints a tempo mark. Add one that is missing, or remove a wrong one."),
+    row(el("span", "bar:"), tb, tt, button("Add the mark", () => { const v = tt.value.trim();
+      if (!tb.value || !v) { tsay.textContent = "Give the bar and the text of the mark."; return; }
+      sendAnswer("bars.menu", "tempo", `t ${tb.value} ${v}`); })), tsay);
+  if ((d.tempo || []).length) { const list = el("ul");
+    list.append(...d.tempo.map(t => { const li = el("li", `bar ${t.bar} (${t.system}): ${t.text} `);
+      li.append(button("Remove", () => sendAnswer("bars.menu", "tempo", t.cmd))); return li; }));
+    out.push(list); }
   if ((d.completes || []).length) {
     const s = picker("Bar after a repeat sign", d.completes.map(c => [c.cmd, `bar ${c.bar} (${c.system})${c.on ? ": counted with the bar before" : ""}`]));
     out.push(el("h4", "A bar that completes the bar before it"), el("p", "After a repeat sign, a short bar may complete "

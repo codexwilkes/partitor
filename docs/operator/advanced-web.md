@@ -42,6 +42,7 @@ Choose the step **Bar numbers**. A system is named as on the proof, for example 
 | A short first bar | **Pickup** or **Incipit** under **First bar of a movement** |
 | Set the first bar of a system | **Set the number** under **Number of a system** |
 | Rehearsal letters | give the bars, then **Set the letters** |
+| Tempo marks | give the bar and the text, then **Add the mark**; **Remove** takes a mark out |
 | A bar after a repeat completes the bar before it | **Count as one bar** |
 | See the changes on the proof | **Show changes on the proof** |
 | Save or leave | **Save changes**, **Done** or **Discard changes** |
@@ -195,7 +196,7 @@ The **Steps** at the top of the piece open the forms: **Parts and names**, **Bar
 |---|---|
 | **Title and composer** | title, subtitle, composer |
 | **Part names** | names, extract, joins; the systems again |
-| **Bar numbers** | bar numbers and rehearsal letters |
+| **Bar numbers** | bar numbers, rehearsal letters and tempo marks |
 | **Groups** | group scores |
 | **Ambitus (lowest and highest note)** | the range of each part |
 | **Short names of group staves** | short names of staves in a group score |

@@ -22,6 +22,8 @@ bar_rules:
   pickup: []
   split: []
   fix: {}
+  tempo_add: ['p1.s1:1 Adagio']
+  tempo_drop: ['p1.s1:2']
 bar_rules_status: confirmed
 systems:
 - id: p1.s1

@@ -30,11 +30,15 @@ Every piece analyses its pages again once, at its next build (the analysis code 
   already prints the mark gets no second copy. A multi-bar rest is split at the bar of a mark, as for a rehearsal
   letter.
 - The proof names each tempo mark and its bar, above the bar number.
+- Bar menu, command line and web app: `t B TEXT` (or `t N:I TEXT`) puts a tempo mark at a bar, `t B` removes
+  one. The web app has the form **Tempo marks** beside the rehearsal letters. The choice is saved, stays after
+  **Analyse again**, and **history** undoes it.
 
 ### Item record
 
 - `systems[].tempo` (derived): the tempo marks above a system; `own` in one of them lists the lower staves that
   print it too. Missing: none known.
+- `bar_rules.tempo_add`, `bar_rules.tempo_drop` (input): tempo marks typed or removed by hand. Missing: none.
 - `systems[].finals`, `systems[].doubles` (derived): bars that end in a final or a double barline. Missing: none.
 - `systems[].head_drop` (derived): boxes of page numbers and running heads. Missing: the header is copied.
 

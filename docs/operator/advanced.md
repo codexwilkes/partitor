@@ -53,6 +53,8 @@ A system is its number in the list of the menu, or its name on the proof: `b p8.
 | `k 4` | keep the number that the source prints at system 4. It adds no barline |
 | `b 4` | list the bars of system 4 |
 | `m 95` | rehearsal mark at bar 95, on or off |
+| `t 16 Allegro` | tempo mark at bar 16, in every part (also `t N:I TEXT`) |
+| `t 16` | remove the tempo mark at bar 16 |
 | `m 95 110 120` | several marks |
 | `m 22:1` | mark at bar 1 of system 22. Letters follow in bar order |
 | `?` | help, with an example |

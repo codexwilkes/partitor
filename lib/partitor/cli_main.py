@@ -577,7 +577,7 @@ def build_parser() -> argparse.ArgumentParser:
     edit_help = {
         "expand": "one step larger: one more page, then more space between staves",
         "contract": "one step smaller: one page less, then less space between staves",
-        "bars": "bar numbers and rehearsal marks (menu)",
+        "bars": "bar numbers, rehearsal and tempo marks (menu)",
         "parts": "part names, parts not extracted, parts joined (menu)",
         "groups": "group scores: several parts printed together (menu)",
         "meta": "title, subtitle and composer (menu)"}

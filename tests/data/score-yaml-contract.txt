@@ -40,6 +40,8 @@ bar_rules.fix	map sid -> int
 bar_rules.incipit	list of sid
 bar_rules.marks_add	list of int
 bar_rules.marks_drop	list of int
+bar_rules.tempo_add	list of `sid:i text`
+bar_rules.tempo_drop	list of `sid:i`
 bar_rules.bar_edits	list of str
 bar_rules.bars_ack	list of str
 bar_rules.bars_found	list of str

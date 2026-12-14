@@ -85,6 +85,8 @@ Columns:
 | `incipit` | list of sid | none | 0.8.59 | input | answer `i` to `bars.pickup` |
 | `marks_add` | list of int | none | ≤0.4.0 | input | rehearsal letters added |
 | `marks_drop` | list of int | none | ≤0.4.0 | input | rehearsal letters removed |
+| `tempo_add` | list of `sid:i text` | none | 1.0.0-rc.2 | input | tempo marks the operator typed, by system and bar (from 0) |
+| `tempo_drop` | list of `sid:i` | none | 1.0.0-rc.2 | input | detected tempo marks the operator removed |
 | `bar_edits` | list of str | none | ≤0.4.0 | input | barline add, remove, join (`format_bar_edit`) |
 | `bars_ack` | list of str | none | ≤0.4.0 | input | "keep as it is": a count that differs from the printed number |
 | `bars_found` | list of str | none | 0.19.3 | derived | the `bar_edits` that the printed numbers made |

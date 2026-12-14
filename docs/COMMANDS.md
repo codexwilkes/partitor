@@ -134,7 +134,7 @@ One step smaller: one page less, then less space between staves; saved, not buil
 
 ## `partitor bars`
 
-Bar numbers and rehearsal marks (menu); saved, not built (--build: build too).
+Bar numbers, rehearsal and tempo marks (menu); saved, not built (--build: build too).
 
 | Argument | Meaning |
 |---|---|

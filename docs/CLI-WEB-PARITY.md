@@ -53,13 +53,13 @@ not change; a row that goes away keeps its ID with the status of the time.
 
 | Status | Rows |
 |---|---|
-| Yes | 176 |
+| Yes | 177 |
 | Typed | 2 |
 | Partial | 4 |
 | No | 0 |
 | Dev | 9 |
 | N/A | 25 |
-| Total | 216 |
+| Total | 217 |
 
 The counts are of the rows of sections 1 to 6. Section 7 lists 9 functions of the web app only.
 
@@ -116,7 +116,7 @@ page since 0.60.0. Section 9 gives each gap with its rows.
 | C30 | Title, subtitle, composer, short composer | `partitor meta ID`, menu key `t` | Yes | **Title and composer**: the questions in plain words (`meta.title`, `meta.subtitle`, `meta.composer`, `meta.composer_short`). |
 | C31 | Part names, parts not extracted, parts joined | `partitor parts ID`, menu key `p` | Yes | The **Part names** form (section 3.2). |
 | C32 | Group scores | `partitor groups ID`, menu key `g` | Yes | The **Groups** form: **Change**, **Delete**, **Make the group**. |
-| C33 | Bar numbers and rehearsal marks | `partitor bars ID`, menu key `b` | Yes | The forms **Validate the barlines** and **Bar numbers**, and taps on the proof (section 3.3). |
+| C33 | Bar numbers, rehearsal marks and tempo marks | `partitor bars ID`, menu key `b` | Yes | The forms **Validate the barlines** and **Bar numbers**, and taps on the proof (section 3.3). |
 | C34 | Ambitus of the parts | menu key `k` | Yes | The **Ambitus** form (section 3.4). |
 | C35 | Short names | menu key `h` | Yes | The form **Short names** (button **Short names of group staves**). |
 | C36 | Paper and number of pages, of all parts or one | menu key `l [PART]` | Yes | **Paper and pages**: the part, then a button a paper and the pages field. |
@@ -242,6 +242,7 @@ test of the question table does not see a missing option.
 | M24 | A bar after a repeat completes the bar before it | `s S:I` (`completes`) | Yes | **Count as one bar** (it shows when the score has a bar after a repeat sign). |
 | M25 | The number of the first bar of a system | `f S=B` (`first-bar`) | Yes | **Number of a system**, **Set the number** |
 | M26 | Rehearsal letters at these bars | `m B B` (`letters`) | Yes | **Rehearsal letters**, **Set the letters** |
+| M70 | Add or remove a tempo mark at a bar | `t B TEXT`, `t B` (`tempo`) | Yes | **Tempo marks**: **Add the mark**, **Remove** |
 | M27 | List the bars of a system | `b S` (`list`) | N/A | The proof shows the bars with their numbers. |
 | M28 | Draw the proof with the changes | `v` (`draw`) | Yes | **Show changes on the proof** |
 | M29 | Leave and save nothing | `x` (`leave`) | Yes | **Discard changes** (it asks first) |

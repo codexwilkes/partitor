@@ -112,6 +112,7 @@ ANSWERS: dict[str, tuple[Form, ...]] = {
         Form("completes", r"s(\s.*)?", "a bar completes the bar before it", "s 1:2", "form"),
         Form("first-bar", r"f(\s.*)?", "the number of the first bar of a system", "f 1=17", "form"),
         Form("letters", r"m(\s.*)?", "rehearsal letters at these bars", "m 2 3", "form"),
+        Form("tempo", r"t(\s.*)?", "add or remove a tempo mark at a bar", "t 17 Allegro", "form"),
         Form("list", r"b(\s.*)?", "list the bars of a system", "b 1", "n/a", "the proof shows the bars"),
         Form("draw", r"v(\s.*)?", "draw the proof with the changes", "v", "button"),
         Form("leave", r"x", "leave and save nothing", "x", "button"),

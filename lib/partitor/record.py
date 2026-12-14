@@ -32,6 +32,7 @@ KNOWN_KEYS = frozenset({
     "systems_drop", "title_asked", "join_undo", "join_restore", "ledger", "ambitus_ledger_ok"})
 # The keys of bar_rules that this version knows; an analysis again keeps every other one.
 BAR_RULES_KEYS = frozenset({"pickup", "split", "fix", "incipit", "marks_add", "marks_drop",
+                            "tempo_add", "tempo_drop",
                             "bar_edits", "bars_ack", "bars_found", "bars_real", "answered"})
 
 _FORMAT_LINE = re.compile(r"(?m)^format:\s*(\S+)\s*$")

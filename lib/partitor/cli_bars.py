@@ -12,6 +12,7 @@ from pathlib import Path
 
 from . import answers
 from .bars import (
+    set_tempo, tempo_of,
     _boundaries, _flat_bars, _movements, bar_edits_by_system, bar_evidence, bar_mismatches, barline_edits, barline_now, confirmed_barlines, doubtful_barlines, edited_labels, format_bar_real,
     effective_systems, format_bar_edit, possible_barlines, propose_bar_rules,
     mismatch_text, parse_bar_edit, renumber, toggle_mark,
@@ -274,6 +275,10 @@ _HELP_RIGHT = [
     "REHEARSAL LETTERS",
     "m B [B..]  letter on/off at bar B",
     "m N:I      letter at bar I of system N",
+    "",
+    "TEMPO MARKS (in every part)",
+    "t B TEXT   mark at bar B (or t N:I TEXT)",
+    "t B        remove the mark at bar B",
 ]
 _HELP_LEGEND = "N system (number or p8.s2)  I bar in system  B bar number  P percent"
 
@@ -298,6 +303,10 @@ BARS_NOTES = """\
         first bar under 8 sp wide): d N:1; the repeat sign stays.
   r N:I the barline after bar I of system N is real: its orange ? goes away and no
         question offers to remove it. The same command again = doubtful again.
+  t B TEXT  put a tempo mark at bar B (or N:I); it takes the place of a mark that was
+        read there. t B without a text removes the mark: its copies, and the mark
+        where it is printed over the whole system. A part keeps what the source
+        prints above its own staff.
   x     leave the menu without saving the edits made in it.
   v     bar numbers in magenta above the top staff, a tick at each barline, boxed
         letters. v N tells the proof page of system N.
@@ -400,7 +409,7 @@ def menu_data(systems: list[dict], eff: list[dict], rules: dict, ms: list[dict],
     by = bar_edits_by_system(rules)
     joins, bars, pending, line_of = [], [], [], {e["id"]: n for n, e in enumerate(systems, 1)}
     confirmed, plain = [], unstroked_score(systems)
-    rows, completes = [], []
+    rows, completes, tempos = [], [], []
     for n, (e, ef) in enumerate(zip(systems, eff), 1):
         sid = e["id"]
         old, names = base[sid]
@@ -417,6 +426,8 @@ def menu_data(systems: list[dict], eff: list[dict], rules: dict, ms: list[dict],
             if at is not None and at + 1 < len(labels):
                 confirmed.append({"cmd": f"r {n}:{at + 1}", "system": sid, "left": labels[at],
                                   "right": labels[at + 1]})
+        tempos += [{"cmd": f"t {n}:{m['bar'] + 1}", "system": sid, "text": m["text"],
+                    "bar": labels[m["bar"]]} for m in tempo_of(e, ef, rules) if m["bar"] < len(labels)]
         places = proof_places(e, ef, pages or [])
         m_ = re.fullmatch(r"p(\d+)\.s(\d+)", sid)
         rows.append({"n": n, "id": sid, "where": f"page {m_[1]}, system {m_[2]}" if m_ else sid,
@@ -448,7 +459,7 @@ def menu_data(systems: list[dict], eff: list[dict], rules: dict, ms: list[dict],
             pending.append({"system": sid, "text": "a saved bar edit was taken back: show the changes "
                             "on the proof for its numbers", "undo": ""})
     return {"changed": changed, "joins": joins, "bars": bars, "pending": pending,
-            "confirmed": confirmed, "systems": rows, "completes": completes,
+            "confirmed": confirmed, "systems": rows, "completes": completes, "tempo": tempos,
             "differences": [{"text": mismatch_text(m), "keep": f"k {line_of[m['id']]}"} for m in ms
                             if m["id"] in line_of]}
 
@@ -527,6 +538,8 @@ def cmd_bars(a: argparse.Namespace) -> int:
                         tags.append("split bar")
                     tags += [f"mark {m[1]} at bar {bn_[m[0]]}" for m in (e.get("marks") or [])
                              if m[0] < len(bn_)]
+                    tags += [f"tempo \"{m['text']}\" at bar {bn_[m['bar']]}"
+                             for m in tempo_of(e, eff[n_ - 1], rules) if m["bar"] < len(bn_)]
                     span = bar_span_text(bn_) if bn_ else f"starts at bar {e['bar']}"
                     print(f"  {n_:2d}  {e['id']:7s} {span}"
                           f"{'  (' + ', '.join(tags) + ')' if tags else ''}")
@@ -666,6 +679,23 @@ def cmd_bars(a: argparse.Namespace) -> int:
                             f"{m_[1]} = bar {e_['bar_nums'][m_[0]]} (system {n_}, bar {m_[0] + 1})"
                             for n_, e_ in enumerate(systems, 1) for m_ in e_.get("marks") or []
                             if m_[0] < len(e_.get("bar_nums") or [])) or "none"))
+                elif op == "t":
+                    word_, _, text_ = arg.strip().partition(" ")
+                    if ":" in word_:
+                        ln, i = _at(word_, systems)
+                    else:                                  # the first bar with that number
+                        ln, i = next(((n_, e_["bar_nums"].index(int(word_)) + 1)
+                                      for n_, e_ in enumerate(systems, 1)
+                                      if int(word_) in (e_.get("bar_nums") or [])), (0, 0))
+                        if not ln:
+                            print(f"     {YLW}no bar {int(word_)}{RST}")
+                            continue
+                    try:
+                        done = set_tempo(rules, systems[ln - 1], eff[ln - 1], i - 1, text_)
+                    except ValueError as e_:
+                        print(f"     {YLW}{e_}{RST}")
+                        continue
+                    print(f"     tempo mark at bar {i} of system {ln}: {done}")
                 elif op in ("d", "a"):
                     w_ = arg.split()
                     if not 1 <= len(w_) <= (2 if op == "a" else 1):

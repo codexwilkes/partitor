@@ -694,9 +694,10 @@ def merge_item_keys(item: Path, keep: dict, again: bool = False,
     if keep.get("layout"):
         data["layout"] = dict(keep["layout"])
     kr = keep.get("bar_rules") or {}
-    if kr.get("marks_add") or kr.get("marks_drop"):   # marks set by the operator
+    marked = ("marks_add", "marks_drop", "tempo_add", "tempo_drop")
+    if any(kr.get(k) for k in marked):                # marks set by the operator
         br = dict(data.get("bar_rules") or {})
-        for k in ("marks_add", "marks_drop"):
+        for k in marked:
             if kr.get(k):
                 br[k] = list(kr[k])
         data["bar_rules"] = br

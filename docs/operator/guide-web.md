@@ -112,6 +112,7 @@ The step **Bar numbers** opens the form for corrections:
 | **Pickup**, **Incipit** | marks a short first bar |
 | **Set the number** | the first bar of a system |
 | **Set the letters** | rehearsal letters |
+| **Add the mark**, **Remove** | tempo marks |
 | the proof | tap a barline to remove it, or tap inside a bar to split it |
 
 A change waits in “Changes not saved” until **Save changes**. Tap an orange barline to answer “Is there a barline …?”: **No, remove it**, **Yes, it is real** or **Later**. Check a few numbers against the proof.
@@ -124,7 +125,7 @@ Choose **Continue** on the card of a piece to open it. **Steps** at the top open
 |---|---|
 | **Title and composer** | title, subtitle, composer |
 | **Part names** | names, extract, joins; the systems again |
-| **Bar numbers** | bar numbers and rehearsal letters |
+| **Bar numbers** | bar numbers, rehearsal letters and tempo marks |
 | **Groups** | groups |
 | **Ambitus (lowest and highest note)** | ambitus of a part |
 | **Short names of group staves** | short names of staves in a group score |

@@ -125,7 +125,7 @@ Open it at any time: run `partitor`, then type the number of the item. The statu
 |---|---|
 | <kbd>t</kbd> | title, subtitle, composer |
 | <kbd>p</kbd> | part names (`s p7.s1`: ask a system again), open systems |
-| <kbd>b</kbd> | bar numbers and rehearsal marks |
+| <kbd>b</kbd> | bar numbers, rehearsal marks and tempo marks |
 | <kbd>g</kbd> | groups |
 | <kbd>k</kbd> | ambitus of a part |
 | <kbd>h</kbd> | short names of staves in a group score |
