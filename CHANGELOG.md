@@ -15,6 +15,8 @@ Every piece analyses its pages again once, at its next build (the analysis code 
 - Tempo marks are found on a page that draws its music text as shapes and has other real text, such as a
   footer. Before, no mark was detected on such a page: a mark after the first system was only in the top part.
   A piece analysed by 1.0.0-rc.2 needs **Analyse again**.
+- On the proof, a range label or a bar number no longer covers another label or a printed tempo mark: it
+  stands above it.
 - The bar menu names a clef stub that a large key signature makes 8 sp wide or more.
 - A pickup is offered for a short first bar under a tempo mark, also when the score has no repeat.
 - A rest stops at every final or double barline. Before, a tempo change with a word that partitor does not

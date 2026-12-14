@@ -122,6 +122,20 @@ class RingLabelTest(unittest.TestCase):
         self.assertLessEqual(bot + 0.4 * proof.AMBITUS_FS, self.H - proof.RING_EDGE + 1e-9)
 
 
+class LiftedLabelTest(unittest.TestCase):
+    """A label of the proof moves up off a tempo mark or an earlier label."""
+
+    def test_a_free_label_stays(self):
+        self.assertEqual(proof.lifted(10.0, 80.0, 60.0, 100.0, [(200.0, 80.0, 260.0, 100.0)]), 97.0)
+
+    def test_a_covering_label_moves_above_every_box_in_the_way(self):
+        taken = [(20.0, 90.0, 40.0, 110.0), (30.0, 65.0, 50.0, 85.0)]
+        self.assertEqual(proof.lifted(10.0, 80.0, 60.0, 100.0, taken), 61.0)
+
+    def test_with_no_room_above_it_stays(self):
+        self.assertEqual(proof.lifted(10.0, 5.0, 60.0, 25.0, [(0.0, 8.0, 99.0, 30.0)]), 22.0)
+
+
 class MarksLineTest(unittest.TestCase):
     """A score of two or more parts says on the proof what is not carried into every part."""
 

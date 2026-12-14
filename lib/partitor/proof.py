@@ -185,7 +185,7 @@ def unstroked_score(systems: list[dict]) -> bool:
 
 
 def proof_bars(page, e: dict, ef: dict, rules: dict, f: float, sts: list, prev_last: int | None = None,
-               plain: bool = False, tempo: "list | None" = None) -> None:
+               plain: bool = False, tempo: "list | None" = None, taken: "list | None" = None) -> None:
     """Draw the bars of one system on a proof page: a tick at each barline
     above the top staff, the bar number after it (magenta; '48 cont.' for a
     bar that completes the bar before it) and a boxed rehearsal letter
@@ -195,7 +195,8 @@ def proof_bars(page, e: dict, ef: dict, rules: dict, f: float, sts: list, prev_l
     from the one the source prints at that bar ('(printed N)'), and the first
     number of a system is red when it does not follow the last one of the
     system before it ('(after N)', prev_last): the places where the count of
-    barlines is probably wrong."""
+    barlines is probably wrong. A label moves up off a printed tempo mark (tempo box);
+    taken: gets the marks and the labels drawn, so that later labels stay off them."""
     import pymupdf
     g = e["geom"]
     nums = e.get("bar_nums") or []
@@ -219,6 +220,9 @@ def proof_bars(page, e: dict, ef: dict, rules: dict, f: float, sts: list, prev_l
     edge = x0
     base = ty - TICK - 3                          # baseline of the labels
     end = 0.0                                     # right end of the label before: labels do not overlap
+    taken = [] if taken is None else taken
+    marked = [tuple(v * f for v in m["box"]) for m in tempo or [] if m.get("box")]
+    taken += marked
     for i, n in enumerate(nums):
         left = edge * f
         edge += wd[i] * sp
@@ -247,19 +251,37 @@ def proof_bars(page, e: dict, ef: dict, rules: dict, f: float, sts: list, prev_l
                              color=PROOF_LETTER)
             x = box.x1 + 2
         lw = pymupdf.get_text_length(lab, fontname="hebo", fontsize=BAR_FS)
-        page.draw_rect(pymupdf.Rect(x - 1, base - BAR_FS + 1, x + lw + 1, base + 3), color=None,
+        by = lifted(x - 1, base - BAR_FS + 1, x + lw + 1, base + 3, marked)
+        page.draw_rect(pymupdf.Rect(x - 1, by - BAR_FS + 1, x + lw + 1, by + 3), color=None,
                        fill=(1, 1, 1), fill_opacity=0.6)
-        page.insert_text((x, base), lab, fontsize=BAR_FS, fontname="hebo",
+        taken.append((x - 1, by - BAR_FS + 1, x + lw + 1, by + 3))
+        page.insert_text((x, by), lab, fontsize=BAR_FS, fontname="hebo",
                          color=PROOF_ALERT if off else PROOF_BAR)
         for k, text in enumerate(m["text"] for m in tempo or [] if m["bar"] == i):
             tl = f"tempo: {text} (bar {n})"
             tw = pymupdf.get_text_length(tl, fontname="hebo", fontsize=BAR_FS)
-            ty_ = base - (k + 1) * (BAR_FS + 4)          # above the bar number
+            ty_ = by - (k + 1) * (BAR_FS + 4)            # above the bar number
             tx = max(2.0, min(x, page.rect.width - tw - 4))
+            ty_ = lifted(tx - 1, ty_ - BAR_FS + 1, tx + tw + 1, ty_ + 3, marked)
             page.draw_rect(pymupdf.Rect(tx - 1, ty_ - BAR_FS + 1, tx + tw + 1, ty_ + 3), color=None,
                            fill=(1, 1, 1), fill_opacity=0.85)
             page.insert_text((tx, ty_), tl, fontsize=BAR_FS, fontname="hebo", color=PROOF_TEMPO)
+            taken.append((tx - 1, ty_ - BAR_FS + 1, tx + tw + 1, ty_ + 3))
         end = x + lw
+
+
+def lifted(x0: float, y0: float, x1: float, y1: float, taken: list) -> float:
+    """lifted -> the baseline of a label (box x0 y0 x1 y1, baseline 3 pt above y1), moved
+    up until it covers none of the boxes of taken. It stays on the page: with no room above,
+    where it was."""
+    h, at = y1 - y0, y1
+    while True:
+        hit = [b for b in taken if b[0] < x1 and b[2] > x0 and b[1] < at and b[3] > at - h]
+        if not hit:
+            return at - 3
+        at = min(b[1] for b in hit) - 1
+        if at - h < 0:
+            return y1 - 3
 
 
 def proof_head(pno: int, need: int, plain: bool) -> str:
@@ -400,6 +422,7 @@ def annotate_proof(item: Path, data: dict | None = None) -> None:
             wfs = min(AMBITUS_FS, AMBITUS_FS * (page.rect.width - 16) / max(ww, 1.0))
             page.insert_text((8, 44 if amb_line else 32), warn, fontsize=wfs, fontname="helv",
                              color=(0.8, 0, 0))
+        taken: list = []                        # boxes of the marks and labels of this page
         for e in by_page.get(pno, []):
             g = e["geom"]
             f = page.rect.height / float(g["h"])
@@ -424,7 +447,7 @@ def annotate_proof(item: Path, data: dict | None = None) -> None:
             maps = e.get("map") or []
             sug = e.get("suggest") or []
             proof_bars(page, e, eff_.get(e["id"], e), rules_, f, sts, prev_last.get(e["id"]), plain,
-                       tempo_of(e, eff_.get(e["id"], e), rules_))
+                       tempo_of(e, eff_.get(e["id"], e), rules_), taken)
             for j, (x0, t, b) in enumerate(sts):
                 name = maps[j] if j < len(maps) else "?"
                 if name == "?":
@@ -451,6 +474,8 @@ def annotate_proof(item: Path, data: dict | None = None) -> None:
                     ly = cy + rad + AMBITUS_FS if which == "low" else cy - rad - 3
                     lw_ = pymupdf.get_text_length(lbl, fontname="helv", fontsize=AMBITUS_FS)
                     lx, ly = ring_label_at(cx, ly, lw_, page.rect.width, page.rect.height)
+                    ly = lifted(lx - 2, ly - AMBITUS_FS, lx + lw_ + 2, ly + 3, taken)
+                    taken.append((lx - 2, ly - AMBITUS_FS, lx + lw_ + 2, ly + 2))
                     page.draw_rect(pymupdf.Rect(lx - 2, ly - AMBITUS_FS, lx + lw_ + 2, ly + 2),
                                    color=None, fill=(1, 1, 1), fill_opacity=0.85)
                     page.insert_text((lx, ly), lbl, fontsize=AMBITUS_FS, fontname="helv",
