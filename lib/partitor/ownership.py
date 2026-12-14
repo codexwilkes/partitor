@@ -354,6 +354,50 @@ def final_barline(ink: np.ndarray, sts: list[Staff], sp: float) -> int | None:
     return int(round(float(np.mean(ends)))) if ends else None
 
 
+def text_rows(boxes: "list[tuple[int, int, int, int]]", sp: float) -> list[list[int]]:
+    """text_rows -> the indices of the boxes that stand in one row (half of the lower one
+    overlaps) no farther than 2 sp apart: the words of a phrase. Each row left first."""
+    rows: list[list[int]] = []
+    for i in sorted(range(len(boxes)), key=lambda i: boxes[i][0]):
+        _, y0, _, y1 = boxes[i]
+        x0 = boxes[i][0]
+        for row in rows:
+            _, a0, a1, a3 = boxes[row[-1]]
+            if x0 - a1 <= 2.0 * sp and min(y1, a3) - max(y0, a0) >= 0.5 * min(y1 - y0, a3 - a0):
+                row.append(i)
+                break
+        else:
+            rows.append([i])
+    return rows
+
+
+def _row_box(boxes: "list[tuple[int, int, int, int]]", row: list[int]) -> tuple[int, int, int, int]:
+    return (min(boxes[i][0] for i in row), min(boxes[i][1] for i in row),
+            max(boxes[i][2] for i in row), max(boxes[i][3] for i in row))
+
+
+def head_rows(page: pymupdf.Page, dpi: int, ink: np.ndarray, groups: list, stats: np.ndarray,
+              labels: np.ndarray, first: Staff, sp: float, vector_text: bool,
+              ocr: bool) -> list[tuple[int, int, int, int, str]]:
+    """head_rows -> [(x0, y0, x1, y1, text)] of the rows of text above the first staff of a
+    page: a page number or a running head is one of them (headmarks.page_header_drops)."""
+    groups = [m for m in groups
+              if max(stats[c][1] + stats[c][3] for c in m) <= first.top - 2.0 * sp]
+    boxes = [(int(min(stats[c][0] for c in m)), int(min(stats[c][1] for c in m)),
+              int(max(stats[c][0] + stats[c][2] for c in m)),
+              int(max(stats[c][1] + stats[c][3] for c in m))) for m in groups]
+    out = []
+    for row in text_rows(boxes, sp):
+        gx0, gy0, gx1, gy1 = box = _row_box(boxes, row)
+        if not 0.7 * sp <= gy1 - gy0 <= 4.0 * sp or not (vector_text or ocr):
+            continue
+        crop = np.isin(labels[gy0:gy1, gx0:gx1], [c for i in row for c in groups[i]])
+        text = " ".join(read_text(page, box, dpi, crop, vector_text, scale_up=True).split())
+        if text:
+            out.append((*box, text))
+    return out
+
+
 def bracket_numeral(crop: np.ndarray, sp: float) -> str:
     """bracket_numeral -> "[I]", "[II]" or "[III]" for the ink of a label that is a bracket, one
     to three upright strokes and a bracket, else "". The strokes are read from the columns: a run of
@@ -1525,6 +1569,10 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
     if res.title and systems and not running_head(res.title, pno, at_margin):
         res.restart.add(staves[0].system)
 
+    # the rows above the first staff (page numbers, running heads)
+    res.head_rows = head_rows(page, dpi, ink, groups, stats, labels, staves[0], sp,
+                              vector_text, ocr)
+
     for i, st in enumerate(staves):
         st.clef = clef_signature(owner, line_px, st, i, sp, thick)
         # printed bar numbers and the barlines (with repeat dots and line
@@ -1750,6 +1798,7 @@ def merge_sizes(a: PageResult, b: PageResult, sys_base: int,
         if any(old in src_res.restart for src_res, old in srcs[k]):
             res.restart.add(gsys)
     res.systems = groups
+    res.head_rows = list(a.head_rows)
     # owner: b fills what a left empty; staff and header codes are renumbered
     bo = b.owner
     take = (bo != OWN_NONE) & (res.owner == OWN_NONE)

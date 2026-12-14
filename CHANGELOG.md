@@ -6,6 +6,20 @@ Format: [SemVer](https://semver.org). Entries list user-visible changes. The
 engine file (`lib/partitor-engine`) keeps the detailed history of the private
 development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
+## [Unreleased]
+
+Every piece analyses its pages again once, at its next build (the analysis code changed).
+
+### Fixed
+
+- A page number or running head above the first staff is no longer copied into the parts, where it also stopped
+  the merge of rest bars. It is left out only when two or more pages show it: a number that follows the pages,
+  or the same text at the same place. A title, a piece number on one page, a tempo mark and a rehearsal letter
+  stay.
+### Item record
+
+- `systems[].head_drop` (derived): boxes of page numbers and running heads. Missing: the header is copied.
+
 ## 1.0.0-rc.1 — 2026-12-13
 
 partitor 1.0 splits the PDF of a score, vector or scanned, into a part for each instrument: rest bars merged,

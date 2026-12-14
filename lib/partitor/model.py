@@ -67,6 +67,8 @@ class PageResult:
     # system -> boxes of printed mid-line bar numbers (kept as ink)
     courtesy: set[int] = field(default_factory=set)  # systems with a warning sign after the last barline
     restart: set[int] = field(default_factory=set)  # systems that start a movement
+    head_rows: list[tuple[int, int, int, int, str]] = field(default_factory=list)
+    # rows of text above the first staff of the page: box and text (headmarks)
     mensur: dict[int, list[int]] = field(default_factory=dict)  # system -> dotted bar x
     repeats: dict[int, list[tuple[int, str]]] = field(default_factory=dict)
     unseen: list[tuple[float, float]] = field(default_factory=list)   # (first, last line row) of ruled staves no accepted staff explains (the gate)

@@ -25,7 +25,7 @@ from .bars import (
 )
 from .clef import ambitus_for, refresh_ambitus
 from .config import (
-    LAYOUT_DEFAULTS, LAYOUT_HELP, LINES_NEW, OWN_HEADER_BASE, PAGE_HEADER_SP, PART_LAYOUT_KEY,
+    D_HEADER, LAYOUT_DEFAULTS, LAYOUT_HELP, LINES_NEW, OWN_HEADER_BASE, PAGE_HEADER_SP, PART_LAYOUT_KEY,
     SCORE_FILE, SKIP_KEY, check_margins, file_part_name, part_file_name, sha256,
 )
 from .console import (
@@ -37,6 +37,7 @@ from .library import (
     keep_other_parts, library_logo, library_root, load_item, part_layout, partial_blocker,
     piece_tag, recover_parts, save_item, score_name, set_pins, swap_parts,
 )
+from .headmarks import page_header_drops
 from .lines import (
     coalesce_rest_lines, count_bad_turns, finish_lines, label_column, lines_path, merge_rest_bars, save_lines, turn_where,
 )
@@ -264,6 +265,14 @@ def cmd_detect(a: argparse.Namespace) -> int:
             e["title_above"] = True
         if r.get("geom"):
             e["geom"] = {"page": int(r["page"]) + 1, **r["geom"]}
+    drops = page_header_drops([(int(r["page"]), r["id"], r["head_rows"], r["head_frame"])
+                               for r in sysrecs if r.get("head_frame")])
+    for e in entries:
+        if e["id"] in drops:
+            e["head_drop"] = drops[e["id"]]
+    if drops:
+        _ok(f"page headers: {sum(len(v) for v in drops.values())} page number(s) or running "
+            "head(s) left out of the parts")
     # the operator's bar edits and answers of an earlier analysis stay (each
     # edit only where the line has the bars it had then)
     old_data: dict = {}
@@ -413,6 +422,14 @@ def load_layout(path: Path) -> dict:
 REST_FREE_SP = 14.0     # staff start (clef, key, time) skipped by the empty-staff check
 REST_STEM_SP = 2.6      # a vertical ink run this long is a stem, not a rest
 REST_BAND_SP = 3.5      # rows checked above and below the staff
+
+
+def drop_page_header(res: PageResult, gsys: int, boxes: list) -> None:
+    """drop_page_header: the header ink of a system inside the boxes (page numbers and running
+    heads, `head_drop`) belongs to no system: the parts leave it out."""
+    for x0, y0, x1, y1 in boxes or []:
+        blk = res.owner[max(0, int(y0)):int(y1), max(0, int(x0)):int(x1)]
+        blk[blk == OWN_HEADER_BASE + gsys] = D_HEADER
 
 
 def rest_runs(bars: int, first: int | None, movement: bool, header: tuple | None,
@@ -645,6 +662,8 @@ def cmd_build(a: argparse.Namespace) -> int:
                 _die("systems differ from layout", f"Run: partitor detect {pdf} --force")
             m = sysmaps[srec["id"]]
             gsys = res.staves[srec["staves"][0]].system if res is not None else None
+            if res is not None:
+                drop_page_header(res, gsys, lay_sys[srec["id"]].get("head_drop"))
             # a part with no staff in this system rests for its bars: a
             # multi-bar rest keeps the part playable and its numbers right
             ls_ = lay_sys[srec["id"]]

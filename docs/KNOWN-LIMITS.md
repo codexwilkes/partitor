@@ -51,9 +51,10 @@ score of two or more parts):
   other parts by hand.
 - A new movement that has a tempo mark but no large title is not read as a movement start: the rests at
   the end of one movement and at the start of the next print as one multi-bar rest.
-- A page number close above the first staff of a page can be copied into a part, and it then stops the
-  merge of the rest bars there. A smaller page-header distance leaves it out (**Settings**, or
-  `partitor set ID page_header_sp=4`).
+- A page number or a running head above the first staff is left out of the parts only when two or more pages
+  of the analysed range show it (a number that follows the pages, or the same text at the same place). One
+  seen on a single page can be copied into a part and stop the merge of the rest bars there. A smaller
+  page-header distance leaves it out (**Settings**, or `partitor set ID page_header_sp=4`).
 
 ## Ambitus
 
