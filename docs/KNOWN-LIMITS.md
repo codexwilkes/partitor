@@ -55,7 +55,8 @@ score of two or more parts):
   in a part whose own staff prints it.
 - A new movement, or part of one, that has a tempo mark but no large title is found only when a final or
   double barline stands before it and the program reads the word. Else the rests on both sides print as one
-  multi-bar rest.
+  multi-bar rest. The bar numbers start again at 1 there only when a printed number of the source after the
+  mark counts back to 1; else they go on.
 - A page number or a running head above the first staff is left out of the parts only when two or more pages
   of the analysed range show it (a number that follows the pages, or the same text at the same place). One
   seen on a single page can be copied into a part and stop the merge of the rest bars there. A smaller

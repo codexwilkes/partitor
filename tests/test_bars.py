@@ -67,6 +67,29 @@ class TestBarNumbers(unittest.TestCase):
         recs = [self.rec("a", 4), self.rec("b", 4), self.rec("c", 3, restart=True)]
         self.assertEqual(pt.assign_bars(recs)[0], [1, 5, 1])
 
+    def movement_by_mark(self, anchors, **end):
+        # MFO overture: a double barline, a tempo mark, then numbers that count from 1. The
+        # number on the new movement's first system is a catalogue number, read by mistake
+        return [{**self.rec("a", 7), **end}, self.rec("b", 8, anchors=[(0, 8)]),
+                {**self.rec("c", 4, anchors=[(3, 620)]), "tempo": [{"bar": 0, "text": "Allegro"}]},
+                self.rec("d", 5, anchors=anchors), self.rec("e", 5)]
+
+    def test_numbers_start_again_after_a_double_barline_and_a_mark(self):
+        for kind in ("doubles", "finals"):
+            recs = self.movement_by_mark([(0, 5)])
+            recs[1][kind] = [7]
+            recs[3]["anchors"] = [(0, 5, 0.9)]                 # as the analysis gives them
+            self.assertEqual(pt.assign_bars(recs)[0], [1, 8, 1, 5, 10])
+
+    def test_numbers_go_on_without_all_three_signs(self):
+        for anchors, end, mark in (([(0, 5)], None, True), ([(0, 5)], [7], False),
+                                   ([], [7], True), ([(0, 20)], [7], True)):
+            recs = self.movement_by_mark(anchors)
+            recs[1]["doubles"] = end or []
+            if not mark:
+                del recs[2]["tempo"]
+            self.assertEqual(pt.assign_bars(recs)[0][2], 16, (anchors, end, mark))
+
     def test_far_misread_needs_confirmation(self):
         # "45" where the count says 9: ignored without a second agreeing number
         recs = [self.rec("a", 4), self.rec("b", 4), self.rec("c", 4, [(0, 45, True)]),

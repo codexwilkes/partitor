@@ -31,7 +31,7 @@ def assign_bars(sysrecs: list[dict]) -> tuple[list[int], list[str], int]:
         else:
             segs[-1].append(i)
     out = [0] * len(sysrecs)
-    for seg in segs:
+    for seg in _split_at(segs, _restarts_by_print(sysrecs)):
         nb = [sysrecs[i].get("nbars", 0) for i in seg]
         anc = [sorted((a[0], a[1]) for a in sysrecs[i].get("anchors", [])) for i in seg]
         # starts implied by each anchor, in order (system pos, start value)
@@ -82,6 +82,58 @@ SPLIT_PART = 0.85     # each half of a split bar is at most this of a bar
 SPLIT_SUM = 1.35      # ... and both halves together at most this
 
 
+def _nbars(r: dict) -> int:
+    return int(r.get("nbars", r.get("bars", 0)) or 0)
+
+
+def _after_break(a: dict, b: dict) -> bool:
+    """True when a ends in a final or double barline and a tempo mark stands over b."""
+    return bool(_end_bars(a).get(_nbars(a) - 1)) and _marked(b, 0)
+
+
+def _restarts_by_print(systems: list[dict]) -> set[int]:
+    """_restarts_by_print -> the indices of the systems where the numbering of the source
+    starts again at 1 although no large title says so: a final or double barline, a tempo
+    mark, and a printed number below it that counts back to 1. Without a printed number the
+    count goes on."""
+    out: set[int] = set()
+    plain = 1                                   # the count at the start of this system
+    for k, r in enumerate(systems):
+        if r.get("restart"):
+            plain = 1
+        elif k and _after_break(systems[k - 1], r):
+            before = 0
+            for j in range(k, len(systems)):
+                e = systems[j]
+                if j > k and (e.get("restart") or _after_break(systems[j - 1], e)):
+                    break
+                # a number above the count is a page number or a misread
+                # (the records of the analysis hold more than the bar and the number)
+                starts = [int(x[1]) - int(x[0]) - before
+                          for x in sorted(e.get("anchors") or [], key=lambda x: (x[0], x[1]))]
+                starts = [v for v in starts if v <= plain + 3]
+                if starts:
+                    if starts[0] == 1 and plain > 1:
+                        out.add(k)
+                        plain = 1
+                    break
+                before += _nbars(e)
+        plain += _nbars(r)
+    return out
+
+
+def _split_at(segs: list[list[int]], at: set[int]) -> list[list[int]]:
+    """segs with a new run at each index in at."""
+    out: list[list[int]] = []
+    for seg in segs:
+        out.append([])
+        for i in seg:
+            if i in at and out[-1]:
+                out.append([])
+            out[-1].append(i)
+    return out
+
+
 def _movements(systems: list[dict]) -> list[list[int]]:
     segs: list[list[int]] = []
     for i, r in enumerate(systems):
@@ -89,7 +141,7 @@ def _movements(systems: list[dict]) -> list[list[int]]:
             segs.append([i])
         else:
             segs[-1].append(i)
-    return segs
+    return _split_at(segs, _restarts_by_print(systems))
 
 
 def _flat_bars(systems: list[dict], seg: list[int]) -> list[tuple[int, int]]:

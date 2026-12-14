@@ -352,8 +352,9 @@ notehead, slur or word goes whole to one owner.
    barline followed by one splits the rest and starts no movement. The rest line
    then ends with that barline, and no merge crosses it (`bars.section_breaks`,
    `bars.section_cuts`; record keys `tempo`, `finals`, `doubles`). A barline
-   without a mark, or a mark without such a barline, changes nothing, and the bar
-   numbers do not restart. Tempo marks are read above the top staff of each
+   without a mark, or a mark without such a barline, changes nothing. The bar
+   numbers start again at 1 there only when a printed number after the mark counts
+   back to 1 (`bars._restarts_by_print`). Tempo marks are read above the top staff of each
    system, from the text layer or by OCR, and count only when every word is in the
    lists of `tempo.py`. Every part prints each mark (`markcopy.py`): the ink of
    the mark is stamped above the staff as header ink, unless the part's own staff
