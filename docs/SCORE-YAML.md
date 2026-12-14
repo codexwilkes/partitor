@@ -119,7 +119,7 @@ One map per system, in page order. Detect writes all of them (`build.cmd_detect`
 | `maybe` | list of `[bar, percent]` | none | 0.19.0 | derived | uncertain barlines, not counted |
 | `tail` | float | 0 | ≤0.4.0 | derived | width after the last barline |
 | `title_above` | bool | false | 0.8.64 | derived | |
-| `tempo` | list of map `x, text, box, bar` | no tempo mark known | 1.0.0-rc.2 | derived | tempo marks above the top staff: left edge, words, ink box `[x0, y0, x1, y1]` and bar (from 0) they stand over; `x` and `box` in pixels of the analysed page (`dpi`) |
+| `tempo` | list of map `x, text, box, bar, own` | no tempo mark known | 1.0.0-rc.2 | derived | tempo marks above the top staff: left edge, words, ink box `[x0, y0, x1, y1]` and bar (from 0) they stand over; `x` and `box` in pixels of the analysed page (`dpi`). `own`: positions of the lower staves of the system that print the mark too |
 | `finals` | list of int | none | 1.0.0-rc.2 | derived | bars (from 0) that end in a final barline (thin, thick) |
 | `doubles` | list of int | none | 1.0.0-rc.2 | derived | bars (from 0) that end in a double barline (two thin lines) |
 | `head_drop` | list of `[x0, y0, x1, y1]` | the header is copied as it is | 1.0.0-rc.2 | derived | page numbers and running heads above the staff, in pixels of the analysed page; left out of the parts |

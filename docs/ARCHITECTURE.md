@@ -113,6 +113,7 @@ flowchart TB
     render["render"]
   end
   subgraph L2["Level 2"]
+    markcopy["markcopy"]
     parallel["parallel"]
     runlog["runlog"]
     lines["lines"]
@@ -152,8 +153,8 @@ flowchart TB
   checks ~~~ build
   build ~~~ partplan
   partplan ~~~ cueplace
-  cueplace ~~~ parallel
-  parallel ~~~ console
+  cueplace ~~~ markcopy
+  markcopy ~~~ console
   console ~~~ bars
 ```
 <!-- END GENERATED -->

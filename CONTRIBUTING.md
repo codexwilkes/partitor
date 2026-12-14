@@ -161,6 +161,7 @@ name. The modules and their import levels (`tools/modules.txt`):
 | 1 | `strips` | Strip build, bar marks, rehearsal boxes |
 | 1 | `turnplan` | Page-turn planner: spreads, fold-outs, turn classes |
 | 1 | `history` | History of the saved choices |
+| 2 | `markcopy` | Rehearsal letters and tempo marks in the lines of every part |
 | 2 | `parallel` | `fork_map`, job sizing |
 | 2 | `runlog` | Run log of one CLI run (off by default) |
 | 2 | `ownership` | Ink ownership, safety gate |

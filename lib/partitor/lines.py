@@ -22,7 +22,7 @@ from .hbars import MERGE_EDGE_SP, REST_BAR_SP, draw_hbar, rest_bar_block
 from .mapping import _NUMERALS
 from .model import RestRun, Strip
 from .prefixes import _diverge, _single, _x0, find_prefixes
-from .strips import anchor
+from .strips import stamp_mark, anchor
 from .typography import put_text, text_len
 
 
@@ -45,7 +45,7 @@ def pad_left(s: Strip, n: int) -> Strip:
         s, img=np.pad(s.img, pw), hdr=np.pad(s.hdr, pw),
         num_mask=None if s.num_mask is None else np.pad(s.num_mask, pw),
         staff_x0=s.staff_x0 + n, indent=s.indent + n,
-        marks=[(mx + n, t) for mx, t in s.marks],
+        marks=[(mx + n, t) for mx, t in s.marks], tempo_x=[x + n for x in s.tempo_x],
         bars_x=[b + n for b in s.bars_x],
         rest_label=None if s.rest_label is None else (s.rest_label[0] + n, s.rest_label[1]),
         rest_labels=[(cx + n, *rest) for cx, *rest in s.rest_labels])
@@ -160,6 +160,7 @@ def justify(s: Strip, target: int) -> Strip:
     return dc_replace(
         s, img=rp(s.img), hdr=rp(s.hdr), num_mask=rp(s.num_mask),
         marks=[(int(start[min(mx, len(start) - 1)]), t) for mx, t in s.marks],
+        tempo_x=[int(start[min(x, len(start) - 1)]) for x in s.tempo_x],
         bars_x=[int(start[min(b, len(start) - 1)]) for b in s.bars_x],
         rest_labels=[(centre(cx), *rest) for cx, *rest in s.rest_labels])
 
@@ -457,14 +458,17 @@ def make_rest_strip(tpl: Strip, src: Strip | None, cw: int, run: RestRun,
         y1 = top - max(hgap, int(round(3.5 * sp)))
         hdr[y1 - himg.shape[0]:y1, hx:hx + himg.shape[1]] = himg
         img |= hdr
-    return Strip(img, x_staff, top, top + h4, sp, hdr,
+    line = Strip(img, x_staff, top, top + h4, sp, hdr,
                  None if run.movement or run.first is None else run.first,
                  opts.get("bar_raise", 1.0), opts.get("bar_size", 2.0),
                  rest_bar=style,
                  movement=run.movement,
                  rest_label=((x0 + x1) / 2, str(run.bars)) if run.bars > 1 else None,
                  rest_src=(src, cw, run), line_sp=tpl.line_sp,
-                 marks=[(x_staff, run.mark)] if run.mark else [])
+                 marks=[(x_staff, run.mark)] if run.mark else [], tempo_x=[x_staff] if run.tempo else [])
+    for mask in run.tempo:
+        line = stamp_mark(line, x_staff, mask)
+    return line
 
 
 def fill_rests(items: list, opts: dict) -> list[Strip]:
@@ -509,13 +513,13 @@ def fill_rests(items: list, opts: dict) -> list[Strip]:
 
     for k, x in enumerate(items):
         if isinstance(x, RestRun):
-            if run is not None and not x.movement and not x.mark and not run.final:    # a letter starts a line
+            if run is not None and not x.movement and not x.mark and not x.tempo and not run.final:  # a mark starts a line
                 run.bars += x.bars
                 run.final = x.final
             else:
                 flush(k)
                 run, run_at = RestRun(x.bars, x.first, x.movement, x.header, x.mark,
-                                      final=x.final), k
+                                      final=x.final, tempo=list(x.tempo)), k
         else:
             flush(k)
             out.append(x)
@@ -648,7 +652,7 @@ def rest_only_bars(s: Strip, pre_x: int | None, need_end: bool = True, text_ok: 
         else:
             xa = s.bars_x[b - 1] + e
             lo = s.bars_x[b - 1] - int(1.5 * s.sp)
-        if xa is None or any(lo <= mx < bx for mx, _ in s.marks):
+        if xa is None or any(lo <= mx < bx for mx in [*(m for m, _ in s.marks), *s.tempo_x]):
             ok.append(False)
             continue
         ok.append(_only_measure_rests(s, lines, xa, bx - e, text_ok))
@@ -666,7 +670,7 @@ def _one_bar_rest(s: Strip) -> bool:
         return False
     xa = _x0(s) + int(ONE_BAR_START_SP * s.sp)
     xb = staff_end(s) - int(MERGE_EDGE_SP * s.sp)
-    return xb - xa > 6 * s.sp and not any(mx >= xa for mx, _ in s.marks) \
+    return xb - xa > 6 * s.sp and not any(mx >= xa for mx, _ in s.marks) and not any(x >= xa for x in s.tempo_x) \
         and _only_measure_rests(s, lines, xa, xb)
 
 
@@ -749,7 +753,7 @@ def _all_rest_bars(s: Strip) -> int:
     if not _single(s):
         return 0
     if s.rest_src is not None:
-        return 0 if s.marks else int(s.rest_src[2].bars)    # a letter keeps its own line
+        return 0 if s.marks or s.tempo_x else int(s.rest_src[2].bars)    # a mark keeps its own line
     if not s.rest_counts or not s.bars_x or not all(c > 0 for c in s.rest_counts):
         return 0
     if any(f < len(s.bars_x) - 1 for f, _ in s.finals):     # a part ends inside the line
@@ -803,7 +807,7 @@ def coalesce_rest_lines(strips: list[Strip], opts: dict) -> list[Strip]:
         if a.rest_src is not None:
             src, cw, run0 = a.rest_src
             run = RestRun(sum(n[i:j + 1]), run0.first, run0.movement, run0.header,
-                          final=_closes(strips[j]))
+                          final=_closes(strips[j]), tempo=list(run0.tempo))
         else:
             p = pre[i]
             src, cw = (strips[p[1]], pre[p[1]][0]) if p else (None, 0)
@@ -840,11 +844,13 @@ def _merge_run(s: Strip, b0: int, b1: int, pre_x: int) -> Strip:
     # the merged bar keeps the number of its first bar
     nums = [n for k, n in enumerate(s.bar_nums) if not (b0 < k <= b1)]
     marks = [(mx if mx < xa else mx + delta, t) for mx, t in s.marks]
+    tempo_x = [x if x < xa else x + delta for x in s.tempo_x]
     labels = [(cx if cx < xa else cx + delta, *rest) for cx, *rest in s.rest_labels]
     labels += [(xa + w / 2.0, str(b1 - b0 + 1), t - s.staff_top) for t in tops]     # a count above each staff
     labels.sort()
     return dc_replace(s, img=img, hdr=splice(s.hdr, None), num_mask=splice(s.num_mask, None),
-                      bars_x=bars_x, bar_nums=nums, marks=marks, rest_labels=labels)
+                      bars_x=bars_x, bar_nums=nums, marks=marks, rest_labels=labels,
+                      tempo_x=tempo_x)
 
 
 # =============================================================================
@@ -860,7 +866,8 @@ LINES_FORMAT = 1
 # written before the field loads (the lines have none of it); any other
 # difference in the fields still means "rebuild the part".
 _FIELD_DEFAULTS = {"name_labels": list, "rest_labels": list, "rest_in": int, "rest_out": int, "rest_counts": list,
-                   "rest_bar": lambda: "engraved", "courtesy": bool, "cue_labels": list, "cue_todo": list, "cue_boxes": list, "line_sp": float, "finals": list}
+                   "rest_bar": lambda: "engraved", "courtesy": bool, "cue_labels": list, "cue_todo": list, "cue_boxes": list, "line_sp": float, "finals": list,
+                   "tempo_x": list}
 _NP_OK = {"_reconstruct", "ndarray", "dtype", "scalar", "_frombuffer"}
 
 

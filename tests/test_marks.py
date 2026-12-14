@@ -145,11 +145,95 @@ class PartsTest(unittest.TestCase):
                          ["p1.s1", "p2.s1"], out)
         self.assertEqual(self.rest_bars(item), [3, 3], out)
 
-    def test_without_the_barline_the_rests_join_as_before(self):
+    def test_a_mark_without_a_barline_starts_its_own_rest(self):
         self.score("none")
         item, data, out = self.new()
         self.assertNotIn("doubles", data["systems"][0])
-        self.assertEqual(self.rest_bars(item), [6], out)
+        self.assertEqual(self.rest_bars(item), [3, 3], out)
+
+    def marked(self, item, part):
+        """(lines of a part with a tempo mark, how many of them carry a copy)."""
+        from partitor.lines import load_lines
+        strips = load_lines(next((item / "lines").glob(f"*{part}*.lines")))["strips"]
+        return [s for s in strips if s.tempo_x]
+
+    def test_every_part_has_the_mark_once(self):
+        self.score("double")
+        item, data, out = self.new()
+        for part in ("Alto", "Tenor", "Bass"):
+            self.assertEqual(len(self.marked(item, part)), 1, f"{part}\n{out}")
+        # the same ink once in every part: the header of the source, or a copy (the resting Tenor)
+        counts = []
+        for part in ("Alto", "Tenor", "Bass"):
+            line = self.marked(item, part)[0]
+            self.assertFalse(line.hdr[int(line.staff_top):].any(), part)
+            counts.append(int(line.hdr[:int(line.staff_top)].sum()))
+        self.assertGreater(min(counts), 0)
+        self.assertLess(max(counts), 1.2 * min(counts), counts)
+
+    def test_a_removed_mark_is_in_no_part(self):
+        self.score("double")
+        item, data, out = self.new()
+        data["bar_rules"] = {**(data.get("bar_rules") or {}), "tempo_drop": ["p1.s2:0"]}
+        pt.save_item(item, data)
+        with contextlib.redirect_stdout(io.StringIO()):
+            pt._engine_step(pt.cmd_rebuild, argparse.Namespace(id=data["id"], jobs=None))
+        for part in ("Alto", "Tenor", "Bass"):
+            self.assertEqual(self.marked(item, part), [], part)
+
+
+class SetTempoTest(unittest.TestCase):
+    """The operator's changes: tempo_add and tempo_drop."""
+
+    E = {"id": "p1.s2", "bars": 3, "widths": [20.0, 20.0, 20.0],
+         "tempo": [{"bar": 0, "x": 100, "text": "Allegro", "box": [100, 0, 160, 20]}],
+         "geom": {"staves": [[100, 40, 80]]}}
+
+    def test_remove_add_and_replace(self):
+        from partitor.bars import set_tempo, tempo_of
+        rules: dict = {}
+        texts = lambda: [(m["bar"], m["text"], bool(m["box"])) for m in tempo_of(self.E, self.E, rules)]
+        self.assertEqual(texts(), [(0, "Allegro", True)])
+        self.assertEqual(set_tempo(rules, self.E, self.E, 0, "Allegro"), "as printed")
+        self.assertEqual(rules, {})
+        self.assertEqual(set_tempo(rules, self.E, self.E, 0), "removed")
+        self.assertEqual((rules, texts()), ({"tempo_drop": ["p1.s2:0"]}, []))
+        set_tempo(rules, self.E, self.E, 2, "Più  mosso")
+        self.assertEqual(texts(), [(2, "Più mosso", False)])
+        self.assertEqual(set_tempo(rules, self.E, self.E, 2), "removed")
+        set_tempo(rules, self.E, self.E, 0, "Adagio")
+        self.assertEqual(texts(), [(0, "Adagio", False)])
+        for bar in (1, 3):
+            with self.assertRaises(ValueError):
+                set_tempo(rules, self.E, self.E, bar)
+
+    def test_the_bar_follows_the_barlines(self):
+        from partitor.bars import detected_bar
+        t = {"bar": 1, "x": 300, "text": "Presto"}
+        self.assertEqual(detected_bar(self.E, self.E, t), 1)
+        self.assertEqual(detected_bar(self.E, {**self.E, "widths": [40.0, 20.0]}, t), 0)
+
+    def test_an_added_mark_starts_a_movement(self):
+        from partitor.bars import section_breaks
+        a, b = {"id": "a", "bars": 1, "finals": [0]}, {"id": "b", "bars": 1}
+        self.assertEqual(section_breaks([a, b], {"b": {0}}), ({"b"}, {"a": "final"}))
+        self.assertEqual(section_breaks([a, {**b, "tempo": [{"bar": 0}]}], {"b": set()}), (set(), {}))
+
+
+@needs_deps
+class TextInkTest(unittest.TestCase):
+    def test_stamp_stands_above_the_staff(self):
+        import numpy as np
+        from partitor.model import Strip
+        from partitor.strips import stamp_mark, text_ink
+        mask = text_ink("Allegro", 10.0)
+        self.assertGreater(mask.shape[1], 2 * mask.shape[0])
+        img = np.zeros((60, 400), bool)
+        line = stamp_mark(Strip(img, 0, 10, 50, 10.0, img.copy()), 390, mask)
+        self.assertEqual(line.img.shape[1], 400)                      # moved left, not wider
+        rows = np.flatnonzero(line.img.any(axis=1))
+        self.assertLessEqual(rows.max(), line.staff_top - 17)
+        self.assertEqual(line.staff_bottom - line.staff_top, 40)
 
 
 if __name__ == "__main__":

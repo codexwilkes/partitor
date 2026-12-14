@@ -69,6 +69,8 @@ class PageResult:
     restart: set[int] = field(default_factory=set)  # systems that start a movement
     tempo: dict[int, list[tuple[int, int, int, int, str]]] = field(default_factory=dict)
     # system -> tempo marks above its top staff: box and text (tempo.is_tempo_mark)
+    tempo_own: dict = field(default_factory=dict)
+    # system -> per tempo mark, the lower staves (positions in the system) that print it too
     ends: dict[int, list[tuple[int, str]]] = field(default_factory=dict)
     # system -> (x, "final" or "double") of its final and double barlines
     head_rows: list[tuple[int, int, int, int, str]] = field(default_factory=list)
@@ -116,6 +118,7 @@ class Strip:
     name_labels: list = field(default_factory=list)  # [(full name, top row, bottom row)] left of the ambitus (group first line, only when there is room)
     ambitus_marks: list = field(default_factory=list)  # [(x left, bottom-line row, clef, lo, hi, lo alt, hi alt)]
     finals: list = field(default_factory=list)   # [(bar index in bars_x, "final" or "double")]: a rest does not go past
+    tempo_x: list = field(default_factory=list)  # [x in img] of the bars with a tempo mark: each starts its own rest
     cue_todo: list = field(default_factory=list)       # cues to draw once the line is final: [(CueImg, scale, bar number, label, prefix width px, fit_from, sync, (bar index, note) of align)] (cueplace)
     cue_labels: list = field(default_factory=list)     # [(x left, baseline row, font size px, text)]: the name of the voice above a cue (cueplace.draw_cue)
     cue_boxes: list = field(default_factory=list)      # [(x0, top row, x1, bottom row)] of each drawn cue: a bar number or rehearsal letter of the system stands below it
@@ -131,3 +134,4 @@ class RestRun:
     header: tuple | None = None  # (bool img, dx from staff start, gap above staff), movement title
     mark: str | None = None      # rehearsal letter at the first bar of the run
     final: str = ""              # "final" or "double": the last bar ends a movement or a part of it
+    tempo: list = field(default_factory=list)    # images of the tempo marks over its first bar

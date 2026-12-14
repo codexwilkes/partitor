@@ -457,6 +457,23 @@ def tempo_marks(page: pymupdf.Page, dpi: int, words: "list | None", labels: np.n
     return sorted(found)
 
 
+OWN_NEAR_SP = 6.0       # a lower staff's copy of a mark starts this near to it
+
+
+def own_marks(page: pymupdf.Page, dpi: int, words: "list | None", labels: np.ndarray,
+              stats: np.ndarray, lab_owner: np.ndarray, staves: list[Staff], k: int,
+              grp: list[Staff], sp: float, ocr: bool, marks: list) -> list[list[int]]:
+    """own_marks -> per mark of the system, the positions of the lower staves above which the
+    source prints it too: the part of such a staff gets no second copy."""
+    out: list[list[int]] = [[] for _ in marks]
+    for j, st in enumerate(grp[1:], 1):
+        got = tempo_marks(page, dpi, words, labels, stats, lab_owner, staves, k, [st], sp, ocr)
+        for n, m in enumerate(marks):
+            if any(abs(g[0] - m[0]) <= OWN_NEAR_SP * sp and g[4].lower() == m[4].lower() for g in got):
+                out[n].append(j)
+    return out
+
+
 def head_rows(page: pymupdf.Page, dpi: int, ink: np.ndarray, groups: list, stats: np.ndarray,
               labels: np.ndarray, first: Staff, sp: float, vector_text: bool,
               ocr: bool) -> list[tuple[int, int, int, int, str]]:
@@ -1659,6 +1676,8 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
         got = tempo_marks(page, dpi, words_px, labels, stats, lab_owner, staves, g, grp, sp, ocr)
         if got:
             res.tempo[g] = got
+            res.tempo_own[g] = own_marks(page, dpi, words_px, labels, stats, lab_owner,
+                                         staves, g, grp, sp, ocr, got)
         ends = end_barlines(ink | conn, grp, sp, res.barlines.get(g, []), res.repeats.get(g, []))
         if ends:
             res.ends[g] = ends
@@ -1882,7 +1901,7 @@ def merge_sizes(a: PageResult, b: PageResult, sys_base: int,
             (sysmap_a if src_res is a else sysmap_b)[old] = gsys
         first = srcs[k][0]
         for fld in ("barlines", "anchors", "num_boxes", "mensur", "repeats", "weak", "maybe",
-                    "tempo", "ends"):
+                    "tempo", "tempo_own", "ends"):
             d = getattr(first[0], fld).get(first[1])
             if d is not None:
                 getattr(res, fld)[gsys] = d

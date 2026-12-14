@@ -25,12 +25,15 @@ Every piece analyses its pages again once, at its next build (the analysis code 
 
 ### Added
 
-- Tempo words (Italian, German, French, English) and metronome marks above the top staff are detected and saved.
-  No part gets a copy yet.
+- Every part now prints the tempo marks. Tempo words (Italian, German, French, English) and metronome marks above
+  the top staff of a system are detected and saved, and copied as the source ink above the same bar. A part that
+  already prints the mark gets no second copy. A multi-bar rest is split at the bar of a mark, as for a rehearsal
+  letter.
 
 ### Item record
 
-- `systems[].tempo` (derived): the tempo marks above a system. Missing: none known.
+- `systems[].tempo` (derived): the tempo marks above a system; `own` in one of them lists the lower staves that
+  print it too. Missing: none known.
 - `systems[].finals`, `systems[].doubles` (derived): bars that end in a final or a double barline. Missing: none.
 - `systems[].head_drop` (derived): boxes of page numbers and running heads. Missing: the header is copied.
 

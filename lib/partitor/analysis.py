@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 import pymupdf
 
-from .bars import edit_barlines, edit_said
+from .bars import MARK_BAR_SP, edit_barlines, edit_said
 from .config import D_BARNUM, D_EDGE, D_NOISE, D_NOMUSIC, NOISE_WARN_FRAC, OWN_HEADER_BASE
 from .console import _fail, _ok, _progress, _progress_end, _skip, _warn, event
 from .model import PageResult, Staff
@@ -160,16 +160,19 @@ def bar_widths(res: PageResult, grp: list[Staff]) -> list[float]:
     return [round((b - a) / res.sp, 2) for a, b in zip(edges, edges[1:])]
 
 
-MARK_BAR_SP = 3.0   # a mark this far left of a barline belongs to the bar after it
-
-
 def mark_records(res: PageResult, grp: list[Staff]) -> list[dict]:
     """mark_records -> the tempo marks of a system for its record: x, text, ink box (analysis
     px) and the index (from 0) of the bar it stands over."""
     bl = res.barlines.get(grp[0].system, [])
-    return [{"x": int(x0), "text": text, "box": [int(x0), int(y0), int(x1), int(y1)],
-             "bar": sum(1 for b in bl if b < x0 + MARK_BAR_SP * res.sp)}
-            for x0, y0, x1, y1, text in res.tempo.get(grp[0].system, [])]
+    out = []
+    for n, (x0, y0, x1, y1, text) in enumerate(res.tempo.get(grp[0].system, [])):
+        rec = {"x": int(x0), "text": text, "box": [int(x0), int(y0), int(x1), int(y1)],
+               "bar": sum(1 for b in bl if b < x0 + MARK_BAR_SP * res.sp)}
+        own = res.tempo_own.get(grp[0].system, [])
+        if n < len(own) and own[n]:
+            rec["own"] = list(own[n])
+        out.append(rec)
+    return out
 
 
 def end_indices(res: PageResult, grp: list[Staff], kind: str) -> list[int]:

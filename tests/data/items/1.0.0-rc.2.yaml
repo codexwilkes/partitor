@@ -35,7 +35,7 @@ systems:
   widths: [28.7, 23.58, 23.58]
   weak: [0, 1]
   tempo:
-  - {x: 620, text: Allegro, box: [620, 700, 760, 730], bar: 0}
+  - {x: 620, text: Allegro, box: [620, 700, 760, 730], bar: 0, own: [2]}
   finals: [1]
   doubles: [2]
   head_drop:

@@ -3,12 +3,15 @@
 """Strip build, group strips, bar marks and rehearsal boxes."""
 from __future__ import annotations
 
+import dataclasses
+
 import cv2
 import numpy as np
+import pymupdf
 
-from .config import AMB_SP, HEADER_CLEAR_SP, OWN_NONE, PART_LAYOUT_KEY, SYSTEM_CLEAR_SP, SYSTEM_GAP_FACTOR
+from .config import AMB_SP, HEADER_CLEAR_SP, OWN_HEADER_BASE, OWN_NONE, PART_LAYOUT_KEY, SYSTEM_CLEAR_SP, SYSTEM_GAP_FACTOR
 from .model import PageResult, Strip
-from .typography import _font, text_len
+from .typography import _font, put_text, text_len
 
 # The last barline found is the line's end when it lies within this many staff
 # spaces of the staff end. A final or repeat barline (thin + thick) is found at
@@ -91,6 +94,8 @@ def make_strip(res: PageResult, st_idx: list[int], header_owner: int,
     if header_owner in boxes:
         hy, hx = _codes_in_box(o, boxes, [header_owner])
         n_hdr = inbox[hy, hx]
+        if not hy.size:                  # ink taken out of the header after the boxes were read
+            hy = hx = None
     top_staff = min((s for s in res.staves if s.system == sts[0].system),
                     key=lambda s: s.top)
     shift = int(round(sts[0].top - top_staff.top))
@@ -521,3 +526,90 @@ def pitches(strips: list[Strip], opts: dict) -> list[float]:
 
 def ambitus_width(sp: float = AMB_SP) -> float:
     return 8.0 * sp
+
+
+# =============================================================================
+# Tempo marks: the same mark in every part
+# =============================================================================
+TEMPO_PAD_SP = 0.3       # ink of a detected mark is read this far around its box
+TEMPO_SIZE = 2.6         # font size of a typed mark, staff spaces
+TEMPO_ABOVE_SP = 1.7     # a copy stands at least this high over the staff (justify keeps the letters whole)
+TEMPO_CLEAR_SP = 0.4     # ... and this far over the ink below it
+
+
+@dataclasses.dataclass
+class MarkInk:
+    """The ink of one tempo mark: the image to copy, its left column on the page, and which
+    share of the source pixels the system header and each staff own."""
+    mask: np.ndarray
+    x: int
+    header: float = 0.0
+    staffs: dict = dataclasses.field(default_factory=dict)
+
+    def held_by(self, staff_idx: list[int], header: bool = True) -> bool:
+        """held_by -> True when a part of these staves prints the source ink already."""
+        return (self.header if header else 0.0) + sum(self.staffs.get(i, 0.0) for i in staff_idx) > 0.5
+
+
+def mark_ink(res: PageResult, gsys: int, top_idx: int, box: list, sp: float) -> "MarkInk | None":
+    """mark_ink -> the ink inside the box of a detected mark: whole components that the header
+    of the system, its top staff or a discard zone owns. None without such ink."""
+    o = res.owner
+    pad = int(round(TEMPO_PAD_SP * sp))
+    x0, y0 = max(0, int(box[0]) - pad), max(0, int(box[1]) - pad)
+    reg = o[y0:int(box[3]) + pad, x0:int(box[2]) + pad]
+    head = OWN_HEADER_BASE + gsys
+    sel = (reg == head) | (reg == top_idx) | (reg < OWN_NONE)
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(sel.astype(np.uint8), connectivity=8)
+    h, w = sel.shape
+    keep = [j for j in range(1, n)          # a component cut by the region edge is not part of the word
+            if stats[j][0] > 0 and stats[j][1] > 0
+            and stats[j][0] + stats[j][2] < w and stats[j][1] + stats[j][3] < h]
+    ys, xs = np.nonzero(np.isin(lab, keep))
+    if not ys.size:
+        return None
+    own = reg[ys, xs]
+    return MarkInk(sel[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+                   & np.isin(lab[ys.min():ys.max() + 1, xs.min():xs.max() + 1], keep),
+                   x0 + int(xs.min()), float((own == head).mean()),
+                   {int(i): float((own == i).mean()) for i in np.unique(own) if 0 <= i < OWN_HEADER_BASE})
+
+
+def text_ink(text: str, sp: float) -> np.ndarray:
+    """text_ink -> the image of a mark that the operator typed, in the text font."""
+    size = TEMPO_SIZE * sp
+    doc = pymupdf.open()
+    page = doc.new_page(width=text_len(text, "bold", size) + 2 * size, height=2 * size)
+    put_text(page, (size / 2, 1.3 * size), text, "bold", size)
+    pix = page.get_pixmap(colorspace=pymupdf.csGRAY, alpha=False)
+    img = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.stride)[:, :pix.width] < 140
+    doc.close()
+    ys, xs = np.nonzero(img)
+    if not ys.size:
+        return np.zeros((1, 1), bool)
+    return img[ys.min():ys.max() + 1, xs.min():xs.max() + 1].copy()
+
+
+def stamp_mark(s: Strip, x: int, mask: np.ndarray) -> Strip:
+    """stamp_mark -> the line with a tempo mark above the staff at column x, clear of the ink
+    and the rest counts there. It is header ink (s.hdr): no clef, key or note is read from it.
+    A mark near the end of the line moves left; the line grows at the top when needed."""
+    sp = s.sp
+    h, w = mask.shape
+    x = max(0, min(int(x), s.img.shape[1] - w))
+    wide = max(0, x + w - s.img.shape[1])
+    img = np.pad(s.img, ((0, 0), (0, wide)))
+    rows = np.flatnonzero(img[:, x:x + w].any(axis=1))
+    ink_top = min([float(rows.min()) if rows.size else float(s.staff_top)]
+                  + [b[1] for b in rest_boxes(s, top_only=True) if b[0] < x + w and b[2] > x])
+    bottom = int(min(s.staff_top - TEMPO_ABOVE_SP * sp, ink_top - TEMPO_CLEAR_SP * sp))
+    add = max(0, h - bottom)
+    grow = lambda m: None if m is None else np.pad(m, ((add, 0), (0, wide)))
+    img, hdr = np.pad(img, ((add, 0), (0, 0))), grow(s.hdr)
+    img[bottom + add - h:bottom + add, x:x + w] |= mask
+    hdr[bottom + add - h:bottom + add, x:x + w] |= mask
+    return dataclasses.replace(
+        s, img=img, hdr=hdr, num_mask=grow(s.num_mask),
+        staff_top=s.staff_top + add, staff_bottom=s.staff_bottom + add,
+        staff_labels=[(n, t + add, b + add) for n, t, b in s.staff_labels],
+        finals=list(s.finals))

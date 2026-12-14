@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import time
+from dataclasses import replace as dc_replace
 from pathlib import Path
 
 import numpy as np
@@ -21,11 +22,10 @@ from .analysis import (
 from .bars import (
     assign_bars, bar_edits_by_system, bar_mismatches, carry_bar_answers, effective_systems,
     edit_said, merge_bar_answers, mismatch_text, section_breaks, section_cuts, recover_barlines, reset_said, stale_edits, stale_reals,
-    propose_bar_rules, renumber,
+    propose_bar_rules, renumber, tempo_of,
 )
 from .clef import ambitus_for, refresh_ambitus
-from .config import (
-    D_HEADER, LAYOUT_DEFAULTS, LAYOUT_HELP, LINES_NEW, OWN_HEADER_BASE, PAGE_HEADER_SP, PART_LAYOUT_KEY,
+from .config import (D_HEADER, LAYOUT_DEFAULTS, LAYOUT_HELP, LINES_NEW, OWN_HEADER_BASE, PAGE_HEADER_SP, PART_LAYOUT_KEY,
     SCORE_FILE, SKIP_KEY, check_margins, file_part_name, part_file_name, sha256,
 )
 from .console import (
@@ -43,6 +43,7 @@ from .lines import (
 )
 from .partplan import read_source, with_drawn_cues
 from .mapping import assign_maps, reference_key
+from .markcopy import copy_tempo, late_marks, rest_runs, system_tempo
 from .model import PageResult, RestRun, Strip
 from .typography import missing_fonts
 from .parallel import RENDER_WORKER_GB, job_count, page_worker_gb, worker_memory
@@ -437,40 +438,6 @@ def drop_page_header(res: PageResult, gsys: int, boxes: list) -> None:
         blk[blk == OWN_HEADER_BASE + gsys] = D_HEADER
 
 
-def rest_runs(bars: int, first: int | None, movement: bool, header: tuple | None,
-              marks: list, nums: list, cuts_at: list = (), closes: str = "") -> list[RestRun]:
-    """rest_runs -> the rest of a part in a system without its staff: one
-    run, cut before each bar with a rehearsal letter, which that run carries.
-    marks: [[bar index, letter]] of the system; nums: its bar numbers.
-    cuts_at: [(bar index, "final" or "double")] inside the system (section_cuts): cut after
-    each, and a movement starts after a final one; closes: the kind for the last bar."""
-    at = {int(i): str(t) for i, t in marks if 0 <= int(i) < bars}
-    end_at = {int(i) + 1: k for i, k in cuts_at if 0 <= int(i) < bars - 1}
-    cuts = sorted({0, *at, *end_at})
-    out = []
-    for i, end in zip(cuts, [*cuts[1:], bars]):
-        n = first if i == 0 else (int(nums[i]) if i < len(nums) else
-                                  None if first is None else first + i)
-        out.append(RestRun(end - i, n, movement and i == 0 or end_at.get(i) == "final",
-                           header if i == 0 else None, at.get(i),
-                           final=closes if end == bars else end_at.get(end, "")))
-    return out
-
-
-def late_marks(systems: list[dict], marks_of: dict, span: dict) -> dict:
-    """late_marks -> {system id: [(letter, map of the system before)]} for
-    each letter on a bar that the system before shares with it (a bar cut by
-    the line break): a part without a staff there rests past that bar only in
-    this system, so the letter stands at its start."""
-    out: dict[str, list[tuple[str, list]]] = {}
-    for a, b in zip(systems, systems[1:]):
-        n = span.get(a["id"], 0)
-        for i, t in marks_of.get(a["id"]) or []:
-            if 0 < n <= int(i):
-                out.setdefault(b["id"], []).append((str(t), list(a.get("map") or [])))
-    return out
-
-
 def staff_is_empty(res: "PageResult", idx: int) -> bool:
     """staff_is_empty -> True when a staff holds only rests: past its start
     (clef, key, time: 14 sp) and clear of the barlines (0.8 sp), no column
@@ -639,7 +606,11 @@ def cmd_build(a: argparse.Namespace) -> int:
             nb_ = nx_["bar"] - s_["bar"]
         span[s_["id"]] = nb_
     # movements (and parts of them) that start with only a tempo mark
-    mvt_starts, sec_ends = section_breaks(lay["systems"])
+    eff_of = {e["id"]: e for e in eff_sys}
+    tempo_at = {s_["id"]: tempo_of(s_, eff_of.get(s_["id"], s_), lay.get("bar_rules"))
+                for s_ in lay["systems"]}
+    marked = {sid: {m["bar"] for m in ms} for sid, ms in tempo_at.items()}
+    mvt_starts, sec_ends = section_breaks(lay["systems"], marked)
     bar_of = {}
     marks_of = {s_["id"]: s_.get("marks") or [] for s_ in lay["systems"]}
     nums_of = {s_["id"]: s_.get("bar_nums") or [] for s_ in lay["systems"]}
@@ -676,6 +647,8 @@ def cmd_build(a: argparse.Namespace) -> int:
             gsys = res.staves[srec["staves"][0]].system if res is not None else None
             if res is not None:
                 drop_page_header(res, gsys, lay_sys[srec["id"]].get("head_drop"))
+            tempo_ink = [] if res is None else system_tempo(res, srec, lay_sys[srec["id"]],
+                                                            tempo_at.get(srec["id"], []))
             # a part with no staff in this system rests for its bars: a
             # multi-bar rest keeps the part playable and its numbers right
             ls_ = lay_sys[srec["id"]]
@@ -712,12 +685,14 @@ def cmd_build(a: argparse.Namespace) -> int:
                                 max(0, int(round(tst.top)) - y1h))
                 new_move = res is not None and gsys in res.restart or srec["id"] in mvt_starts
                 nbars_ = len(res.barlines.get(gsys, [])) if res is not None else nb_
-                cuts_at = section_cuts(srec if res is not None else ls_, nbars_)
+                cuts_at = section_cuts(srec if res is not None else ls_, nbars_, marked.get(srec["id"], set()))
+                copies = [(m["bar"], ink.mask) for m, ink in tempo_ink
+                          if not (hdr_ is not None and ink.held_by([]))]
                 rest = lambda names: rest_runs(nb_, b0_, new_move, hdr_,
                                          [*(marks_of.get(srec["id"]) or []),
                                           *[[0, t] for t in late(srec["id"], names)]],
                                          nums_of.get(srec["id"]) or [],
-                                         cuts_at, sec_ends.get(srec["id"], ""))
+                                         cuts_at, sec_ends.get(srec["id"], ""), copies)
                 for part in ap:
                     if part not in m or part in idle:
                         ap[part].extend(rest([part]))
@@ -732,7 +707,7 @@ def cmd_build(a: argparse.Namespace) -> int:
                 continue
             moves = gsys in res.restart or srec["id"] in mvt_starts
             nbars_ = len(res.barlines.get(gsys, []))
-            finals_ = section_cuts(srec, nbars_)
+            finals_ = section_cuts(lay_sys[srec["id"]], nbars_, marked.get(srec["id"], set()))
             if srec["id"] in sec_ends:
                 finals_.append((nbars_ - 1, sec_ends[srec["id"]]))
             for part in dict.fromkeys(x for x in m if x != "-" and x not in idle):
@@ -760,6 +735,7 @@ def cmd_build(a: argparse.Namespace) -> int:
                     stp = make_strip(res, idx, OWN_HEADER_BASE + gsys, darker,
                                      bar_no=bar_of.get(srec["id"]), marks=mk,
                                      movement=moves)
+                stp = copy_tempo(stp, res, srec, idx, gsys, tempo_ink)
                 stp.finals = list(finals_)
                 stp.bar_raise, stp.bar_size = po["bar_raise"], po["bar_size"]
                 stp.rest_bar = opts["rest_bar"]
@@ -790,6 +766,7 @@ def cmd_build(a: argparse.Namespace) -> int:
                 stp.bar_raise, stp.bar_size = go["bar_raise"], go["bar_size"]
                 stp.rest_bar = opts["rest_bar"]
                 stp.bracket = len(idx) > 1
+                stp = copy_tempo(stp, res, srec, idx, gsys, tempo_ink)
                 stp.finals = list(finals_)
                 ag[gname].append(stp)
         return ap, ag, ids
@@ -801,7 +778,7 @@ def cmd_build(a: argparse.Namespace) -> int:
         if not only:
             return True
         for sid in ids_by_page.get(pno, []):
-            if lay_sys[sid].get("restart") or sid in mvt_starts or any(x in consumers for x in sysmaps[sid]):
+            if lay_sys[sid].get("restart") or sid in mvt_starts or tempo_at.get(sid) or any(x in consumers for x in sysmaps[sid]):
                 return True
         return False
 

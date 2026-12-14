@@ -1031,17 +1031,102 @@ def _end_bars(rec: dict) -> dict[int, str]:
             **{int(i): "final" for i in rec.get("finals") or []}}
 
 
-def _marked(rec: dict, bar: int) -> bool:
+def _marked(rec: dict, bar: int, marked: "set | None" = None) -> bool:
+    if marked is not None:
+        return bar in marked
     return any(int(t["bar"]) == bar for t in rec.get("tempo") or [])
 
 
-def section_cuts(rec: dict, nbars: int) -> list[tuple[int, str]]:
+# ── Tempo marks: the detected ones and the operator's changes ───────────────
+MARK_BAR_SP = 3.0       # a mark this far left of a barline belongs to the bar after it
+
+
+def tempo_items(items) -> dict[tuple[str, int], str]:
+    """tempo_items -> {(system id, bar index): text} of a tempo_add or tempo_drop list:
+    "<system id>:<bar index>" (index from 0), then the text of an added mark. Unreadable
+    entries are left out."""
+    out: dict[tuple[str, int], str] = {}
+    for x in items or []:
+        key, _, text = str(x).strip().partition(" ")
+        sid, _, i = key.rpartition(":")
+        if sid and i.isdigit():
+            out[(sid, int(i))] = " ".join(text.split())
+    return out
+
+
+def detected_bar(e: dict, ef: dict, t: dict) -> int:
+    """detected_bar -> the bar index of a detected mark, counted on the barlines of ef (the
+    system with the bar edits applied); the stored index without positions."""
+    g, wd = e.get("geom") or {}, ef.get("widths") or []
+    if not g.get("staves") or not wd or t.get("x") is None:
+        return int(t.get("bar") or 0)
+    x0 = min(float(st[0]) for st in g["staves"])
+    sp = (float(g["staves"][0][2]) - float(g["staves"][0][1])) / 4.0
+    edge, bar = x0, 0
+    for w in wd[:-1]:
+        edge += float(w) * sp
+        bar += edge < float(t["x"]) + MARK_BAR_SP * sp
+    return bar
+
+
+def tempo_of(e: dict, ef: dict, rules: dict | None) -> list[dict]:
+    """tempo_of -> the tempo marks of a system as the parts print them, in bar order:
+    {bar, text, box}; box None for a mark that the operator typed. e: the stored record,
+    ef: the record with the bar edits."""
+    add = tempo_items((rules or {}).get("tempo_add"))
+    drop = tempo_items((rules or {}).get("tempo_drop"))
+    out = []
+    for t in e.get("tempo") or []:
+        i = detected_bar(e, ef, t)
+        if (e["id"], i) not in drop:
+            out.append({"bar": i, "text": t.get("text") or "", "box": t.get("box"),
+                        "own": t.get("own") or []})
+    out += [{"bar": i, "text": text, "box": None, "own": []}
+            for (sid, i), text in add.items() if sid == e["id"] and text]
+    return sorted(out, key=lambda m: m["bar"])
+
+
+def set_tempo(rules: dict, e: dict, ef: dict, i: int, text: str = "") -> str:
+    """set_tempo: remove the tempo mark at bar index i of a system (text ""), or put text
+    there in its place. Changes rules (tempo_add, tempo_drop); returns what it did.
+    ValueError when there is no such bar, or nothing to remove."""
+    sid = e["id"]
+    if not 0 <= i < len(ef.get("widths") or e.get("bar_nums") or []):
+        raise ValueError(f"no bar {i + 1} in {sid}")
+    key = f"{sid}:{i}"
+    text = " ".join(text.split())
+    add = [x for x in rules.get("tempo_add") or [] if str(x).partition(" ")[0] != key]
+    drop = [x for x in rules.get("tempo_drop") or [] if str(x) != key]
+    found = [t for t in e.get("tempo") or [] if detected_bar(e, ef, t) == i]
+    if text and any(" ".join(str(t.get("text")).split()) == text for t in found):
+        done = "as printed"
+    else:
+        if found:
+            drop.append(key)
+        if text:
+            add.append(f"{key} {text}")
+            done = "added"
+        elif found or len(add) < len(rules.get("tempo_add") or []):
+            done = "removed"
+        else:
+            raise ValueError(f"no tempo mark at bar {i + 1} of {sid}")
+    for k, v in (("tempo_add", add), ("tempo_drop", drop)):
+        if v:
+            rules[k] = sorted(v)
+        else:
+            rules.pop(k, None)
+    return done
+
+
+def section_cuts(rec: dict, nbars: int, marked: "set | None" = None) -> list[tuple[int, str]]:
     """section_cuts -> [(bar index, kind)] of the bars inside a system that end in a final or
     double barline with a tempo mark over the next bar."""
-    return sorted((i, k) for i, k in _end_bars(rec).items() if i + 1 < nbars and _marked(rec, i + 1))
+    return sorted((i, k) for i, k in _end_bars(rec).items()
+                  if i + 1 < nbars and _marked(rec, i + 1, marked))
 
 
-def section_breaks(systems: list[dict]) -> tuple[set[str], dict[str, str]]:
+def section_breaks(systems: list[dict], marked: "dict | None" = None
+                   ) -> tuple[set[str], dict[str, str]]:
     """section_breaks -> (ids of the systems that start a movement, {id of a system whose
     last bar ends one or a part of one: "final" or "double"}), from a final or double
     barline at the end of a system and a tempo mark over the first bar of the next.
@@ -1053,7 +1138,7 @@ def section_breaks(systems: list[dict]) -> tuple[set[str], dict[str, str]]:
     ends: dict[str, str] = {}
     for a, b in zip(systems, systems[1:]):
         kind = _end_bars(a).get(int(a.get("bars") or 0) - 1)
-        if kind and _marked(b, 0):
+        if kind and _marked(b, 0, None if marked is None else marked.get(b["id"], set())):
             ends[a["id"]] = kind
             if kind == "final":
                 starts.add(b["id"])

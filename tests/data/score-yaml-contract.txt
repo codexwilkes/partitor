@@ -136,7 +136,7 @@ ambitus_ledger_ok	bool
 systems[].ext	list per staff of `[low, high]`
 ambitus.*.struck	list of `[sid, staff, step, x]`
 ambitus.*.checked	list of `[side, sid, staff, step, x]`
-systems[].tempo	list of map `x, text, box, bar`
+systems[].tempo	list of map `x, text, box, bar, own`
 systems[].finals	list of int
 systems[].doubles	list of int
 systems[].head_drop	list of `[x0, y0, x1, y1]`

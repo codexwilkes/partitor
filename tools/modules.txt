@@ -5,7 +5,7 @@
 #   LEVEL MODULE TESTS [exempt]
 # A module imports only modules of a strictly lower level (tools/check-modules.py).
 # TESTS: file names in tests/ that cover the module (comma separated), or * = all tests.
-# exempt: lifts the line limit for this module (analyse_page is one 982-line function).
+# exempt: lifts the line limit for this module (analyse_page is one 984-line function).
 # Modules that do not exist yet are listed too; the checks skip them until they appear.
 0 bars        test_bars.py
 0 config      *
@@ -29,6 +29,7 @@
 1 strips      test_layout.py
 1 turnplan    test_turnplan.py
 1 vision      test_analysis.py
+2 markcopy    test_marks.py,test_layout.py
 2 parallel    test_parallel.py
 2 runlog      test_runlog.py
 2 lines       test_layout.py,test_render.py
