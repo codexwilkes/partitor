@@ -49,8 +49,9 @@ score of two or more parts):
 
 - A tempo mark that the score prints only above the top staff is only in the top part. Write it into the
   other parts by hand.
-- A new movement that has a tempo mark but no large title is not read as a movement start: the rests at
-  the end of one movement and at the start of the next print as one multi-bar rest.
+- A new movement, or part of one, that has a tempo mark but no large title is found only when a final or
+  double barline stands before it and the program reads the word. Else the rests on both sides print as one
+  multi-bar rest.
 - A page number or a running head above the first staff is left out of the parts only when two or more pages
   of the analysed range show it (a number that follows the pages, or the same text at the same place). One
   seen on a single page can be copied into a part and stop the merge of the rest bars there. A smaller

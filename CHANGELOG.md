@@ -16,6 +16,13 @@ Every piece analyses its pages again once, at its next build (the analysis code 
   the merge of rest bars. It is left out only when two or more pages show it: a number that follows the pages,
   or the same text at the same place. A title, a piece number on one page, a tempo mark and a rehearsal letter
   stay.
+- The rests of two movements no longer print as one multi-bar rest when the new movement has a tempo mark and no
+  large title. A final barline followed by a tempo mark starts a movement. A double barline followed by a tempo
+  mark splits the rest and is no movement start. The rest line ends with the barline of the source. Bar numbers
+  restart only as before. A piece analysed by an older version needs **Analyse again**.
+- Page 1 of the proof no longer says that a movement without a large title can join the rests of two movements
+  (`KNOWN-LIMITS.md` gives the cases that remain).
+
 ### Added
 
 - Tempo words (Italian, German, French, English) and metronome marks above the top staff are detected and saved.
@@ -24,6 +31,7 @@ Every piece analyses its pages again once, at its next build (the analysis code 
 ### Item record
 
 - `systems[].tempo` (derived): the tempo marks above a system. Missing: none known.
+- `systems[].finals`, `systems[].doubles` (derived): bars that end in a final or a double barline. Missing: none.
 - `systems[].head_drop` (derived): boxes of page numbers and running heads. Missing: the header is copied.
 
 ## 1.0.0-rc.1 — 2026-12-13

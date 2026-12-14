@@ -280,8 +280,7 @@ def marks_line(parts: list) -> str:
     into every part, and gives no other sign of. Empty for one part."""
     if len(parts) < 2:
         return ""
-    return ("check each part: a tempo mark printed only above the top staff is only in the top part; "
-            "a movement without a large title can join the rests of two movements")
+    return "check each part: a tempo mark printed only above the top staff is only in the top part"
 
 
 RING_EDGE = 4.0    # pt: the white box of a ring label stays this far inside the page edge

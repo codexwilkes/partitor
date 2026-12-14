@@ -112,6 +112,8 @@ def analyse_one(doc: "pymupdf.Document", pno: int, dpi: int, nsys: int, ocr: boo
                      "restart": grp[0].system in res.restart,
                      "title_above": grp[0].system in titled,
                      "tempo": mark_records(res, grp),
+                     "finals": end_indices(res, grp, "final"),
+                     "doubles": end_indices(res, grp, "double"),
                      "head_rows": [list(r) for r in res.head_rows] if j == 0 else [],
                      "head_frame": (res.shape[1], res.shape[0], res.sp,
                                     min(s.top for s in grp)) if j == 0 else None,
@@ -168,6 +170,14 @@ def mark_records(res: PageResult, grp: list[Staff]) -> list[dict]:
     return [{"x": int(x0), "text": text, "box": [int(x0), int(y0), int(x1), int(y1)],
              "bar": sum(1 for b in bl if b < x0 + MARK_BAR_SP * res.sp)}
             for x0, y0, x1, y1, text in res.tempo.get(grp[0].system, [])]
+
+
+def end_indices(res: PageResult, grp: list[Staff], kind: str) -> list[int]:
+    """end_indices -> the indices (from 0) of the bars of a system that end in a barline of
+    this kind ("final", "double"); a barline that the operator removed is not one."""
+    bl = res.barlines.get(grp[0].system, [])
+    return [i for i, b in enumerate(bl)
+            if any(k == kind and abs(b - x) <= res.sp for x, k in res.ends.get(grp[0].system, []))]
 
 
 def bar_tail(res: PageResult, grp: list[Staff]) -> float:

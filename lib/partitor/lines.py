@@ -392,6 +392,10 @@ def _on_the_staff(part: np.ndarray, staff_top: int, sp: float) -> np.ndarray:
     return part & ~np.isin(lab, above) if above else part
 
 
+FINAL_THICK_SP = 0.5     # the thick line of a final barline ...
+FINAL_GAP_DRAW_SP = 0.4  # ... and the space between it and the thin one
+
+
 def make_rest_strip(tpl: Strip, src: Strip | None, cw: int, run: RestRun,
                     opts: dict, staff_len: int | None = None) -> Strip:
     """make_rest_strip -> one line with a multi-bar rest: clef and key
@@ -436,7 +440,13 @@ def make_rest_strip(tpl: Strip, src: Strip | None, cw: int, run: RestRun,
         y = top + int(round(sp))
         img[y:y + int(round(0.5 * sp)), c - int(0.6 * sp):c + int(0.6 * sp)] = True
     bw = max(2, int(round(0.16 * sp)))
-    img[top:top + h4 + 1, x1 - bw:x1] = True       # closing barline
+    if run.final:                                  # as the source: final or double barline
+        thick = max(bw + 2, int(round(FINAL_THICK_SP * sp))) if run.final == "final" else bw
+        thin = x1 - thick - max(2, int(round(FINAL_GAP_DRAW_SP * sp)))
+        img[top:top + h4 + 1, x1 - thick:x1] = True
+        img[top:top + h4 + 1, thin - bw:thin] = True
+    else:
+        img[top:top + h4 + 1, x1 - bw:x1] = True   # closing barline
     hdr = np.zeros_like(img)
     if run.header is not None:
         hx = max(0, x_staff + hdx)
@@ -499,11 +509,13 @@ def fill_rests(items: list, opts: dict) -> list[Strip]:
 
     for k, x in enumerate(items):
         if isinstance(x, RestRun):
-            if run is not None and not x.movement and not x.mark:    # a letter starts a line
+            if run is not None and not x.movement and not x.mark and not run.final:    # a letter starts a line
                 run.bars += x.bars
+                run.final = x.final
             else:
                 flush(k)
-                run, run_at = RestRun(x.bars, x.first, x.movement, x.header, x.mark), k
+                run, run_at = RestRun(x.bars, x.first, x.movement, x.header, x.mark,
+                                      final=x.final), k
         else:
             flush(k)
             out.append(x)
@@ -658,15 +670,16 @@ def _one_bar_rest(s: Strip) -> bool:
         and _only_measure_rests(s, lines, xa, xb)
 
 
-def _runs_of(ok: list[bool]) -> list[tuple[int, int]]:
+def _runs_of(ok: list[bool], finals: "list[tuple[int, str]]" = ()) -> list[tuple[int, int]]:
     """_runs_of -> [(first, last)] of the runs of MERGE_MIN_BARS or more True values."""
     runs, b = [], 0
+    stops = {i for i, _ in finals}
     while b < len(ok):
         if not ok[b]:
             b += 1
             continue
         z = b
-        while z + 1 < len(ok) and ok[z + 1]:
+        while z + 1 < len(ok) and ok[z + 1] and z not in stops:     # not across a new movement or part
             z += 1
         if z - b + 1 >= MERGE_MIN_BARS:
             runs.append((b, z))
@@ -697,7 +710,7 @@ def merge_rest_bars(strips: list[Strip], opts: dict, pre: list | None = None) ->
             out.append(dc_replace(s, rest_in=1, rest_out=1))        # a line with no barline: one bar of rests
             continue
         ok = rest_only_bars(s, pre_x)
-        runs = _runs_of(ok)
+        runs = _runs_of(ok, s.finals)
         last = len(s.bars_x) - 1
         edge = {}
         lead = next((n for n, v in enumerate(ok) if not v), len(ok))        # rest-only bars at the start
@@ -723,6 +736,8 @@ def merge_rest_bars(strips: list[Strip], opts: dict, pre: list | None = None) ->
                 counts.append(run[1] - run[0] + 1 if run else (1 if ok[b] else 0))
                 b = run[1] + 1 if run else b + 1
             edge["rest_counts"] = counts
+        if s.finals and made:                # (_merge_run keeps the indices as they came)
+            edge["finals"] = [(f - sum(z - x for x, z in made if z <= f), k) for f, k in s.finals]
         out.append(dc_replace(s, **edge) if edge else s)
     return out
 
@@ -737,11 +752,21 @@ def _all_rest_bars(s: Strip) -> int:
         return 0 if s.marks else int(s.rest_src[2].bars)    # a letter keeps its own line
     if not s.rest_counts or not s.bars_x or not all(c > 0 for c in s.rest_counts):
         return 0
+    if any(f < len(s.bars_x) - 1 for f, _ in s.finals):     # a part ends inside the line
+        return 0
     if s.courtesy:                       # a rest line would lose the warning sign
         return 0
     if s.marks or s.movement or s.hdr.any() or (s.num_mask is not None and s.num_mask.any()):
         return 0
     return int(sum(s.rest_counts))
+
+
+def _closes(s: Strip) -> str:
+    """"final" or "double" when the last bar of a line ends a movement or a part of one,
+    else ""."""
+    if s.rest_src is not None:
+        return s.rest_src[2].final
+    return next((k for f, k in s.finals if f >= len(s.bars_x) - 1), "")
 
 
 def coalesce_rest_lines(strips: list[Strip], opts: dict) -> list[Strip]:
@@ -767,7 +792,8 @@ def coalesce_rest_lines(strips: list[Strip], opts: dict) -> list[Strip]:
             i += 1
             continue
         j = i
-        while j + 1 < len(strips) and n[j + 1] and not strips[j + 1].movement:
+        while j + 1 < len(strips) and n[j + 1] and not strips[j + 1].movement \
+                and not _closes(strips[j]):
             j += 1
         if j == i or (strips[i].hdr.any() and strips[i].rest_src is None):
             out.extend(strips[i:j + 1])
@@ -776,11 +802,12 @@ def coalesce_rest_lines(strips: list[Strip], opts: dict) -> list[Strip]:
         a = strips[i]
         if a.rest_src is not None:
             src, cw, run0 = a.rest_src
-            run = RestRun(sum(n[i:j + 1]), run0.first, run0.movement, run0.header)
+            run = RestRun(sum(n[i:j + 1]), run0.first, run0.movement, run0.header,
+                          final=_closes(strips[j]))
         else:
             p = pre[i]
             src, cw = (strips[p[1]], pre[p[1]][0]) if p else (None, 0)
-            run = RestRun(sum(n[i:j + 1]), a.bar_no, False, None)
+            run = RestRun(sum(n[i:j + 1]), a.bar_no, a.movement, None, final=_closes(strips[j]))
         out.append(make_rest_strip(a, src, cw, run, opts))
         i = j + 1
     return out
@@ -833,7 +860,7 @@ LINES_FORMAT = 1
 # written before the field loads (the lines have none of it); any other
 # difference in the fields still means "rebuild the part".
 _FIELD_DEFAULTS = {"name_labels": list, "rest_labels": list, "rest_in": int, "rest_out": int, "rest_counts": list,
-                   "rest_bar": lambda: "engraved", "courtesy": bool, "cue_labels": list, "cue_todo": list, "cue_boxes": list, "line_sp": float}
+                   "rest_bar": lambda: "engraved", "courtesy": bool, "cue_labels": list, "cue_todo": list, "cue_boxes": list, "line_sp": float, "finals": list}
 _NP_OK = {"_reconstruct", "ndarray", "dtype", "scalar", "_frombuffer"}
 
 

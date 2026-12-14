@@ -354,6 +354,41 @@ def final_barline(ink: np.ndarray, sts: list[Staff], sp: float) -> int | None:
     return int(round(float(np.mean(ends)))) if ends else None
 
 
+END_GAP_SP = 1.0          # the two lines of a final or double barline stand this near
+
+
+def _pair_kind(band: np.ndarray, sp: float) -> str:
+    """"final" (a thin line and, right of it, a thick one of 0.3 sp or more), "double" (two
+    thin lines) or "" for the full-height lines of a staff band."""
+    full = band.mean(axis=0) >= 0.92
+    d = np.diff(np.concatenate(([0], full.astype(np.int8), [0])))
+    runs = list(zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1)))
+    for (u0, v0), (u1, v1) in zip(runs, runs[1:]):
+        if u1 - v0 > END_GAP_SP * sp:
+            continue
+        if v1 - u1 >= 0.3 * sp and v0 - u0 < 0.7 * (v1 - u1):
+            return "final"
+        if max(v0 - u0, v1 - u1) <= 0.45 * sp:
+            return "double"
+    return ""
+
+
+def end_barlines(ink: np.ndarray, sts: list[Staff], sp: float, barlines: list[int],
+                 repeats: "list[tuple[int, str]]") -> list[tuple[int, str]]:
+    """end_barlines -> [(x, "final" or "double")] of the counted barlines of a system that
+    are final or double barlines on every staff. A repeat barline is neither."""
+    skip = {i for i, _ in repeats}
+    out = []
+    for i, x in enumerate(barlines):
+        if i in skip:
+            continue
+        c0, c1 = max(0, int(x - 1.2 * sp)), int(x + 1.2 * sp) + 1
+        kinds = {_pair_kind(ink[int(st.top):int(st.bottom) + 1, c0:c1], sp) for st in sts}
+        if len(kinds) == 1 and "" not in kinds:
+            out.append((int(x), kinds.pop()))
+    return out
+
+
 def text_rows(boxes: "list[tuple[int, int, int, int]]", sp: float) -> list[list[int]]:
     """text_rows -> the indices of the boxes that stand in one row (half of the lower one
     overlaps) no farther than 2 sp apart: the words of a phrase. Each row left first."""
@@ -1615,7 +1650,7 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
     if res.title and systems and not running_head(res.title, pno, at_margin):
         res.restart.add(staves[0].system)
 
-    # tempo marks above each system, the rows above the first staff
+    # tempo marks above each system, final barlines, the rows above the first staff
     words_px = None
     if vector_text:
         words_px = [(*(v * dpi / 72.0 for v in w_[:4]), w_[4]) for w_ in page.get_text("words")]
@@ -1624,6 +1659,9 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
         got = tempo_marks(page, dpi, words_px, labels, stats, lab_owner, staves, g, grp, sp, ocr)
         if got:
             res.tempo[g] = got
+        ends = end_barlines(ink | conn, grp, sp, res.barlines.get(g, []), res.repeats.get(g, []))
+        if ends:
+            res.ends[g] = ends
     res.head_rows = head_rows(page, dpi, ink, groups, stats, labels, staves[0], sp,
                               vector_text, ocr)
 
@@ -1844,7 +1882,7 @@ def merge_sizes(a: PageResult, b: PageResult, sys_base: int,
             (sysmap_a if src_res is a else sysmap_b)[old] = gsys
         first = srcs[k][0]
         for fld in ("barlines", "anchors", "num_boxes", "mensur", "repeats", "weak", "maybe",
-                    "tempo"):
+                    "tempo", "ends"):
             d = getattr(first[0], fld).get(first[1])
             if d is not None:
                 getattr(res, fld)[gsys] = d

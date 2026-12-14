@@ -20,7 +20,7 @@ from .analysis import (
 )
 from .bars import (
     assign_bars, bar_edits_by_system, bar_mismatches, carry_bar_answers, effective_systems,
-    edit_said, merge_bar_answers, mismatch_text, recover_barlines, reset_said, stale_edits, stale_reals,
+    edit_said, merge_bar_answers, mismatch_text, section_breaks, section_cuts, recover_barlines, reset_said, stale_edits, stale_reals,
     propose_bar_rules, renumber,
 )
 from .clef import ambitus_for, refresh_ambitus
@@ -265,6 +265,9 @@ def cmd_detect(a: argparse.Namespace) -> int:
             e["title_above"] = True
         if r.get("tempo"):
             e["tempo"] = r["tempo"]
+        for k_ in ("finals", "doubles"):
+            if r.get(k_):
+                e[k_] = r[k_]
         if r.get("geom"):
             e["geom"] = {"page": int(r["page"]) + 1, **r["geom"]}
     drops = page_header_drops([(int(r["page"]), r["id"], r["head_rows"], r["head_frame"])
@@ -435,17 +438,22 @@ def drop_page_header(res: PageResult, gsys: int, boxes: list) -> None:
 
 
 def rest_runs(bars: int, first: int | None, movement: bool, header: tuple | None,
-              marks: list, nums: list) -> list[RestRun]:
+              marks: list, nums: list, cuts_at: list = (), closes: str = "") -> list[RestRun]:
     """rest_runs -> the rest of a part in a system without its staff: one
     run, cut before each bar with a rehearsal letter, which that run carries.
-    marks: [[bar index, letter]] of the system; nums: its bar numbers."""
+    marks: [[bar index, letter]] of the system; nums: its bar numbers.
+    cuts_at: [(bar index, "final" or "double")] inside the system (section_cuts): cut after
+    each, and a movement starts after a final one; closes: the kind for the last bar."""
     at = {int(i): str(t) for i, t in marks if 0 <= int(i) < bars}
-    cuts = sorted({0, *at})
+    end_at = {int(i) + 1: k for i, k in cuts_at if 0 <= int(i) < bars - 1}
+    cuts = sorted({0, *at, *end_at})
     out = []
     for i, end in zip(cuts, [*cuts[1:], bars]):
         n = first if i == 0 else (int(nums[i]) if i < len(nums) else
                                   None if first is None else first + i)
-        out.append(RestRun(end - i, n, movement and i == 0, header if i == 0 else None, at.get(i)))
+        out.append(RestRun(end - i, n, movement and i == 0 or end_at.get(i) == "final",
+                           header if i == 0 else None, at.get(i),
+                           final=closes if end == bars else end_at.get(end, "")))
     return out
 
 
@@ -630,6 +638,8 @@ def cmd_build(a: argparse.Namespace) -> int:
            and isinstance(nx_.get("bar"), int) and nx_["bar"] > s_["bar"]:
             nb_ = nx_["bar"] - s_["bar"]
         span[s_["id"]] = nb_
+    # movements (and parts of them) that start with only a tempo mark
+    mvt_starts, sec_ends = section_breaks(lay["systems"])
     bar_of = {}
     marks_of = {s_["id"]: s_.get("marks") or [] for s_ in lay["systems"]}
     nums_of = {s_["id"]: s_.get("bar_nums") or [] for s_ in lay["systems"]}
@@ -700,11 +710,14 @@ def cmd_build(a: argparse.Namespace) -> int:
                         hdr_ = (hm[y0h:y1h, x0h:x1h].copy(),
                                 x0h - int(min(st.x0 for st in sys_st)),
                                 max(0, int(round(tst.top)) - y1h))
-                new_move = res is not None and gsys in res.restart
+                new_move = res is not None and gsys in res.restart or srec["id"] in mvt_starts
+                nbars_ = len(res.barlines.get(gsys, [])) if res is not None else nb_
+                cuts_at = section_cuts(srec if res is not None else ls_, nbars_)
                 rest = lambda names: rest_runs(nb_, b0_, new_move, hdr_,
                                          [*(marks_of.get(srec["id"]) or []),
                                           *[[0, t] for t in late(srec["id"], names)]],
-                                         nums_of.get(srec["id"]) or [])
+                                         nums_of.get(srec["id"]) or [],
+                                         cuts_at, sec_ends.get(srec["id"], ""))
                 for part in ap:
                     if part not in m or part in idle:
                         ap[part].extend(rest([part]))
@@ -717,6 +730,11 @@ def cmd_build(a: argparse.Namespace) -> int:
                         idle_g.add(gname)
             if res is None:
                 continue
+            moves = gsys in res.restart or srec["id"] in mvt_starts
+            nbars_ = len(res.barlines.get(gsys, []))
+            finals_ = section_cuts(srec, nbars_)
+            if srec["id"] in sec_ends:
+                finals_.append((nbars_ - 1, sec_ends[srec["id"]]))
             for part in dict.fromkeys(x for x in m if x != "-" and x not in idle):
                 idx = [srec["staves"][i] for i, x in enumerate(m) if x == part]
                 if part not in part_strips:
@@ -735,13 +753,14 @@ def cmd_build(a: argparse.Namespace) -> int:
                     stp = group_strip(res, srec["staves"], [(part, [i]) for i in idx],
                                       OWN_HEADER_BASE + gsys, darker,
                                       bar_no=bar_of.get(srec["id"]), marks=mk,
-                                      movement=gsys in res.restart,
+                                      movement=moves,
                                       nums=nums_of.get(srec["id"], []), gap_sp=gg,
                                       labels=False)
                 else:
                     stp = make_strip(res, idx, OWN_HEADER_BASE + gsys, darker,
                                      bar_no=bar_of.get(srec["id"]), marks=mk,
-                                     movement=gsys in res.restart)
+                                     movement=moves)
+                stp.finals = list(finals_)
                 stp.bar_raise, stp.bar_size = po["bar_raise"], po["bar_size"]
                 stp.rest_bar = opts["rest_bar"]
                 set_bar_geometry(stp, res, idx, gsys, nums_of.get(srec["id"], []))
@@ -765,12 +784,13 @@ def cmd_build(a: argparse.Namespace) -> int:
                         for x in order]
                 stp = group_strip(res, srec["staves"], runs, OWN_HEADER_BASE + gsys, darker,
                                   bar_no=bar_of.get(srec["id"]), marks=mk,
-                                  movement=gsys in res.restart,
+                                  movement=moves,
                                   nums=nums_of.get(srec["id"], []),
                                   gap_sp=own_group_gap(lay, gname, opts))
                 stp.bar_raise, stp.bar_size = go["bar_raise"], go["bar_size"]
                 stp.rest_bar = opts["rest_bar"]
                 stp.bracket = len(idx) > 1
+                stp.finals = list(finals_)
                 ag[gname].append(stp)
         return ap, ag, ids
 
@@ -781,7 +801,7 @@ def cmd_build(a: argparse.Namespace) -> int:
         if not only:
             return True
         for sid in ids_by_page.get(pno, []):
-            if lay_sys[sid].get("restart") or any(x in consumers for x in sysmaps[sid]):
+            if lay_sys[sid].get("restart") or sid in mvt_starts or any(x in consumers for x in sysmaps[sid]):
                 return True
         return False
 
