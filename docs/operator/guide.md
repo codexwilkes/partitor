@@ -28,7 +28,7 @@ footer: >-
 | System | Status | Start command |
 |---|---|---|
 | Linux (Ubuntu LTS) | supported | `sudo partitor` (`partitor` as root) |
-| Windows (PowerShell) | experimental | `partitor` |
+| Windows (PowerShell) | best effort | `partitor` |
 | macOS (Terminal) | best effort | see [Advanced](advanced.md) |
 
 Windows and macOS have no sandbox: open only PDFs you trust. Install once: `INSTALL.md` on Linux, the setup program on Windows (the Download page offers it when a build exists; if not, build it: `platforms/windows/README.md`). Where this guide says “run `partitor`”, use the start command of your system. On Windows, type `\` in paths.
@@ -58,6 +58,7 @@ library/2026-10-0001-bach-example-piece/2026-10-0001-proof.pdf
 - Each proof page is a score page.
 - Each system has a blue name, for example `p8.s2` (page 8, system 2).
 - Each staff shows its part. Follow one part down the pages: it must continue without gaps.
+- A score of two or more parts: a red line at the top of page 1 reminds you that a tempo mark above the top staff is only in the top part.
 
 <p class="note proof"><b>Red frame.</b> partitor is not sure of a system in a red frame. Its staves show <code>? name</code>, the suggestion. You answer these in stage 3.</p>
 

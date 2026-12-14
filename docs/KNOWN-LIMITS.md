@@ -37,12 +37,18 @@ result. The proof PDF (`<id>-proof.pdf`) is the place to look first.
 Not verified on a real score:
 
 - A tacet part (a whole movement of rests) prints its rest bars; there is no "Tacet" page.
+- An upbeat bar with no repeat sign after it can be read as a full bar 1, with no question when the source
+  prints no bar numbers. Check bar 1; the bar menu (`p 1`) sets a pickup.
+- Taking back a join of systems that is not the latest one can move saved part choices of that page to the
+  neighbour system. partitor says to check the part names; check the systems of that page on the proof.
 - An attacca between movements: a page turn there is reported as at any movement start. Check the source.
 - A full score with more than 20 staves on a page.
 
-Seen on an engraved full score of 14 staves:
+Seen on an engraved full score of 14 staves and on a string quartet (page 1 of the proof says it for a
+score of two or more parts):
 
-- A tempo mark that the score prints only above the top staff is only in the top part.
+- A tempo mark that the score prints only above the top staff is only in the top part. Write it into the
+  other parts by hand.
 - A new movement that has a tempo mark but no large title is not read as a movement start: the rests at
   the end of one movement and at the start of the next print as one multi-bar rest.
 - A page number close above the first staff of a page can be copied into a part, and it then stops the
@@ -134,6 +140,8 @@ per-system consistency.
   test suite passes on CPython 3.12.3. Not checked: the golden renders on 3.12,
   and the installer on a real 24.04 host. CI runs the tests on 24.04 with
   Python 3.12 and 3.13.
+- Windows: best effort, not supported. A console build with an installer, with no sandbox
+  (`platforms/windows/README.md`).
 - macOS, WSL2 without systemd: the wrapper needs `systemd-run`, so it does not run there. On macOS
   you can run the engine directly, without the sandbox (steps in the operator guide; best effort,
   not supported; the CI tests run on macOS and a failure there does not block a release).

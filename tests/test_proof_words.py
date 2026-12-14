@@ -122,5 +122,17 @@ class RingLabelTest(unittest.TestCase):
         self.assertLessEqual(bot + 0.4 * proof.AMBITUS_FS, self.H - proof.RING_EDGE + 1e-9)
 
 
+class MarksLineTest(unittest.TestCase):
+    """A score of two or more parts says on the proof what is not carried into every part."""
+
+    def test_two_parts_are_warned(self):
+        line = proof.marks_line(["Violino I", "Viola"])
+        self.assertIn("tempo mark", line)
+        self.assertIn("movement", line)
+
+    def test_one_part_is_not(self):
+        self.assertEqual(proof.marks_line(["Viola"]), "")
+
+
 if __name__ == "__main__":
     unittest.main()

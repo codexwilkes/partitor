@@ -16,7 +16,7 @@ from .clef import (
 )
 from .config import SCORE_FILE
 from .console import event
-from .library import item_file, load_item, natural_key
+from .library import item_file, load_item, natural_key, part_names
 
 
 def proof_from_preview(item: Path) -> Path | None:
@@ -275,6 +275,15 @@ def ambitus_line(amb: dict) -> str:
         for p_, a_ in amb.items() if a_.get("from") != "off")
 
 
+def marks_line(parts: list) -> str:
+    """The warning of page 1 for a score of two or more parts: what the program does not carry
+    into every part, and gives no other sign of. Empty for one part."""
+    if len(parts) < 2:
+        return ""
+    return ("check each part: a tempo mark printed only above the top staff is only in the top part; "
+            "a movement without a large title can join the rests of two movements")
+
+
 RING_EDGE = 4.0    # pt: the white box of a ring label stays this far inside the page edge
 
 
@@ -376,6 +385,12 @@ def annotate_proof(item: Path, data: dict | None = None) -> None:
             afs = min(AMBITUS_FS, AMBITUS_FS * (page.rect.width - 16) / max(aw, 1.0))
             page.insert_text((8, 32), amb_line, fontsize=afs, fontname="helv",
                              color=(0, 0.45, 0))
+        warn = marks_line(part_names(data)) if k == 0 else ""
+        if warn:
+            ww = pymupdf.get_text_length(warn, fontname="helv", fontsize=AMBITUS_FS)
+            wfs = min(AMBITUS_FS, AMBITUS_FS * (page.rect.width - 16) / max(ww, 1.0))
+            page.insert_text((8, 44 if amb_line else 32), warn, fontsize=wfs, fontname="helv",
+                             color=(0.8, 0, 0))
         for e in by_page.get(pno, []):
             g = e["geom"]
             f = page.rect.height / float(g["h"])
