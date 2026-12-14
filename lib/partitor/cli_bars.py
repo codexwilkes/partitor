@@ -244,6 +244,10 @@ def confirm_bar_rules(item: Path) -> None:
 
 
 STUB_SP = 8.0     # a first bar this narrow (a clef, no music) before a repeat start is a stub
+# a large key signature makes the stub wider: up to STUB_KEY_SP, and then clearly
+# narrower than the other bars of its system (measured: stubs 8.9-9.6 sp, bars with music 15 sp)
+STUB_KEY_SP = 12.0
+STUB_SHARE = 0.85
 
 _COL = 40     # width of the left column of the help; the right column is 40 wide too (80 in all)
 
@@ -300,7 +304,7 @@ BARS_NOTES = """\
         sign at the end of the system). Uncertain barlines (with a time or mensuration sign
         close beside them) stand under a difference.
   d N:I delete the barline after bar I. For a clef stub before a repeat sign (a
-        first bar under 8 sp wide): d N:1; the repeat sign stays.
+        narrow first bar with no music; the list names it): d N:1; the repeat sign stays.
   r N:I the barline after bar I of system N is real: its orange ? goes away and no
         question offers to remove it. The same command again = doubtful again.
   t B TEXT  put a tempo mark at bar B (or N:I); it takes the place of a mark that was
@@ -339,11 +343,15 @@ def bar_span_text(nums: list[int]) -> str:
 
 
 def stub_bar(e: dict) -> bool:
-    """A system's first bar is a stub: under STUB_SP wide and ending at a
-    repeat start (the clef before the repeat sign, no music)."""
-    w = e.get("widths") or []
-    return bool(w) and float(w[0]) < STUB_SP and any(
-        int(r[0]) == 0 and r[1] == "start" for r in e.get("repeats") or [])
+    """A system's first bar is a stub (the clef and key before the repeat sign, no music):
+    it ends at a repeat start and is under STUB_SP wide, or under STUB_KEY_SP and
+    narrower than STUB_SHARE of the median of the other bars."""
+    w = [float(x) for x in e.get("widths") or []]
+    if not w or not any(int(r[0]) == 0 and r[1] == "start" for r in e.get("repeats") or []):
+        return False
+    rest = sorted(w[1:])
+    med = (rest[(len(rest) - 1) // 2] + rest[len(rest) // 2]) / 2 if rest else 0.0
+    return w[0] < STUB_SP or (w[0] < STUB_KEY_SP and w[0] < STUB_SHARE * med)
 
 
 def bars_listing(sy: dict, ef: dict, rules: dict, ln: int) -> list[str]:

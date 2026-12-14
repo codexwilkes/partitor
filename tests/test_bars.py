@@ -388,7 +388,11 @@ class TestHalfBarOverStub(unittest.TestCase):
         sy = half_bar_like()
         self.assertTrue(pt.stub_bar(sy[2]))
         self.assertFalse(pt.stub_bar(sy[1]))                   # no repeat start
-        self.assertFalse(pt.stub_bar({**sy[2], "widths": [9.0, 30.0]}))   # wide enough
+        stub = lambda *w: pt.stub_bar({**sy[2], "widths": list(w)})
+        self.assertTrue(stub(8.85, 6.52, 11.48, 11.22))        # clef and three flats
+        self.assertTrue(stub(9.63, 16.85, 15.52))              # clef and four flats
+        self.assertFalse(stub(15.26, 20.09, 20.0))             # a bar with music
+        self.assertFalse(stub(10.0, 10.5, 11.0))               # no narrower than its neighbours
 
     def test_join_keeps_the_repeat_start_in_front_of_bar_one(self):
         r = {"bar_edits": ["p2.s1:j1/4"]}
