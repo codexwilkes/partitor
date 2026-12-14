@@ -51,7 +51,7 @@ When the analysis ends, the proof shows beside the questions. Click a page to op
 - Each proof page is a score page.
 - Each system has a blue name, for example `p8.s2`. The questions say “page 8, system 2”.
 - Each staff shows its part. Follow one part down the pages: it must continue without gaps.
-- A score of two or more parts: red text at the top of page 1 reminds you that a tempo mark above the top staff is only in the top part.
+- A score of two or more parts: red text at the top of page 1 reminds you that a tempo mark that partitor does not know can be missing from a part.
 
 <p class="note proof"><b>Red frame.</b> partitor is not sure of a system in a red frame. Its staves show <code>? name</code>, the suggestion. You answer these in stage 3.</p>
 

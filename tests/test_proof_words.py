@@ -127,7 +127,8 @@ class MarksLineTest(unittest.TestCase):
 
     def test_two_parts_are_warned(self):
         line = proof.marks_line(["Violino I", "Viola"])
-        self.assertIn("tempo mark", line)
+        self.assertIn("tempo mark that the program does not know", line)
+        self.assertNotIn("top part", line)          # fixed: every part prints a known mark
         self.assertNotIn("movement", line)          # fixed: the barline and the mark split the rests
 
     def test_one_part_is_not(self):

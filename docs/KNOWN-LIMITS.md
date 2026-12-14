@@ -47,8 +47,12 @@ Not verified on a real score:
 Seen on an engraved full score of 14 staves and on a string quartet (page 1 of the proof says it for a
 score of two or more parts):
 
-- A tempo mark that the score prints only above the top staff is only in the top part. Write it into the
-  other parts by hand.
+- Every part prints the tempo marks that partitor reads above a system: tempo words from its list (Italian,
+  German, French, English) and metronome marks. Another word is not copied, and neither are `rit.`,
+  `ritardando`, `rallentando` and `accelerando`, which many sources print on each staff. Add a missing mark in
+  the bar menu (`t 17 Allegro`). A misread word on a scan is a miss, too.
+- A mark that the source prints only above a lower staff stays in that part only. A mark that you remove stays
+  in a part whose own staff prints it.
 - A new movement, or part of one, that has a tempo mark but no large title is found only when a final or
   double barline stands before it and the program reads the word. Else the rests on both sides print as one
   multi-bar rest.

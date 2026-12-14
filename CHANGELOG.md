@@ -20,8 +20,9 @@ Every piece analyses its pages again once, at its next build (the analysis code 
   large title. A final barline followed by a tempo mark starts a movement. A double barline followed by a tempo
   mark splits the rest and is no movement start. The rest line ends with the barline of the source. Bar numbers
   restart only as before. A piece analysed by an older version needs **Analyse again**.
-- Page 1 of the proof no longer says that a movement without a large title can join the rests of two movements
-  (`KNOWN-LIMITS.md` gives the cases that remain).
+- Page 1 of the proof no longer says that a movement without a large title can join the rests of two movements,
+  or that a tempo mark above the top staff is only in the top part. It says that a tempo mark that the program
+  does not know can be missing (`KNOWN-LIMITS.md` gives the cases that remain).
 
 ### Added
 
