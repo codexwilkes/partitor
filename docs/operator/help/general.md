@@ -18,7 +18,7 @@ Ubuntu LTS with systemd is the supported system. The [Download page](https://par
 
 asked: Windows; run on my PC; installer for Windows; exe
 
-Yes, as an experimental console build with an installer. It is not supported. The [Download page](https://partitor.ca/download/#windows) shows the exact state and the limits.
+Yes, as a console build with an installer, best effort. It is not supported. The [Download page](https://partitor.ca/download/#windows) shows the exact state and the limits.
 
 ## Can I use partitor in a web browser? {#general.browser}
 

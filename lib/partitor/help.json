@@ -92,7 +92,7 @@
     "exe"
    ],
    "screens": [],
-   "answer": "Yes, as an experimental console build with an installer. It is not supported. The [Download page](https://partitor.ca/download/#windows) shows the exact state and the limits."
+   "answer": "Yes, as a console build with an installer, best effort. It is not supported. The [Download page](https://partitor.ca/download/#windows) shows the exact state and the limits."
   },
   "general.browser": {
    "section": "general",
