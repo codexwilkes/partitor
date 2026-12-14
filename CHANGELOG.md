@@ -6,7 +6,10 @@ Format: [SemVer](https://semver.org). Entries list user-visible changes. The
 engine file (`lib/partitor-engine`) keeps the detailed history of the private
 development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
-## [Unreleased]
+## 1.0.0-rc.2 — 2026-12-14
+
+The second candidate of 1.0.0: every part prints the tempo marks, page numbers of the source stay out of the parts,
+and the rests of two movements stay apart. The printed parts are still to be checked on paper.
 
 Every piece analyses its pages again once, at its next build (the analysis code changed).
 
