@@ -119,6 +119,7 @@ One map per system, in page order. Detect writes all of them (`build.cmd_detect`
 | `maybe` | list of `[bar, percent]` | none | 0.19.0 | derived | uncertain barlines, not counted |
 | `tail` | float | 0 | ≤0.4.0 | derived | width after the last barline |
 | `title_above` | bool | false | 0.8.64 | derived | |
+| `tempo` | list of map `x, text, box, bar` | no tempo mark known | 1.0.0-rc.2 | derived | tempo marks above the top staff: left edge, words, ink box `[x0, y0, x1, y1]` and bar (from 0) they stand over; `x` and `box` in pixels of the analysed page (`dpi`) |
 | `head_drop` | list of `[x0, y0, x1, y1]` | the header is copied as it is | 1.0.0-rc.2 | derived | page numbers and running heads above the staff, in pixels of the analysed page; left out of the parts |
 | `ext` | list per staff of `[low, high]` | the extremes come from `steps` (one place per side) | 0.63.0 | derived | per side, at most `AMB_CANDS` (3) places `[step, bar index, x, y]`, the most extreme first |
 

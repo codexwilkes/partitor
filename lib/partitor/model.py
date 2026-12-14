@@ -67,6 +67,8 @@ class PageResult:
     # system -> boxes of printed mid-line bar numbers (kept as ink)
     courtesy: set[int] = field(default_factory=set)  # systems with a warning sign after the last barline
     restart: set[int] = field(default_factory=set)  # systems that start a movement
+    tempo: dict[int, list[tuple[int, int, int, int, str]]] = field(default_factory=dict)
+    # system -> tempo marks above its top staff: box and text (tempo.is_tempo_mark)
     head_rows: list[tuple[int, int, int, int, str]] = field(default_factory=list)
     # rows of text above the first staff of the page: box and text (headmarks)
     mensur: dict[int, list[int]] = field(default_factory=dict)  # system -> dotted bar x

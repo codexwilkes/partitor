@@ -111,6 +111,7 @@ def analyse_one(doc: "pymupdf.Document", pno: int, dpi: int, nsys: int, ocr: boo
                                  for x, n, st in res.anchors.get(grp[0].system, [])],
                      "restart": grp[0].system in res.restart,
                      "title_above": grp[0].system in titled,
+                     "tempo": mark_records(res, grp),
                      "head_rows": [list(r) for r in res.head_rows] if j == 0 else [],
                      "head_frame": (res.shape[1], res.shape[0], res.sp,
                                     min(s.top for s in grp)) if j == 0 else None,
@@ -155,6 +156,18 @@ def bar_widths(res: PageResult, grp: list[Staff]) -> list[float]:
     barline. One value per counted bar."""
     edges = [min(s.x0 for s in grp)] + res.barlines.get(grp[0].system, [])
     return [round((b - a) / res.sp, 2) for a, b in zip(edges, edges[1:])]
+
+
+MARK_BAR_SP = 3.0   # a mark this far left of a barline belongs to the bar after it
+
+
+def mark_records(res: PageResult, grp: list[Staff]) -> list[dict]:
+    """mark_records -> the tempo marks of a system for its record: x, text, ink box (analysis
+    px) and the index (from 0) of the bar it stands over."""
+    bl = res.barlines.get(grp[0].system, [])
+    return [{"x": int(x0), "text": text, "box": [int(x0), int(y0), int(x1), int(y1)],
+             "bar": sum(1 for b in bl if b < x0 + MARK_BAR_SP * res.sp)}
+            for x0, y0, x1, y1, text in res.tempo.get(grp[0].system, [])]
 
 
 def bar_tail(res: PageResult, grp: list[Staff]) -> float:

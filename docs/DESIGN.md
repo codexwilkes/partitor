@@ -347,9 +347,10 @@ notehead, slur or word goes whole to one owner.
    number is the first bar of the rest. The count is the difference of the
    line-start numbers when the next system has one (a printed number corrects
    a wrong barline count), else the counted bars. A movement start begins a
-   new rest line and keeps the movement title. Page numbers and running
-   heads that two or more pages show are left out of the parts (`headmarks.py`, key
-   `head_drop`). The H-bar has a serif at
+   new rest line and keeps the movement title. Tempo marks are read above the top staff of each
+   system, from the text layer or by OCR, and count only when every word is in the
+   lists of `tempo.py` (record key `tempo`). Page numbers and running heads that two or more pages show
+   are left out of the parts (`headmarks.py`, key `head_drop`). The H-bar has a serif at
    each end; its look is the layout key `rest_bar` (0.8.31, §5.5). "Tacet" is not built.
    A part whose staves in a system show no notehead and no stem is a rest
    too (`rests=compress`). A stemless note (a breve or whole note) counts as a
@@ -1681,6 +1682,7 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | 0 | `ledgerlines` | The ledger lines beside a notehead; a head joined to its ledger line |
 | 0 | `journal` | The answers of an unfinished `new`, and their resume (§12.11) |
 | 0 | `headmarks` | Page numbers and running heads that the parts leave out |
+| 0 | `tempo` | The word list and the metronome pattern of a tempo mark |
 | 1 | `console` | Output primitives, colours, counters, prompts, `Abort`; the help ids of a question (`helptext`) |
 | 1 | `vision` | Page render, tracking, dewarp, staff and system detect, OCR |
 | 1 | `clef` | Clef signature, notehead steps, ambitus |
@@ -1790,7 +1792,7 @@ This map comes from function names and headings. Check it when a module exists.
 - **`global`.** `global NAME` is allowed only for a name that the same module assigns
   or defines at top level. For a name of another module write `owner.NAME = value`.
 - **Size.** At most 1 100 definition lines per module. One module is exempt
-  (`ownership`: `analyse_page` is one function of 971 lines).
+  (`ownership`: `analyse_page` is one function of 979 lines).
 - **Pickles.** Saved `.lines` files hold class paths. Files of 0.4.2 say `__main__.Strip`;
   files written since 0.5.0-dev.2 say `partitor.model.Strip`. The reader (`_LinesUnpickler`, in `lines`)
   accepts `__main__`, `partitor`, `pt` and every `partitor.*` path for `Strip` and `RestRun`

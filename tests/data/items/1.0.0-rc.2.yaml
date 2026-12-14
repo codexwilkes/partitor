@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Nathan Wilkes
-# A synthetic item as 1.0.0-rc.2 writes it: systems[].head_drop
+# A synthetic item as 1.0.0-rc.2 writes it: systems[].tempo and head_drop
 # (tests/test_record.py; docs/SCORE-YAML.md). No real score. A release that adds a key adds a
 # file here.
 format: 1
@@ -34,6 +34,8 @@ systems:
   bars: 3
   widths: [28.7, 23.58, 23.58]
   weak: [0, 1]
+  tempo:
+  - {x: 620, text: Allegro, box: [620, 700, 760, 730], bar: 0}
   head_drop:
   - [3000, 200, 3040, 230]
   steps:

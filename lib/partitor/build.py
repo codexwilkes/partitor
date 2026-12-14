@@ -263,6 +263,8 @@ def cmd_detect(a: argparse.Namespace) -> int:
             e["restart"] = True
         if r.get("title_above"):
             e["title_above"] = True
+        if r.get("tempo"):
+            e["tempo"] = r["tempo"]
         if r.get("geom"):
             e["geom"] = {"page": int(r["page"]) + 1, **r["geom"]}
     drops = page_header_drops([(int(r["page"]), r["id"], r["head_rows"], r["head_frame"])

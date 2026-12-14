@@ -150,6 +150,7 @@ name. The modules and their import levels (`tools/modules.txt`):
 | 0 | `ledgerlines` | Ledger lines beside a notehead; a head joined to its ledger line |
 | 0 | `journal` | The answers of an unfinished `new`, and their resume |
 | 0 | `headmarks` | Page numbers and running heads that the parts leave out |
+| 0 | `tempo` | The word list and the metronome pattern of a tempo mark |
 | 0 | `mapping` | Staff label to part map |
 | 0 | `answers` | The answer list: every form of the answer of each question |
 | 0 | `bars` | Bar numbers, barline edits |

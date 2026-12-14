@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 import pymupdf
 
-from . import config
+from . import config, tempo
 from .clef import clef_signature, ledger_counts, note_steps, staff_ext
 from .config import (
     BAND_MARGIN, BARNUM_ZONE_SP, BRACKET_MAX_SP, BRACKET_ZONE_SP, CHAIN_SP, CLOSE_SP,
@@ -374,6 +374,52 @@ def text_rows(boxes: "list[tuple[int, int, int, int]]", sp: float) -> list[list[
 def _row_box(boxes: "list[tuple[int, int, int, int]]", row: list[int]) -> tuple[int, int, int, int]:
     return (min(boxes[i][0] for i in row), min(boxes[i][1] for i in row),
             max(boxes[i][2] for i in row), max(boxes[i][3] for i in row))
+
+
+MARK_ABOVE_SP = 8.0      # a tempo mark stands within this distance above the top staff ...
+MARK_LEFT_SP = 10.0      # ... and no farther left of the staff start
+
+
+def tempo_marks(page: pymupdf.Page, dpi: int, words: "list | None", labels: np.ndarray,
+                stats: np.ndarray, lab_owner: np.ndarray, staves: list[Staff], k: int,
+                grp: list[Staff], sp: float, ocr: bool) -> list[tuple[int, int, int, int, str]]:
+    """tempo_marks -> [(x0, y0, x1, y1, text)] of the tempo marks above the top staff of a
+    system (tempo.is_tempo_mark), left first. words: the text layer in px (vector pages),
+    else None: the ink is read (scans). Nothing changes owner: the marks are only noted."""
+    top = grp[0]
+    above = max([st.bottom for st in staves if st.bottom < top.top], default=-1e9)
+    y0 = max(top.top - MARK_ABOVE_SP * sp, above + 1.0 * sp)
+    y1 = top.top - 0.4 * sp                              # the middle of the word, at least
+    xa, xb = top.x0 - MARK_LEFT_SP * sp, top.x1
+    found: list[tuple[int, int, int, int, str]] = []
+    if words is not None:
+        cand = [w for w in words if w[1] >= y0 and (w[1] + w[3]) / 2 <= y1 and w[2] > xa and w[0] < xb]
+        boxes = [tuple(int(round(v)) for v in w[:4]) for w in cand]
+        for row in text_rows(boxes, sp):
+            text = " ".join(cand[i][4] for i in row)
+            if tempo.is_tempo_mark(text):
+                found.append((*_row_box(boxes, row), text))
+    elif ocr:
+        o = k
+        comps = [c for c in range(1, len(stats))
+                 if int(lab_owner[c]) in (OWN_HEADER_BASE + o, top.idx)
+                 and stats[c][1] >= y0 and stats[c][1] + stats[c][3] <= top.top - 0.3 * sp
+                 and stats[c][3] <= 3.0 * sp and stats[c][2] <= 8.0 * sp
+                 and stats[c][0] + stats[c][2] > xa and stats[c][0] < xb]
+        groups = group_components(comps, stats, sp)
+        boxes = [(int(min(stats[c][0] for c in m)), int(min(stats[c][1] for c in m)),
+                  int(max(stats[c][0] + stats[c][2] for c in m)),
+                  int(max(stats[c][1] + stats[c][3] for c in m))) for m in groups]
+        for row in text_rows(boxes, sp):
+            gx0, gy0, gx1, gy1 = _row_box(boxes, row)
+            members = [c for i in row for c in groups[i]]
+            if gx1 - gx0 < 2.5 * sp or not 0.7 * sp <= gy1 - gy0 <= 3.5 * sp or len(members) < 3:
+                continue
+            crop = np.isin(labels[gy0:gy1, gx0:gx1], members)
+            text = read_text(page, (gx0, gy0, gx1, gy1), dpi, crop, False, scale_up=True)
+            if tempo.is_tempo_mark(text):
+                found.append((gx0, gy0, gx1, gy1, " ".join(text.split())))
+    return sorted(found)
 
 
 def head_rows(page: pymupdf.Page, dpi: int, ink: np.ndarray, groups: list, stats: np.ndarray,
@@ -1569,7 +1615,15 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
     if res.title and systems and not running_head(res.title, pno, at_margin):
         res.restart.add(staves[0].system)
 
-    # the rows above the first staff (page numbers, running heads)
+    # tempo marks above each system, the rows above the first staff
+    words_px = None
+    if vector_text:
+        words_px = [(*(v * dpi / 72.0 for v in w_[:4]), w_[4]) for w_ in page.get_text("words")]
+    for k, grp in enumerate(systems):
+        g = staves[0].system + k
+        got = tempo_marks(page, dpi, words_px, labels, stats, lab_owner, staves, g, grp, sp, ocr)
+        if got:
+            res.tempo[g] = got
     res.head_rows = head_rows(page, dpi, ink, groups, stats, labels, staves[0], sp,
                               vector_text, ocr)
 
@@ -1789,7 +1843,8 @@ def merge_sizes(a: PageResult, b: PageResult, sys_base: int,
         for src_res, old in srcs[k]:
             (sysmap_a if src_res is a else sysmap_b)[old] = gsys
         first = srcs[k][0]
-        for fld in ("barlines", "anchors", "num_boxes", "mensur", "repeats", "weak", "maybe"):
+        for fld in ("barlines", "anchors", "num_boxes", "mensur", "repeats", "weak", "maybe",
+                    "tempo"):
             d = getattr(first[0], fld).get(first[1])
             if d is not None:
                 getattr(res, fld)[gsys] = d

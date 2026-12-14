@@ -142,6 +142,7 @@ flowchart TB
     typography["typography"]
     hbars["hbars"]
     journal["journal"]
+    tempo["tempo"]
     headmarks["headmarks"]
     ledgerlines["ledgerlines"]
   end

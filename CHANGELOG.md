@@ -16,8 +16,14 @@ Every piece analyses its pages again once, at its next build (the analysis code 
   the merge of rest bars. It is left out only when two or more pages show it: a number that follows the pages,
   or the same text at the same place. A title, a piece number on one page, a tempo mark and a rehearsal letter
   stay.
+### Added
+
+- Tempo words (Italian, German, French, English) and metronome marks above the top staff are detected and saved.
+  No part gets a copy yet.
+
 ### Item record
 
+- `systems[].tempo` (derived): the tempo marks above a system. Missing: none known.
 - `systems[].head_drop` (derived): boxes of page numbers and running heads. Missing: the header is copied.
 
 ## 1.0.0-rc.1 — 2026-12-13
