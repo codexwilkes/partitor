@@ -6,6 +6,20 @@ Format: [SemVer](https://semver.org). Entries list user-visible changes. The
 engine file (`lib/partitor-engine`) keeps the detailed history of the private
 development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
+## 0.64.1 — 2026-12-13
+
+Every piece analyses its pages again once, at its next build (the analysis code changed).
+
+### Fixed
+
+- A full score could stop the import. The analysis ran out of memory when two systems of 14 staves on a page were read as one system of 28; such a page is now read as two systems.
+- A large system with many more staves in the reference system than in it is mapped without listing every choice, which took several GB of memory.
+- Rows of ledger lines over fast high notes were taken as a staff that was not found, and the page failed its safety check.
+- A tempo mark that starts left of the staff, for example "Adagio", keeps its first letter.
+- A line with a multi-bar rest could show a cut piece of the tempo mark of another line above its clef.
+- The short composer name that partitor proposes for "Name (1756-1791)" is the surname, not the years.
+- Web app: on a piece that waits for a build and has no problem that blocks it, **Build the parts** is the filled button, not **Back to your pieces**.
+
 ## 0.64.0 — 2026-12-13
 
 Every piece analyses its pages again once, at its next build (the analysis code changed).
