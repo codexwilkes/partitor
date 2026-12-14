@@ -388,7 +388,8 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
 1. **No silent loss (safety gate).** "Discard" counts as an owner, so a
    missed staff could be dropped and the run still report ALL OK. Rules:
    - Discard is allowed only for known classes: page title and running header
-     zone, footer zone, instrument labels, brackets/braces, gap connectors,
+     zone, footer zone, instrument labels, brackets/braces (the hook of the system
+     bracket above the top staff too, 0.65.0), gap connectors,
      page-edge artefacts.
    - Discarded ink that holds long horizontal line structure (a missed staff)
      is `_fail`, never discard.
@@ -1478,7 +1479,7 @@ Details:
      lowest and highest note in green, named with its bar (the label stands on
      its system: no system id since 0.51.0; near an edge of the page it moves in, so the
      whole label and its white box stay on the page, `proof.ring_label_at`, 0.58.2), and page 1 lists every part's
-     range (`range: Canto C4-F5 (by hand)  ·  …`; no line when no part prints a range, 0.63.6). The header of each proof page
+     range (`range: Canto C4-F5 (by hand)  ·  …`; no line when no part prints a range, 0.63.6). Page 1 of a score of two or more parts says that a tempo mark above the top staff is only in the top part (0.65.0). The header of each proof page
      says in plain words what the marks mean (`proof.proof_head`, 0.51.0). A failed analysis still turns its preview into
      the proof (the gate marks in red), so the proof PDF is the one place to
      look. G2 and G8 count as one clef for the part mapping.
@@ -1786,7 +1787,7 @@ This map comes from function names and headings. Check it when a module exists.
 - **`global`.** `global NAME` is allowed only for a name that the same module assigns
   or defines at top level. For a name of another module write `owner.NAME = value`.
 - **Size.** At most 1 100 definition lines per module. One module is exempt
-  (`ownership`: `analyse_page` is one function of 966 lines).
+  (`ownership`: `analyse_page` is one function of 967 lines).
 - **Pickles.** Saved `.lines` files hold class paths. Files of 0.4.2 say `__main__.Strip`;
   files written since 0.5.0-dev.2 say `partitor.model.Strip`. The reader (`_LinesUnpickler`, in `lines`)
   accepts `__main__`, `partitor`, `pt` and every `partitor.*` path for `Strip` and `RestRun`

@@ -6,6 +6,19 @@ Format: [SemVer](https://semver.org). Entries list user-visible changes. The
 engine file (`lib/partitor-engine`) keeps the detailed history of the private
 development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
+## 0.65.0 — 2026-12-13
+
+Every piece analyses its pages again once, at its next build (the analysis code changed).
+
+### Added
+
+- Page 1 of the proof of a score with two or more parts says what partitor does not carry into every part: a tempo mark printed only above the top staff, and a movement without a large title.
+
+### Fixed
+
+- The top part could show a hook of the system bracket left of its staff, with half of the source's bar number where the two touch.
+- The Terminal guide and the help answer about Windows say **best effort**, as the README does (they said experimental).
+
 ## 0.64.1 — 2026-12-13
 
 Every piece analyses its pages again once, at its next build (the analysis code changed).

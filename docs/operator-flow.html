@@ -117,7 +117,7 @@ html { scroll-behavior: smooth; }
 
 <div class="wrap">
 <header>
-  <span class="eyebrow">partitor 0.64.1</span>
+  <span class="eyebrow">partitor 0.65.0</span>
   <h1>From score to parts</h1>
   <p class="lede">Turn a score PDF into large-print parts. You work in a terminal. Make every change first, review, then build once. Only the build takes long.</p>
 </header>
@@ -157,7 +157,7 @@ html { scroll-behavior: smooth; }
 </tr>
 <tr>
 <td>Windows (PowerShell)</td>
-<td>experimental</td>
+<td>best effort</td>
 <td><code>partitor</code></td>
 </tr>
 <tr>
@@ -196,6 +196,7 @@ html { scroll-behavior: smooth; }
 <li>Each proof page is a score page.</li>
 <li>Each system has a blue name, for example <code>p8.s2</code> (page 8, system 2).</li>
 <li>Each staff shows its part. Follow one part down the pages: it must continue without gaps.</li>
+<li>A score of two or more parts: red text at the top of page 1 reminds you that a tempo mark above the top staff is only in the top part.</li>
 </ul>
 <p class="note proof"><b>Red frame.</b> partitor is not sure of a system in a red frame. Its staves show <code>? name</code>, the suggestion. You answer these in stage 3.</p>
 <p>To analyse again, press <kbd>a</kbd> in the item menu, or run <code>partitor analyse ID</code>.</p>
@@ -516,7 +517,7 @@ html { scroll-behavior: smooth; }
 
 <footer>
   <div class="staff" role="presentation"></div>
-  <p>partitor 0.64.1. Install: <code>INSTALL.md</code>; Windows: <code>platforms/windows/README.md</code>. Storage: <code>STORAGE-LOCAL.md</code>, <code>STORAGE-SMB.md</code>. Every command: <code>COMMANDS.md</code>. Design: <code>DESIGN.md</code>. Less common features: <a href="advanced.md">Advanced</a>.</p>
+  <p>partitor 0.65.0. Install: <code>INSTALL.md</code>; Windows: <code>platforms/windows/README.md</code>. Storage: <code>STORAGE-LOCAL.md</code>, <code>STORAGE-SMB.md</code>. Every command: <code>COMMANDS.md</code>. Design: <code>DESIGN.md</code>. Less common features: <a href="advanced.md">Advanced</a>.</p>
 </footer>
 </div>
 </body>
