@@ -32,6 +32,23 @@ result. The proof PDF (`<id>-proof.pdf`) is the place to look first.
 | Ambitus | weak: about half of the extremes right in early tests | See below. |
 | Page turns | good on groups | Systems that end in rests and final double barlines are not used as turn points when `turns=any`. A one-bar rest is too short to turn on. |
 
+## Score shapes
+
+Not verified on a real score:
+
+- A tacet part (a whole movement of rests) prints its rest bars; there is no "Tacet" page.
+- An attacca between movements: a page turn there is reported as at any movement start. Check the source.
+- A full score with more than 20 staves on a page.
+
+Seen on an engraved full score of 14 staves:
+
+- A tempo mark that the score prints only above the top staff is only in the top part.
+- A new movement that has a tempo mark but no large title is not read as a movement start: the rests at
+  the end of one movement and at the start of the next print as one multi-bar rest.
+- A page number close above the first staff of a page can be copied into a part, and it then stops the
+  merge of the rest bars there. A smaller page-header distance leaves it out (**Settings**, or
+  `partitor set ID page_header_sp=4`).
+
 ## Ambitus
 
 A new piece prints no ambitus read from the notes (0.61.0). Measured on the
