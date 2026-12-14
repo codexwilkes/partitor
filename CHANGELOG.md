@@ -29,6 +29,7 @@ Every piece analyses its pages again once, at its next build (the analysis code 
   the top staff of a system are detected and saved, and copied as the source ink above the same bar. A part that
   already prints the mark gets no second copy. A multi-bar rest is split at the bar of a mark, as for a rehearsal
   letter.
+- The proof names each tempo mark and its bar, above the bar number.
 
 ### Item record
 

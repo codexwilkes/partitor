@@ -171,6 +171,14 @@ class PartsTest(unittest.TestCase):
         self.assertGreater(min(counts), 0)
         self.assertLess(max(counts), 1.2 * min(counts), counts)
 
+    def test_the_proof_names_the_mark_and_its_bar(self):
+        import pymupdf
+        self.score("double")
+        item, data, out = self.new()
+        with pymupdf.open(next(item.glob("*proof.pdf"))) as doc:
+            text = doc[0].get_text()
+        self.assertIn("tempo: Allegro (bar 4)", text)
+
     def test_a_removed_mark_is_in_no_part(self):
         self.score("double")
         item, data, out = self.new()

@@ -9,7 +9,7 @@ import shutil
 from pathlib import Path
 
 from . import outfile
-from .bars import effective_systems, renumber, system_dropped
+from .bars import effective_systems, renumber, system_dropped, tempo_of
 from .clef import (
     AMB_SHOW, ambitus_candidates, ambitus_report, ambitus_shown, part_extremes, pitch_name,
     side_checked,
@@ -155,6 +155,7 @@ PROOF_BAR = (0.62, 0.0, 0.62)       # bar numbers and barline ticks (magenta)
 PROOF_WEAK = (0.95, 0.5, 0.0)       # a barline without a stroke through the gaps between the staves (orange)
 PROOF_ALERT = (0.85, 0.0, 0.0)      # a bar number that differs from the number printed in the source (red)
 PROOF_LETTER = (0.85, 0.38, 0.0)    # rehearsal letters (orange)
+PROOF_TEMPO = (0.0, 0.42, 0.45)     # tempo marks (teal)
 # Label sizes (pt on the proof page, which has the size of the source page). 0.31.0: larger, so
 # that a laptop shows them readable in a proof column half the screen wide (operator, 2026-12-05).
 NAME_FS = 15.0     # part name above a staff
@@ -184,7 +185,7 @@ def unstroked_score(systems: list[dict]) -> bool:
 
 
 def proof_bars(page, e: dict, ef: dict, rules: dict, f: float, sts: list, prev_last: int | None = None,
-               plain: bool = False) -> None:
+               plain: bool = False, tempo: "list | None" = None) -> None:
     """Draw the bars of one system on a proof page: a tick at each barline
     above the top staff, the bar number after it (magenta; '48 cont.' for a
     bar that completes the bar before it) and a boxed rehearsal letter
@@ -250,6 +251,14 @@ def proof_bars(page, e: dict, ef: dict, rules: dict, f: float, sts: list, prev_l
                        fill=(1, 1, 1), fill_opacity=0.6)
         page.insert_text((x, base), lab, fontsize=BAR_FS, fontname="hebo",
                          color=PROOF_ALERT if off else PROOF_BAR)
+        for k, text in enumerate(m["text"] for m in tempo or [] if m["bar"] == i):
+            tl = f"tempo: {text} (bar {n})"
+            tw = pymupdf.get_text_length(tl, fontname="hebo", fontsize=BAR_FS)
+            ty_ = base - (k + 1) * (BAR_FS + 4)          # above the bar number
+            tx = max(2.0, min(x, page.rect.width - tw - 4))
+            page.draw_rect(pymupdf.Rect(tx - 1, ty_ - BAR_FS + 1, tx + tw + 1, ty_ + 3), color=None,
+                           fill=(1, 1, 1), fill_opacity=0.85)
+            page.insert_text((tx, ty_), tl, fontsize=BAR_FS, fontname="hebo", color=PROOF_TEMPO)
         end = x + lw
 
 
@@ -413,7 +422,8 @@ def annotate_proof(item: Path, data: dict | None = None) -> None:
                                  color=PROOF_BAR)
             maps = e.get("map") or []
             sug = e.get("suggest") or []
-            proof_bars(page, e, eff_.get(e["id"], e), rules_, f, sts, prev_last.get(e["id"]), plain)
+            proof_bars(page, e, eff_.get(e["id"], e), rules_, f, sts, prev_last.get(e["id"]), plain,
+                       tempo_of(e, eff_.get(e["id"], e), rules_))
             for j, (x0, t, b) in enumerate(sts):
                 name = maps[j] if j < len(maps) else "?"
                 if name == "?":
