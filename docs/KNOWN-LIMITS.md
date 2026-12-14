@@ -37,8 +37,8 @@ result. The proof PDF (`<id>-proof.pdf`) is the place to look first.
 Not verified on a real score:
 
 - A tacet part (a whole movement of rests) prints its rest bars; there is no "Tacet" page.
-- An upbeat bar with no repeat sign after it can be read as a full bar 1, with no question when the source
-  prints no bar numbers. Check bar 1; the bar menu (`p 1`) sets a pickup.
+- An upbeat bar with no tempo mark over it and no repeat sign after it can be read as a full bar 1, with no
+  question when the source prints no bar numbers. Check bar 1; the bar menu (`p 1`) sets a pickup.
 - Taking back a join of systems that is not the latest one can move saved part choices of that page to the
   neighbour system. partitor says to check the part names; check the systems of that page on the proof.
 - An attacca between movements: a page turn there is reported as at any movement start. Check the source.

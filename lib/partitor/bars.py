@@ -225,13 +225,14 @@ def propose_bar_rules(systems: list[dict]) -> dict:
         if systems[k0].get("widths"):
             first = content(k0, 0)
             timed = first - TIME_SIG_SP / typical(k0)    # without the time signature (PU-1)
-            # that alone is no evidence (a page from mid-piece has none): a repeat sign must also
-            # close a short bar that the upbeat completes
+            # that alone is no evidence (a page from mid-piece has none): a tempo mark over this
+            # bar, or a repeat sign that closes a short bar the upbeat completes
             closing = [content(k, int(i)) for k in seg for i, kind in systems[k].get("repeats") or []
                        if kind == "end" and 0 <= int(i) < int(systems[k].get("bars", 0) or 0)
                        and (int(i) > 0 or k != k0)]
-            if first <= 1.0 - PICKUP_SHORT or (timed <= 1.0 - PICKUP_SHORT and any(
-                    c <= SPLIT_PART and timed + c <= SPLIT_SUM for c in closing)):
+            if first <= 1.0 - PICKUP_SHORT or (timed <= 1.0 - PICKUP_SHORT and (
+                    _marked(systems[k0], 0)
+                    or any(c <= SPLIT_PART and timed + c <= SPLIT_SUM for c in closing))):
                 rules["pickup"].append(systems[k0]["id"])
         for b in _boundaries(systems, seg, flat):
             before, after = content(*flat[b - 1]), content(*flat[b])

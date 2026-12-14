@@ -821,6 +821,16 @@ class TestBarRules(unittest.TestCase):
         sy[0]["repeats"], sy[1]["repeats"] = [], []
         self.assertEqual(pt.propose_bar_rules(sy)["pickup"], [])
 
+    def test_pickup_under_a_tempo_mark_without_a_repeat(self):
+        sy = self.menuetto()
+        sy[0]["repeats"], sy[1]["repeats"] = [], []
+        sy[0]["tempo"] = [{"bar": 0, "text": "Allegro"}]
+        self.assertEqual(pt.propose_bar_rules(sy)["pickup"], ["p1.s1"])
+        sy[0]["tempo"] = [{"bar": 3, "text": "Allegro"}]
+        self.assertEqual(pt.propose_bar_rules(sy)["pickup"], [])
+        sy[0]["tempo"], sy[0]["widths"][0] = [{"bar": 0}], 19.0     # a full bar stays a bar
+        self.assertEqual(pt.propose_bar_rules(sy)["pickup"], [])
+
     def test_repeat_stub_and_upbeat_get_one_letter(self):
         sy = self.menuetto()
         rules = pt.propose_bar_rules(sy)
