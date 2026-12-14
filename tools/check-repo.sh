@@ -69,7 +69,7 @@ for doc in README.md docs/INSTALL.md docs/OPERATING.md docs/KNOWN-LIMITS.md docs
   [ -f "$doc" ] || continue
   while IFS= read -r v; do
     [ "$v" = "$ver" ] || bad "${doc} names version ${v}, VERSION is ${ver}"
-  done < <(grep -oE '(partitor|release) [0-9]+\.[0-9]+\.[0-9]+' "$doc" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | sort -u)
+  done < <(grep -oE '(partitor|release) [0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[0-9]+)?' "$doc" | sed 's/^[a-z]* //' | sort -u)
 done
 # The command reference and the machine source of the CLI are generated from the code.
 python3 tools/build-cli-doc.py --check || bad "docs/COMMANDS.md or docs/cli.json is old (run tools/build-cli-doc.py)"

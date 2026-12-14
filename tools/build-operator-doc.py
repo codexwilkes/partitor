@@ -160,7 +160,7 @@ def build(root: Path) -> tuple[str, list[str]]:
     err = Errors()
     md = make_md()
     version = (root / "VERSION").read_text(encoding="utf-8").strip()
-    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+    if not re.fullmatch(r"\d+\.\d+\.\d+(-(beta|rc)\.\d+)?", version):
         err.add("VERSION", 1, f"not a version: {version!r}")
     css = (root / CSS).read_text(encoding="utf-8")
 

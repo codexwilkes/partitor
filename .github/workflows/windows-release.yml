@@ -35,7 +35,7 @@ jobs:
       - name: check the tag name
         shell: pwsh
         run: |
-          if ($env:TAG -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw "tag must look like 0.9.0" }
+          if ($env:TAG -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[0-9]+)?$') { throw "tag must look like 0.9.0" }
       - uses: actions/checkout@v6
         with:
           ref: ${{ inputs.tag }}

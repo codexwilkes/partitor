@@ -120,6 +120,17 @@ class TestWorkflow(unittest.TestCase):
     def test_wheels_only(self):
         self.assertGreaterEqual(text(".github", "workflows", "ci.yml").count("--only-binary=:all:"), 2)
 
+    def test_windows_setup_takes_a_pre_release_tag(self):
+        pat = re.search(r"-notmatch '([^']+)'", text(".github", "workflows", "windows-release.yml")).group(1)
+        for tag in ("0.9.0", "1.0.0-rc.1", "0.19.0-beta.2"):
+            self.assertRegex(tag, pat)
+        for tag in ("v1.0.0", "1.0", "1.0.0-rc", "1.0.0; rm x"):
+            self.assertNotRegex(tag, pat)
+
+    def test_version_checks_take_a_pre_release(self):
+        self.assertIn(r"\d+\.\d+\.\d+(-(beta|rc)\.\d+)?", text("tools", "build-operator-doc.py"))
+        self.assertIn("(-(beta|rc)\\.[0-9]+)?' \"$doc\"", text("tools", "check-repo.sh"))
+
     def test_tag_pattern_matches_release_tags(self):
         pat = self.on["push"]["tags"][0]
         self.assertEqual(pat, "[0-9]*")        # glob: 0.4.0 and 0.4.0-rc.1, no "v" prefix
