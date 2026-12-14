@@ -88,7 +88,8 @@ class EndBarlineTest(unittest.TestCase):
 
 @needs_deps
 class UnlayeredMarkTest(unittest.TestCase):
-    """A page with a text layer whose mark is not in it (music text drawn as shapes)."""
+    """A page with a text layer whose mark is not in it (music text drawn as shapes). The text
+    reader is a stub: the test is which ink is read, also where no OCR is installed."""
 
     def marks(self, near=None):
         import pymupdf
@@ -107,7 +108,8 @@ class UnlayeredMarkTest(unittest.TestCase):
             make_score_pdf(path, extra=extra)
             page = pymupdf.open(path)[0]
             self.assertTrue(page.get_text("words"))
-            res = pt.analyse_page(page, 0, 200, 0, ocr=True)
+            with mock.patch("partitor.vision.ocr_line", return_value="Allegro"):
+                res = pt.analyse_page(page, 0, 200, 0, ocr=True)
         return [[m[4] for m in res.tempo.get(g[0].system, [])] for g in res.systems]
 
     def test_a_drawn_mark_is_read(self):
