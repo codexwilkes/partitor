@@ -570,6 +570,7 @@ def edit_bars(e: dict, edits: list[dict]) -> tuple[dict, list[str]]:
     anchors = [(int(a[0]), int(a[1])) for a in e.get("anchors") or []]
     repeats = [(int(r[0]), r[1]) for r in e.get("repeats") or []]
     weak = [int(i) for i in e.get("weak") or []]            # barlines without a stroke through a gap
+    ends = {k: [int(i) for i in e.get(k) or []] for k in ("finals", "doubles")}
     nb = raw
     tail = float(e.get("tail") or 0)         # sp after the last barline
     for ed in edits:
@@ -590,6 +591,7 @@ def edit_bars(e: dict, edits: list[dict]) -> tuple[dict, list[str]]:
             stub = [(-1, k) for x, k in repeats if x == d == 0 and k == "start"]
             repeats = sorted([(x if x < d else x - 1, k) for x, k in repeats if x != d] + stub)
             weak = [i if i < d else i - 1 for i in weak if i != d]
+            ends = {k: [i if i < d else i - 1 for i in v if i != d] for k, v in ends.items()}
             nb -= 1
         else:
             after = n == nb + 1 and tail > 0           # after the last barline
@@ -608,6 +610,7 @@ def edit_bars(e: dict, edits: list[dict]) -> tuple[dict, list[str]]:
             anchors = [(bb if bb <= b else bb + 1, v) for bb, v in anchors]
             repeats = [(x if x < b else x + 1, k) for x, k in repeats]
             weak = [i if i < b else i + 1 for i in weak]
+            ends = {k: [i if i < b else i + 1 for i in v] for k, v in ends.items()}
             nb += 1
     out["bars"] = nb
     if "nbars" in out:
@@ -620,6 +623,7 @@ def edit_bars(e: dict, edits: list[dict]) -> tuple[dict, list[str]]:
         out["repeats"] = [[x, k] for x, k in repeats]
     if e.get("weak") is not None:
         out["weak"] = weak
+    out.update({k: v for k, v in ends.items() if e.get(k) is not None})
     if e.get("tail") is not None:
         out["tail"] = round(tail, 2)
     return out, notes
@@ -1170,28 +1174,26 @@ def set_tempo(rules: dict, e: dict, ef: dict, i: int, text: str = "") -> str:
     return done
 
 
-def section_cuts(rec: dict, nbars: int, marked: "set | None" = None) -> list[tuple[int, str]]:
+def section_cuts(rec: dict, nbars: int) -> list[tuple[int, str]]:
     """section_cuts -> [(bar index, kind)] of the bars inside a system that end in a final or
-    double barline with a tempo mark over the next bar."""
-    return sorted((i, k) for i, k in _end_bars(rec).items()
-                  if i + 1 < nbars and _marked(rec, i + 1, marked))
+    double barline."""
+    return sorted((i, k) for i, k in _end_bars(rec).items() if i + 1 < nbars)
 
 
 def section_breaks(systems: list[dict], marked: "dict | None" = None
                    ) -> tuple[set[str], dict[str, str]]:
     """section_breaks -> (ids of the systems that start a movement, {id of a system whose
-    last bar ends one or a part of one: "final" or "double"}), from a final or double
-    barline at the end of a system and a tempo mark over the first bar of the next.
+    last bar ends in a final or double barline: "final" or "double"}).
 
-    A movement starts only after a final barline. A double barline with a mark is a new
-    part of the movement: a rest does not go past it. A barline without a mark, or a mark
-    without such a barline, changes nothing. The bar numbers do not restart for this."""
+    No rest goes past such a barline, with or without a tempo mark after it. A movement
+    starts only after a final barline with a tempo mark over the first bar of the next
+    system. A mark without such a barline changes nothing."""
     starts: set[str] = set()
     ends: dict[str, str] = {}
     for a, b in zip(systems, systems[1:]):
         kind = _end_bars(a).get(int(a.get("bars") or 0) - 1)
-        if kind and _marked(b, 0, None if marked is None else marked.get(b["id"], set())):
+        if kind:
             ends[a["id"]] = kind
-            if kind == "final":
+            if kind == "final" and _marked(b, 0, None if marked is None else marked.get(b["id"], set())):
                 starts.add(b["id"])
     return starts, ends

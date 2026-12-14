@@ -15,6 +15,8 @@ Every piece analyses its pages again once, at its next build (the analysis code 
 - Tempo marks are found on a page that draws its music text as shapes and has other real text, such as a
   footer. Before, no mark was detected on such a page: a mark after the first system was only in the top part.
   A piece analysed by 1.0.0-rc.2 needs **Analyse again**.
+- A rest stops at every final or double barline. Before, a tempo change with a word that partitor does not
+  know joined the rests on both sides. A bar removed or added in the bar menu now moves these barlines with it.
 - A movement that only a tempo mark names counts its bars from 1 again when the printed numbers of the source
   do. Before, its first system kept the running number, and partitor asked about the difference.
 

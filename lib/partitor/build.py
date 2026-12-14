@@ -610,7 +610,7 @@ def cmd_build(a: argparse.Namespace) -> int:
     tempo_at = {s_["id"]: tempo_of(s_, eff_of.get(s_["id"], s_), lay.get("bar_rules"))
                 for s_ in lay["systems"]}
     marked = {sid: {m["bar"] for m in ms} for sid, ms in tempo_at.items()}
-    mvt_starts, sec_ends = section_breaks(lay["systems"], marked)
+    mvt_starts, sec_ends = section_breaks(eff_sys, marked)
     bar_of = {}
     marks_of = {s_["id"]: s_.get("marks") or [] for s_ in lay["systems"]}
     nums_of = {s_["id"]: s_.get("bar_nums") or [] for s_ in lay["systems"]}
@@ -685,14 +685,15 @@ def cmd_build(a: argparse.Namespace) -> int:
                                 max(0, int(round(tst.top)) - y1h))
                 new_move = res is not None and gsys in res.restart or srec["id"] in mvt_starts
                 nbars_ = len(res.barlines.get(gsys, [])) if res is not None else nb_
-                cuts_at = section_cuts(srec if res is not None else ls_, nbars_, marked.get(srec["id"], set()))
+                cuts_at = section_cuts(eff_of.get(srec["id"], ls_), nbars_)
                 copies = [(m["bar"], ink.mask) for m, ink in tempo_ink
                           if not (hdr_ is not None and ink.held_by([]))]
                 rest = lambda names: rest_runs(nb_, b0_, new_move, hdr_,
                                          [*(marks_of.get(srec["id"]) or []),
                                           *[[0, t] for t in late(srec["id"], names)]],
                                          nums_of.get(srec["id"]) or [],
-                                         cuts_at, sec_ends.get(srec["id"], ""), copies)
+                                         cuts_at, sec_ends.get(srec["id"], ""), copies,
+                                         marked.get(srec["id"], set()))
                 for part in ap:
                     if part not in m or part in idle:
                         ap[part].extend(rest([part]))
@@ -707,7 +708,7 @@ def cmd_build(a: argparse.Namespace) -> int:
                 continue
             moves = gsys in res.restart or srec["id"] in mvt_starts
             nbars_ = len(res.barlines.get(gsys, []))
-            finals_ = section_cuts(lay_sys[srec["id"]], nbars_, marked.get(srec["id"], set()))
+            finals_ = section_cuts(eff_of.get(srec["id"], lay_sys[srec["id"]]), nbars_)
             if srec["id"] in sec_ends:
                 finals_.append((nbars_ - 1, sec_ends[srec["id"]]))
             for part in dict.fromkeys(x for x in m if x != "-" and x not in idle):

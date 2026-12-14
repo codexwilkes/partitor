@@ -348,11 +348,11 @@ notehead, slur or word goes whole to one owner.
    line-start numbers when the next system has one (a printed number corrects
    a wrong barline count), else the counted bars. A movement start begins a
    new rest line and keeps the movement title. A final barline (thin, thick)
-   followed by a tempo mark over the next bar starts a movement too; a double
-   barline followed by one splits the rest and starts no movement. The rest line
-   then ends with that barline, and no merge crosses it (`bars.section_breaks`,
-   `bars.section_cuts`; record keys `tempo`, `finals`, `doubles`). A barline
-   without a mark, or a mark without such a barline, changes nothing. The bar
+   followed by a tempo mark over the next bar starts a movement too. Every final
+   or double barline splits a rest, with or without a mark: the rest line then
+   ends with that barline, and no merge crosses it (`bars.section_breaks`,
+   `bars.section_cuts`; record keys `tempo`, `finals`, `doubles`). Without a mark
+   no movement starts; a mark without such a barline changes nothing. The bar
    numbers start again at 1 there only when a printed number after the mark counts
    back to 1 (`bars._restarts_by_print`). Tempo marks are read above the top staff of each
    system, from the text layer or by OCR, and count only when every word is in the

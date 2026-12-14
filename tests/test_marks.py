@@ -47,22 +47,36 @@ class SectionTest(unittest.TestCase):
         mark = {"tempo": [{"bar": 0}]}
         self.assertEqual(self.breaks({"finals": [2]}, mark), ({"p1.s2"}, {"p1.s1": "final"}))
         self.assertEqual(self.breaks({"doubles": [2]}, mark), (set(), {"p1.s1": "double"}))
-        self.assertEqual(self.breaks({"finals": [2]}, {}), (set(), {}))          # no mark
+        # no mark (or an unknown word): no movement start, but no rest goes past the barline
+        self.assertEqual(self.breaks({"finals": [2]}, {}), (set(), {"p1.s1": "final"}))
+        self.assertEqual(self.breaks({"doubles": [2]}, {}), (set(), {"p1.s1": "double"}))
         self.assertEqual(self.breaks({}, mark), (set(), {}))                     # no barline
         self.assertEqual(self.breaks({"finals": [1]}, mark), (set(), {}))        # not at the end
-        self.assertEqual(self.breaks({"finals": [2]}, {"tempo": [{"bar": 1}]}), (set(), {}))
+        self.assertEqual(self.breaks({"finals": [2]}, {"tempo": [{"bar": 1}]}),
+                         (set(), {"p1.s1": "final"}))
 
     def test_inside_a_system(self):
         from partitor.bars import section_cuts
         rec = {"finals": [0], "doubles": [1, 2], "tempo": [{"bar": 1}, {"bar": 2}]}
         self.assertEqual(section_cuts(rec, 3), [(0, "final"), (1, "double")])
-        self.assertEqual(section_cuts({"finals": [0]}, 3), [])
+        self.assertEqual(section_cuts({"finals": [0]}, 3), [(0, "final")])
 
     def test_a_rest_is_cut_at_the_new_part(self):
         from partitor.build import rest_runs
         runs = rest_runs(5, 10, False, None, [], [], [(1, "final"), (2, "double")], "double")
         self.assertEqual([(r.bars, r.first, r.movement, r.final) for r in runs],
                          [(2, 10, False, "final"), (1, 12, True, "double"), (2, 13, False, "double")])
+
+    def test_a_final_barline_without_a_mark_starts_no_movement(self):
+        from partitor.build import rest_runs
+        runs = rest_runs(3, 1, False, None, [], [], [(0, "final")], "", (), set())
+        self.assertEqual([(r.bars, r.movement, r.final) for r in runs], [(1, False, "final"), (2, False, "")])
+
+    def test_bar_edits_move_the_end_barlines(self):
+        from partitor.bars import edit_bars, parse_bar_edit
+        e = {"id": "p1.s1", "bars": 3, "finals": [2], "doubles": [1]}
+        out, _ = edit_bars(e, [parse_bar_edit("p1.s1:j1/3")])
+        self.assertEqual((out["finals"], out["doubles"]), ([1], [0]))
 
     def test_rest_bars_are_not_merged_across(self):
         from partitor.lines import _runs_of
@@ -290,7 +304,8 @@ class SetTempoTest(unittest.TestCase):
         from partitor.bars import section_breaks
         a, b = {"id": "a", "bars": 1, "finals": [0]}, {"id": "b", "bars": 1}
         self.assertEqual(section_breaks([a, b], {"b": {0}}), ({"b"}, {"a": "final"}))
-        self.assertEqual(section_breaks([a, {**b, "tempo": [{"bar": 0}]}], {"b": set()}), (set(), {}))
+        self.assertEqual(section_breaks([a, {**b, "tempo": [{"bar": 0}]}], {"b": set()}),
+                         (set(), {"a": "final"}))
 
 
 @needs_deps

@@ -82,12 +82,13 @@ def copy_tempo(stp: Strip, res: PageResult, srec: dict, idx: list, gsys: int, in
 
 def rest_runs(bars: int, first: int | None, movement: bool, header: tuple | None,
               marks: list, nums: list, cuts_at: list = (), closes: str = "",
-              tempo: list = ()) -> list[RestRun]:
+              tempo: list = (), marked: "set | None" = None) -> list[RestRun]:
     """rest_runs -> the rest of a part in a system without its staff: one
     run, cut before each bar with a rehearsal letter, which that run carries.
     marks: [[bar index, letter]] of the system; nums: its bar numbers.
     cuts_at: [(bar index, "final" or "double")] inside the system (section_cuts): cut after
-    each, and a movement starts after a final one; closes: the kind for the last bar.
+    each, and a movement starts after a final one (with marked, the bars with a tempo mark:
+    only before such a bar); closes: the kind for the last bar.
     tempo: [(bar index, image)] of the tempo marks to copy: cut at each, as for a letter."""
     at = {int(i): str(t) for i, t in marks if 0 <= int(i) < bars}
     end_at = {int(i) + 1: k for i, k in cuts_at if 0 <= int(i) < bars - 1}
@@ -100,7 +101,7 @@ def rest_runs(bars: int, first: int | None, movement: bool, header: tuple | None
     for i, end in zip(cuts, [*cuts[1:], bars]):
         n = first if i == 0 else (int(nums[i]) if i < len(nums) else
                                   None if first is None else first + i)
-        out.append(RestRun(end - i, n, movement and i == 0 or end_at.get(i) == "final",
+        out.append(RestRun(end - i, n, movement and i == 0 or end_at.get(i) == "final" and (marked is None or i in marked),
                            header if i == 0 else None, at.get(i),
                            final=closes if end == bars else end_at.get(end, ""),
                            tempo=copies.get(i, [])))
