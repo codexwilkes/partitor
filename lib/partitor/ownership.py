@@ -264,6 +264,23 @@ MUSIC_FONTS = re.compile(r"emmentaler|feta|parmesan|bravura|petaluma|leland|seba
                          re.I)
 
 
+def mark_bracket_tip(owner: np.ndarray, labels: np.ndarray, stats: np.ndarray, n: int,
+                     grp: list, sp: float) -> None:
+    """mark_bracket_tip: the system bracket (ink that starts left of the staves and runs from
+    above the top staff down to its bottom line) is no music above the top staff: its hook, and a
+    digit of the source's bar number that touches the hook, would stay in the top part."""
+    if len(grp) < 2:
+        return
+    top, x0 = grp[0], int(min(st.x0 for st in grp))
+    y1, xa = int(top.top - 0.2 * sp), int(x0 + 1.5 * sp)
+    for c in range(1, n):
+        x, y, _, ch, _ = stats[c]
+        if x >= x0 - 0.2 * sp or y >= y1 or y + ch < top.bottom:
+            continue
+        sel = labels[y:y1, x:xa] == c
+        owner[y:y1, x:xa][sel] = D_CONNECTOR
+
+
 def text_digit_words(page) -> list:
     """text_digit_words -> words of 1 to 3 digits of the text layer, set in a text font, as
     (x0, y0, x1, y1, text) in points. A music font encodes its glyphs as characters too (a
@@ -1325,6 +1342,7 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
                         c for c in range(1, n) if stats[c][0] >= bx0 - 2 and stats[c][1] >= by0 - 2
                         and stats[c][0] + stats[c][2] <= bx1 + 2
                         and stats[c][1] + stats[c][3] <= by1 + 2])
+        mark_bracket_tip(owner, labels, stats, n, grp, sp)
     # repeat signs: a pair of dots, one in staff space 2 and one in space 3,
     # one above the other, next to a barline, on at least half the staves
     for k, grp in enumerate(systems):

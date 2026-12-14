@@ -764,6 +764,30 @@ class TestSystemWindow(unittest.TestCase):
 
 
 @needs_deps
+class TestBracketTip(unittest.TestCase):
+    """The hook of the system bracket above the top staff belongs to no staff (a digit of the
+    source's bar number that touched it stayed in the top part)."""
+
+    def test_hook_above_the_top_staff_is_in_no_part(self):
+        x0 = TestSystemWindow.X0
+
+        def extra(page, tops):
+            top, low = tops[0], tops[2] + 4 * SP
+            page.draw_line((x0 - 6, top - 2), (x0 - 6, low), width=3)
+            page.draw_line((x0 - 6, top - 2), (x0 + 3, top - 9), width=1.5)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            pdf = os.path.join(tmp, "b.pdf")
+            tops = make_score_pdf(pdf, extra=extra, lyrics=False)
+            res = pt.analyse_page(pymupdf.open(pdf)[0], 0, 400, 0)
+        k = 400 / 72.0
+        x, y = int((x0 + 1) * k), int((tops[0] - 7.4) * k)
+        blk = res.owner[y - 8:y + 9, x - 8:x + 9]
+        self.assertTrue((blk != pt.OWN_NONE).any())
+        self.assertFalse(((blk >= 0) & (blk < len(res.staves))).any())
+
+
+@needs_deps
 class TestDottedStart(unittest.TestCase):
     """vision.extend_starts: a faded scan has dotted line starts (0.8.1)."""
     SP, TH, LEFT = 24, 3, 150
