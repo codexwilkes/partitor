@@ -6,6 +6,16 @@ Format: [SemVer](https://semver.org). Entries list user-visible changes. The
 engine file (`lib/partitor-engine`) keeps the detailed history of the private
 development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
+## [Unreleased]
+
+Every piece analyses its pages again once, at its next build (the analysis code changed).
+
+### Fixed
+
+- Tempo marks are found on a page that draws its music text as shapes and has other real text, such as a
+  footer. Before, no mark was detected on such a page: a mark after the first system was only in the top part.
+  A piece analysed by 1.0.0-rc.2 needs **Analyse again**.
+
 ## 1.0.0-rc.2 — 2026-12-14
 
 The second candidate of 1.0.0: every part prints the tempo marks, page numbers of the source stay out of the parts,

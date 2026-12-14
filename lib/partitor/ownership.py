@@ -411,6 +411,12 @@ def _row_box(boxes: "list[tuple[int, int, int, int]]", row: list[int]) -> tuple[
             max(boxes[i][2] for i in row), max(boxes[i][3] for i in row))
 
 
+def _under_word(stat: np.ndarray, words: "list | None") -> bool:
+    """True when the middle of a component lies in the box of a text-layer word."""
+    x, y = stat[0] + stat[2] / 2, stat[1] + stat[3] / 2
+    return any(w[0] <= x <= w[2] and w[1] <= y <= w[3] for w in words or ())
+
+
 MARK_ABOVE_SP = 8.0      # a tempo mark stands within this distance above the top staff ...
 MARK_LEFT_SP = 10.0      # ... and no farther left of the staff start
 
@@ -420,7 +426,9 @@ def tempo_marks(page: pymupdf.Page, dpi: int, words: "list | None", labels: np.n
                 grp: list[Staff], sp: float, ocr: bool) -> list[tuple[int, int, int, int, str]]:
     """tempo_marks -> [(x0, y0, x1, y1, text)] of the tempo marks above the top staff of a
     system (tempo.is_tempo_mark), left first. words: the text layer in px (vector pages),
-    else None: the ink is read (scans). Nothing changes owner: the marks are only noted."""
+    else None (scans). Ink that no layer word covers is read: a page can have a text layer
+    (a footer) and draw its music text as shapes. Nothing changes owner: the marks are only
+    noted."""
     top = grp[0]
     above = max([st.bottom for st in staves if st.bottom < top.top], default=-1e9)
     y0 = max(top.top - MARK_ABOVE_SP * sp, above + 1.0 * sp)
@@ -434,10 +442,10 @@ def tempo_marks(page: pymupdf.Page, dpi: int, words: "list | None", labels: np.n
             text = " ".join(cand[i][4] for i in row)
             if tempo.is_tempo_mark(text):
                 found.append((*_row_box(boxes, row), text))
-    elif ocr:
-        o = k
+    if ocr:
         comps = [c for c in range(1, len(stats))
-                 if int(lab_owner[c]) in (OWN_HEADER_BASE + o, top.idx)
+                 if int(lab_owner[c]) in (OWN_HEADER_BASE + k, top.idx)
+                 and not _under_word(stats[c], words)
                  and stats[c][1] >= y0 and stats[c][1] + stats[c][3] <= top.top - 0.3 * sp
                  and stats[c][3] <= 3.0 * sp and stats[c][2] <= 8.0 * sp
                  and stats[c][0] + stats[c][2] > xa and stats[c][0] < xb]

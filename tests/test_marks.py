@@ -87,6 +87,37 @@ class EndBarlineTest(unittest.TestCase):
 
 
 @needs_deps
+class UnlayeredMarkTest(unittest.TestCase):
+    """A page with a text layer whose mark is not in it (music text drawn as shapes)."""
+
+    def marks(self, near=None):
+        import pymupdf
+
+        def extra(page, tops):
+            with pymupdf.open() as word:
+                w = word.new_page(width=40, height=12)
+                w.insert_text((2, 9), "Allegro", fontsize=9)
+                pix = w.get_pixmap(dpi=600)
+            page.insert_image(pymupdf.Rect(112, tops[3] - 18, 152, tops[3] - 6), pixmap=pix)
+            if near:                                   # a real word beside the drawn one
+                page.insert_text((300, tops[3] - 9), near, fontsize=7)
+
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "s.pdf")
+            make_score_pdf(path, extra=extra)
+            page = pymupdf.open(path)[0]
+            self.assertTrue(page.get_text("words"))
+            res = pt.analyse_page(page, 0, 200, 0, ocr=True)
+        return [[m[4] for m in res.tempo.get(g[0].system, [])] for g in res.systems]
+
+    def test_a_drawn_mark_is_read(self):
+        self.assertEqual(self.marks(), [[], ["Allegro"]])
+
+    def test_a_drawn_mark_beside_a_layer_word_is_read(self):
+        self.assertEqual(self.marks(near="dolce"), [[], ["Allegro"]])
+
+
+@needs_deps
 class PartsTest(unittest.TestCase):
     """A two-page score: page numbers on both, "Allegro" over system 2 of page 1, the Tenor
     at rest on page 1."""
