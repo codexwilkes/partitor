@@ -383,6 +383,19 @@ class TestDrawCue(unittest.TestCase):
         self.assertEqual(len(warns), 1)
         self.assertIn("ink", warns[0])
 
+    def test_a_cue_stands_above_a_title_or_a_tempo_mark(self):
+        s, _ = self.line()
+        bx = int(s.bars_x[0])
+        s.img[10:20, bx - 5:bx + 40] = True
+        s.hdr[10:20, bx - 5:bx + 40] = True                # header ink: a movement title, a tempo mark
+        src, spre = make_source()
+        cue = cues.crop_cue(src, 1, 1, spre, clef=False)
+        r, _ = cueplace.draw_cue(s, cue, bx + 2, 0.6)
+        pad = r.img.shape[0] - s.img.shape[0]
+        self.assertLessEqual(r.cue_boxes[-1][3], 10 + pad)
+        r2 = cueplace.draw_label(s, bx + 2, "Canto")
+        self.assertLess(r2.cue_labels[-1][1], 10 + r2.img.shape[0] - s.img.shape[0])
+
     def test_a_cue_that_starts_left_of_the_line_is_refused(self):
         s, _ = self.line()
         src, spre = make_source()

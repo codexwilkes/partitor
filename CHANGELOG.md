@@ -15,6 +15,8 @@ Every piece analyses its pages again once, at its next build (the analysis code 
 - Tempo marks are found on a page that draws its music text as shapes and has other real text, such as a
   footer. Before, no mark was detected on such a page: a mark after the first system was only in the top part.
   A piece analysed by 1.0.0-rc.2 needs **Analyse again**.
+- A cue or a word above a bar stands above a movement title or a tempo mark there. Before, it was printed
+  over it.
 - On the proof, a range label or a bar number no longer covers another label or a printed tempo mark: it
   stands above it.
 - The bar menu names a clef stub that a large key signature makes 8 sp wide or more.

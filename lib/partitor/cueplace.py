@@ -364,7 +364,7 @@ def draw_cue(s: Strip, cue: CueImg, start_x: int, scale: float, label: str = "",
     if ax < 0:
         raise CueError("the cue does not fit: it would start left of the system")
     h_c, w_c = ink.shape
-    cols = _no_specks(s.img[:, ax:ax + w_c] & ~s.hdr[:, ax:ax + w_c], sp)
+    cols = _no_specks(s.img[:, ax:ax + w_c], sp)        # (header ink too: a title, a tempo mark)
     rows = np.flatnonzero(cols[:int(s.staff_top - 0.3 * sp)].any(axis=1)) if cols.size else np.array([], int)   # (not the thickness of the top line)
     clear = int(round(CUE_CLEAR_SP * sp))
     bottom = int(s.staff_top) - clear
@@ -722,7 +722,7 @@ def draw_label(s: Strip, ax: int, text: str) -> Strip:
     fs = CUE_LABEL_SP * s.sp * 1.15
     width = int(len(text) * 0.6 * fs) + 2
     top_rows = int(s.staff_top - 0.3 * s.sp)
-    cols = _no_specks(s.img[:top_rows, ax:ax + width] & ~s.hdr[:top_rows, ax:ax + width], s.sp)
+    cols = _no_specks(s.img[:top_rows, ax:ax + width], s.sp)        # (header ink too)
     ink = np.flatnonzero(cols.any(axis=1))
     top_ink = int(ink.min()) if ink.size else int(s.staff_top)
     base = min(int(s.staff_top) - int(CUE_CLEAR_SP * s.sp), top_ink - int(0.5 * s.sp))
