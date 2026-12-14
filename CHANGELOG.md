@@ -6,6 +6,22 @@ Format: [SemVer](https://semver.org). Entries list user-visible changes. The
 engine file (`lib/partitor-engine`) keeps the detailed history of the private
 development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
+## 1.0.0-rc.1 — 2026-12-13
+
+partitor 1.0 splits the PDF of a score, vector or scanned, into a part for each instrument: rest bars merged,
+bar numbers and rehearsal letters, and pages that turn during rests where they can. The command line on Linux
+(Ubuntu LTS with systemd) is the supported program. The web app is a public beta that runs the same engine.
+Windows and macOS are best effort. `docs/KNOWN-LIMITS.md` says what 1.0 does not do; check the proof and each
+part before you use them. This is a candidate for 1.0.0: the printed parts are still to be checked on paper.
+
+### Since 0.64.1
+
+- Page 1 of the proof of a score with two or more parts says that a tempo mark printed only above the top staff
+  is only in the top part, and that a movement without a large title can join the rests of two movements.
+- The top part no longer shows a hook of the system bracket with half of the source's bar number.
+- The Terminal guide and the help say that Windows is best effort.
+- The Windows setup program can be built for a pre-release.
+
 ## 0.65.0 — 2026-12-13
 
 Every piece analyses its pages again once, at its next build (the analysis code changed).
