@@ -20,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 from support import cli_items, flow_line, needs_deps, np, pt  # noqa: E402,F401
+from partitor import cli_plantab  # noqa: E402
 from support import setUpModule, tearDownModule  # noqa: E402,F401
 
 
@@ -383,7 +384,7 @@ class TestOptions(unittest.TestCase):
         self.assertNotIn("more options", " ".join(short))           # both usable rows are shown
         self.assertIn("2 sizes left out", short[-1])
         self.assertNotIn("left out", " ".join(pt.plan_rows(rows[1:3], old, lay)))
-        self.assertEqual(cli_items.left_out_text(rows[:1]), "1 size left out: too wide (the smallest: letter, "
+        self.assertEqual(cli_plantab.left_out_text(rows[:1]), "1 size left out: too wide (the smallest: letter, "
                                                             "staff 8 mm: x)")
 
     def test_set_pairs_follow_the_option(self):

@@ -1250,7 +1250,7 @@ or more at the turn), `short` (a rest of one bar), `attacca`, `fold-out` (the nu
   row, and hands them to `turnplan` with and without a title page. A line wider than the text makes
   the row unavailable, and the note says which line, how wide, its bars (from 0.8.32) and the text
   width. Since 0.58.0 (P-579) such a row is not printed: one line under the table counts them and
-  gives the note of the smallest (`cli_items.left_out_text`); its number stays unused. Fold-outs are planned for Letter and A4 only (§5.7). Before 0.39.0 a row cut the lines at
+  gives the note of the smallest (`cli_plantab.left_out_text`); its number stays unused. Fold-outs are planned for Letter and A4 only (§5.7). Before 0.39.0 a row cut the lines at
   barlines as re-flow did.
 - Cues (0.61.9, CUE-1): the plan data is read after the cues split their bars off (`apply_cues`), so a
   cue's line counts. For a part with cues the height, staff top and pitch of each line are read again
@@ -1744,6 +1744,7 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | 7 | `cli_parts` | `parts`, `groups`, ambitus menu |
 | 7 | `cli_review` | `show` (the review) and `check` (§12.7) |
 | 7 | `cli_cues` | `cues` and `cue` commands (§13) |
+| 7 | `cli_plantab` | The rows of `plan`: option table, option data, trial groups |
 | 8 | `cli_items` | Item commands |
 | 9 | `cli_main` | Menu, `main`, sandbox check |
 

@@ -94,6 +94,7 @@ flowchart TB
     cli_parts["cli_parts"]
     cli_review["cli_review"]
     cli_cues["cli_cues"]
+    cli_plantab["cli_plantab"]
   end
   subgraph L6["Level 6"]
     checks["checks"]
