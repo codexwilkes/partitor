@@ -182,6 +182,10 @@ The open problems show at the top of the piece, one at a time, worst first: **Mu
 
 **Help for this screen** is under each question. It shows the help for that question and has a search field: type some words, for example `page turn while playing`. It changes no answer.
 
+## Take an answer back {#answers-back eyebrow="Help"}
+
+While a new score asks its questions (title, composer, part names, and so on), **Back** under the question takes the last answer back: the score is as it was before that answer, and the question is asked again. The first question has nothing to take back, so **Back** is not shown there. After a reload the answers given are kept; **Back** works on them too.
+
 ## Take a choice back {#history eyebrow="History"}
 
 Every saved choice (names, groups, bar numbers, settings, the parts of a system) is kept in the history of the piece.

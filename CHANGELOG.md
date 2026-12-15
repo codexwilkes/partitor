@@ -8,6 +8,12 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.0.0-rc.4 — 2026-12-15
+
+The fourth candidate of 1.0.0: the languages of the text, library settings, Back at the questions of a new
+score, and the layout features of the last sessions (a movement of rests prints Tacet, a long strip, the staff
+names of a group on the first system only). The printed parts are still to be checked on paper.
+
 Every piece analyses its pages again once, at its next build (the analysis code changed).
 
 ### Added
@@ -26,6 +32,28 @@ Every piece analyses its pages again once, at its next build (the analysis code 
   The first system holds the full names and is indented by them; the other systems hold the short forms set with
   `Part:short=`, or no names and no indent. `none` prints no names. `all` (the default, and the value of a part
   without the key) prints the same names on each system as before.
+- The languages of the text that the analysis reads: `ocr_languages` (some of `eng`, `deu`, `lat`, `ita`, `fra`;
+  `eng` when not set). `set ID ocr_languages=eng,deu` for one piece, `set ocr_languages=eng,lat` for every piece
+  (the library setting). German umlauts and French or Italian accents in part names and titles read right with
+  the data of the language. A language whose data is not on the computer is left out with one warning that names
+  the package (`apt install tesseract-ocr-deu`). The pages of a piece analyse again after a change; `set` says
+  how many first. A piece that keeps `eng` reads as before. `partitor-quick-install` installs the four packages;
+  `partitor-install` warns when one is missing and goes on. The browser carries the data of all five languages
+  (the page grows by 8.5 MB) and **Settings** has a check box for each. The Windows installer has English only.
+- Library settings: `partitor set KEY=VALUE` with no piece id changes a default of the whole library, `partitor
+  set` alone lists them. They are kept in `settings.yaml` in the library folder (next to `inbox/`, `library/`
+  and `logo.png`). The keys are `page_header_sp` (2-20; the text above the top staff that is a page header, for the
+  next analysis of a piece that has no value of its own) and `ocr_languages`.
+- Back: type `<` at a question of a new score to take the last answer back. partitor puts the score back as it
+  was before that answer and asks the question again. In the browser: **Back**, under the question. The
+  first question has nothing to take back.
+- A movement is no longer printed as Tacet when the analysis read a notehead on its staves, even if the pixels
+  of its bars look like rests.
+
+### Changed
+
+- Platform packs need hook API 6 (`ocr_langs`, the OCR languages a pack carries). The browser and Windows packs
+  of this release have it.
 
 ### Fixed
 

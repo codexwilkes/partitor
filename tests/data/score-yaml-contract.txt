@@ -103,6 +103,7 @@ layout.foldside	`right` \| `left` \| `auto`
 layout.page_header_sp	float, 2-20
 layout.ambitus	`auto` \| `off`
 layout.group_labels	`all` \| `first` \| `none`
+layout.ocr_languages	`eng,deu` (some of eng, deu, lat, ita, fra)
 layout.tacet	`auto` \| `off`
 layout.strip	`off` \| `on`
 layout.parts	map part or group -> map

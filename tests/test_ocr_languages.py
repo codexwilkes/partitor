@@ -48,11 +48,11 @@ class Keys(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             self.assertEqual(libsettings.apply(root, ["ocr_languages=eng,lat"]), ["ocr_languages: built-in -> eng,lat"])
-            self.assertEqual(libsettings.load(root), {"ocr_languages": ["eng", "lat"]})
+            self.assertEqual(libsettings.load_settings(root), {"ocr_languages": ["eng", "lat"]})
             with self.assertRaises(ValueError):
                 libsettings.apply(root, ["ocr_languages=eng,zzz"])
             libsettings.apply(root, ["ocr_languages=default"])
-            self.assertEqual(libsettings.load(root), {})
+            self.assertEqual(libsettings.load_settings(root), {})
 
     def test_the_settings_form_lists_the_key_with_check_boxes(self):
         data = {"title": "A", "layout": {"ocr_languages": "eng,deu"}, "parts": ["Canto"]}

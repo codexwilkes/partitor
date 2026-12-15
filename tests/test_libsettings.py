@@ -31,15 +31,15 @@ class LibraryFile(unittest.TestCase):
         self.root = Path(self.tmp.name)
 
     def test_no_file_is_the_built_in_value(self):
-        self.assertEqual(libsettings.load(self.root), {})
-        self.assertIsNone(libsettings.header_sp(self.root))
+        self.assertEqual(libsettings.load_settings(self.root), {})
+        self.assertIsNone(libsettings.default_header_sp(self.root))
 
     def test_apply_writes_reads_and_removes(self):
         self.assertEqual(libsettings.apply(self.root, ["page_header_sp=8"]), ["page_header_sp: built-in -> 8"])
-        self.assertEqual(libsettings.header_sp(self.root), 8.0)
+        self.assertEqual(libsettings.default_header_sp(self.root), 8.0)
         self.assertIn("page_header_sp: 8.0", (self.root / libsettings.FILE).read_text(encoding="utf-8"))
         self.assertEqual(libsettings.apply(self.root, ["page_header_sp=default"]), ["page_header_sp: 8 -> built-in"])
-        self.assertIsNone(libsettings.header_sp(self.root))
+        self.assertIsNone(libsettings.default_header_sp(self.root))
 
     def test_a_wrong_pair_writes_nothing(self):
         for bad in ("page_header_sp=1", "page_header_sp=21", "page_header_sp=abc", "page_header_sp=nan", "colour=red", "gap"):
@@ -50,11 +50,11 @@ class LibraryFile(unittest.TestCase):
     def test_a_bad_value_in_the_file_gives_one_warning_and_is_not_used(self):
         (self.root / libsettings.FILE).write_text("page_header_sp: 99\nother: 1\n", encoding="utf-8")
         with mock.patch.object(libsettings, "_warn") as warn:
-            self.assertEqual(libsettings.load(self.root), {})
+            self.assertEqual(libsettings.load_settings(self.root), {})
         self.assertEqual(warn.call_count, 2)
         (self.root / libsettings.FILE).write_text("[1, 2]\n", encoding="utf-8")
         with mock.patch.object(libsettings, "_warn") as warn:
-            self.assertEqual(libsettings.load(self.root), {})
+            self.assertEqual(libsettings.load_settings(self.root), {})
         self.assertEqual(warn.call_count, 1)
 
 
@@ -86,7 +86,7 @@ class SetCommand(unittest.TestCase):
         rc, text = self.run_set("page_header_sp=9", [])
         self.assertEqual(rc, 0)
         self.assertIn("library page_header_sp: built-in -> 9", text)
-        self.assertEqual(libsettings.header_sp(self.root), 9.0)
+        self.assertEqual(libsettings.default_header_sp(self.root), 9.0)
         rc, text = self.run_set(None, [])
         self.assertRegex(text, r"page_header_sp +9 ")
 

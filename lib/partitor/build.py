@@ -1071,7 +1071,7 @@ def run_detect(item: Path, pages: str | None, title: str, composer: str,
     ns = argparse.Namespace(pdf=str(item_file(item, "source.pdf")), pages=pages,
                             parts=parts, title=title, subtitle="", composer=composer,
                             dpi=400, out=str(item),
-                            page_header_sp=libsettings.header_sp(library_root()) or PAGE_HEADER_SP,
+                            page_header_sp=libsettings.default_header_sp(library_root()) or PAGE_HEADER_SP,
                             force=True, layout_name=score_name(item), jobs=jobs)
     sf = item_file(item, SCORE_FILE)
     before = load_item(item) if sf.is_file() else {}

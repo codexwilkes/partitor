@@ -66,13 +66,14 @@ class FetchTests(unittest.TestCase):
             self.assertRegex(d, r"^[0-9a-f]{64}$")
 
     def test_language_is_english_only(self):
-        """partitor calls tesseract without -l (English); no other language file is bundled."""
+        """No other language file is bundled; the pack reports English only."""
         self.assertEqual(set(bundle.TESSDATA_SHA256), {"eng"})
 
-    def test_vision_calls_tesseract_without_a_language(self):
-        """The reason for English only: if ocr_line gets -l, the bundle must change with it."""
+    def test_vision_adds_a_language_only_for_other_than_english(self):
+        """The bundle holds English only: the pack tells partitor so (ocr_langs), and English runs without -l."""
         src = (Path(__file__).resolve().parents[3] / "lib" / "partitor" / "vision.py").read_text(encoding="utf-8")
-        self.assertNotRegex(src, r'"-l"')
+        self.assertRegex(src, r'"-l"')
+        self.assertIn('"eng"', src)
 
     def test_fetch_keeps_a_file_with_the_right_hash(self):
         data = b"abc"

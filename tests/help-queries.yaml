@@ -78,3 +78,7 @@
 - {q: tacet where the part plays, id: set.tacet}
 - {q: no rest to turn the page, id: plan.strip}
 - {q: tape the pages side by side, id: plan.strip}
+- {q: part names with umlauts are read wrong, id: set.ocr-languages}
+- {q: read German text in the titles, id: set.ocr-languages}
+- {q: take the last answer back while a new score asks questions, id: answers.back}
+- {q: go back one question when naming the parts, id: answers.back}

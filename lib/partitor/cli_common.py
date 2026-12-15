@@ -167,7 +167,7 @@ def settings_data(data: dict) -> dict:
             "langs" if how == "ocrlangs" else "text"
         lo, hi = SET_RANGES.get(name, (None, None))
         if kind == "langs":                    # the value in force: the piece's, else the library's, else English
-            d = ",".join(libsettings.load(library_root()).get(lk) or ["eng"])
+            d = ",".join(libsettings.load_settings(library_root()).get(lk) or ["eng"])
         keys.append({"key": name, "value": lay.get(lk, d), "default": d, "kind": kind,
                      "choices": list(libsettings.OCR_LANGS) if kind == "langs" else
                      list(how) if kind == "choice" else [], "min": lo, "max": hi,

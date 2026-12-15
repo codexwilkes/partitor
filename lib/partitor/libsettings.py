@@ -52,7 +52,7 @@ def _clean(key: str, val):
     raise ValueError(f"{key}: not a library setting (the keys: {', '.join(KEYS)})")
 
 
-def load(root: Path) -> dict:
+def load_settings(root: Path) -> dict:
     """load -> {key: value} of the settings file of the library at root. A missing file is {}. A
     file or a value that cannot be read gives one warning, and that value is not used."""
     p = Path(root, FILE)
@@ -110,7 +110,7 @@ def show(key: str, val) -> str:
 def apply(root: Path, pairs: list[str]) -> list[str]:
     """apply -> the changes made, 'key: old -> new', after writing the file. `KEY=` or `KEY=default`
     removes the key (the built-in value again). Nothing is written when one pair is wrong."""
-    have = load(root)
+    have = load_settings(root)
     new = dict(have)
     done = []
     for pair in pairs:
@@ -133,13 +133,13 @@ def apply(root: Path, pairs: list[str]) -> list[str]:
 
 def lines(root: Path) -> list[str]:
     """lines -> the library settings as text lines, for `partitor set` with no argument."""
-    have = load(root)
+    have = load_settings(root)
     return [f"  {k:<16} {show(k, have.get(k)):<10} {why}" for k, why in KEYS.items()]
 
 
-def header_sp(root: Path) -> float | None:
+def default_header_sp(root: Path) -> float | None:
     """header_sp -> the library value of page_header_sp, or None (the built-in value)."""
-    return load(root).get("page_header_sp")
+    return load_settings(root).get("page_header_sp")
 
 
 _HAVE: dict = {"langs": None}          # the languages `tesseract --list-langs` named, asked once per run
@@ -172,7 +172,7 @@ def ocr_setup(layout_value, root: Path, warn: bool = True) -> str:
     package (hooks.ocr_langs, else `tesseract --list-langs`); then the stage cache key follows what is
     read, so installing the data later analyses the pages again."""
     from . import vision
-    want = parse_langs(layout_value) if layout_value else load(root).get("ocr_languages") or ["eng"]
+    want = parse_langs(layout_value) if layout_value else load_settings(root).get("ocr_languages") or ["eng"]
     if want != ["eng"]:
         have = ocr_available()
         if have is not None:
