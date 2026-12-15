@@ -418,6 +418,10 @@ class WebFileTests(unittest.TestCase):
                                text=True, timeout=60)
             self.assertEqual(r.returncode, 0, r.stderr)
 
+    def test_the_buttons_of_the_bar_form_rows_do_not_touch(self):
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn("#bars li { margin: var(--sp-1) 0; }", html)
+
     def test_musician_page_shows_the_default_in_the_box(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         self.assertIn('$("a").placeholder = def && q.key === "new.pages" ? `${def} (all pages)` : def; $("qhint").hidden = !def;',
