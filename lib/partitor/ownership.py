@@ -140,8 +140,11 @@ def detect_barlines(owner: np.ndarray, conn: np.ndarray, ink: np.ndarray,
     excluded), left to right. dotted_out (when given) receives the x of the
     barlines found by (D) only: Mensurstriche, drawn in the gaps. weak_out
     (when given) receives the x of the barlines kept without (C), no stroke
-    through a gap: a note stem, a digit or the edge of a clef that stands at
-    one x on several staves looks the same (score C: five false bars).
+    through a gap, and not found by (B) on every staff of the system: a note
+    stem, a digit or the edge of a clef that stands at one x on several staves
+    looks the same (score C: five false bars). A line that (B) finds on every
+    staff (2 or more) at one x is a barline drawn per staff (an engraving with
+    no connector), unless a staff starts there (a system-start line).
     maybe_out (when given, 2+ staves) receives the x of possible barlines:
     lines as in (B) but clear on one side only, on every staff, and not kept
     (a barline with a mensuration sign close beside it). They are not
@@ -235,7 +238,11 @@ def detect_barlines(owner: np.ndarray, conn: np.ndarray, ink: np.ndarray,
             out.append(int(round(xc)))
             if dotted and not has_c and dotted_out is not None:
                 dotted_out.append(int(round(xc)))
-            if not has_c and weak_out is not None:
+            # drawn on every staff and at one x: a barline, not a stem (a stem has its notehead on
+            # one side) nor a digit; but not the start line of a staff that starts here
+            all_b = len(idxs) >= 2 and nb >= len(idxs) and \
+                all(abs(xc - v) > 2.0 * sp for i in idxs for v in (staves[i].x0, staves[i].x0_found))
+            if not has_c and not all_b and weak_out is not None:
                 weak_out.append(int(round(xc)))
     if maybe_out is not None and len(idxs) >= 2:
         groups_: list[list[tuple[float, int]]] = []

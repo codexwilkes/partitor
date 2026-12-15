@@ -19,6 +19,8 @@ Every piece analyses its pages again once, at its next build (the analysis code 
   eight staves, with no clefs and no part names.
 - A start repeat after the clef and the time signature is no longer counted as the barline of a short first
   bar, so no pickup is asked and the bars are numbered from 1.
+- Barlines that are drawn on each staff alone (no stroke between the staves) and stand at one x on every staff
+  of a system are no longer marked as doubtful (orange ?).
 
 ## 1.0.0-rc.3 — 2026-12-14
 

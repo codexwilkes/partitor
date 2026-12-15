@@ -92,9 +92,9 @@ LAYOUT_HELP = """\
 #   part. '-' drops a staff. '?' must be replaced before build; `suggest`
 #   holds the best guess (copy it to `map` if it is right).
 # systems[].weak: indexes (from 0) of the barlines the analysis found without
-#   a stroke through the gaps between the staves: they may be a note stem, a
-#   digit or the edge of a clef (the proof draws them orange, with a ?; not
-#   when no barline of the whole score has a stroke).
+#   a stroke through the gaps between the staves, and not drawn at one x on every
+#   staff: they may be a note stem, a digit or the edge of a clef (the proof
+#   draws them orange, with a ?; not when no barline of the whole score has a stroke).
 # systems[].maybe: [bar, percent of its width] of each uncertain barline: a
 #   line on every staff with a sign close on one side (a new mensuration).
 #   Not counted. systems[].tail: width after the last barline, staff spaces.

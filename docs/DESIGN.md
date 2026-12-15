@@ -328,8 +328,12 @@ notehead, slur or word goes whole to one owner.
      numbers no component group read: up to 8 sp above the top line (and below the staff above), from 3 sp left
      of the staff start, or beside line 1 when the number starts left of the staff.
    - Weak barlines: `ownership.detect_barlines(weak_out=...)` reports the barlines kept without a stroke
-     through a gap (evidence C): stems, digits or a clef edge at one x on several staves pass the other
-     tests. They are stored as `weak` (indexes of the barlines) per system, follow the bar edits
+     through a gap (evidence C) and not found by evidence B on every staff of the system at one x: stems,
+     digits or a clef edge at one x on several staves pass the other tests. A barline drawn per staff
+     (no connector; MusicXML `group-barline` no) stands clear on every staff at one x, which a stem does
+     not (its notehead is on one side): it is confirmed, unless a staff of the system starts there (a
+     start line). It changes the mark only; the count of bars
+     does not change. They are stored as `weak` (indexes of the barlines) per system, follow the bar edits
      (`bars.edit_bars`) and are drawn orange with a `?` in the proof. Rejecting them was tried: it removed
      two real barlines of the same scan, so they are only marked. The operator may confirm one (`bar_rules.bars_real`,
      stored by the detected barline, so bar edits do not move it): it is then not weak. When every barline of a score of 8 or more

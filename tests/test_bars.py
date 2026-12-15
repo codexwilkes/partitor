@@ -120,24 +120,55 @@ class TestBarNumbers(unittest.TestCase):
         self.assertTrue(abs(xs[0] - 501) <= 2 and abs(xs[1] - 801) <= 2, xs)
 
 
-    def test_barlines_without_a_stroke_through_the_gap_are_reported_as_weak(self):
-        sp, th = 20.0, 2
-        owner = np.full((400, 1200), pt.OWN_NONE, np.int32)
-        conn = np.zeros(owner.shape, bool)
-        sts = [pt.Staff(0, 0, [100 + 20 * k for k in range(5)], 100, 1100),
-               pt.Staff(0, 1, [250 + 20 * k for k in range(5)], 100, 1100)]
+    def _per_staff_system(self, n):
+        """n staves, a barline on each at 500 and 800 (nothing between the staves)."""
+        owner = np.full((150 + 150 * n, 1200), pt.OWN_NONE, np.int32)
+        sts = [pt.Staff(0, i, [100 + 150 * i + 20 * k for k in range(5)], 100, 1100) for i in range(n)]
         for i, st in enumerate(sts):
             for ly in st.lines:
                 owner[int(ly), 100:1101] = i
             for x in (500, 800):
                 owner[int(st.top) - 1:int(st.bottom) + 2, x:x + 2] = i
-        conn[int(sts[0].bottom) + 3:int(sts[1].top) - 3, 800:802] = True     # only the second barline runs through the gap
+        return owner, sts
+
+    def test_barlines_without_a_stroke_through_the_gap_are_reported_as_weak(self):
+        # three staves: the barline at 500 stands on two of them only (a stem or a digit looks so),
+        # the one at 800 runs through the gap
+        sp, th = 20.0, 2
+        owner, sts = self._per_staff_system(3)
+        owner[int(sts[2].top) - 1:int(sts[2].bottom) + 2, 500:502] = pt.OWN_NONE
+        for ly in sts[2].lines:
+            owner[int(ly), 500:502] = 2
+        conn = np.zeros(owner.shape, bool)
+        conn[int(sts[0].bottom) + 3:int(sts[1].top) - 3, 800:802] = True
         ink = owner != pt.OWN_NONE
         weak: list[int] = []
-        xs = pt.detect_barlines(owner, conn, ink | conn, sts, [0, 1], sp, th, None, weak)
+        xs = pt.detect_barlines(owner, conn, ink | conn, sts, [0, 1, 2], sp, th, None, weak)
         self.assertEqual(len(xs), 2, xs)
         self.assertEqual(len(weak), 1, weak)
         self.assertTrue(abs(weak[0] - 501) <= 2, weak)
+
+    def test_barlines_drawn_on_every_staff_at_one_x_are_confirmed(self):
+        # an engraving with no connector (Padouana 22): every barline stands on each staff alone,
+        # at one x on all of them. Before: all were weak (an orange "?" on each real barline)
+        sp, th = 20.0, 2
+        owner, sts = self._per_staff_system(4)
+        conn = np.zeros(owner.shape, bool)
+        weak: list[int] = []
+        xs = pt.detect_barlines(owner, conn, owner != pt.OWN_NONE, sts, [0, 1, 2, 3], sp, th, None, weak)
+        self.assertEqual(len(xs), 2, xs)
+        self.assertEqual(weak, [])
+
+    def test_a_line_where_a_staff_starts_is_not_confirmed_by_it(self):
+        # the start line of a staff that begins at 500 stands on every staff, and is no bar
+        sp, th = 20.0, 2
+        owner, sts = self._per_staff_system(2)
+        sts[1].x0 = 500
+        conn = np.zeros(owner.shape, bool)
+        weak: list[int] = []
+        pt.detect_barlines(owner, conn, owner != pt.OWN_NONE, sts, [0, 1], sp, th, None, weak)
+        self.assertTrue(any(abs(w - 501) <= 2 for w in weak), weak)
+        self.assertFalse(any(abs(w - 801) <= 2 for w in weak), weak)
 
     def test_clef_tails_in_two_gaps_are_no_barline(self):
         # score B p4.s1: G clefs stacked at one x reach into the gaps
