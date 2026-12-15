@@ -1580,7 +1580,7 @@ class TestUncertainBarlines(unittest.TestCase):
             lines = [100 + 200 * i + 20 * k for k in range(5)]
             for y in lines:
                 ink[y - 1:y + 1, :] = True
-            sts.append(types.SimpleNamespace(x0=0, x1=999, top=lines[0], bottom=lines[-1],
+            sts.append(types.SimpleNamespace(x0=0, x0_found=0, x1=999, top=lines[0], bottom=lines[-1],
                                              lines=lines))
         return ink, sts
 

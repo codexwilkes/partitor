@@ -41,8 +41,8 @@ stop() { echo "test-live: $1" >&2; exit 2; }
 make_pdf() {   # make_pdf FILE: the synthetic score of the unit tests (no real music)
   PYTHONDONTWRITEBYTECODE=1 "$PY" -c 'import sys
 sys.path[:0] = [sys.argv[1] + "/tests", sys.argv[1] + "/lib"]
-from support import make_score_pdf
-make_score_pdf(sys.argv[2])' "$ROOT" "$1"
+from support import make_live_pdf
+make_live_pdf(sys.argv[2])' "$ROOT" "$1"
 }
 
 case "${1:-}" in

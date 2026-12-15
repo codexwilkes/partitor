@@ -160,7 +160,7 @@ SP = 6.0          # staff space in points for synthetic pages (~33 px at 400 dpi
 
 def make_score_pdf(path, systems=2, staves=3, curve=0.0, labels=("Alto", "Tenor", "Bass"),
                    title="Test Chorale", lyrics=True, dot=True, connector="solid",
-                   extra=None, quiet=(), rest_bars=None):
+                   extra=None, quiet=(), rest_bars=None, skip_bars=()):
     """Write a synthetic one-page vector score. quiet: {(system, staff)}
     drawn with a half-rest block in each bar instead of notes. rest_bars:
     {(system, staff): {bar, ...}} (bars 0, 1, 2 of the system) drawn with the
@@ -169,7 +169,9 @@ def make_score_pdf(path, systems=2, staves=3, curve=0.0, labels=("Alto", "Tenor"
     systems x staves, staff lines 6 pt apart, a bracket and system barline,
     barlines, noteheads, one ledger note above staff 1, a staccato dot, a
     lyric row under staff 1, labels left, a title, a page number. curve
-    bends every staff line (pt) to test dewarp on a raster copy."""
+    bends every staff line (pt) to test dewarp on a raster copy. skip_bars:
+    {(system, staff, n)}: the barline n (0, 1, 2) is not drawn on that staff (a
+    barline on two of three staves is no barline "on every staff": it stays doubtful)."""
     doc = pymupdf.open()
     page = doc.new_page(width=612, height=792)
     x0, x1 = 110, 560
@@ -187,8 +189,9 @@ def make_score_pdf(path, systems=2, staves=3, curve=0.0, labels=("Alto", "Tenor"
                     page.draw_polyline(pts, width=0.6)
                 else:
                     page.draw_line((x0, yy), (x1, yy), width=0.6)
-            for bx in (x0 + 170, x0 + 310, x1):
-                page.draw_line((bx, y), (bx, y + 4 * SP), width=0.8)
+            for n_bx, bx in enumerate((x0 + 170, x0 + 310, x1)):
+                if (s, k, n_bx) not in skip_bars:
+                    page.draw_line((bx, y), (bx, y + 4 * SP), width=0.8)
             cells = ((x0, x0 + 170), (x0 + 170, x0 + 310), (x0 + 310, x1))
             rests_here = set(range(3)) if (s, k) in quiet else set((rest_bars or {}).get((s, k), ()))
             for b_i in sorted(rests_here):
@@ -234,6 +237,13 @@ def make_score_pdf(path, systems=2, staves=3, curve=0.0, labels=("Alto", "Tenor"
         extra(page, tops)
     doc.save(path)
     return tops
+
+
+def make_live_pdf(path):
+    """The score of tools/test-live.sh: the unit-test score, with the first barline of each system left
+    off its third staff, so that it is found on two of three staves only and stays doubtful (a barline
+    on every staff at one x is confirmed: `bars r` needs a doubtful one)."""
+    return make_score_pdf(path, skip_bars={(s, 2, 0) for s in range(2)})
 
 
 def make_uncertain_barline_pdf(path):
