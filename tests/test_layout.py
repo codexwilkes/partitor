@@ -995,6 +995,18 @@ class TestEngravedLook(unittest.TestCase):
         self.assertEqual(vary[0].indent, vary[1].indent)
         self.assertGreater(vary[1].indent, 0)
 
+    def test_plan_offers_a_long_strip_when_no_turn_rests(self):
+        # P-057: no option has a turn in a rest: `plan` says so and names the typed command
+        from types import SimpleNamespace as NS
+        from partitor import partplan as cli_items
+        row = lambda **c: NS(ok=True, counts=c)                       # noqa: E731
+        self.assertTrue(cli_items.strip_hint([row(bad=2), row(bad=1, attacca=1)]))
+        self.assertFalse(cli_items.strip_hint([row(bad=2), row(rest=1)]))     # one option turns in a rest
+        self.assertFalse(cli_items.strip_hint([row(rest1=1)]))
+        self.assertFalse(cli_items.strip_hint([row()]))                       # no turn at all: nothing to offer
+        self.assertFalse(cli_items.strip_hint([]))
+        self.assertIn("a long strip lays the pages side by side", cli_items.STRIP_LINE)
+
     def test_group_labels_first_none_all(self):
         # CL-2: `first` = full names on the first line of each movement, the set short
         # forms (or nothing) on the others; `none` = no names; `all` = as before

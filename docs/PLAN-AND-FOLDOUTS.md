@@ -230,8 +230,17 @@ Set with `partitor set ID PART:key=value`. `plan PART N` sets `paper`,
 `max_staff_mm`, `foldouts` and `pages` for you. All keys: `paper`, `max_staff_mm`, `foldouts` (`on` or `off`),
 `cutline` (`dotted`, `marks`, `off`: how the cut is shown, also on the large-print copy),
 `foldside` (`right`, `left`, `auto`), `binding` (mm at the spine), `pages`
-(page limit), `duplex`. A part with `duplex=off` is single-sided and has no
+(page limit), `duplex`, `strip` (`on` or `off`: a long strip, below). A part with `duplex=off` is single-sided and has no
 plan.
+
+## A long strip
+
+When no option of a part has a turn in a rest, `plan` ends its table with the line `no turn falls in a rest: a long
+strip lays the pages side by side (set ID "Part:strip=on")`. With `strip=on` the part plans no turns: the pages are
+printed single-sided, with no spine margin and no title page, and the player lays them side by side across several
+stands. Each page has its place at the top right corner (`2/4`) with a small arrow to the next page. Each page but
+the last has a dotted line 2 mm in from its right edge, marked `tape here`. The file `<part>-assemble.txt` says the order and
+where to tape. `strip=on` replaces the fold-outs of the part. Set `strip=off` to plan turns again.
 
 ## Rests
 

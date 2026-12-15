@@ -52,6 +52,13 @@ screens: item.set
 
 partitor takes text more than 6 staff spaces above the top staff of a page as a page header. A header that sits closer, or a title that sits higher, needs another value for this piece: <kbd>s</kbd> in the item menu, or `partitor set ID page_header_sp=4` (2 to 20). Then build. In the browser: **Settings**, field `page_header_sp`.
 
+## A part has no rest to turn the page in {#plan.strip}
+
+asked: no rest to turn the page; no page turn is good; pages taped together; long strip; pages side by side on stands
+screens: plan.option, item.set
+
+When no option has a page turn in a rest, `partitor plan ID PART` ends with the line “a long strip lays the pages side by side”. A long strip has no page turn: the pages are printed on one side and taped side by side, each with its place (`2/4`) and a dotted line to tape at. To use it: `partitor set ID "Part:strip=on"`, then build. A text file beside the part (its name ends in `-assemble.txt`) says the order and where to tape. In the browser: on the page turn options, choose **Lay the pages side by side**, or **Settings**, field `strip`.
+
 ## A part prints Tacet where it should print rests {#set.tacet}
 
 asked: tacet in the wrong place; rests became Tacet; no rests in the part; Tacet page

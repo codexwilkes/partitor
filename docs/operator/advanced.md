@@ -143,6 +143,7 @@ Pick a part. Type its range (`F3-A4`), `auto`, `off` or `on`. <kbd>Enter</kbd> k
 | `gap=7` | space between systems |
 | `Trombones:group_gap=5` | staff spaces between the staves of a group |
 | `Trombones:group_labels=first` | the staff names of a group on the first system of each movement only (`all`: on every system; `none`: no names) |
+| `Canto:strip=on` | a long strip: no page turns, the pages are taped side by side (the page turn options offer it when no turn falls in a rest) |
 | `Canto:tacet=off` | keep the systems of rests in a movement where the part does not play (`auto`: print the word Tacet there) |
 | `page_header_sp=4` | text above the top staff farther than this (2-20 spaces, else 6) is a page header, not in the parts |
 

@@ -128,6 +128,7 @@ Where the score changes the clef of a part (a voice part of a choir section, for
 | Space between systems | **Settings**, `gap` |
 | Space between the staves of a group | **Settings**, `group_gap` |
 | The staff names of a group on the first system of each movement only | **Settings**, `group_labels` (`first`; `all`: every system; `none`: no names) |
+| A part with no rest to turn in | **Fix page turns**, then **Lay the pages side by side**, or **Settings**, `strip` (`on`) |
 | A part prints Tacet where it should print the rests | **Settings**, `tacet` (`off`), or **Keep the rests** on the problem |
 | A page header prints in the parts, or a movement title is missing | **Settings**, `page_header_sp` (2-20 staff spaces above the top staff; else 6) |
 

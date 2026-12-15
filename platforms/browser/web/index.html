@@ -555,7 +555,7 @@ $("hq").oninput = () => {
 };
 $("hq").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); const b = $("hhits").querySelector("button"); if (b) b.click(); } };
 const MENU_FOR = {"bars.menu": "b", "parts.staff_numbers": "p", "parts.names": "p", "ambitus.check": "k",
-                  "ambitus.part": "k", "ambitus.unread": "k", "layout.pages": "f"};
+                  "ambitus.part": "k", "ambitus.unread": "k", "layout.pages": "f", "item.set": "s"};
 const SEV = {blocks: "Must be fixed", harm: "May make the parts wrong", look: "Look at it once"};
 let probAt = 0, probItem = "", probLater = new Set(), fixFrom = null;     // fixFrom: {label, item, change}
 // The number of an output (item.menu data.outputs, library.build_names): a name may have a space.
@@ -571,6 +571,8 @@ function fixProblem(f, q, p) {
   if (f.answer && f.in === "ambitus.unread")      // keep or off, then out of the menu; k: the ranges form
     then({key: "ambitus.unread", form: {keep: "keep", off: "off", k: "type"}[f.answer], answer: f.answer},
          ...(f.answer === "k" ? [] : [{key: "ambitus.part", answer: ""}]));
+  if (f.in === "item.set")                        // menu s: the typed pair (Part:tacet=off), then back to the menu
+    then({key: "item.set", form: "part-pairs", answer: f.answer});
   if (f.in === "parts.staff_numbers")             // menu p: Enter passes the names, then the systems are asked
     then({key: "parts.names", answer: ""});
   fixFrom = {label: f.label, item: q.item, change: q.data.change};
@@ -751,6 +753,10 @@ function planForm(d) {
   ul.append(...d.options.filter(o => o.default !== false).map(o => planRow(o)));
   out.push(ul);
   if (d.left_out) out.push(el("p", d.left_out));
+  // P-057: no turn falls in a rest: the typed command `set ID "Part:strip=on"` (menu s, then the pair)
+  if (d.strip) out.push(el("p", d.strip.text + ": "), row(button("Lay the pages side by side", () => {
+    then({key: "item.menu", form: "choice", answer: "s"}, {key: "item.set", form: "part-pairs", answer: d.strip.cmd});
+    answer(""); })));
   if (more.length) { const all = button(`Show every option (${d.options.length})`, () => {
       ul.replaceChildren(...d.options.map(o => planRow(o))); all.remove(); });
     out.push(row(all)); }

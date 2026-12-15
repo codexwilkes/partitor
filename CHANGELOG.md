@@ -12,6 +12,12 @@ Every piece analyses its pages again once, at its next build (the analysis code 
 
 ### Added
 
+- A long strip, for a part with no rest to turn the page in: `set ID "Part:strip=on"`. The part plans no page
+  turn. It prints single-sided, with each page numbered at the top right corner (`2/4`) with an arrow to the next
+  page, a dotted line 2 mm in from the right edge of each page but the last (`tape here`), and a text file
+  (`PART-assemble.txt`) that says the order and where to tape. `plan` offers it when no option has a turn in a
+  rest, and the page turn options of the browser have a button for it. The buttons that carry a typed `set` (also
+  "Keep the rests" of a tacet) work in the browser.
 - A part that does not play in a movement prints the word Tacet with the movement title, not lines of rests: the
   layout key `tacet` (`auto`: a new piece; `off`: a piece made before, and the value of a part without the key).
   A movement is tacet only when every bar of the part in it passes the rest test. Each one is a problem to look

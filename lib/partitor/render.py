@@ -23,7 +23,7 @@ from .strips import (
 )
 from .typography import (
     CROP_MARK, CUT_DASHES, FILL_COST, PAGE_COST, REPAGE_FILL, REST_TURN_MIN,
-    SHORT_LAST, TURN_BAD, TURN_HARD, TURN_MOVE, assemble_text, cut_words, flap_guides, put_text, sheet_guides,
+    SHORT_LAST, TURN_BAD, TURN_HARD, TURN_MOVE, assemble_text, cut_words, flap_guides, put_text, sheet_guides, strip_text,
     text_len,
 )
 
@@ -58,15 +58,23 @@ def page_box(opts: dict, pi: int, duplex: bool) -> tuple[float, float, float, fl
     return left, right, mm2pt(opts.get("margin_top", 15.0)), mm2pt(opts.get("margin_bottom", 15.0))
 
 
+def strip_on(opts: dict) -> bool:
+    """strip_on -> True for a long strip (layout key `strip: on`, P-057): the pages are printed
+    single-sided and taped side by side, so no turn is planned and there is no spine."""
+    return opts.get("strip", "off") == "on"
+
+
 def usable_width(opts: dict, pw: float) -> float:
     """usable_width -> text width (pt) of a page of width pw. The staff is
     sized as for a bound part: `binding` is taken unless duplex is off, so a
     part of 1 or 2 pages (single-sided, no spine) keeps its staff size."""
-    bind = 0.0 if opts.get("duplex", "auto") == "off" else mm2pt(opts.get("binding") or 0.0)
+    bind = 0.0 if opts.get("duplex", "auto") == "off" or strip_on(opts) else mm2pt(opts.get("binding") or 0.0)
     return pw - 2 * mm2pt(opts.get("margin_side", 15.0)) - bind
 
 
 def is_duplex(opts: dict, npages: int) -> bool:
+    if strip_on(opts):
+        return False
     d = opts.get("duplex", "auto")
     return d == "on" or (d == "auto" and npages > 2)
 
@@ -87,7 +95,9 @@ def layout_turns(strips: list[Strip], dpi: int, opts: dict) -> tuple[int, tuple[
     size and gap ranks, fewest first. A part with fold-outs (`foldouts: on`, double-sided)
     counts the turns of its plan (a fold-out shows three faces with no turn between them) and
     then its fold-outs: a fold-out is work, so a tighter gap comes first (0.8.44). Other parts:
-    (turns(pages), 0), as before."""
+    (turns(pages), 0), as before. A long strip has no turn: (pages, (0, 0))."""
+    if strip_on(opts):
+        return len(layout_pages(strips, dpi, opts)[0]), (0, 0)
     if folds_wanted(opts):
         pages, _, plan = layout_plan(strips, dpi, opts)
         return len(pages), (sum(1 for g in plan.groups if g.turn.cls != "end"), plan.folds)
@@ -387,7 +397,7 @@ def fold_sides(opts: dict) -> tuple:
 def folds_wanted(opts: dict) -> bool:
     """The planner of turnplan (spreads, fold-outs) runs for double-sided parts
     with `foldouts: on`; single-sided print has a turn after every page."""
-    return opts.get("foldouts", "off") == "on" and opts.get("duplex", "auto") != "off"
+    return opts.get("foldouts", "off") == "on" and opts.get("duplex", "auto") != "off" and not strip_on(opts)
 
 
 def section_start(s: Strip) -> bool:
@@ -433,7 +443,7 @@ def plan_faces(strips: list[Strip], dpi: int, opts: dict, title_page: bool):
                 + last.img.shape[0]) * k
 
     folds = folds_wanted(opts)
-    single = opts.get("duplex", "auto") == "off"
+    single = opts.get("duplex", "auto") == "off" or strip_on(opts)
     bounds = [Boundary()] + [
         Boundary(rest_bars=edge_rest(strips, j), movement=bool(strips[j].movement),
                  section=not folds and section_start(strips[j]))
@@ -502,7 +512,8 @@ def layout_plan(strips: list[Strip], dpi: int, opts: dict):
     title page (title_page auto, 3+ pages); the cheaper plan wins, a tie keeps
     the title page (the music then starts on a spread)."""
     pages, plan = plan_faces(strips, dpi, opts, False)
-    if opts.get("title_page", "auto") == "auto" and opts.get("duplex", "auto") != "off" and len(pages) >= 3:
+    if opts.get("title_page", "auto") == "auto" and opts.get("duplex", "auto") != "off" and len(pages) >= 3 \
+            and not strip_on(opts):
         tp, tplan = plan_faces(strips, dpi, opts, True)
         if folds_wanted(opts):
             better = tplan.cost <= plan.cost
@@ -726,8 +737,8 @@ def turn_list(strips: list[Strip], pages: list, title_page: bool, opts: dict,
     a movement or rehearsal letter starts: good_turn), resting (rest_turn),
     manual (a page break set by `breaks`). A part of 1 or 2 pages has no turn unless
     `duplex: on` (flat_ok, 0.8.42)."""
-    if len(pages) <= 2 and flat_ok(opts):
-        return []
+    if strip_on(opts) or (len(pages) <= 2 and flat_ok(opts)):
+        return []                       # a long strip has no turn (P-057)
     duplex = opts.get("duplex", "auto") != "off"
     first_phys = 2 if title_page else 1
     out, j = [], 0
@@ -765,6 +776,37 @@ class Face:
     head_right: bool
     folio: str
     last: bool
+
+
+STRIP_EDGE_MM = 2.0     # the dotted line to tape at, in from the right edge of the page (P-057)
+STRIP_MARK_SIZE = 8.0   # pt: the page order mark and "tape here"
+
+
+def draw_strip_marks(page: pymupdf.Page, f: Face) -> None:
+    """draw_strip_marks: a long strip (P-057): the page order mark "2/4" at the outer top corner
+    (the right one: the pages lie side by side, left to right) with a small arrow to the next page,
+    and, on every page but the last, a thin dotted line 2 mm in from the right edge with "tape
+    here" beside it. The marks stand in the margins, clear of the music."""
+    pos, total = f.folio.split("/")
+    right = f.x0 + f.width
+    base = max(10.0, f.mt - 5.0)
+    text = f"{pos}/{total}"
+    w = text_len(text, "regular", STRIP_MARK_SIZE)
+    x = right - mm2pt(STRIP_EDGE_MM) - 14.0 - w
+    put_text(page, (x, base), text, "regular", STRIP_MARK_SIZE)
+    if int(pos) >= int(total):
+        return
+    ya = base - STRIP_MARK_SIZE * 0.3
+    page.draw_line((right - mm2pt(STRIP_EDGE_MM) - 12.0, ya), (right - mm2pt(STRIP_EDGE_MM) - 3.0, ya),
+                   color=(0, 0, 0), width=0.6)                                    # the arrow
+    for sgn in (-1, 1):
+        page.draw_line((right - mm2pt(STRIP_EDGE_MM) - 3.0, ya),
+                       (right - mm2pt(STRIP_EDGE_MM) - 6.0, ya + sgn * 2.0), color=(0, 0, 0), width=0.6)
+    xl = right - mm2pt(STRIP_EDGE_MM)
+    page.draw_line((xl, 0.0), (xl, f.height), color=(0, 0, 0), width=0.4, dashes="[1 3] 0")
+    tape = "tape here"
+    tw = text_len(tape, "italic", STRIP_MARK_SIZE)
+    put_text(page, (xl - 4.0 - tw, f.height / 2), tape, "italic", STRIP_MARK_SIZE)
 
 
 def draw_face(page: pymupdf.Page, pg: list, strips: list[Strip], name: str, meta: dict,
@@ -857,6 +899,8 @@ def draw_face(page: pymupdf.Page, pg: list, strips: list[Strip], name: str, meta
         ga[..., 1] = np.where(s.img, 255, 0)
         pix = pymupdf.Pixmap(pymupdf.csGRAY, wpx, hpx, ga.tobytes(), True)
         page.insert_image(rect, pixmap=pix)
+    if strip_on(opts):
+        draw_strip_marks(page, f)
     if f.last and logo_wanted(opts):
         # back page: logo centred above the folio, in the room left under
         # the last line (the planner leaves room where it can)
@@ -1164,5 +1208,10 @@ def render_part(name: str, strips: list[Strip], meta: dict, dpi: int,
                        head_right=bool(duplex and phys % 2 == 0),
                        folio=f"{ci + 1}/{n}", last=(ci == n - 1)))
     outfile.save_pdf(doc, out)
-    LAST_RENDER.update(content=n, title_page=title_page, foldouts=0, foldout=None, flaps=None, assemble=None)
+    note = None
+    if strip_on(opts):                          # the assembly text, as for fold-outs (P-057)
+        note = out.with_name(out.stem + ASSEMBLE_TAIL)
+        note.write_text(strip_text(name, out.name, n, opts["paper"]), encoding="utf-8")
+    LAST_RENDER.update(content=n, title_page=title_page, foldouts=0, foldout=None, flaps=None,
+                       assemble=note.name if note else None)
     return n + (1 if title_page else 0)

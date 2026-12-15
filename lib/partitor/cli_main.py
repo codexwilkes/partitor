@@ -443,7 +443,7 @@ def plan_menu(iid: str, words: list[str]) -> dict:
     does. A trial group asks no question: nothing is saved, and the page shows its rows (read
     only) with Keep this group. `partitor plan` itself does not ask (G0, scripts)."""
     a = plan_args([iid, *words])
-    a.rows_out, a.left_out = {}, {}
+    a.rows_out, a.left_out, a.strip_out = {}, {}, {}
     if a.group:
         a.trial_out = {}
         cli_items.cmd_plan(a)
@@ -454,10 +454,12 @@ def plan_menu(iid: str, words: list[str]) -> dict:
     named = words and not (len(words) >= 2 and words[-1].isdigit())
     if not named or len(a.rows_out) != 1:
         return {}
+    from .partplan import STRIP_LINE
     nm, opts = next(iter(a.rows_out.items()))
     wide = a.left_out.get(nm, "")                       # the sizes left out: too wide (P-579)
     v = ask(f"option to set for {nm} (Enter = none)", "", key="plan.option", item=iid,
-            data={"part": nm, "options": opts, **({"left_out": wide} if wide else {})}).strip()
+            data={"part": nm, "options": opts, **({"left_out": wide} if wide else {}),
+                  **({"strip": {"text": STRIP_LINE, "cmd": a.strip_out[nm]}} if nm in a.strip_out else {})}).strip()
     if not v:
         return {}
     if answers.forms_of("plan.option", v) is None:          # no form of the answer list

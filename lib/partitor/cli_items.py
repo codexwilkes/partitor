@@ -660,7 +660,7 @@ def plan_table(item: Path, data: dict, built: dict, nm: str, trial: bool = False
     """plan_table -> the option rows of part (or group) nm, printed as a table; None if
     there is nothing to plan (the reason is printed)."""
     from .lines import lines_path, load_lines
-    from .partplan import JUSTIFY_SHARE, Source, estimate, options, read_source
+    from .partplan import JUSTIFY_SHARE, STRIP_LINE, Source, estimate, options, read_source, strip_hint
     from .render import plan_costs
     lay = part_layout(data, nm)
     try:
@@ -677,6 +677,10 @@ def plan_table(item: Path, data: dict, built: dict, nm: str, trial: bool = False
     if src is None and not any(s.bars_x for s in pl["strips"]):
         _warn(f"plan:  {nm}: no plan data and the saved systems were re-flowed by an older partitor: rebuild the part once "
               f"(partitor rebuild {data['id']} {nm})")
+        return None
+    if lay.get("strip") == "on":
+        _note(f"plan:  {nm}: a long strip: the pages lie side by side and no turn is planned "
+              f"(set {data['id']} \"{nm}:strip=off\" to plan turns)")
         return None
     if lay.get("duplex") == "off":
         _warn(f"plan:  {nm}: duplex is off (single-sided): page turns follow every page; no plan")
@@ -709,6 +713,8 @@ def plan_table(item: Path, data: dict, built: dict, nm: str, trial: bool = False
           + (f"; the estimate for it: {est.pages} pages" if est.ok else ""))
     for line in plan_rows(rows, old, lay, show_all):
         print(line)
+    if strip_hint(rows):
+        print(f"  {STRIP_LINE} (set {data['id']} \"{nm}:strip=on\")")
     return rows
 
 
@@ -993,6 +999,7 @@ def cmd_plan(a: argparse.Namespace) -> int:
     if pick is not None and len(names) != 1:
         _die("plan: name one part to set an option", f"partitor plan {data['id']} Trombones {pick}")
     print(f"{BOLD}partitor {VERSION} — plan{RST}\n{time.strftime('%Y-%m-%d %H:%M:%S %Z')}")
+    from .partplan import strip_hint
     eg = None                                   # a part and the number of its best row, for the hint
     for nm in names:
         rows = plan_table(item, data, built, nm, show_all=getattr(a, 'all', False))
@@ -1000,6 +1007,8 @@ def cmd_plan(a: argparse.Namespace) -> int:
             a.rows_out[nm] = plan_options(rows, built[nm], part_layout(data, nm))   # every option (G6)
             if getattr(a, "left_out", None) is not None:
                 a.left_out[nm] = left_out_text(rows)             # the line under the table (P-579)
+            if getattr(a, "strip_out", None) is not None and strip_hint(rows):
+                a.strip_out[nm] = f"{nm}:strip=on"               # the long strip (P-057)
         if rows and eg is None:
             from .partplan import best_rows
             good = sorted(best_rows(rows))
@@ -1110,7 +1119,8 @@ def cmd_repage(a: argparse.Namespace) -> int:
                    title_page=bool(LAST_RENDER.get("title_page")), turns=len(tl),
                    bad_turns=nbad, **big,
                    **({"foldout": LAST_RENDER["foldout"], "foldouts": LAST_RENDER["foldouts"],
-                       "flaps": LAST_RENDER["flaps"], "assemble": LAST_RENDER["assemble"]} if LAST_RENDER.get("foldout") else {}))
+                       "flaps": LAST_RENDER["flaps"], "assemble": LAST_RENDER["assemble"]} if LAST_RENDER.get("foldout") else {}),
+                   **({"assemble": LAST_RENDER["assemble"]} if LAST_RENDER.get("assemble") and not LAST_RENDER.get("foldout") else {}))
         recs[nm] = rec
         c0 = old.get("content_pages", old["pages"])
         _ok(f"{nm}:  pages of music {c0} -> {rec['content_pages']}  "

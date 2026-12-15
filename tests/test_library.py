@@ -627,6 +627,17 @@ class TestLibrary(unittest.TestCase):
             pt.apply_set(data, ["Trombones:group_labels=some"])
         self.assertEqual(data["layout"][pt.PART_LAYOUT_KEY]["Trombones"]["group_labels"], "none")
 
+    def test_apply_set_strip(self):
+        data = {"title": "A", "layout": {}, "parts": ["Canto"]}
+        pt.apply_set(data, ["Canto:strip=on"])
+        self.assertEqual(data["layout"][pt.PART_LAYOUT_KEY]["Canto"], {"strip": "on"})
+        self.assertIn("strip", pt.PART_SET_KEYS)
+        self.assertEqual(pt.LAYOUT_DEFAULTS["strip"], "off")
+        with self.assertRaises(ValueError):
+            pt.apply_set(data, ["Canto:strip=yes"])
+        pt.apply_set(data, ["Canto:strip=off"])
+        self.assertEqual(pt.part_layout(data, "Canto")["strip"], "off")
+
     def test_expand_contract_ladder(self):
         def d(pages, staff, smax, gap=10.0):
             return {"layout": {"gap": gap},

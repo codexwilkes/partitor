@@ -1048,6 +1048,12 @@ as a rest to turn in; a group line counts as rest only when every staff rests.
   movement's last line under 60 % of the width stays short. Multi-bar rest
   lines are drawn at the width; the H-bar spans the measure, with a serif at
   each end. In a group score the rest line keeps the system bracket.
+- Long strip (1.0.0, P-057, layout key `strip`, `set ID "Part:strip=on"`): the part plans no page turn and the
+  fold-outs are off (`render.strip_on`): single-sided, no spine margin, no title page, `layout_turns` = (pages, (0, 0)),
+  `turn_list` = []. `draw_face` adds the order mark (`2/4`, right top corner, an arrow to the next page) and, on each page
+  but the last, a dotted line 2 mm in from the right edge with "tape here"; `render_part` writes `<part>-assemble.txt`
+  (`typography.strip_text`; the part record keeps it as `assemble`). `plan` ends with `cli_items.STRIP_LINE` when no
+  option has a turn in a rest (`strip_hint`); the page of the options (plan.option) then shows a button with the typed command.
 - Tacet (1.0.0, layout key `tacet`, `set ID "Part:tacet=off"`): in a part, a movement in which every bar passes
   the rest test (`lines.rest_only_bars`; a line made of rest runs counts; a line that cannot be read, a bar with a
   note, a mark, a number or a doubtful rest does not) is drawn as one line: the movement title and the word Tacet,
@@ -1416,11 +1422,11 @@ Details:
 - `set` keys: title, subtitle, composer, composer_short, pages (auto or N), paper (letter, a4 or
   ledger), gap, min_gap, ink, scale, min_staff_mm, margin_top, margin_bottom,
   margin_side, gutter, binding, duplex, bar_numbers, bar_raise, bar_size, large, cutline (dotted, marks or off), logo,
-  max_staff_mm, title_page, group_gap, rests, rest_bar (engraved, bold or heavy), turns, foldouts, foldside, tacet (auto or off: a movement of rests only prints the word Tacet; a new piece has auto), group_labels (all, first or none: the staff names of a group part on each system, on the first system of each movement, or never; `first` indents that system by the width of the full names and sets the others at the page width less the short forms set with `Part:short=`), ambitus (auto or off: print the ranges read from the notes; a new piece has auto, 1.0.0-rc.3), page_header_sp (2-20), and per part
+  max_staff_mm, title_page, group_gap, rests, rest_bar (engraved, bold or heavy), turns, foldouts, foldside, strip (off or on: a long strip, §5.7), tacet (auto or off: a movement of rests only prints the word Tacet; a new piece has auto), group_labels (all, first or none: the staff names of a group part on each system, on the first system of each movement, or never; `first` indents that system by the width of the full names and sets the others at the page width less the short forms set with `Part:short=`), ambitus (auto or off: print the ranges read from the notes; a new piece has auto, 1.0.0-rc.3), page_header_sp (2-20), and per part
   breaks
   (per part, as `Name:key=value`: pages, gap, min_gap, scale, min_staff_mm, max_staff_mm,
   group_gap, title_page, bar_raise, bar_size, ink, turns, breaks, and since 0.8.4
-  paper, margin_top, margin_bottom, margin_side, gutter, binding, duplex, foldouts, foldside, group_labels, tacet).
+  paper, margin_top, margin_bottom, margin_side, gutter, binding, duplex, foldouts, foldside, group_labels, tacet, strip).
   Bad keys or values change nothing. `reflow` and `reflow_offer` (removed in 0.39.0): `=off` removes a
   stored value, any other value is refused with the reason.
 - `bars ID`: one line per system with its first bar and letters; `p N` pickup

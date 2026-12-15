@@ -980,6 +980,7 @@ def cmd_build(a: argparse.Namespace) -> int:
                **({"tacet": tacets, "movements": n_mvt} if tacets else {}),
                **({"foldout": LAST_RENDER["foldout"], "foldouts": LAST_RENDER["foldouts"],
                    "flaps": LAST_RENDER["flaps"], "assemble": LAST_RENDER["assemble"]} if LAST_RENDER.get("foldout") else {}),
+               **({"assemble": LAST_RENDER["assemble"]} if LAST_RENDER.get("assemble") and not LAST_RENDER.get("foldout") else {}),
                **({"group": True} if extra.get("members") else {}),
                **({"pins_dropped": True} if pins_dropped else {})}
         _ok(f"{name}:  {len(strips)} systems  {n} page(s)  staff {h_mm:.1f} mm  "

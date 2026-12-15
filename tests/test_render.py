@@ -643,6 +643,44 @@ class TestBatchExtras(unittest.TestCase):
             self.assertNotIn("\nBass\n", text["none"])
 
 
+    def test_long_strip(self):
+        # P-057: `strip: on`: no turn, no title page, the order mark and the tape marks, the assembly text
+        opts = {**pt.LAYOUT_DEFAULTS, "scale": 2.0, "gap": 6.0}
+        with tempfile.TemporaryDirectory() as d:
+            off, on = Path(d, "off.pdf"), Path(d, "on.pdf")
+            self.assertEqual(pt.LAYOUT_DEFAULTS["strip"], "off")
+            pt.render_part("X", self.strips(40), {"title": "T"}, 400, opts, off)
+            pt.render_part("X", self.strips(40), {"title": "T"}, 400, {**opts, "strip": "off"}, Path(d, "off2.pdf"))
+            a, b = pymupdf.open(off), pymupdf.open(Path(d, "off2.pdf"))      # the key missing = off: the same pages
+            self.assertEqual([p.read_contents() for p in a], [p.read_contents() for p in b])
+            n = pt.render_part("X", self.strips(40), {"title": "T"}, 400, {**opts, "strip": "on"}, on)
+            self.assertEqual(pt.LAST_RENDER["turns"], [])
+            self.assertFalse(pt.LAST_RENDER["title_page"])
+            doc = pymupdf.open(on)
+            self.assertEqual(len(doc), n)
+            self.assertGreaterEqual(n, 3)
+            for i, page in enumerate(doc):
+                txt = page.get_text()
+                self.assertIn(f"{i + 1}/{n}", txt)                              # the order mark
+                self.assertEqual("tape here" in txt, i < n - 1)               # not on the last page
+                pw = page.rect.width
+                dots = [d_ for d_ in page.get_drawings() if d_.get("dashes") and d_.get("dashes") != "[] 0"]
+                self.assertEqual(len(dots) > 0, i < n - 1)
+                for d_ in dots:                                               # 2 mm in from the right edge
+                    self.assertAlmostEqual(d_["rect"].x0, pw - 2.0 * 72.0 / 25.4, delta=1.0)
+            note = Path(d, "on-assemble.txt").read_text()
+            self.assertIn("tape", note)
+            self.assertIn(f"{n} pages", note)
+            self.assertEqual(pt.LAST_RENDER["assemble"], "on-assemble.txt")
+            self.assertFalse(Path(d, "off-assemble.txt").exists())
+            # no turn is planned: the choice of size does not rank by turns, and the page turns of the build are none
+            sc, g, np_ = pt.choose_layout(self.strips(40), 400, {**opts, "scale": None, "strip": "on"})
+            self.assertEqual(pt.layout_turns(self.strips(40), 400, {**opts, "strip": "on"})[1], (0, 0))
+            self.assertEqual(pt.turn_list(self.strips(40), [[], [], []], False, {**opts, "strip": "on"}), [])
+            self.assertGreater(np_, 0)
+            self.assertFalse(pt.folds_wanted({**opts, "strip": "on", "foldouts": "on"}))
+
+
 @needs_deps
 class TestLedger(unittest.TestCase):
     """Paper ledger: 17 x 11 in landscape (0.3.0-dev.35)."""

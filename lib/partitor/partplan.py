@@ -252,3 +252,14 @@ def set_pairs(name: str, o: Option) -> list[str]:
     pairs = [f"{name}:paper={o.paper}", f"{name}:max_staff_mm={cap:g}", f"{name}:foldouts=on",
              f"{name}:pages={min(99, max(1, o.pages + SLACK_PAGES))}"]
     return pairs
+
+
+STRIP_LINE = "no turn falls in a rest: a long strip lays the pages side by side"
+
+
+def strip_hint(opts_list: list) -> bool:
+    """strip_hint -> True when no option has a turn in a rest (P-057): every option turns while
+    the part plays or at a section, so `plan` offers a long strip."""
+    usable = [o for o in opts_list if o.ok]
+    return bool(usable) and all(sum(o.counts.values()) > 0 and not o.counts.get("rest", 0)
+                                and not o.counts.get("rest1", 0) for o in usable)

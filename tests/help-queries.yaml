@@ -76,3 +76,5 @@
 - {q: why does a part print tacet, id: part.tacet}
 - {q: the part does not play in a movement, id: part.tacet}
 - {q: tacet where the part plays, id: set.tacet}
+- {q: no rest to turn the page, id: plan.strip}
+- {q: tape the pages side by side, id: plan.strip}

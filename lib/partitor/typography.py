@@ -163,6 +163,23 @@ def page_ranges(pages: list[int], total: int) -> str:
     return ", ".join(out)
 
 
+def strip_text(name: str, part_file: str, n: int, paper: str = "letter") -> str:
+    """strip_text -> the text of <part>-assemble.txt of a long strip (P-057): what to print, the
+    order of the pages and where to tape them."""
+    sheet = {"letter": "Letter paper (8.5 x 11 in)", "a4": "A4 paper"}.get(paper, "the part paper")
+    return "\n".join([
+        f"{name}: print and assemble the long strip", "",
+        f"This part has {n} page{'s' if n != 1 else ''} with no page turn. Lay them side by side, left to right,",
+        "on the stands, or tape them into one strip.", "",
+        "1. Print the part file", f"   {part_file}",
+        f"   on {sheet}, one side only. Print all pages.",
+        "2. Put the pages in order, page 1 on the left. Each page has its number at the top right",
+        "   corner (for example 2/" + str(n) + ") and an arrow to the next page.",
+        "3. Put the right edge of each page against the left edge of the next one, the printed sides up.",
+        "   The right edge of each page but the last has a dotted line 2 mm from the edge, marked 'tape here'.",
+        "4. Tape each joint on the back with narrow tape. Do not cover the music.", ""])
+
+
 def assemble_text(name: str, part_file: str, sheet_file: str, flap_file: str, small: str, big: str,
                   places: dict, total: int, cutline: str = "dotted", large: tuple | None = None) -> str:
     """assemble_text -> the text of <part>-assemble.txt: the two ways to make the
