@@ -13,6 +13,7 @@ import inspect
 import os
 import re
 import sys
+import types
 import unittest
 from unittest import mock
 
@@ -429,6 +430,31 @@ class TestClefsAndSpacing(unittest.TestCase):
             cv2.ellipse(heads, (int(x), int(y)), (13, 9), -20, 0, 360, 1, -1)
         owner[(heads > 0) & ~line_px] = 0
         return owner, line_px, pt.Staff(0, 0, ls, 100, 1300), sp, thick
+
+    def _first_bar_system(self, head_before):
+        owner, line_px, st, sp, thick = self._four_heads_staff()
+        for x in (300, 302):                                  # the start repeat after the time signature
+            owner[int(st.top) - 1:int(st.bottom) + 2, x:x + 2] = 0
+        if head_before:
+            heads = np.zeros(owner.shape, np.uint8)
+            cv2.ellipse(heads, (200, int(st.top + 2.5 * sp)), (13, 9), -20, 0, 360, 1, -1)
+            owner[(heads > 0) & ~line_px] = 0
+        res = types.SimpleNamespace(barlines={0: [301, 700, 1100]}, weak={0: [301]}, num_boxes={},
+                                    repeats={0: [(0, "start"), (1, "end")]})
+        return res, st, owner, line_px, sp, thick
+
+    def test_start_repeat_after_the_time_signature_is_no_barline(self):
+        res, st, owner, line_px, sp, thick = self._first_bar_system(False)
+        pt.drop_empty_first_bar(res, 0, [st], owner, line_px, sp, thick)
+        self.assertEqual(res.barlines[0], [700, 1100])
+        self.assertEqual(res.weak[0], [])
+        self.assertEqual(res.repeats[0], [(-1, "start"), (0, "end")])
+
+    def test_start_repeat_after_a_note_stays_a_barline(self):
+        res, st, owner, line_px, sp, thick = self._first_bar_system(True)
+        pt.drop_empty_first_bar(res, 0, [st], owner, line_px, sp, thick)
+        self.assertEqual(res.barlines[0], [301, 700, 1100])
+        self.assertEqual(res.repeats[0], [(0, "start"), (1, "end")])
 
     def test_note_steps_unchanged_on_a_clean_staff(self):
         owner, line_px, st, sp, thick = self._four_heads_staff()

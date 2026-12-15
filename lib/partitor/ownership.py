@@ -1692,6 +1692,8 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
     res.head_rows = head_rows(page, dpi, ink, groups, stats, labels, staves[0], sp,
                               vector_text, ocr)
 
+    for k, grp in enumerate(systems):
+        drop_empty_first_bar(res, staves[0].system + k, grp, owner, line_px, sp, thick)
     for i, st in enumerate(staves):
         st.clef = clef_signature(owner, line_px, st, i, sp, thick)
         # printed bar numbers and the barlines (with repeat dots and line
@@ -1728,6 +1730,30 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
     _gate_discards(res, ink, thick, sp)
     _finish_discard(res)
     return res
+
+
+def drop_empty_first_bar(res: PageResult, g: int, grp: list, owner: np.ndarray, line_px: np.ndarray,
+                         sp: float, thick: int) -> None:
+    """drop_empty_first_bar: a start repeat after the clef and the time signature is not the
+    barline of a bar. When the first barline of system g is a start repeat and no staff has a
+    notehead before it, it leaves `barlines` (and `weak`): the segment holds clef, key and time
+    signature only, so it was counted as a short first bar, numbered 0 and asked about as a
+    pickup (Padouana 22: the sign after a 4/2). The repeat stays in `repeats`, as index -1."""
+    bls = list(res.barlines.get(g, []))
+    reps = res.repeats.get(g, [])
+    if not bls or (0, "start") not in reps:
+        return
+    x = bls[0]
+    for st in grp:
+        heads: list = []
+        note_steps(owner, line_px, st, st.idx, sp, thick, heads_out=heads, ledgers=False,
+                   blank=res.num_boxes.get(g, []) + [(int(x - 1.2 * sp), int(st.top - 6 * sp),
+                                                     int(x + 1.2 * sp), int(st.bottom + 6 * sp))])
+        if any(h[0] < x for h in heads):
+            return
+    res.barlines[g] = bls[1:]
+    res.weak[g] = [w for w in res.weak.get(g, []) if w != x]
+    res.repeats[g] = sorted((i - 1, side) for i, side in reps)
 
 
 TITLE_MIN_W_SP = 12.0    # a title over a system: at least this wide, centred (header_titles)

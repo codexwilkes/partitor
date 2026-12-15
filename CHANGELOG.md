@@ -17,6 +17,8 @@ Every piece analyses its pages again once, at its next build (the analysis code 
   where the staves start at different places. The size of the gap decides only when none of these shows
   anything. Before, a page whose systems stood closer than the staves inside them was read as one system of
   eight staves, with no clefs and no part names.
+- A start repeat after the clef and the time signature is no longer counted as the barline of a short first
+  bar, so no pickup is asked and the bars are numbered from 1.
 
 ## 1.0.0-rc.3 — 2026-12-14
 
