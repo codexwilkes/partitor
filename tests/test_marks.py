@@ -258,6 +258,20 @@ class PartsTest(unittest.TestCase):
             line = self.marked(item, part)[0]
             self.assertTrue(line.hdr[:int(line.staff_top)].any(), part)
 
+    def test_analyse_again_keeps_a_removed_and_a_typed_mark(self):
+        self.score("double")
+        item, data, out = self.new()
+        self.bars_menu(data, "t 1 Adagio molto", "t 4")
+        rules = pt.load_item(item)["bar_rules"]
+        want = {k: rules[k] for k in ("tempo_add", "tempo_drop")}
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            pt._engine_step(pt.cmd_analyse, argparse.Namespace(id=data["id"], all=False, yes=True))
+            pt._engine_step(pt.cmd_rebuild, argparse.Namespace(id=data["id"], jobs=None))
+        rules = pt.load_item(item)["bar_rules"]
+        self.assertEqual({k: rules.get(k) for k in want}, want)
+        for part in ("Alto", "Tenor", "Bass"):
+            self.assertEqual(len(self.marked(item, part)), 1, part)     # the typed one only
+
     def test_a_removed_mark_is_in_no_part(self):
         self.score("double")
         item, data, out = self.new()
