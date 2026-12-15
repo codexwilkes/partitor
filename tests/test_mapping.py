@@ -418,13 +418,18 @@ class TestJoinKeepsMaps(unittest.TestCase):
         self.assertEqual(parts, names)
         self.assertIn("is not the latest join: the names and settings stay", out)
 
-    def test_halves_with_the_same_parts_are_not_joined_to_two_staff_parts(self):
+    def test_halves_with_the_same_parts_keep_the_names_and_are_asked(self):
         data = pt.load_item(self.item)
-        data["systems"][1]["map"] = ["S1", "A1", "T1"]
+        names = ["S1", "A1", "T1", "T2"]
+        data["parts"] = names
+        for e, m in zip(data["systems"], (["S1", "A1", "T1"], ["S1", "A1", "T1"], ["T2"])):
+            e["map"] = m
         pt.save_item(self.item, data)
-        parts, _, out = self.analyse(join=["p1:3"])
-        self.assertIn("both have A1, S1, T1", out)
-        self.assertEqual(len(parts), 6)
+        for again in (dict(join=["p1:3"]), {}):                  # the join, then a plain analysis again
+            parts, maps, out = self.analyse(**again)
+            self.assertEqual(parts, names)
+            self.assertEqual(maps, [["?"] * 6, ["T2"]])
+            self.assertEqual(pt.load_item(self.item)["systems"][0]["suggest"], ["S1", "A1", "T1"] * 2)
 
     def test_regroup_renumbers_the_page_and_the_dropped_systems(self):
         from partitor import mapping

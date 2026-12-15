@@ -1455,8 +1455,8 @@ Details:
      the saved systems as it will take them (`mapping.regroup_systems`: the two entries of a cut
      become one, its names in staff order from the top; a join taken back splits it; the ids of the
      page, `systems_drop` and `title_asked` follow), so the names and the maps of the other systems
-     stay (P-697; not when both halves name the same part: then the names are read from the page
-     again); it says `join:  names kept: N, asked again: …`. Then the analysis runs
+     stay (P-697; when both halves name the same part, the joined system is open with the saved
+     names as the suggestion: a part on two staves is the operator's answer); it says `join:  names kept: N, asked again: …`. Then the analysis runs
      again. In the choices, `j` does the same for the system asked about and
      the one below it, and the questions start over.
      A join changes the staff count, so the analysis reads the part names from
@@ -1465,7 +1465,8 @@ Details:
      the latest join moves its entry to `join_restore`; the next analysis that
      succeeds uses its names and puts the keys back, when the names fit its
      staff count. Taking back an older join removes its entry and the later
-     ones. `merge_item_keys` puts the old part list back only when the largest
+     ones, splits the saved systems at the cut at once and hands today's names and settings to the
+     analysis (`join_restore` with `kept`). `merge_item_keys` puts the old part list back only when the largest
      system has the same staves as before, or after such a restore (else the
      list kept parts that no system used);
      `analyse ID --drop p1.s1` leaves a system out (a title, the end of another

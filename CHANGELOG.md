@@ -14,6 +14,8 @@ Every piece analyses its pages again once, at its next build (the analysis code 
 
 - Taking back a join of systems that is not the latest one keeps each part name on its staff. Before, the
   saved names of that page could move to the neighbour system.
+- A join of two systems that name the same part keeps your names. Before, they were read from the page
+  again. partitor now asks which part each staff of the joined system is, with your names as the answer.
 - Tempo marks are found on a page that draws its music text as shapes and has other real text, such as a
   footer. Before, no mark was detected on such a page: a mark after the first system was only in the top part.
   A piece analysed by 1.0.0-rc.2 needs **Analyse again**.

@@ -66,12 +66,9 @@ def reanalyse(item: Path) -> int:
     back = data.get("join_restore")          # a join was taken back: the names from before it
     # a new join, or one taken back: the saved systems as this analysis takes them, so that the
     # names and the maps of the operator still fit (P-697)
-    shared: list[str] = []
-    regrouped = regroup_systems(data, data.get("system_joins") or [], (back or {}).get("cut") or "", shared)
-    if shared:
-        _note(f"join:  the two systems both have {', '.join(shared)}: the names are read from the "
-              "page again; check them")
+    regrouped = regroup_systems(data, data.get("system_joins") or [], (back or {}).get("cut") or "")
     data = regrouped or data
+    twice = _open_twice(data)
     rc = run_detect(item, data.get("pages"), data.get("title", ""),
                     data.get("composer", ""), back["names"] if back else reference_names(data))
     if rc:
@@ -107,6 +104,13 @@ def reanalyse(item: Path) -> int:
     # names that no system uses)
     merge_item_keys(item, keep, again=True,
                     old_parts=fits or _most_staves(data) == _most_staves(new))
+    if twice:                                # a part on two staves after a join: asked, not taken
+        now = load_item(item)
+        for e in now.get("systems") or []:
+            sug = twice.get(e["id"])
+            if sug and len(sug) == len(e.get("map") or []):
+                e["map"], e["suggest"], e["why"] = ["?"] * len(sug), sug, "joined systems"
+        save_item(item, now)
     if data.get("cues"):
         if load_item(item).get("cues"):
             _warn("cues:  kept by bar number; check them against the new analysis: partitor cues " + data["id"])
@@ -122,6 +126,20 @@ def reanalyse(item: Path) -> int:
     proof_from_preview(item)
     _reset_counts()
     return 0
+
+
+def _open_twice(data: dict) -> dict[str, list[str]]:
+    """The open systems of an item with joins whose suggestion puts a part on two staves: id ->
+    suggestion. The names given to detect would make that certain."""
+    if not data.get("system_joins"):
+        return {}
+    out = {}
+    for e in data.get("systems") or []:
+        sug = list(e.get("suggest") or [])
+        named = [x for x in sug if x != "-"]
+        if "?" in (e.get("map") or []) and len(set(named)) < len(named):
+            out[e["id"]] = sug
+    return out
 
 
 def system_cut(data: dict, system_id: str) -> str:

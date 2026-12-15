@@ -409,16 +409,15 @@ def _split_two(e: dict, k: int) -> tuple[dict, dict]:
     return a, b
 
 
-def regroup_systems(data: dict, joins: list[str], unjoined: str = "",
-                    shared: list[str] | None = None) -> dict | None:
+def regroup_systems(data: dict, joins: list[str], unjoined: str = "") -> dict | None:
     """regroup_systems -> the saved score with its systems as the next analysis takes them, or
     None when it changes nothing: each cut of joins ('p5:4') at which a saved system still ends
     joins it to the one below; unjoined (a join taken back) splits the system that spans it. The
     ids of a page are numbered again, and systems_drop and title_asked follow (P-697). A copy;
     pure.
 
-    Halves of a join that name the same part give None too: that join would put the part on two
-    staves without a question; shared (a list) receives those names."""
+    Halves of a join that name the same part are joined open (map '?', the saved names as the
+    suggestion): a part on two staves is the operator's answer, never a silent result."""
     pages: dict[int, list[tuple[list[str], dict]]] = {}
     for e in data.get("systems") or []:
         m = re.fullmatch(r"p(\d+)\.s\d+", str(e.get("id") or ""))
@@ -435,11 +434,12 @@ def regroup_systems(data: dict, joins: list[str], unjoined: str = "",
             end = seen + int(e.get("staves") or 0)
             if cut != unjoined and end == k and i + 1 < len(row):
                 both = shared_names(e, row[i + 1][1])
+                one = _join_two(e, row[i + 1][1])
                 if both:
-                    if shared is not None:
-                        shared.extend(both)
-                    return None
-                row[i:i + 2] = [(ids + row[i + 1][0], _join_two(e, row[i + 1][1]))]
+                    one["suggest"] = [s if m == "?" else m for m, s in
+                                      zip(one["map"], one.get("suggest") or one["map"])]
+                    one["map"] = ["?"] * one["staves"]
+                row[i:i + 2] = [(ids + row[i + 1][0], one)]
                 changed = True
                 break
             if cut == unjoined and seen < k < end:
