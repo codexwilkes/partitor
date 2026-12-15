@@ -87,6 +87,18 @@ class TestTacet(unittest.TestCase):
         with only_rests(lambda s: []):          # a line that cannot be read: no tacet
             self.assertEqual(tacet.apply_tacet(strips, ON)[1], [])
 
+    def test_a_notehead_read_by_the_analysis_is_no_tacet(self):
+        """the rest test passes, but the analysis read a notehead on the staff (systems[].steps): no tacet."""
+        strips = [music(), rests(first=True), rests()]
+        strips[2].heads = True
+        with only_rests(lambda s: [s is not strips[0]] * len(s.bars_x)):
+            out, nums, _ = tacet.apply_tacet(strips, ON)
+        self.assertIs(out, strips)
+        self.assertEqual(nums, [])
+        strips[2].heads = False
+        with only_rests(lambda s: [s is not strips[0]] * len(s.bars_x)):
+            self.assertEqual(tacet.apply_tacet(strips, ON)[1], [2])
+
     def test_title_of_the_movement_stays(self):
         title = np.zeros((20, 60), bool)
         title[2:18, 5:55] = True

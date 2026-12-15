@@ -17,6 +17,8 @@ def _rests_only(s: Strip, pre_x: int | None) -> bool:
     note, a mark, a number or a doubtful rest: False."""
     if s.rest_src is not None:
         return True                      # a line made of RestRun items: no staff in the source
+    if s.heads:
+        return False                     # the analysis read a notehead here (systems[].steps)
     ok = rest_only_bars(s, pre_x)
     return bool(ok) and all(ok)
 

@@ -365,7 +365,7 @@ notehead, slur or word goes whole to one owner.
    or the system header prints it already, and a rest is cut at its bar.
    Page numbers and running heads that two or more pages show
    are left out of the parts (`headmarks.py`, key `head_drop`). The H-bar has a serif at
-   each end; its look is the layout key `rest_bar` (0.8.31, §5.5). "Tacet" is not built.
+   each end; its look is the layout key `rest_bar` (0.8.31, §5.5). A movement of rests only prints "Tacet" (§4.2, tacet, 1.0.0).
    A part whose staves in a system show no notehead and no stem is a rest
    too (`rests=compress`). A stemless note (a breve or whole note) counts as a
    note even without a ledger line, under or over the staff (0.8.50; the last
@@ -1056,7 +1056,7 @@ as a rest to turn in; a group line counts as rest only when every staff rests.
   option has a turn in a rest (`strip_hint`); the page of the options (plan.option) then shows a button with the typed command.
 - Tacet (1.0.0, layout key `tacet`, `set ID "Part:tacet=off"`): in a part, a movement in which every bar passes
   the rest test (`lines.rest_only_bars`; a line made of rest runs counts; a line that cannot be read, a bar with a
-  note, a mark, a number or a doubtful rest does not) is drawn as one line: the movement title and the word Tacet,
+  note, a mark, a number, a doubtful rest or a notehead read by the analysis (`Strip.heads`, from `systems[].steps`) does not) is drawn as one line: the movement title and the word Tacet,
   no staff, no barline (`tacet.apply_tacet`, `RestRun.tacet`). A part with rests only in the whole piece prints
   that line alone. The part record keeps `tacet` (the movement numbers) and `movements`; each is a problem
   `part.tacet` (look). The key is `off` when it is missing; `new` writes `auto`. A group is not changed.

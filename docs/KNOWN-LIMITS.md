@@ -28,7 +28,7 @@ result. The proof PDF (`<id>-proof.pdf`) is the place to look first.
 | Part mapping | good | Systems with only unlabelled staves after a change in staff count ask the operator. A stray "Continuo" label read by OCR on an upper staff can make a system ask. |
 | Lyrics, text ownership | good | A single word can land on the wrong staff. |
 | Title below the top of the page | asks, never drops | The question about systems above a title (another piece) is asked only for the first page of the score, and only for a title that is centred, at least 12 sp wide and 1.8 sp high. A title that is left-aligned, small or on a later page is not found; use `analyse ID --drop p1.s1`. |
-| Rests | good | Whole-bar rests inside printed staves stay as engraved. "Tacet" is not built. |
+| Rests | good | Whole-bar rests inside printed staves stay as engraved. A movement of rests only prints "Tacet" (see Tacet below). |
 | Ambitus | fair: answer the checks of the notes in doubt | See below. |
 | Page turns | good on groups | Systems that end in rests and final double barlines are not used as turn points when `turns=any`. A one-bar rest is too short to turn on. |
 
@@ -36,7 +36,7 @@ result. The proof PDF (`<id>-proof.pdf`) is the place to look first.
 
 Not verified on a real score:
 
-- A tacet part (a whole movement of rests) prints its rest bars; there is no "Tacet" page.
+- A tacet movement: see "Tacet" below (synthetic tests only).
 - An upbeat bar with no tempo mark over it and no repeat sign after it can be read as a full bar 1, with no
   question when the source prints no bar numbers. Check bar 1; the bar menu (`p 1`) sets a pickup.
 - An attacca between movements: a page turn there is reported as at any movement start. Check the source.
@@ -114,7 +114,8 @@ per-system consistency.
 
 ## Tacet
 
-- A movement is printed as Tacet only when every bar of the part in it passes the rest test; a doubt keeps the
+- A movement is printed as Tacet only when every bar of the part in it passes the rest test and the analysis read no
+  notehead on its staves; a doubt keeps the
   lines of rests. Not verified on a real score: the tests use synthetic lines. A part that has no staff in the
   source at all is not built (no line to take the clef from), so it has no Tacet page.
 

@@ -742,6 +742,8 @@ def cmd_build(a: argparse.Namespace) -> int:
                 stp.finals = list(finals_)
                 stp.bar_raise, stp.bar_size = po["bar_raise"], po["bar_size"]
                 stp.rest_bar = opts["rest_bar"]
+                stp.heads = any(bool((ls_.get("steps") or [])[i:i + 1] and ls_["steps"][i])
+                                   for i, x in enumerate(m) if x == part)   # tacet needs none (P-tacet)
                 set_bar_geometry(stp, res, idx, gsys, nums_of.get(srec["id"], []))
                 ap[part].append(stp)
             for gname, gparts in groups.items():
