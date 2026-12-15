@@ -31,7 +31,7 @@ except ImportError:                                  # the tests that need it sk
     np = None
 
 
-def fake_pyodide(ocr=None, version=None, ask=None, event=None):
+def fake_pyodide(ocr=None, version=None, ask=None, event=None, langs=None):
     """fake_pyodide -> sys.modules entries for `js` (the worker's globals) and `pyodide.ffi`."""
     js = types.ModuleType("js")
     if ask is not None:
@@ -42,6 +42,8 @@ def fake_pyodide(ocr=None, version=None, ask=None, event=None):
         js.partitorOcr = ocr
     if version is not None:
         js.partitorOcrVersion = lambda: version
+    if langs is not None:
+        js.partitorOcrLangs = lambda: langs
     ffi = types.ModuleType("pyodide.ffi")
     ffi.to_js = lambda v: ("to_js", bytes(v))
     pyo = types.ModuleType("pyodide")
@@ -107,6 +109,17 @@ class OcrHookTests(unittest.TestCase):
         with fake_pyodide():
             self.assertIsNone(pack.ocr_runner())
             self.assertIsNone(pack.ocr_id())
+
+    def test_ocr_langs_come_from_the_bridge(self):
+        self.assertIn("ocr_langs", pack.HOOKS)
+        with mock.patch.dict(sys.modules, {"js": None}):
+            self.assertIsNone(pack.ocr_langs())
+        with fake_pyodide():
+            self.assertIsNone(pack.ocr_langs())                   # no bridge
+        with fake_pyodide(ocr=lambda *a: ""):
+            self.assertEqual(pack.ocr_langs(), ["eng"])           # a bridge that does not say: English
+        with fake_pyodide(ocr=lambda *a: "", langs=["eng", "deu"]):
+            self.assertEqual(pack.ocr_langs(), ["eng", "deu"])
 
     def test_id_names_the_tesseract_version(self):
         with fake_pyodide(ocr=lambda *a: "", version="5.1.0-284-g9c08"):

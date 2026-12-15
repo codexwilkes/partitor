@@ -16,7 +16,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-API = 5                          # 2: setup_hint; 3: ocr_runner, ocr_id; 4: ask_handler, event_handler; 5: can_fork
+API = 6                          # 2: setup_hint; 3: ocr_runner, ocr_id; 4: ask_handler, event_handler; 5: can_fork; 6: ocr_langs
 PACK = None                      # the installed pack (a module or object); None on Linux
 
 _GIB = 1 << 30
@@ -60,6 +60,14 @@ def ocr_id() -> str | None:
     return None
 
 
+def ocr_langs() -> list[str] | None:
+    """ocr_langs -> the OCR languages the platform can read (tesseract names: eng, deu, lat, ita,
+    fra), or None. Linux: None, which asks the program (`tesseract --list-langs`). A pack that
+    has an ocr_runner gives the list of the language data it carries. The runner gets the
+    languages as a third argument (a string, 'eng+deu') only when they are not just 'eng'."""
+    return None
+
+
 def default_library() -> str:
     """default_library -> the library folder when PARTITOR_LIBRARY is not set. Linux: None,
     which keeps library.LIBRARY_DEFAULT."""
@@ -96,7 +104,7 @@ def event_handler():
     return None
 
 
-HOOKS = ("available_memory", "console_init", "tesseract_path", "ocr_runner", "ocr_id",
+HOOKS = ("available_memory", "console_init", "tesseract_path", "ocr_runner", "ocr_id", "ocr_langs",
          "default_library", "locked_hint", "setup_hint", "ask_handler", "event_handler", "can_fork")
 _LINUX = {name: globals()[name] for name in HOOKS}
 

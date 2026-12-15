@@ -66,6 +66,7 @@ class LinuxDefaultTests(unittest.TestCase):
     def test_ocr_hooks_are_none_on_linux(self):
         self.assertIsNone(hooks.ocr_runner())
         self.assertIsNone(hooks.ocr_id())
+        self.assertIsNone(hooks.ocr_langs())
 
     def test_locked_hint_is_not_about_a_viewer(self):
         self.assertIn("write to the folder", hooks.locked_hint())
@@ -114,9 +115,9 @@ class InstallTests(unittest.TestCase):
         self.assertIn(f"needs API {hooks.API}", str(cm.exception))
         self.assertIsNone(hooks.PACK)
 
-    def test_api_5_names_the_ocr_question_and_fork_hooks(self):
-        self.assertEqual(hooks.API, 5)
-        for name in ("ocr_runner", "ocr_id", "ask_handler", "event_handler", "can_fork"):
+    def test_api_6_names_the_ocr_question_and_fork_hooks(self):
+        self.assertEqual(hooks.API, 6)
+        for name in ("ocr_runner", "ocr_id", "ocr_langs", "ask_handler", "event_handler", "can_fork"):
             self.assertIn(name, hooks.HOOKS)
 
     def test_can_fork_on_linux_is_the_fork_check(self):
@@ -128,7 +129,7 @@ class InstallTests(unittest.TestCase):
         pack.API = 2
         with self.assertRaises(hooks.PackError) as cm:
             hooks.install(pack)
-        self.assertIn("has API 2; this partitor needs API 5", str(cm.exception))
+        self.assertIn("has API 2; this partitor needs API 6", str(cm.exception))
         self.assertIsNone(hooks.PACK)
 
     def test_unknown_hook_name_is_refused(self):

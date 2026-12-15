@@ -1995,14 +1995,14 @@ Policy of the maintainer (keep it):
   the feature: `hooks.can_fork()` (Linux: `os.fork` exists), `library.fcntl is None` (no item lock),
   `hasattr(os, "geteuid")` (root check).
 - **The seam.** `hooks` holds the Linux behaviour of the few things a platform may change:
-  `available_memory`, `console_init`, `tesseract_path`, `ocr_runner` and `ocr_id` (an OCR engine
-  that is not the tesseract program, and its name for the stage-cache key; Linux: `None`),
+  `available_memory`, `console_init`, `tesseract_path`, `ocr_runner`, `ocr_id` and `ocr_langs` (an OCR engine
+  that is not the tesseract program, its name for the stage-cache key, and the OCR languages it carries; Linux: `None`),
   `default_library`, `locked_hint`, `setup_hint` (the hint when the library folder lacks `inbox/`
   or `library/`; Linux: `partitor-init`), `ask_handler` and `event_handler` (the question
   protocol, below; Linux: `None`), `can_fork` (worker processes may be forked; Linux: `os.fork`
   exists; the browser: no) (`hooks.HOOKS`). `hooks.API` is the version of this list
   (2 since `setup_hint`, 3 since `ocr_runner` and `ocr_id`, 4 since `ask_handler` and
-  `event_handler`, 5 since `can_fork`); a new hook raises it. `hooks` imports
+  `event_handler`, 5 since `can_fork`, 6 since `ocr_langs`); a new hook raises it. `hooks` imports
   nothing from the package. Callers use `hooks.NAME` (rule R1: `install` rebinds the names).
 - **Platform packs.** A pack is a package in `platforms/<os>/` (Windows: `partitor_windows`;
   the web browser: `partitor_browser` in `platforms/browser/`, experimental). It

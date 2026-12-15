@@ -12,8 +12,8 @@ to input() as on Linux.
 API must equal partitor.hooks.API; HOOKS names the hooks this pack replaces."""
 from __future__ import annotations
 
-API = 5
-HOOKS = ("available_memory", "console_init", "ocr_runner", "ocr_id", "default_library", "setup_hint",
+API = 6
+HOOKS = ("available_memory", "console_init", "ocr_runner", "ocr_id", "ocr_langs", "default_library", "setup_hint",
          "ask_handler", "event_handler", "can_fork")
 LIBRARY = "/partitor"            # the IndexedDB folder (IDBFS) that web/worker.js mounts
 _GIB = 1 << 30
@@ -71,6 +71,16 @@ def ocr_id() -> str | None:
     if js is None or getattr(js, "partitorOcrVersion", None) is None:
         return None
     return f"tesseract.js-core {js.partitorOcrVersion()}"
+
+
+def ocr_langs() -> list[str] | None:
+    """ocr_langs -> the languages whose data the bundle carries (js.partitorOcrLangs of
+    web/ocr-bridge.js), ['eng'] when the bridge does not say; None without the bridge."""
+    js = _js()
+    if js is None or getattr(js, "partitorOcr", None) is None:
+        return None
+    have = getattr(js, "partitorOcrLangs", None)
+    return [str(x) for x in have()] if have is not None else ["eng"]
 
 
 def default_library() -> str:
