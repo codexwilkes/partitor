@@ -19,7 +19,7 @@ With two pieces or more, the field **Find a piece** shows above the cards. A pie
 | A PDF holds several pieces | at the question of the pages of a new score, choose **Find the pieces of this PDF**, then the piece |
 | Two systems are one (for example 4 staves above 13, on a page of 17) | **Join with the system below** in the form of the system |
 | Join a system that partitor does not ask about | **Part names**, **Systems**, **Give the parts of this system again**, then **Join with the system below** |
-| Take a join back | **Part names**, **Systems**, **Joined systems**, **Take back the join**. It asks, then analyses again. Changes that you made after the latest join are replaced. After an older join, check the part names |
+| Take a join back | **Part names**, **Systems**, **Joined systems**, **Take back the join**. It asks, then analyses again. Changes that you made after the latest join are replaced. After an older join, your names and settings stay as they are now |
 | Drop a system (a title, the end of another piece) | **Leave the whole system out** in the form of the system. It asks first |
 | Take a drop back | **Part names**, **Systems**: at the system marked “(left out)”, **Give the parts of this system again** |
 | A scan starts with the end of another piece | partitor asks whether to drop the systems above the title. Check the proof first, then choose **Yes** or **No** |

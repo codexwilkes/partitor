@@ -96,11 +96,12 @@ def reanalyse(item: Path) -> int:
                 keep[k] = back[k]
             else:
                 keep.pop(k, None)
-        _ok("join:  names and settings from before the join are back")
+        _ok("join:  names and settings are kept" if back.get("kept")
+            else "join:  names and settings from before the join are back")
         if data.get("parts") != back.get("parts"):
             _note("join:  replaced: " + ", ".join(data.get("parts") or []))
     elif back:
-        _warn("join:  the names from before the join do not fit this analysis; "
+        _warn("join:  the saved names do not fit this analysis; "
               "check them: partitor parts " + str(data.get("id", "")))
     # the old part list fits the new analysis only with the same staves (else it keeps
     # names that no system uses)
@@ -142,7 +143,7 @@ def set_join(item: Path, cut: str, on: bool = True) -> str:
     """set_join -> '' or an error: add (on) or remove a join ('p5:4') in the
     item's `system_joins`. The analysis is not run here. A join saves the names and the
     settings that hang on them (`join_undo`); taking back the latest join hands them to
-    the next analysis (`join_restore`)."""
+    the next analysis (`join_restore`); taking back an older one hands it today's (`kept`)."""
     if not re.fullmatch(r"p[1-9]\d*:[1-9]\d*", cut or ""):
         return f"not a join: {cut!r} (p5:4 = no system ends after staff 4 of page 5)"
     data = load_item(item)
@@ -183,17 +184,26 @@ def _save_before_join(data: dict, cut: str) -> None:
 
 def _take_before_join(data: dict, cut: str) -> None:
     """The saved state of `cut` becomes `join_restore` when it is the latest join. Taking
-    back an older one makes its state and the later ones wrong: they are removed."""
+    back an older one makes its state and the later ones wrong: they are removed, and
+    `join_restore` holds the state of today."""
     undo = list(data.get("join_undo") or [])
     at = next((i for i, e in enumerate(undo) if e.get("cut") == cut), None)
-    data.pop("join_restore", None)
+    waiting = data.pop("join_restore", None)
     if at is None:                          # joined by a version that saved nothing
         return
     if at == len(undo) - 1:
         data["join_restore"] = undo[at]
     else:
-        _warn(f"join:  {cut} is not the latest join: the names from before it are not "
-              "restored; check them: partitor parts " + str(data.get("id", "")))
+        # an older join: nothing from before it fits now. The names and settings of today stay;
+        # the saved systems are split at the cut, so each name stays on its staff
+        if waiting:
+            data.update(regroup_systems(data, [], waiting["cut"]) or {})
+            data.update({k: waiting[k] for k in JOIN_SAVED if k in waiting})
+        split = regroup_systems(data, [], cut) or data
+        data["join_restore"] = {"cut": cut, "names": reference_names(split), "kept": True,
+                                **{k: copy.deepcopy(data[k]) for k in JOIN_SAVED if k in data}}
+        _note(f"join:  {cut} is not the latest join: the names and settings stay as they are now; "
+              "check them: partitor parts " + str(data.get("id", "")))
     if undo[:at]:
         data["join_undo"] = undo[:at]
     else:

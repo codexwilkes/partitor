@@ -29,7 +29,7 @@ lede: >-
 | Analyse every item, with no questions | `partitor analyse --all` |
 | A PDF holds several pieces | `partitor pieces PDF` lists them, or `pieces` at the question of the pages of `new` (then give the range) |
 | Two systems are one (for example 4 staves above 13, on a page of 17) | <kbd>j</kbd> in the choices, or `partitor analyse ID --join p5:4` (no system ends after staff 4 of source page 5) |
-| Take a join back | `partitor analyse ID --unjoin p5:4`, or `unjoin p5:4` in the part names (menu <kbd>p</kbd>: it asks, then analyses again). After the latest join, your part names, groups, skipped parts, cues and ambitus from before it come back; what you changed since is replaced. After an older join, check the part names |
+| Take a join back | `partitor analyse ID --unjoin p5:4`, or `unjoin p5:4` in the part names (menu <kbd>p</kbd>: it asks, then analyses again). After the latest join, your part names, groups, skipped parts, cues and ambitus from before it come back; what you changed since is replaced. After an older join, your names and settings stay as they are now, each on its staff |
 | Drop a system (a title, the end of another piece) | <kbd>d</kbd> in the choices, or `partitor analyse ID --drop p1.s1` |
 | Take a drop back | `partitor analyse ID --undrop p1.s1` |
 | A scan starts with the end of another piece | The choices ask whether to drop the systems above the title (default: no). Check the proof first. `partitor analyse ID --yes` asks nothing and prints the `--drop` command |

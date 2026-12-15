@@ -12,6 +12,8 @@ Every piece analyses its pages again once, at its next build (the analysis code 
 
 ### Fixed
 
+- Taking back a join of systems that is not the latest one keeps each part name on its staff. Before, the
+  saved names of that page could move to the neighbour system.
 - Tempo marks are found on a page that draws its music text as shapes and has other real text, such as a
   footer. Before, no mark was detected on such a page: a mark after the first system was only in the top part.
   A piece analysed by 1.0.0-rc.2 needs **Analyse again**.

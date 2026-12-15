@@ -404,6 +404,20 @@ class TestJoinKeepsMaps(unittest.TestCase):
         self.assertEqual(parts, ["S1", "A1", "T1", "S2", "A2", "T2"])
         self.assertEqual(maps, [["S1", "A1", "T1"], ["S2", "A2", "T2"], ["T2"]])
 
+    def test_an_older_join_taken_back_keeps_each_name_on_its_staff(self):
+        data = pt.load_item(self.item)
+        names = ["S1", "A1", "T1", "S2", "A2", "T2", "B"]          # the third system: one staff
+        data["parts"] = names
+        data["systems"][2]["map"] = ["B"]
+        pt.save_item(self.item, data)
+        self.analyse(join=["p1:3"])
+        _, maps, _ = self.analyse(join=["p1:6"])
+        self.assertEqual(maps, [names])
+        parts, maps, out = self.analyse(unjoin=["p1:3"])          # not the latest join
+        self.assertEqual(maps, [names[:3], names[3:]])
+        self.assertEqual(parts, names)
+        self.assertIn("is not the latest join: the names and settings stay", out)
+
     def test_halves_with_the_same_parts_are_not_joined_to_two_staff_parts(self):
         data = pt.load_item(self.item)
         data["systems"][1]["map"] = ["S1", "A1", "T1"]
