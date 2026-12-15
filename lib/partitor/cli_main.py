@@ -625,10 +625,11 @@ def build_parser() -> argparse.ArgumentParser:
     an.add_argument("--undrop", action="append", default=[], metavar="pP.sN",
                     help="put a dropped system back (choices ask for its parts)")
     st = sub.add_parser("set", help="change settings; saved, not built (--build: build too)")
-    st.add_argument("id", help="12 or 2026-10-0012")
+    st.add_argument("id", nargs="?", default=None, help="12 or 2026-10-0012; none: the library defaults")
     st.add_argument("pairs", nargs="*", metavar="key=value",
                     help="title=..., gap=11, pages=3, ...; one part: \"Continuo:pages=4\"; "
-                         "none: list every key with its value and default")
+                         "none: list every key with its value and default; with no id: "
+                         "page_header_sp=6 (a default of the whole library)")
     st.add_argument("--build", action="store_true", help="build after the change")
     lg = sub.add_parser("log", help="print a run log (needs PARTITOR_LOG_DIR; docs/OPERATING.md)")
     lg.add_argument("which", nargs="?", default="1",

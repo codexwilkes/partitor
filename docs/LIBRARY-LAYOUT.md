@@ -10,6 +10,7 @@ and needs a minor version at least (a major version after 1.0.0).
 
 ```
 <library>/inbox/                                       PDFs waiting
+<library>/settings.yaml                                defaults of the library (optional; `partitor set KEY=VALUE`)
 <library>/library/<id>-<slug>/                         one folder per piece
 <library>/library/<id>-<slug>/parts/<file>.pdf         the part files
 ```

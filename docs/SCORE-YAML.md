@@ -157,7 +157,7 @@ Kind: input (every key).
 | `breaks` | list of int or null | null | ≤0.4.0 |
 | `foldouts` | `off` \| `on` | off | 0.8.5 |
 | `foldside` | `right` \| `left` \| `auto` | right | 0.8.8 |
-| `page_header_sp` | float, 2-20 | none: the top-level `page_header_sp` (6). Text above the top staff of a page farther than this (staff spaces) is page header. Kept by every analysis (`set page_header_sp=`) | 0.64.0 |
+| `page_header_sp` | float, 2-20 | none: the top-level `page_header_sp` (6). Text above the top staff of a page farther than this (staff spaces) is page header. Kept by every analysis (`set page_header_sp=`). The library default (`settings.yaml` of the library, `set page_header_sp=N` with no piece id) is the value the next analysis of a piece writes at the top level | 0.64.0 |
 | `ambitus` | `auto` \| `off` | auto (a piece made by 0.61.0 to 1.0.0-rc.2 is written with `off`; a later one with `auto`): with `off` a range read from the notes (`from: auto`) is not printed | 0.61.0 |
 | `group_labels` | `all` \| `first` \| `none` | all: the same staff labels on each system of a group part. `first`: the full staff names on the first system of each movement, the short forms set with `short` (or nothing) on the others. `none`: no staff names | 1.0.0 |
 | `tacet` | `auto` \| `off` | off (a piece made by `new` from 1.0.0 is written with `auto`): with `auto` a part prints the word Tacet, with the movement title, for each movement in which every bar of the part passes the rest test; with `off` it prints the lines of rests | 1.0.0 |
@@ -198,6 +198,14 @@ Written by each build (`build.run_build`, `cli_items` repage). Kind: derived.
 `staff_mm`, `staff_max_mm`, `gap`, `turns`, `bad_turns` (≤0.4.0); `large` (≤0.4.0),
 `large_flaps` (0.8.36); `foldout`, `foldouts` (0.8.5), `assemble` (0.8.10), `flaps` (0.8.12);
 `group` (≤0.4.0); `pins_dropped` (a build flag; removed before the save).
+
+## Library settings (`settings.yaml`)
+
+One file in the library folder, next to `inbox/`, `library/` and `logo.png` (it is not part of an item record). Written by `partitor set KEY=VALUE` with no piece id; a missing file or key is the built-in value. A bad value is not used and gives one warning.
+
+| Key | Values | Built-in | Added |
+|---|---|---|---|
+| `page_header_sp` | float, 2-20 | 6 | 1.0.0 |
 
 ## Other files of the item record
 

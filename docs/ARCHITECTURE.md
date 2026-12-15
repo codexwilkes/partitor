@@ -93,8 +93,8 @@ flowchart TB
     cli_bars["cli_bars"]
     cli_parts["cli_parts"]
     cli_review["cli_review"]
-    cli_cues["cli_cues"]
     cli_plantab["cli_plantab"]
+    cli_cues["cli_cues"]
   end
   subgraph L6["Level 6"]
     checks["checks"]
@@ -113,6 +113,7 @@ flowchart TB
     tacet["tacet"]
     analysis["analysis"]
     render["render"]
+    libsettings["libsettings"]
   end
   subgraph L2["Level 2"]
     markcopy["markcopy"]

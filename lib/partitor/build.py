@@ -15,7 +15,7 @@ import numpy as np
 import pymupdf
 import yaml
 
-from . import VERSION, analysis, config, cueplace, cues, lines, parallel, prefixes, record, render, stagecache, vision
+from . import VERSION, analysis, config, cueplace, cues, libsettings, lines, parallel, prefixes, record, render, stagecache, vision
 from .analysis import (
     check_page, iter_pages, parse_joins, parse_pages, preview_page, write_preview_index,
 )
@@ -1068,7 +1068,8 @@ def run_detect(item: Path, pages: str | None, title: str, composer: str,
     """Run detect for an item (jobs: workers, a number or auto; None = PARTITOR_JOBS)."""
     ns = argparse.Namespace(pdf=str(item_file(item, "source.pdf")), pages=pages,
                             parts=parts, title=title, subtitle="", composer=composer,
-                            dpi=400, out=str(item), page_header_sp=PAGE_HEADER_SP,
+                            dpi=400, out=str(item),
+                            page_header_sp=libsettings.header_sp(library_root()) or PAGE_HEADER_SP,
                             force=True, layout_name=score_name(item), jobs=jobs)
     sf = item_file(item, SCORE_FILE)
     before = load_item(item) if sf.is_file() else {}

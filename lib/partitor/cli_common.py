@@ -11,7 +11,7 @@ from pathlib import Path
 
 import yaml
 
-from . import hooks, record
+from . import hooks, libsettings, record
 from .config import LAYOUT_DEFAULTS, PART_LAYOUT_KEY
 from .console import _die, _error, _head, _note, _ok, _summary, _warn
 from .library import (
@@ -104,11 +104,11 @@ def menu_notes(item: Path, data: dict) -> list[dict]:
 def locks_item(fn):
     """locks_item: the command holds the lock of its item (`a.id`) while it runs (0.8.38), so a
     second command on the same item stops at once, before it reads or writes anything (a `set`
-    during a rebuild was saved, then shown as built). No id (`analyse --all`): no lock here."""
+    during a rebuild was saved, then shown as built). No id (`analyse --all`), or `key=value` in its place (`set`, a library default): no lock here."""
     @functools.wraps(fn)
     def run(a: argparse.Namespace) -> int:
         ref = getattr(a, "id", None)
-        if not ref:
+        if not ref or "=" in ref:                  # `set key=value`: a library default, no piece
             return fn(a)
         item = _item_or_die(ref)
         try:
@@ -180,6 +180,43 @@ def settings_data(data: dict) -> dict:
 
 @locks_item
 def cmd_set(a: argparse.Namespace) -> int:
+    """cmd_set -> `set ID key=value ...` changes one piece; `set key=value ...` (no piece id: the
+    first word has `=`) changes a default of the whole library; `set` alone lists those."""
+    if a.id is None or "=" in a.id:
+        a.pairs = ([a.id] if a.id else []) + list(a.pairs)
+        a.id = None
+        return _set_library(a)
+    return _set_item(a)
+
+
+def _set_library(a: argparse.Namespace) -> int:
+    """_set_library -> the library defaults (libsettings): list them, or change them and say what
+    the piece does with the change."""
+    root, _ = _lib_or_die()
+    if not a.pairs:
+        _head("Library settings")
+        for line in libsettings.lines(root):
+            print(line)
+        _note("change: partitor set key=value (a piece with a value of its own keeps it); "
+              "`key=default` takes the key out; one piece: partitor set ID key=value")
+        return 0
+    try:
+        changes = libsettings.apply(root, a.pairs)
+    except ValueError as e:
+        refused = getattr(a, "refused", None)
+        if refused is None:
+            _die(f"set: {e}")
+        _error(f"set: {e}")
+        refused.append(f"set: {e}")
+        return 1
+    for c in changes:
+        _ok(f"set:  library {c}")
+    if any(c.startswith("page_header_sp:") for c in changes):
+        _note("set:  a piece with no page_header_sp of its own takes it at its next analysis (analyse ID)")
+    return 0
+
+
+def _set_item(a: argparse.Namespace) -> int:
     start = time.monotonic()
     item = _item_or_die(a.id)
     data = load_item(item)

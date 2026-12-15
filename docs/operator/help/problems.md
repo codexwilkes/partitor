@@ -50,7 +50,7 @@ The answers given are kept. Open the piece from the menu (or run `partitor rebui
 asked: running header in the parts; page header on every system; movement title lost; text above the top staff
 screens: item.set
 
-partitor takes text more than 6 staff spaces above the top staff of a page as a page header. A header that sits closer, or a title that sits higher, needs another value for this piece: <kbd>s</kbd> in the item menu, or `partitor set ID page_header_sp=4` (2 to 20). Then build. In the browser: **Settings**, field `page_header_sp`.
+partitor takes text more than 6 staff spaces above the top staff of a page as a page header. A header that sits closer, or a title that sits higher, needs another value for this piece: <kbd>s</kbd> in the item menu, or `partitor set ID page_header_sp=4` (2 to 20). Then build. In the browser: **Settings**, field `page_header_sp`. For every new piece of the library: `partitor set page_header_sp=4` (a piece with a value of its own keeps it; a piece takes the library value when it is analysed).
 
 ## A part has no rest to turn the page in {#plan.strip}
 

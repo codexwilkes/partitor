@@ -171,6 +171,7 @@ name. The modules and their import levels (`tools/modules.txt`):
 | 3 | `analysis` | Page loop, preview |
 | 3 | `cueplace` | Cues in the lines of a part: split of a rest, drawing |
 | 3 | `tacet` | A movement of rest bars only becomes the word Tacet |
+| 3 | `libsettings` | Library settings (`settings.yaml`, `set KEY=VALUE` with no piece id) |
 | 3 | `render` | Packing, part drawing |
 | 4 | `partplan` | Part planning: options of a part (paper, staff size, page turns) |
 | 4 | `library` | Item folder, ids, load and save, `step_size` |
@@ -182,6 +183,7 @@ name. The modules and their import levels (`tools/modules.txt`):
 | 7 | `cli_parts` | `parts`, `groups` commands |
 | 7 | `cli_review` | `show`, `check` commands |
 | 7 | `cli_cues` | `cues`, `cue` commands |
+| 7 | `cli_plantab` | The rows of `plan`: option table, option data, trial groups |
 | 8 | `cli_items` | Item commands |
 | 9 | `cli_main` | Menu, `main` |
 

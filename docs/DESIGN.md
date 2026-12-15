@@ -137,6 +137,8 @@ text format does not change).
 | `page_header_sp` | `6.0` | Analysis tunable. The analysis writes the built-in value at the top level; `set page_header_sp=N` (2-20, one piece, `layout.page_header_sp`) goes before it in every analysis and build (P-677). |
 | `format`, `written_by`, `analysed_by` | `1`, `0.38.0`, `0.38.0` | The stamp of the file (§12.10). Written at each save; not a setting. |
 
+**Library settings** (1.0.0, `libsettings.py`). A default for a piece that has no value of its own is kept in `settings.yaml` in the library folder (next to `inbox/`, `library/`, `logo.png`); `partitor set KEY=VALUE` with no piece id writes it, `partitor set` alone lists it. A missing file or key is the built-in value; a value that is wrong is not used and gives one warning. The key `page_header_sp` (2-20) is the value that `new` and `analyse` give the analysis of a piece (`build.run_detect`); a piece's own `layout.page_header_sp` still goes before it. The browser has no form for it (CLI-WEB-PARITY S40).
+
 `partitor set` rejects unknown keys and changes nothing (§6.2 lists them). A number key has a range,
 wide on purpose, and a value outside it, or not finite, is refused with the range (0.8.82):
 `gap` and `min_gap` 1-40, `scale` 0.1-4, `min_staff_mm` and `max_staff_mm` 2-15, `bar_raise` 0-10,
@@ -1733,6 +1735,7 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | 3 | `analysis` | Page loop, preview, cache read and write around `analyse_page` |
 | 3 | `cueplace` | Cues in the lines of a part: split of a rest, drawing of a cue (§13) |
 | 3 | `tacet` | A movement of rest bars only becomes the word Tacet with the movement title (§4.2 item 9) |
+| 3 | `libsettings` | Library settings: `settings.yaml` of the library, `set KEY=VALUE` with no piece id (§3) |
 | 3 | `render` | Packing, page plan, part drawing |
 | 4 | `partplan` | Part planning: the options table of `plan` (§5.8) |
 | 4 | `library` | Item folder, ids, load and save, parts folder swap, `step_size` |

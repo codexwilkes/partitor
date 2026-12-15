@@ -225,8 +225,8 @@ Change settings; saved, not built (--build: build too).
 
 | Argument | Meaning |
 |---|---|
-| `id` | 12 or 2026-10-0012 |
-| `pairs` | title=..., gap=11, pages=3, ...; one part: "Continuo:pages=4"; none: list every key with its value and default |
+| `id` | 12 or 2026-10-0012; none: the library defaults |
+| `pairs` | title=..., gap=11, pages=3, ...; one part: "Continuo:pages=4"; none: list every key with its value and default; with no id: page_header_sp=6 (a default of the whole library) |
 | `--build` | build after the change |
 
 ## `partitor log`

@@ -57,9 +57,9 @@ not change; a row that goes away keeps its ID with the status of the time.
 | Typed | 2 |
 | Partial | 4 |
 | No | 0 |
-| Dev | 9 |
+| Dev | 10 |
 | N/A | 25 |
-| Total | 220 |
+| Total | 221 |
 
 The counts are of the rows of sections 1 to 6. Section 7 lists 9 functions of the web app only.
 
@@ -354,6 +354,7 @@ layout key as a list (a choice), a number field with its range, or a text field 
 | S37 | `group_labels` | yes | Yes | **Settings** (the form lists the key from `item.set`; a group part: `all` on each system, `first` on the first system of a movement only, `none` no names; 1.0.0; a part's own value is a typed `set`) |
 | S38 | `tacet` | yes | Yes | **Settings** (the form lists the key from `item.set`; `auto` prints the word Tacet for a movement of rests only, `off` keeps the systems of rests, a new piece has `auto`; 1.0.0); the problem has the fix "Keep the rests" (the same typed `set`) |
 | S39 | `strip` | yes | Yes | **Settings** (the form lists the key from `item.set`); the page-turn options of a part offer **Lay the pages side by side** when no turn falls in a rest |
+| S40 | `page_header_sp` as a library default (`set KEY=VALUE` with no piece id; `settings.yaml`; 1.0.0) | no | Dev | The page has no library settings form: a piece takes the value from its own **Settings** (S36). G19. |
 
 ## 5 Linux platform: tools, sandbox and environment
 
@@ -445,6 +446,7 @@ the operator's, 2026-12-09. A gap closed by a decision keeps its row here.
 | G16 | S24, E07 | A logo on the parts. | Low | Build. Closed in 0.53.0. | A control to give and remove a PNG as `logo.png` in the browser library (`/partitor/logo.png`, beside `inbox` and `library`, where `library.library_logo` finds it). |
 | G17 | B08 | Open an item folder that is not a zip. | Low | Build. Closed in 0.53.0. | **Open a folder…** on the musician page, as on `/dev` (`import_item` takes folders already). |
 | G18 | B10 | The notes that the CLI gives before the item menu, such as "a new analysis finds more". | Low | Build. Closed in 0.54.0. | The item menu data carries the notes (the printed text of the CLI stays the same); the page shows them above the problems. |
+| G19 | S40 | The library defaults (`set KEY=VALUE` with no piece id). | Low | Closed by decision: `/dev` only (S40 Dev; 1.0.0). | None. A piece has its own value in **Settings**. |
 
 ## 10 Keep this table current
 

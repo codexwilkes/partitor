@@ -236,14 +236,14 @@ class TestRealRepo(unittest.TestCase):
         r = subprocess.run([sys.executable, "-I", TOOL, "--static"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
-    def test_repo_modules_table_has_46_modules_with_known_levels(self):
+    def test_repo_modules_table_has_47_modules_with_known_levels(self):
         r = subprocess.run([sys.executable, "-I", TOOL, "--affected", "console"],
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("tests: *", r.stdout)
         with open(os.path.join(ROOT, "tools", "modules.txt"), encoding="utf-8") as fh:
             rows = [ln.split() for ln in fh if ln.strip() and not ln.startswith("#")]
-        self.assertEqual(len(rows), 46)                # headmarks, markcopy, tempo: 1.0.0-rc.2; tacet: 1.0.0; cli_plantab: 1.0.0-rc.4
+        self.assertEqual(len(rows), 47)                # headmarks, markcopy, tempo: 1.0.0-rc.2; tacet: 1.0.0; cli_plantab, libsettings: 1.0.0-rc.4
         self.assertEqual(sorted({int(r[0]) for r in rows}), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
 
     def test_every_existing_module_imports_alone(self):
@@ -313,7 +313,7 @@ class TestRealRepo(unittest.TestCase):
         import ast
         level = {"console": 0, "config": 0, "model": 0, "typography": 0, "mapping": 0, "answers": 0, "bars": 0, "hooks": 0, "outfile": 0, "helptext": 0, "record": 0, "journal": 0, "headmarks": 0, "tempo": 0,
                  "parallel": 1, "prefixes": 1, "hbars": 0, "strips": 1, "vision": 1, "clef": 1, "history": 1,
-                 "ownership": 2, "stagecache": 2, "cues": 2, "cueplace": 3, "tacet": 3, "cli_cues": 7, "cli_plantab": 7, "analysis": 3}
+                 "ownership": 2, "stagecache": 2, "cues": 2, "cueplace": 3, "tacet": 3, "cli_cues": 7, "cli_plantab": 7, "libsettings": 3, "analysis": 3}
         for m in ("prefixes", "ownership", "analysis"):
             with open(os.path.join(ROOT, "lib", "partitor", m + ".py"), encoding="utf-8") as fh:
                 tree = ast.parse(fh.read())
@@ -341,7 +341,7 @@ class TestRealRepo(unittest.TestCase):
         import ast
         level = {"console": 0, "config": 0, "model": 0, "typography": 0, "mapping": 0, "answers": 0, "bars": 0, "hooks": 0, "outfile": 0, "helptext": 0, "record": 0, "journal": 0, "headmarks": 0, "tempo": 0,
                  "parallel": 1, "prefixes": 1, "hbars": 0, "strips": 1, "vision": 1, "clef": 1, "history": 1,
-                 "lines": 2, "ownership": 2, "stagecache": 2, "cues": 2, "cueplace": 3, "tacet": 3, "cli_cues": 7, "cli_plantab": 7, "render": 3, "turnplan": 1}
+                 "lines": 2, "ownership": 2, "stagecache": 2, "cues": 2, "cueplace": 3, "tacet": 3, "cli_cues": 7, "cli_plantab": 7, "libsettings": 3, "render": 3, "turnplan": 1}
         for m in ("lines", "render"):
             with open(os.path.join(ROOT, "lib", "partitor", m + ".py"), encoding="utf-8") as fh:
                 tree = ast.parse(fh.read())
@@ -406,7 +406,7 @@ class TestRealRepo(unittest.TestCase):
         import ast
         level = {"console": 0, "config": 0, "model": 0, "typography": 0, "mapping": 0, "answers": 0, "bars": 0, "hooks": 0, "outfile": 0, "helptext": 0, "record": 0, "journal": 0, "headmarks": 0, "tempo": 0,
                  "parallel": 1, "prefixes": 1, "hbars": 0, "strips": 1, "vision": 1, "clef": 1, "history": 1,
-                 "markcopy": 2, "lines": 2, "ownership": 2, "stagecache": 2, "cues": 2, "cueplace": 3, "tacet": 3, "cli_cues": 7, "cli_plantab": 7, "analysis": 3, "render": 3, "partplan": 4, "library": 4,
+                 "markcopy": 2, "lines": 2, "ownership": 2, "stagecache": 2, "cues": 2, "cueplace": 3, "tacet": 3, "cli_cues": 7, "cli_plantab": 7, "libsettings": 3, "analysis": 3, "render": 3, "partplan": 4, "library": 4,
                  "build": 5, "proof": 5}
         for m in ("build", "proof"):
             with open(os.path.join(ROOT, "lib", "partitor", m + ".py"), encoding="utf-8") as fh:
@@ -456,7 +456,7 @@ class TestRealRepo(unittest.TestCase):
         import ast
         level = {"console": 0, "config": 0, "model": 0, "typography": 0, "mapping": 0, "answers": 0, "bars": 0, "hooks": 0, "outfile": 0, "helptext": 0, "record": 0, "journal": 0, "headmarks": 0, "tempo": 0,
                  "parallel": 1, "prefixes": 1, "hbars": 0, "strips": 1, "vision": 1, "clef": 1, "history": 1,
-                 "markcopy": 2, "lines": 2, "ownership": 2, "stagecache": 2, "cues": 2, "cueplace": 3, "tacet": 3, "cli_cues": 7, "cli_plantab": 7, "analysis": 3, "render": 3, "partplan": 4, "library": 4,
+                 "markcopy": 2, "lines": 2, "ownership": 2, "stagecache": 2, "cues": 2, "cueplace": 3, "tacet": 3, "cli_cues": 7, "cli_plantab": 7, "libsettings": 3, "analysis": 3, "render": 3, "partplan": 4, "library": 4,
                  "build": 5, "proof": 5, "checks": 6, "cli_common": 6, "cli_bars": 7, "cli_parts": 7, "cli_review": 7,
                  "cli_items": 8}
         for m in ("cli_common", "cli_bars", "cli_parts", "cli_review", "cli_items"):
@@ -503,7 +503,7 @@ class TestRealRepo(unittest.TestCase):
         import ast
         level = {"console": 0, "config": 0, "model": 0, "typography": 0, "mapping": 0, "answers": 0, "bars": 0, "hooks": 0, "outfile": 0, "helptext": 0, "record": 0, "journal": 0, "headmarks": 0, "tempo": 0,
                  "parallel": 1, "prefixes": 1, "hbars": 0, "strips": 1, "vision": 1, "clef": 1, "history": 1, "runlog": 1,
-                 "markcopy": 2, "lines": 2, "ownership": 2, "stagecache": 2, "cues": 2, "cueplace": 3, "tacet": 3, "cli_cues": 7, "cli_plantab": 7, "analysis": 3, "render": 3, "partplan": 4, "library": 4,
+                 "markcopy": 2, "lines": 2, "ownership": 2, "stagecache": 2, "cues": 2, "cueplace": 3, "tacet": 3, "cli_cues": 7, "cli_plantab": 7, "libsettings": 3, "analysis": 3, "render": 3, "partplan": 4, "library": 4,
                  "build": 5, "proof": 5, "checks": 6, "cli_common": 6, "cli_bars": 7, "cli_parts": 7, "cli_review": 7,
                  "cli_items": 8, "cli_main": 9}
         with open(os.path.join(ROOT, "lib", "partitor", "cli_main.py"), encoding="utf-8") as fh:
