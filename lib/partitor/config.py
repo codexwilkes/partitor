@@ -157,8 +157,8 @@ LAYOUT_HELP = """\
 #     (off; per part; `set ID "Trombones:foldouts=on"`, see PLAN-AND-FOLDOUTS.md)
 #   foldside: right | left | auto; the side of a fold-out flap (right; per part)
 #   ambitus: auto | off; off = no range read from the notes is printed (a range
-#     by hand and Part:ambitus=on still print). A new piece gets off (0.61.0:
-#     the reading is not sure enough, KNOWN-LIMITS.md); missing = auto
+#     by hand and Part:ambitus=on still print). A new piece gets auto (1.0.0-rc.3; 0.61.0 to
+#     1.0.0-rc.2 wrote off); missing = auto
 #   reflow, reflow_offer, small_mm: removed in 0.39.0 (re-flow, DESIGN.md
 #     §4.2 item 2); read and ignored. For a larger staff use paper ledger.
 #   parts: {part or group: {key: value}}: layout of one part over the

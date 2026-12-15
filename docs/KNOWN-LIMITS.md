@@ -29,7 +29,7 @@ result. The proof PDF (`<id>-proof.pdf`) is the place to look first.
 | Lyrics, text ownership | good | A single word can land on the wrong staff. |
 | Title below the top of the page | asks, never drops | The question about systems above a title (another piece) is asked only for the first page of the score, and only for a title that is centred, at least 12 sp wide and 1.8 sp high. A title that is left-aligned, small or on a later page is not found; use `analyse ID --drop p1.s1`. |
 | Rests | good | Whole-bar rests inside printed staves stay as engraved. "Tacet" is not built. |
-| Ambitus | weak: about half of the extremes right in early tests | See below. |
+| Ambitus | fair: answer the checks of the notes in doubt | See below. |
 | Page turns | good on groups | Systems that end in rests and final double barlines are not used as turn points when `turns=any`. A one-bar rest is too short to turn on. |
 
 ## Score shapes
@@ -61,17 +61,15 @@ score of two or more parts):
 
 ## Ambitus
 
-A new piece prints no ambitus read from the notes (0.61.0). Measured on the
-benchmark pages, the lowest and highest note read from the noteheads were right
-for 38 of 48 part extremes (79 %); a printed range needs 90 %. A range by hand
-(menu `k`) and `on` for a part print. `partitor set ID ambitus=auto` (or the
-**Settings** form) prints the ranges read from the notes for the whole piece. A
-piece made before 0.61.0 keeps its ambitus.
+A new piece prints the range of each part, read from the noteheads. Check the notes that partitor asks
+about: a note in doubt that is accepted unread can make a range too wide. `partitor set ID ambitus=off`
+(or the **Settings** form) prints only ranges by hand (menu `k`) and `on`. A piece made by 0.61.0 to
+1.0.0-rc.2 has `off` and keeps it.
 
-When printed, the lowest and highest note of each part stand on the first system. Every
+The lowest and highest note of each part stand on the first system. Every
 note counts, so a false notehead changes the range. Causes seen: a beam or flag
-start near a head (the flag curl of a stem-down eighth is dropped by its width, also when a staff line cuts its head in two), a staff-line remnant in an empty stretch, an accidental
-counted as a head, a head on a line that is missed (the range narrows). Whole
+start near a head (the flag curl of a stem-down eighth is dropped by its width, also when a staff line cuts its head in two), a staff-line remnant in an empty stretch, a flat or another sign
+counted as a head (a sharp or natural is not), a head on a line that is missed (the range narrows). Whole
 and half notes on a line can be missed. A bar rest block alone in its bar is
 not a note (0.62.1); a rest block in a bar that also holds notes can still be
 read as a note in the space under the 4th line.

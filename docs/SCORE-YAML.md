@@ -158,7 +158,7 @@ Kind: input (every key).
 | `foldouts` | `off` \| `on` | off | 0.8.5 |
 | `foldside` | `right` \| `left` \| `auto` | right | 0.8.8 |
 | `page_header_sp` | float, 2-20 | none: the top-level `page_header_sp` (6). Text above the top staff of a page farther than this (staff spaces) is page header. Kept by every analysis (`set page_header_sp=`) | 0.64.0 |
-| `ambitus` | `auto` \| `off` | auto (a piece made from 0.61.0 on is written with `off`): with `off` a range read from the notes (`from: auto`) is not printed | 0.61.0 |
+| `ambitus` | `auto` \| `off` | auto (a piece made by 0.61.0 to 1.0.0-rc.2 is written with `off`; a later one with `auto`): with `off` a range read from the notes (`from: auto`) is not printed | 0.61.0 |
 | `parts` | map part or group -> map | none | ≤0.4.0 |
 
 `layout.parts.<part or group>` holds the keys of `config.PART_SET_KEYS` (by their layout name;

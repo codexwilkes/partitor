@@ -10,6 +10,11 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 Every piece analyses its pages again once, at its next build (the analysis code changed).
 
+### Changed
+
+- A new piece prints the range of each part read from the notes (`ambitus: auto`). Before, it printed none.
+  A piece that you have keeps its setting.
+
 ### Fixed
 
 - Taking back a join of systems that is not the latest one keeps each part name on its staff. Before, the

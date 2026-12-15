@@ -587,8 +587,7 @@ def refresh_ambitus(data: dict) -> dict:
 def ambitus_shown(data: dict, a: dict) -> bool:
     """ambitus_shown -> False when the ambitus entry a of a part is not printed: from off, or
     from auto in a piece whose layout key `ambitus` is off (the default of a piece made from
-    0.61.0 on: the noteheads are read right in 79 % of the part extremes measured, under the
-    90 % a printed range needs; KNOWN-LIMITS.md). A range by hand is always printed, on also
+    0.61.0 to 1.0.0-rc.2; a new piece has auto). A range by hand is always printed, on also
     in a piece with ambitus off. A piece without the key keeps the ambitus it had. auto and
     on are not printed while the notes on ledger lines are not read and the operator has not
     accepted the ranges as read (ledger_unread, 0.63.0)."""

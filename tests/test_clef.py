@@ -262,7 +262,7 @@ class TestClefsAndSpacing(unittest.TestCase):
         self.assertEqual(pt.refresh_ambitus(data)["Flute"]["from"], "auto")
 
     def test_a_piece_with_ambitus_off_prints_only_on_and_by_hand(self):
-        # 0.61.0: a new piece has layout ambitus off; a piece without the key prints as before
+        # a piece with layout ambitus off (0.61.0 to rc.2 made new ones so); without the key it prints as before
         data = {"parts": ["Canto", "Alto", "Tenor"],
                 "systems": [{"id": "p1.s1", "map": ["Canto", "Alto", "Tenor"],
                              "clefs": ["G2", "C3", "C4"], "steps": [[0, 8], [2, 9], [1, 7]]}]}

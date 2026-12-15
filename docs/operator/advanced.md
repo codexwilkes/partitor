@@ -130,7 +130,7 @@ Pick a part. Type its range (`F3-A4`), `auto`, `off` or `on`. <kbd>Enter</kbd> k
 - A doubtful value is marked `?` and asked at the end of the analysis, with a suggested range without the doubtful note. <kbd>Enter</kbd> takes it. <kbd>k</kbd> keeps the value as read.
 - `show` and <kbd>k</kbd> give the bars of the extreme notes.
 - Continuo parts have none unless `=on`.
-- A piece made from 0.61.0 on prints no range read from the notes: the reading is not sure enough (KNOWN-LIMITS). A range you type, or `on`, prints. To print the ranges from the notes for the whole piece: `partitor set ID ambitus=auto` (menu <kbd>s</kbd>: `ambitus=auto`).
+- A new piece prints the ranges read from the notes. A piece made by 0.61.0 to 1.0.0-rc.2 keeps them off: `partitor set ID ambitus=auto` (menu <kbd>s</kbd>: `ambitus=auto`) prints them. `ambitus=off` turns them off. A range you type, or `on`, always prints.
 
 `clef G2` says that the clef G2 is right for that part, where the score changes the clef (a voice part of a choir section, for example). The problem "another clef than the usual clef" then goes for every system where that part has G2. Type the same answer again to take it back. Nothing is built again: the parts do not change.
 

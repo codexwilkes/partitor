@@ -679,13 +679,12 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
 13. **Ambitus.** Even one note affects the ambitus, and it decides which
     instrument can play the part. Continuo parts are excluded unless forced.
     Values are stored and correctable.
-    - Default (0.61.0): a new piece has the layout key `ambitus: off`. The ranges are read and
-      saved as before, but a range from the notes (`from: auto`) is not printed, not ringed on
-      the proof and not asked about (`clef.ambitus_shown`). A range by hand (`operator`) and
-      `on` print. `set ID ambitus=auto` prints the ranges from the notes. A piece without the key
-      (made before 0.61.0) prints as before. Why: the extremes measured on the benchmark pages
-      were right in 79 % of the parts (`clef.note_steps`, KNOWN-LIMITS.md), under the 90 % a
-      printed range needs.
+    - Default (1.0.0-rc.3): a new piece has the layout key `ambitus: auto`: the ranges read from
+      the notes are printed, ringed on the proof and asked about where in doubt. With `off` a range
+      from the notes (`from: auto`) is not printed or asked about (`clef.ambitus_shown`); a range by
+      hand (`operator`) and `on` print. A piece without the key (made before 0.61.0) prints as
+      before; one made by 0.61.0 to 1.0.0-rc.2 has `off`. The gate for `auto`: on the three
+      benchmark scores, with the checks answered, no range printed as certain is wrong.
     - Detection, per staff at analysis: the staff's ink after the clef, staff
       lines removed, gaps up to thick + 2 closed, holes filled (half and whole
       notes; the fill starts at the top left corner of the window, or in a border
@@ -1400,7 +1399,7 @@ Details:
 - `set` keys: title, subtitle, composer, composer_short, pages (auto or N), paper (letter, a4 or
   ledger), gap, min_gap, ink, scale, min_staff_mm, margin_top, margin_bottom,
   margin_side, gutter, binding, duplex, bar_numbers, bar_raise, bar_size, large, cutline (dotted, marks or off), logo,
-  max_staff_mm, title_page, group_gap, rests, rest_bar (engraved, bold or heavy), turns, foldouts, foldside, ambitus (auto or off: print the ranges read from the notes; a new piece has off, 0.61.0), page_header_sp (2-20), and per part
+  max_staff_mm, title_page, group_gap, rests, rest_bar (engraved, bold or heavy), turns, foldouts, foldside, ambitus (auto or off: print the ranges read from the notes; a new piece has auto, 1.0.0-rc.3), page_header_sp (2-20), and per part
   breaks
   (per part, as `Name:key=value`: pages, gap, min_gap, scale, min_staff_mm, max_staff_mm,
   group_gap, title_page, bar_raise, bar_size, ink, turns, breaks, and since 0.8.4

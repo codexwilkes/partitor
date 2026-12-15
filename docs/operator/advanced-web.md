@@ -114,7 +114,7 @@ Choose the step **Clefs and ambitus**. Each part has its range (`F3-A4`) and a l
 
 At the end of the analysis, partitor asks about a doubtful lowest or highest note. It shows each note in a picture of its bar. **✕ Not a note** drops a false one, and the next note takes its place. **Undo** takes that back.
 
-A piece made from 0.61.0 on prints no range read from the notes: the reading is not sure enough (KNOWN-LIMITS). A range you type prints. To print the ranges from the notes for the whole piece, choose **Settings** and set `ambitus` to `auto`.
+A new piece prints the ranges read from the notes. A piece made by 0.61.0 to 1.0.0-rc.2 keeps them off: choose **Settings** and set `ambitus` to `auto`. A range you type always prints.
 
 Where the score changes the clef of a part (a voice part of a choir section, for example), the problem list says so. **The clef is correct** takes that problem away for the part. Nothing is built again.
 

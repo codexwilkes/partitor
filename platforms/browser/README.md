@@ -310,8 +310,8 @@ While the engine works, **Stop** stands at the end of the status line (a questio
   - **Notes on ledger lines** (`ambitus.unread`, 0.63.0): the notes on ledger lines of the piece are
     not read, so the lowest and highest notes may be wrong. **Type the ranges** opens the ambitus
     form, **Use the ranges as read**, **No ambitus**, or **Later**. In the ambitus form (menu **k**) a list beside each range: by hand, from the notes
-    (`auto`), from the notes also for a continuo part (`on`), no ambitus (`off`). A piece made from
-    0.61.0 on prints no range from the notes (`auto`) until **Settings** has `ambitus` = `auto`.
+    (`auto`), from the notes also for a continuo part (`on`), no ambitus (`off`). A new piece prints
+    them; one made by 0.61.0 to 1.0.0-rc.2 does not until **Settings** has `ambitus` = `auto`.
   - The bar form adds **First bar of a movement** (**Pickup**, **Incipit**: `p N`, `i N`), **Number of a
     system** (`f N=B`), **Rehearsal letters** (`m B B`) and **A bar that completes the bar before it**
     (`s N:I`).

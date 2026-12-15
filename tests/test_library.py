@@ -1713,7 +1713,7 @@ class TestLibrary(unittest.TestCase):
         data = pt.load_item(item)
         self.assertEqual((data["id"], data["parts"]), (iid, ["A", "T", "B"]))
         self.assertEqual(pt.item_status(data), "built")
-        self.assertEqual(data["layout"]["ambitus"], "off")   # a new piece prints no ambitus (0.61.0)
+        self.assertEqual(data["layout"]["ambitus"], "auto")  # a new piece prints the ambitus from the notes
         self.assertIsNone(pt.ambitus_for(data, "A"))
         self.assertEqual(sorted(p.name for p in (item / "parts").iterdir()),
                          sorted(f"0{k}-{n}-Schein-Test--{iid}{x}.pdf"
@@ -2197,12 +2197,12 @@ class TestJoinKeepsNames(unittest.TestCase):
         before = self.saved_work()
         self.assertEqual(before["parts"], ["B1", "A1", "C1"])
         self.cli("analyse", "1", "--join", "p1:3", "--yes")
-        self.assertEqual(len(self.data()["parts"]), 6)
+        self.assertEqual(self.data()["parts"], before["parts"])   # the names stay, the joined system is asked
+        self.assertEqual(self.data()["systems"][0]["map"], ["?"] * 6)
         self.assertEqual([j["cut"] for j in self.data()["join_undo"]], ["p1:3"])
         r = self.cli("analyse", "1", "--unjoin", "p1:3", "--yes")
         self.assertEqual(self.saved_work(), before)
         self.assertIn("names and settings from before the join", r.stdout)
-        self.assertIn("replaced: Alto, Tenor, Bass, Staff 4, Staff 5, Staff 6", r.stdout)
         self.assertNotIn("join_undo", self.data())
         self.assertNotIn("join_restore", self.data())
 
