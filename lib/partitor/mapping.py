@@ -409,6 +409,30 @@ def _split_two(e: dict, k: int) -> tuple[dict, dict]:
     return a, b
 
 
+def open_twice(data: dict) -> dict[str, list[str]]:
+    """The open systems of an item with joins whose suggestion puts a part on two staves: id ->
+    suggestion. The names given to detect would make that certain."""
+    if not data.get("system_joins"):
+        return {}
+    out = {}
+    for e in data.get("systems") or []:
+        sug = list(e.get("suggest") or [])
+        named = [x for x in sug if x != "-"]
+        if "?" in (e.get("map") or []) and len(set(named)) < len(named):
+            out[e["id"]] = sug
+    return out
+
+
+def reopen_systems(data: dict, asked: dict[str, list[str]]) -> dict:
+    """reopen_systems -> data with each system of asked (id -> suggestion) open again: map '?',
+    the suggestion as its answer."""
+    for e in data.get("systems") or []:
+        sug = asked.get(e["id"])
+        if sug and len(sug) == len(e.get("map") or []):
+            e["map"], e["suggest"], e["why"] = ["?"] * len(sug), sug, "joined systems"
+    return data
+
+
 def regroup_systems(data: dict, joins: list[str], unjoined: str = "") -> dict | None:
     """regroup_systems -> the saved score with its systems as the next analysis takes them, or
     None when it changes nothing: each cut of joins ('p5:4') at which a saved system still ends

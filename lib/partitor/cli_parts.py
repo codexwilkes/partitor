@@ -22,7 +22,7 @@ from .bars import system_dropped
 from .library import (
     build_names, drop_systems, item_file, load_item, mark_pending, merge_item_keys, part_names, save_item,
 )
-from .mapping import clefs_compatible, reference_key, regroup_systems
+from .mapping import clefs_compatible, open_twice, reference_key, regroup_systems, reopen_systems
 from .proof import _proof_pages, annotate_proof, proof_from_preview, staff_place, system_view
 
 
@@ -68,7 +68,7 @@ def reanalyse(item: Path) -> int:
     # names and the maps of the operator still fit (P-697)
     regrouped = regroup_systems(data, data.get("system_joins") or [], (back or {}).get("cut") or "")
     data = regrouped or data
-    twice = _open_twice(data)
+    twice = open_twice(data)
     rc = run_detect(item, data.get("pages"), data.get("title", ""),
                     data.get("composer", ""), back["names"] if back else reference_names(data))
     if rc:
@@ -105,12 +105,7 @@ def reanalyse(item: Path) -> int:
     merge_item_keys(item, keep, again=True,
                     old_parts=fits or _most_staves(data) == _most_staves(new))
     if twice:                                # a part on two staves after a join: asked, not taken
-        now = load_item(item)
-        for e in now.get("systems") or []:
-            sug = twice.get(e["id"])
-            if sug and len(sug) == len(e.get("map") or []):
-                e["map"], e["suggest"], e["why"] = ["?"] * len(sug), sug, "joined systems"
-        save_item(item, now)
+        save_item(item, reopen_systems(load_item(item), twice))
     if data.get("cues"):
         if load_item(item).get("cues"):
             _warn("cues:  kept by bar number; check them against the new analysis: partitor cues " + data["id"])
@@ -126,20 +121,6 @@ def reanalyse(item: Path) -> int:
     proof_from_preview(item)
     _reset_counts()
     return 0
-
-
-def _open_twice(data: dict) -> dict[str, list[str]]:
-    """The open systems of an item with joins whose suggestion puts a part on two staves: id ->
-    suggestion. The names given to detect would make that certain."""
-    if not data.get("system_joins"):
-        return {}
-    out = {}
-    for e in data.get("systems") or []:
-        sug = list(e.get("suggest") or [])
-        named = [x for x in sug if x != "-"]
-        if "?" in (e.get("map") or []) and len(set(named)) < len(named):
-            out[e["id"]] = sug
-    return out
 
 
 def system_cut(data: dict, system_id: str) -> str:
@@ -222,10 +203,9 @@ def _take_before_join(data: dict, cut: str) -> None:
                                 **{k: copy.deepcopy(data[k]) for k in JOIN_SAVED if k in data}}
         _note(f"join:  {cut} is not the latest join: the names and settings stay as they are now; "
               "check them: partitor parts " + str(data.get("id", "")))
-    if undo[:at]:
+    data.pop("join_undo", None)
+    if at:
         data["join_undo"] = undo[:at]
-    else:
-        data.pop("join_undo", None)
 
 
 def _most_staves(data: dict) -> int:
