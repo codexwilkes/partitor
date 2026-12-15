@@ -147,7 +147,7 @@
   #bars input { font-family: var(--mono); }
   #bars ul { margin: var(--sp-1) 0; }
   #bars li { margin: var(--sp-1) 0; }              /* a button in a row does not touch the one below */
-  #bars:empty, #qrow[hidden] { display: none; }
+  #bars:empty, #qrow[hidden], #qbackrow[hidden] { display: none; }
   #probs h3 { margin: 0 0 var(--sp-1); } #probs > p { margin: 0 0 var(--sp-2); color: var(--muted); }
   #form:empty { display: none; } #form label { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); align-items: center; margin: var(--sp-1) 0; }
   #form label.inline { margin: 0; }
@@ -168,6 +168,7 @@
     .rows > label > .lab, .rows > .grp > .lab { text-align: right; text-wrap: balance; }
     .rows > label > .rest { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
     .rows select, .rows input[type=text], .rows input[type=number] { width: 100%; }
+    .rows > .grp > [role=group] { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); }   /* the OCR languages: boxes in a row */
     .rows input.range { width: 9em; }                 /* a range: C4-F5, auto, off */
     @container (max-width: 560px) {
       .rows { grid-template-columns: repeat(3, minmax(0, max-content)) minmax(0, 1fr); row-gap: var(--sp-1); }

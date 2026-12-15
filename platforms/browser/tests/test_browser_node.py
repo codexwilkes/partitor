@@ -397,5 +397,34 @@ class NodeEngineTests(unittest.TestCase):
         self.assertEqual(r.stdout.strip().splitlines()[-1], f"RESULT {len(self.TESTS)} 0 0", r.stdout[-3000:])
 
 
+@unittest.skipIf(_skip_reason() or not (DIST / "deu.traineddata").is_file(), _skip_reason() or "dist/ has no deu.traineddata")
+class NodeOcrLanguagesTests(unittest.TestCase):
+    """P-029: the WebAssembly Tesseract reads German with deu.traineddata, as the tesseract program does."""
+
+    def test_eng_plus_deu_reads_the_umlaut_that_english_does_not(self):
+        import pymupdf
+        with tempfile.TemporaryDirectory(prefix="browser-ocr-") as tmp:
+            doc = pymupdf.open()
+            page = doc.new_page(width=310, height=40)
+            page.insert_text((5, 28), "Flöte Über Mädchen", fontsize=22, fontname="tiro")
+            pm = page.get_pixmap(dpi=144, colorspace=pymupdf.csGRAY)
+            raw = Path(tmp, "line.raw")
+            raw.write_bytes(pm.samples)
+            r = subprocess.run([NODE, str(PACK / "tests" / "node-ocr-langs.mjs"), str(DIST), str(raw),
+                                str(pm.width), str(pm.height), "eng", "eng+deu"],
+                               capture_output=True, text=True, timeout=300)
+            self.assertEqual(r.returncode, 0, r.stdout[-1500:] + r.stderr[-1500:])
+            got = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertEqual(got["_langs"][0], "eng")
+        self.assertIn("deu", got["_langs"])
+        self.assertNotIn("ä", got["eng"])
+        self.assertIn("ä", got["eng+deu"])
+        tess = shutil.which("tesseract")
+        if tess and Path("/usr/share/tesseract-ocr/5/tessdata/deu.traineddata").is_file():
+            nat = subprocess.run([tess, "stdin", "stdout", "--psm", "7", "-l", "eng+deu"],
+                                 input=pm.tobytes("png"), capture_output=True, timeout=120)
+            self.assertEqual(got["eng+deu"], " ".join(nat.stdout.decode("utf-8").split()))     # as on Linux
+
+
 if __name__ == "__main__":
     unittest.main()
