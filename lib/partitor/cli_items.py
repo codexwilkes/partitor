@@ -22,11 +22,11 @@ from .config import (
     PART_LAYOUT_KEY, SCORE_FILE, SKIP_KEY, composer_surname, make_slug,
 )
 from .console import (
-    Abort, BOLD, GRN, RST, _die, _fail, _head, _note, _ok, _reset_counts, _summary, _warn,
+    Abort, BOLD, Back, GRN, RST, _die, _fail, _head, _note, _ok, _reset_counts, _summary, _warn,
     ask, yes,
 )
 from .library import (
-    HISTORY_NAME, PART_FILE_KEYS, PARTS_NEW, PARTS_PREV, REPAGE_KEYS, ItemBusy, _id_parts, apply_set, build_names,
+    HISTORY_NAME, PART_FILE_KEYS, find_item, PARTS_NEW, PARTS_PREV, REPAGE_KEYS, ItemBusy, _id_parts, apply_set, build_names,
     folder_name, id_order, inbox_pdfs, item_dirs, item_file, item_id, item_line, item_lock, item_status,
     keep_other_parts, library_logo, library_root, load_item, mark_pending, merge_item_keys,
     next_id, parse_parts, part_layout, part_pins, recover_parts, save_item, save_key,
@@ -135,10 +135,15 @@ def cmd_new(a: argparse.Namespace) -> int:
         hist = item_file(item, HISTORY_NAME)
         journal.begin(item, {"start": record_, "history": hist.stat().st_size if hist.is_file() else 0,
                              "range": rng, "pages": npages, "title": t_sug, "composer": c_sug})
-        return _new_questions(item, rng, npages, keep, t_sug, c_sug, jobs, start)
+        try:
+            return _new_questions(item, rng, npages, keep, t_sug, c_sug, jobs, start)
+        except Back:                           # `<` or the Back button: the last answer is taken out of the journal
+            journal.back_one()
     finally:
         journal.close()
         lock.close()
+    _note("back:  the last answer is taken back; the question is asked again")
+    return resume_new(find_item(lib, iid), jobs)
 
 
 def _new_questions(item: Path, rng: str, npages: int, keep: dict, t_sug: str, c_sug: str,
@@ -224,6 +229,22 @@ def resume_new(item: Path, jobs: int | None = None) -> int | None:
     j = journal.load(item)
     if j is None:
         return None
+    while True:
+        rc = _resume_once(item, j, jobs)
+        if rc is not _BACK:
+            return rc
+        _note("back:  the last answer is taken back; the question is asked again")
+        item = find_item(item.parent, item_id(item))      # the folder may have its final name now
+        j = journal.load(item)
+        if j is None:
+            return None
+
+
+_BACK = object()          # _resume_once: the operator took the last answer back; run it again
+
+
+def _resume_once(item: Path, j: dict, jobs: int | None) -> "int | object":
+    """_resume_once -> the exit code of one run of the questions on the journal j, or _BACK."""
     head, start = j["head"], time.monotonic()
     with item_lock(item):
         item_file(item, SCORE_FILE).write_text(head["start"], encoding="utf-8", newline="\n")
@@ -237,6 +258,9 @@ def resume_new(item: Path, jobs: int | None = None) -> int | None:
         try:
             return _new_questions(item, head["range"], head["pages"], keep, head["title"],
                                   head["composer"], jobs, start)
+        except Back:
+            journal.back_one()
+            return _BACK
         finally:
             journal.close()
 

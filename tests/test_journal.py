@@ -93,15 +93,20 @@ class _Wizard(unittest.TestCase):
         data = pt.load_item(self.item())
         return {k: v for k, v in data.items() if k not in ("created", "written_by", "analysed_by")}
 
-    def run_(self, fn, *args, given=None, stop_after=None, stop=Reload):
-        """fn with scripted answers -> (keys asked, output); after stop_after answers: stop."""
-        asked, buf = [], io.StringIO()
+    def run_(self, fn, *args, given=None, stop_after=None, stop=Reload, back_at=None, then=None):
+        """fn with scripted answers -> (keys asked, output); after stop_after answers: stop.
+        back_at: the first time this question is asked the answer is `<` (Back); then: answers added after it."""
+        asked, buf, asked_back = [], io.StringIO(), []
         left = dict(GIVEN if given is None else given)
 
         def reply(q):
             asked.append(q.key)
             if q.key == "item.menu":
                 return ""
+            if back_at is not None and q.key == back_at and "<" not in asked_back:
+                asked_back.append("<")
+                left.update(then or {})
+                return "<"
             if stop_after is not None and len(asked) > stop_after:
                 raise stop
             return left.pop(q.key, "")
@@ -181,6 +186,91 @@ class ResumeTest(_Wizard):
         (self.item() / "journal.jsonl").unlink()
         asked, _ = self.run_(pt.item_menu, self.item())
         self.assertEqual(asked, ["item.menu"])
+
+
+@needs_deps
+class BackTest(_Wizard):
+    """P-406: `<` (the Back button) takes the last answer back."""
+
+    def test_back_after_the_composer_asks_the_composer_again_and_the_record_is_the_straight_one(self):
+        pdf = (self.share / "inbox" / "chorale.pdf").read_bytes()
+        asked, out = self.new(back_at="new.composer_short", then={"new.composer": "J. S. Bach"})
+        self.assertEqual(asked[1:7], ["new.title", "new.composer", "new.composer_short",     # the 3rd answer is `<`
+                                      "new.composer", "new.composer_short", "parts.names"])
+        self.assertIn("back:  the last answer is taken back", out)
+        got = self.record()
+        self.assertEqual((got["title"], got["composer"]), ("Test Chorale", "J. S. Bach"))
+        self.assertFalse((self.item() / "journal.jsonl").exists())
+        shutil.rmtree(self.item())
+        (self.share / "inbox" / "chorale.pdf").write_bytes(pdf)
+        self.new(given={**GIVEN, "new.composer": "J. S. Bach"})            # the same answers, no Back
+        want = self.record()
+        got["id"] = want["id"]
+        self.assertEqual(got, want)
+
+    def test_back_at_the_first_question_of_the_journal_says_so_and_asks_again(self):
+        asked, out = self.new(back_at="new.title")
+        self.assertEqual(asked[1:4], ["new.title", "new.title", "new.composer"])
+        self.assertIn("There is no earlier answer to take back.", out)
+
+    def test_a_back_after_a_resume_works_too(self):
+        self.new(stop_after=4)                                      # pages, title, composer, short
+        asked, _ = self.run_(pt.item_menu, self.item(), back_at="parts.names", then={"new.composer_short": "Bach"})
+        self.assertEqual(asked[:3], ["parts.names", "new.composer_short", "parts.names"])
+
+
+class BackUnitTest(unittest.TestCase):
+    def setUp(self):
+        from partitor import journal
+        self.journal = journal
+        self.tmp = tempfile.TemporaryDirectory()
+        self.item = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.journal.close()
+        self.tmp.cleanup()
+
+    def test_can_back_and_back_one_take_the_last_answer_out(self):
+        j = self.journal
+        self.assertFalse(j.can_back())
+        j.begin(self.item, {"start": "id: x\n"})
+        self.assertTrue(j.active())
+        self.assertFalse(j.can_back())
+        self.assertIsNone(j.back_one())
+        j.answer("new.title", "A", "a")
+        j.answer("new.composer", "B", "b")
+        self.assertTrue(j.can_back())
+        self.assertEqual(j.back_one(), "new.composer")
+        self.assertEqual([e["q"] for e in j.load(self.item)["answers"]], ["new.title"])
+        self.assertEqual(j.back_one(), "new.title")
+        self.assertEqual(j.load(self.item)["answers"], [])
+        self.assertFalse(j.can_back())
+
+    def test_ask_raises_back_only_while_a_journal_has_an_answer(self):
+        j = self.journal
+        seen = []
+
+        def reply(q):
+            seen.append(q.back)
+            return "<" if len(seen) < 3 else "x"
+        ui = dict(console._UI)
+        console._UI["ask"] = reply
+        try:
+            self.assertEqual(console.ask("p", key="k"), "<")                  # no journal: an ordinary answer
+            j.begin(self.item, {"start": "id: x\n"})
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                self.assertEqual(console.ask("p", key="k"), "x")              # the first: nothing to take back, asked again
+            self.assertIn("no earlier answer", buf.getvalue())
+            j.answer("k", "y", "f")
+            seen.clear()
+            console._UI["ask"] = lambda q: (seen.append(q.back), "<")[1]
+            with self.assertRaises(console.Back):
+                console.ask("p", key="k")
+            self.assertEqual(seen, [True])
+        finally:
+            console._UI.update(ui)
+        self.assertNotIsInstance(console.Back(), Exception)                  # an error handler does not swallow it
 
 
 @needs_deps

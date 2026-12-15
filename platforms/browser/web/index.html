@@ -267,6 +267,7 @@
     <button type="button" id="stop" title="Stop this step. What partitor saved stays.">Stop</button></div>
   <p id="qhint" hidden>To accept the grey value, leave the box empty and choose OK.</p>
   <div id="probwrap"></div><div id="qch"></div><div id="form"></div><div id="sys"></div><div id="bars"></div>
+  <div class="row" id="qbackrow" hidden><button type="button" id="qback" title="Take back the last answer of this new score. The question before is asked again.">Back</button></div>
   <details id="qhelp" hidden><summary>Help for this screen</summary><div id="qhelpbody"></div>
     <input type="search" id="hq" autocomplete="off" placeholder="Ask: for example, bar numbers are wrong"
       aria-label="Search the help"><div id="hhits"></div></details></form>
@@ -1172,6 +1173,7 @@ function saveThenLeave(key, form, text) {       // a form's Done: save what is t
   then({key, answer: "", ok: q => !(q.data && q.data.error)}); sendAnswer(key, form, text); }
 function showQuestion(q, context) {
   lastQ = q;
+  $("qbackrow").hidden = !(q && q.back);          // the new score has an answer to take back (journal)
   if (auto.length && auto[0].chain && !(q && auto[0].key === q.key && (!auto[0].ok || auto[0].ok(q))))
     while (auto.length && auto[0].chain) auto.shift();
   if (auto.length && q && auto[0].key === q.key && (auto[0].prompt === undefined || auto[0].prompt === q.prompt)) {
@@ -1456,6 +1458,7 @@ function barNumberForms(d) {
 }
 $("q").onsubmit = e => { e.preventDefault(); sendAnswer(lastQ ? lastQ.key : "", "box", $("a").value); };
 $("stop").onclick = () => answer("q");
+$("qback").onclick = () => answer("<");                 // P-406: the engine takes the last answer of the wizard back
 // Stop while the engine works (G2). At a question the form has its own Stop (the answer q). A call
 // into a library (OpenCV, PyMuPDF, Tesseract) ends first, so the status says "Stopping…" until then.
 function halt(show) { $("halt").hidden = !show; $("halt").disabled = false; }

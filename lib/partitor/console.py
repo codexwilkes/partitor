@@ -153,6 +153,12 @@ class Abort(Exception):
     """Operator stopped a wizard (q, Ctrl-C or end of input)."""
 
 
+class Back(BaseException):
+    """Operator typed `<` (or pressed Back): take the last answer of the wizard back. Not an Exception,
+    so a handler of errors in the middle of a wizard does not swallow it; cli_items.cmd_new and
+    resume_new catch it, remove the answer from the journal and ask the question again."""
+
+
 KINDS = ("text", "yesno", "choice", "menu", "range", "part")
 
 
@@ -178,6 +184,7 @@ class Question:
     context: str | None = None
     data: dict | None = None
     help: tuple[str, ...] = ()
+    back: bool = False           # an answer of the open wizard can be taken back: `<` (the page: Back)
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), ensure_ascii=False)
@@ -260,8 +267,14 @@ def ask(prompt: str, default: str = "", *, key: str | None = None, kind: str = "
             else:
                 ids = ids or tuple(helptext.help_pick(key, help))
                 q = Question(prompt, line, default if _shown is None else _shown, key, kind,
-                             tuple((str(v), str(lbl)) for v, lbl in choices), item, context, data, ids)
+                             tuple((str(v), str(lbl)) for v, lbl in choices), item, context, data, ids,
+                             back=journal.can_back())
                 ans = str(handler(q)).strip()
+            if ans == "<" and journal.active():                  # take the last answer back (P-406)
+                if journal.can_back():
+                    raise Back()
+                print("  There is no earlier answer to take back.")
+                continue
             if not (qhelp and (ans == "?" or ans.startswith("? "))):
                 break
             show_help(key, help, ans[1:].strip())

@@ -38,6 +38,13 @@ screens: library.menu, item.menu
 
 The item is kept. Open it from the menu and continue; <kbd>r</kbd> asks what is still open.
 
+## I gave a wrong answer to a question of a new score {#answers.back}
+
+asked: wrong answer; take back the last answer; go back one question; typed the wrong title; back button
+screens: parts.names, new.build
+
+Type `<` as the answer: partitor takes the last answer back and asks that question again. In the browser: **Back**, under the question. It works while the new score has an answer to take back (not at its first question). A choice that is already built is taken back with `partitor history ID` (menu key `z`).
+
 ## A new score was interrupted {#new.resume}
 
 asked: Ctrl-C during the questions; closed the terminal; reloaded the page; answers lost; resume a new score

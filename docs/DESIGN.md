@@ -2027,7 +2027,7 @@ Policy of the maintainer (keep it):
   `console.ask` (and `console.yes`). Its keywords describe the question: `key` (a stable id such
   as `new.pages`), `kind` (`console.KINDS`: text, yesno, choice, menu, range, part), `choices`
   ((value, label) pairs), `item` (the item the question is about), `context` (the lines it is
-  about) and `help` (ids of `help.json` for the situation). The `Question` carries `help`: the
+  about), `back` (true while a new score has an answer to take back: the page shows **Back**, which sends `<`; §12.11) and `help` (ids of `help.json` for the situation). The `Question` carries `help`: the
   ids of the entries whose `screens` name its key (`helptext.screen_help`, page order), then the
   ids of the call, each once. `item.menu` and `new.build` add the kinds of the open problems. A key
   without help is on the short "no help" list of `tests/test_question_help.py`. On Linux they change nothing: `ask` prints the same line and reads `input()`. When a
@@ -2326,7 +2326,14 @@ The item menu and `rebuild` of an item with a journal put the record of the firs
 run the questions again; `ask` answers them from the lines, in order. When the question at a line
 is not the question asked (its key, text or subject differs), the replay stops there, one line says
 so and the lines after it go. A save of the record by any other command removes the journal, so a
-resume never undoes a later change. No journal: the item opens as before. The zip of a piece
+resume never undoes a later change.
+
+Back (1.0.0): the answer `<` (the page: **Back**, `Question.back` true) raises `console.Back`, a
+`BaseException`, so that no handler of errors in the middle of the wizard swallows it. `cmd_new` and `resume_new`
+catch it, `journal.back_one` takes the last answer out of the file, and the questions run again on the
+record of before the first one (the resume above); the answers before it are replayed, so the record equals the
+record after the answer before. `<` with no answer in the journal prints "There is no earlier answer to take
+back" and asks again; with no journal open (the PDF and the pages questions) it is an ordinary answer. No journal: the item opens as before. The zip of a piece
 leaves the journal out.
 
 ## 13. Cues

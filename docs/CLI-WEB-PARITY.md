@@ -53,13 +53,13 @@ not change; a row that goes away keeps its ID with the status of the time.
 
 | Status | Rows |
 |---|---|
-| Yes | 181 |
+| Yes | 182 |
 | Typed | 2 |
 | Partial | 4 |
 | No | 0 |
 | Dev | 10 |
 | N/A | 25 |
-| Total | 222 |
+| Total | 223 |
 
 The counts are of the rows of sections 1 to 6. Section 7 lists 9 functions of the web app only.
 
@@ -306,6 +306,7 @@ test of the question table does not see a missing option.
 | M64 | Another answer to a yes/no question | any other text (`other`) | N/A | The page shows Yes and No only. |
 | M65 | Set a page-turn option | the number of a row (`plan.option` `number`) | Yes | **Use this option** |
 | M66 | Enter: the default answer | Enter (`COMMON` `enter`) | Yes | An empty field and **OK**, or the default button. |
+| M71 | Take the last answer of a new score back; the question is asked again (1.0.0) | `<` (`COMMON` `back`) | Yes | **Back**, under the question, while the new score has an answer to take back. |
 
 ## 4 Settings
 

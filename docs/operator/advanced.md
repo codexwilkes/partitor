@@ -197,6 +197,10 @@ Press <kbd>o</kbd> in the item menu, or run `partitor check ID`. partitor lists 
 
 Type `?` as the answer to any question: partitor prints the help for that question, then asks it again. Type `?` and some words to search the help, for example `? page turn while playing`. The answer `?` is not saved. In the bar menu, `?` also prints the notes of the menu. The web version shows the same help under **Help for this screen**.
 
+## Take an answer back {#answers-back eyebrow="Command line"}
+
+While a new score asks its questions (title, composer, part names, and so on), type `<` as the answer to take the last answer back: partitor says so, puts the score back as it was before that answer, and asks the question again. The first question has nothing to take back. In the browser: **Back**, under the question. After a Ctrl-C or a reload the answers given are kept; Back works on them too.
+
 ## Take a choice back {#history eyebrow="Command line"}
 
 Every saved choice (names, groups, bar numbers, settings, the parts of a system) is kept in the history of the piece.

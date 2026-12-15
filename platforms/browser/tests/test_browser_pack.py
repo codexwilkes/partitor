@@ -333,6 +333,17 @@ class WebFileTests(unittest.TestCase):
             self.assertIn(lang, worker)
         self.assertIn('fetchBytes("eng.traineddata")', worker)
 
+    def test_the_page_has_a_back_button_that_sends_the_answer_less_than(self):
+        """P-406: the Back button shows when the question says `back` (an answer of the new score can be taken back)."""
+        html = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="qback"', html)
+        self.assertIn('$("qback").onclick = () => answer("<");', html)
+        self.assertIn('$("qbackrow").hidden = !(q && q.back);', html)
+        from partitor import console
+        q = console.Question("p", "p: ", back=True)
+        self.assertTrue(__import__("json").loads(q.to_json())["back"])
+        self.assertFalse(__import__("json").loads(console.Question("p", "p: ").to_json())["back"])
+
     def test_a_browser_too_old_for_pyodide_gets_a_plain_message(self):
         probe = "<script data-probe>self.partitorSyntaxOk = class { static { } };"
         for name in ("index.html", "dev.html"):

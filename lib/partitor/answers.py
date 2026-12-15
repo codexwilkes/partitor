@@ -33,6 +33,8 @@ WEB = ("form", "button", "text", "fold", "n/a")
 COMMON: tuple[Form, ...] = (
     Form("enter", r"", "Enter: the default answer", "", "button"),
     Form("stop", r"q", "stop; what is saved stays", "q", "button"),
+    Form("back", r"<", "take the last answer of a new score back (while it has one)", "<", "button",
+         "the page shows Back under the question"),
     Form("help", r"\?", "the help of this question", "?", "n/a",
          "the page shows Help for this screen from help.json and does not ask the engine"),
     Form("help-search", r"\?\s+.+", "search the help", "? bar numbers", "n/a",

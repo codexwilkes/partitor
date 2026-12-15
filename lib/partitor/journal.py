@@ -118,6 +118,33 @@ def stopped(key: str | None, fp: str) -> None:
         _J["skipped"] = (key, fp)
 
 
+def active() -> bool:
+    """active: the wizard of a journal is open (the answers are being kept)."""
+    return _J["path"] is not None
+
+
+def can_back() -> bool:
+    """can_back: at least one answer is kept, so `<` has something to take back."""
+    if _J["path"] is None:
+        return False
+    try:
+        return len(Path(_J["path"]).read_text(encoding="utf-8").splitlines()) > 1
+    except (OSError, UnicodeDecodeError):
+        return False
+
+
+def back_one() -> str | None:
+    """back_one -> the question id of the last answer, which is taken out of the journal; None when
+    there is none. The resume then replays the rest on the record of before the first question."""
+    j = load(Path(_J["path"]).parent) if _J["path"] is not None else None
+    if j is None or not j["answers"]:
+        return None
+    last = j["answers"].pop()
+    _write("w", "".join(_entry(x) for x in [j["head"], *j["answers"]]))
+    _J["skipped"] = None
+    return last["q"]
+
+
 def moved(item: Path) -> None:
     """moved: the item folder was renamed."""
     if _J["path"] is not None:
