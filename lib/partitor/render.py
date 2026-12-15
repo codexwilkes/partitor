@@ -1211,7 +1211,7 @@ def render_part(name: str, strips: list[Strip], meta: dict, dpi: int,
     note = None
     if strip_on(opts):                          # the assembly text, as for fold-outs (P-057)
         note = out.with_name(out.stem + ASSEMBLE_TAIL)
-        note.write_text(strip_text(name, out.name, n, opts["paper"]), encoding="utf-8")
+        note.write_text(strip_text(name, out.name, n, opts["paper"]), encoding="utf-8", newline="\n")
     LAST_RENDER.update(content=n, title_page=title_page, foldouts=0, foldout=None, flaps=None,
                        assemble=note.name if note else None)
     return n + (1 if title_page else 0)

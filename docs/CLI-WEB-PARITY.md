@@ -53,13 +53,13 @@ not change; a row that goes away keeps its ID with the status of the time.
 
 | Status | Rows |
 |---|---|
-| Yes | 177 |
+| Yes | 180 |
 | Typed | 2 |
 | Partial | 4 |
 | No | 0 |
 | Dev | 9 |
 | N/A | 25 |
-| Total | 217 |
+| Total | 220 |
 
 The counts are of the rows of sections 1 to 6. Section 7 lists 9 functions of the web app only.
 
@@ -350,10 +350,10 @@ layout key as a list (a choice), a number field with its range, or a text field 
 | S33 | `short` | yes (one part only) | Yes | **Short names** (menu key `h`), not the **Settings** form |
 | S34 | `reflow`, `reflow_offer` (removed keys) | no | N/A | Removed in 0.39.0. `set` refuses them on both. |
 | S35 | `ambitus` (piece: print the ranges read from the notes; 0.61.0) | no (one part: `Part:ambitus=`, menu `k`) | Yes | **Settings** (the form lists the key from `item.set`) |
-| S38 | `tacet` (a part: `auto` prints the word Tacet for a movement of rests only, `off` keeps the lines of rests; a new piece has `auto`; 1.0.0) | yes (`Part:tacet=off`) | Yes | **Settings** (the form lists the key from `item.set`); the problem Tacet has the button **Keep the rests** (the same typed `set`) |
-| S39 | `strip` (a part: `on` is a long strip, no turns planned, pages taped side by side; 1.0.0) | yes (`Part:strip=on`) | Yes | **Settings** (the form lists the key from `item.set`); the page-turn options of a part offer **Lay the pages side by side** when no turn falls in a rest |
 | S36 | `page_header_sp` (piece: text above the top staff farther than this is a page header; 0.64.0) | no | Yes | **Settings** (a number field; the form lists the key from `item.set`) |
-| S37 | `group_labels` (a group part: `all`, `first` or `none`: the staff names of a group on each system, on the first system of a movement only, or not at all; 1.0.0) | yes (`Group:group_labels=first`) | Yes | **Settings** (the form lists the key from `item.set`; a part's own value is a typed `set`) |
+| S37 | `group_labels` | yes | Yes | **Settings** (the form lists the key from `item.set`; a group part: `all` on each system, `first` on the first system of a movement only, `none` no names; 1.0.0; a part's own value is a typed `set`) |
+| S38 | `tacet` | yes | Yes | **Settings** (the form lists the key from `item.set`; `auto` prints the word Tacet for a movement of rests only, `off` keeps the systems of rests, a new piece has `auto`; 1.0.0); the problem has the fix "Keep the rests" (the same typed `set`) |
+| S39 | `strip` | yes | Yes | **Settings** (the form lists the key from `item.set`); the page-turn options of a part offer **Lay the pages side by side** when no turn falls in a rest |
 
 ## 5 Linux platform: tools, sandbox and environment
 

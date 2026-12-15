@@ -159,6 +159,12 @@ LAYOUT_HELP = """\
 #   ambitus: auto | off; off = no range read from the notes is printed (a range
 #     by hand and Part:ambitus=on still print). A new piece gets auto (1.0.0-rc.3; 0.61.0 to
 #     1.0.0-rc.2 wrote off); missing = auto
+#   group_labels: all | first | none; the staff names of a group part: all =
+#     on each system (all; per part; `set ID "Trombones:group_labels=first"`)
+#   tacet: auto | off; auto = a movement in which every bar of the part is a rest
+#     prints the word Tacet (a new piece auto; missing = off; per part)
+#   strip: off | on; on = a long strip: no page turn is planned, the pages are
+#     taped side by side (off; per part; `set ID "Canto:strip=on"`)
 #   reflow, reflow_offer, small_mm: removed in 0.39.0 (re-flow, DESIGN.md
 #     §4.2 item 2); read and ignored. For a larger staff use paper ledger.
 #   parts: {part or group: {key: value}}: layout of one part over the

@@ -354,7 +354,7 @@
     "plan.option",
     "item.set"
    ],
-   "answer": "When no option has a page turn in a rest, `partitor plan ID PART` ends with the line “a long strip lays the pages side by side”. A long strip has no page turn: the pages are printed on one side and taped side by side, each with its place (`2/4`) and a dotted line to tape at. To use it: `partitor set ID \"Part:strip=on\"`, then build. A text file beside the part (its name ends in `-assemble.txt`) says the order and where to tape. In the browser: on the page turn options, choose **Lay the pages side by side**, or **Settings**, field `strip`."
+   "answer": "When no option has a page turn in a rest, `partitor plan ID PART` ends with a note: “a long strip lays the pages side by side”. A long strip has no page turn: the pages are printed on one side and taped side by side, each with its place (`2/4`) and a dotted line to tape at. To use it: `partitor set ID \"Part:strip=on\"`, then build. A text file beside the part (its name ends in `-assemble.txt`) says the order and where to tape. In the browser: on the page turn options, choose **Lay the pages side by side**, or **Settings**, field `strip`."
   },
   "set.tacet": {
    "section": "problems",

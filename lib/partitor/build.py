@@ -1076,9 +1076,10 @@ def run_detect(item: Path, pages: str | None, title: str, composer: str,
         data = load_item(item)
         head = {k: before[k] for k in ("id", "slug", "created", "source") if k in before}
         lay_ = dict(data.get("layout") or {})
-        amb_ = (before.get("layout") or {}).get("ambitus")
-        if amb_ and "ambitus" not in lay_:           # the ambitus key of a new piece (0.61.0)
-            data["layout"] = {**lay_, "ambitus": amb_}
+        keys_ = {k: (before.get("layout") or {})[k] for k in ("ambitus", "tacet")     # the keys of a new piece
+                 if (before.get("layout") or {}).get(k) and k not in lay_}            # (ambitus 0.61.0, tacet 1.0.0)
+        if keys_:
+            data["layout"] = {**lay_, **keys_}
             save_item(item, {**head, **data})
         elif any(k not in data for k in head):
             save_item(item, {**head, **data})
