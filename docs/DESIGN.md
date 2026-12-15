@@ -1689,7 +1689,7 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | 0 | `mapping` | Staff label to part map, accent folding (`fold_accents`); `reference_key` (0.48.0) |
 | 0 | `answers` | The answer list: the Forms of each question, `forms_of` (§12.6, 0.48.0) |
 | 0 | `bars` | Bar numbers, bar marks, barline edits |
-| 0 | `ledgerlines` | The ledger lines beside a notehead; a head joined to its ledger line |
+| 0 | `ledgerlines` | The ledger lines beside a notehead; a head joined to its ledger line; the two strokes of a sharp |
 | 0 | `journal` | The answers of an unfinished `new`, and their resume (§12.11) |
 | 0 | `headmarks` | Page numbers and running heads that the parts leave out |
 | 0 | `tempo` | The word list and the metronome pattern of a tempo mark |

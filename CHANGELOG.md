@@ -8,6 +8,12 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.0.0-rc.3 — 2026-12-14
+
+The third candidate of 1.0.0: a new piece prints the ranges read from the notes, saved answers survive a join,
+and the tempo marks and the parts have the fixes of the last sessions. The printed parts are still to be checked
+on paper.
+
 Every piece analyses its pages again once, at its next build (the analysis code changed).
 
 ### Changed
