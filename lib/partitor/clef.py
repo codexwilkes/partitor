@@ -653,6 +653,50 @@ def _wide_run(ink: np.ndarray, x: int, y: int, w: int, h: int, sp: float,
     return float(bot - top + 1)
 
 
+SIGN_REACH_SP = 0.65            # sp: each stroke of a sharp goes this far above and below a "head" in it
+SIGN_STROKE_SP = (0.1, 0.45, 0.15)  # sp: the narrowest and widest stroke, and the narrowest space between the two
+SIGN_LONG_SP = (2.2, 4.2)       # sp: the length of each stroke
+SIGN_TWIN_SP = 0.6              # sp: the two strokes end this near each other, at the top and at the bottom
+
+
+def _two_strokes(ink: np.ndarray, x: int, w: int, yc: float, sp: float) -> bool:
+    """_two_strokes -> True when two thin strokes of about the same length and height run
+    through the candidate head at columns x..x+w: each goes SIGN_REACH_SP above and below its
+    row yc. That is a sharp (its bars and the filled space between them read as a head: S-13),
+    not a head: a head has one stem, and a flag or a second stem ends elsewhere."""
+    import numpy as np
+    r0, r1 = int(yc - SIGN_REACH_SP * sp), int(yc + SIGN_REACH_SP * sp) + 1
+    if r0 < 0 or r1 > ink.shape[0]:
+        return False
+    pad = int(0.2 * sp)
+    c0 = max(0, x - pad)
+    cols = np.flatnonzero(ink[r0:r1, c0:x + w + pad].all(axis=0))
+    if cols.size < 2:
+        return False
+    strokes = []                                   # (left, right, top, end) of each thin long stroke
+    for g in np.split(cols, np.flatnonzero(np.diff(cols) > 1) + 1):
+        if not SIGN_STROKE_SP[0] * sp <= g.size <= SIGN_STROKE_SP[1] * sp:
+            continue
+        col = ink[:, c0 + int(g[g.size // 2])]
+        above, below = np.flatnonzero(~col[:r0]), np.flatnonzero(~col[r1:])
+        top = int(above[-1]) + 1 if above.size else 0
+        end = r1 + (int(below[0]) if below.size else col.size - r1)
+        if SIGN_LONG_SP[0] * sp <= end - top <= SIGN_LONG_SP[1] * sp:
+            strokes.append((int(g[0]), int(g[-1]), top, end))
+    end_rows = max(2, int(0.5 * sp))
+    for i, (_, right, top, end) in enumerate(strokes):
+        for left, _, top2, end2 in strokes[i + 1:]:
+            if left - right < SIGN_STROKE_SP[2] * sp or abs(top - top2) > SIGN_TWIN_SP * sp \
+                    or abs(end - end2) > SIGN_TWIN_SP * sp:
+                continue
+            between = ink[:, c0 + right + 1:c0 + left]
+            a, b = max(top, top2), min(end, end2)          # the ends of a sharp stand free; a chord
+            if not between[a:a + end_rows].any(axis=1).all() \
+                    and not between[b - end_rows:b].any(axis=1).all():   # of round heads closes them
+                return True
+    return False
+
+
 REST_BAR_BLOCK_W = (0.8, 2.2)   # sp: width of the one block of a rest bar (as lines._only_measure_rests)
 REST_BAR_BLOCK_H = (0.25, 1.2)  # sp: its height (whole rest 0.5 sp, a block that fills a space 0.9 sp)
 REST_BAR_BLOCK_FILL = 0.85      # the block fills its box this much or more (a filled head: about 0.78)
@@ -867,6 +911,8 @@ def note_steps(owner: np.ndarray, line_px: np.ndarray, st: "Staff", idx: int,
             newer = step > 16 or step < -8
             if step > NOTE_STEP_HI or step < NOTE_STEP_LO:
                 continue
+            if _two_strokes(own, x, w, yc, sp):
+                continue                           # inside a sharp or natural (S-13)
             if ledgers and (step >= 10 or step <= -2) and not _ledgers_there(
                     own, bot_y, half, step, x, w, sp, thick):
                 if not _ledgers_there(full, bot_y, half, step, x, w, sp, thick, stub=True):

@@ -770,6 +770,59 @@ class TestClefsAndSpacing(unittest.TestCase):
         # a block in a bar with music is not judged: the heads of that bar stay as before
         self.assertEqual(self._rest_bar_staff("block+note", "block")[:3], (2, 5, 2))
 
+    def _stroke_staff(self, sharp: bool, two_stems: bool = False, strokes=(359, 371), width=3):
+        """A staff (sp 20) with a stemmed head on the 2nd line; before it a sharp (two strokes
+        through two thick bars), or with two_stems one head that has a stem up and a stem down."""
+        sp, thick, idx, top = 20, 2, 0, 150
+        img = np.zeros((400, 700), np.uint8)
+        for k in range(5):
+            img[top + k * sp - 1:top + k * sp + 1, 20:680] = 1
+        line_px = img.astype(bool)
+        y = top + 3 * sp                       # the 2nd line (step 2)
+        cv2.ellipse(img, (400, y), (13, 9), -20, 0, 360, 1, -1)
+        img[y - 3 * sp:y, 410:413] = 1
+        if two_stems:
+            img[y:y + 3 * sp, 388:391] = 1
+        if sharp:
+            for x in strokes:
+                img[y - 28:y + 29, x:x + width] = 1
+            for yy in (y - 11, y + 11):
+                cv2.line(img, (353, yy + 3), (380, yy - 3), 1, 7)
+        img = img.astype(bool)
+        owner = np.where(img, idx, pt.OWN_NONE).astype(np.int32)
+        st = pt.Staff(0, 0, [top + k * sp for k in range(5)], 20, 680)
+        heads: list = []
+        pt.note_steps(owner, line_px, st, idx, float(sp), thick, heads_out=heads)
+        return [(int(round(x)), s) for x, _, s in heads]
+
+    def test_note_steps_a_sharp_is_no_head(self):
+        # 0.63.8 (S-13): the sharp of a G sharp was read as the lowest note
+        got = self._stroke_staff(sharp=True)
+        self.assertEqual(len(got), 1, got)
+        self.assertEqual(got[0][1], 2)
+
+    def test_note_steps_a_heavy_sharp_is_no_head(self):
+        # score D p27: thick strokes 0.18 sp apart
+        got = self._stroke_staff(sharp=True, strokes=(362, 370), width=4)
+        self.assertEqual([s for _, s in got], [2], got)
+
+    def test_note_steps_a_chord_of_whole_notes_stays(self):
+        sp, thick, idx, top = 20, 2, 0, 150
+        img = np.zeros((400, 700), np.uint8)
+        for k in range(5):
+            img[top + k * sp - 1:top + k * sp + 1, 20:680] = 1
+        line_px = img.astype(bool)
+        for y in (top + 3 * sp, top + 2 * sp, top + sp):      # three heads, a third apart
+            cv2.ellipse(img, (400, y), (14, 11), 0, 0, 360, 1, -1)
+            cv2.ellipse(img, (400, y), (5, 7), 30, 0, 360, 0, -1)
+        img = img.astype(bool)
+        owner = np.where(img, idx, pt.OWN_NONE).astype(np.int32)
+        st = pt.Staff(0, 0, [top + k * sp for k in range(5)], 20, 680)
+        self.assertEqual(pt.note_steps(owner, line_px, st, idx, float(sp), thick)[:3], (2, 5, 2))
+
+    def test_note_steps_a_head_with_two_stems_stays(self):
+        self.assertEqual([s for _, s in self._stroke_staff(sharp=False, two_stems=True)], [2])
+
     def test_note_steps_ignores_letters_and_time_signature(self):
         sp, thick, idx = 20, 2, 0
         img = np.zeros((400, 700), bool)
