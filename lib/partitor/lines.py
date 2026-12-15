@@ -446,6 +446,8 @@ def finish_lines(strips: list[Strip], name: str, group: bool,
 # Multi-bar rests
 # =============================================================================
 REST_ONE_SP = 12.0      # width of a one-bar rest measure
+TACET_WORD = "Tacet"    # the word of a part that does not play in a movement (tacet.py)
+TACET_ROWS_SP = 2.8     # its baseline, below the top staff line position (sp)
 
 
 def _on_the_staff(part: np.ndarray, staff_top: int, sp: float) -> np.ndarray:
@@ -495,17 +497,22 @@ def make_rest_strip(tpl: Strip, src: Strip | None, cw: int, run: RestRun,
         for kk in range(5):
             y = top + int(round(kk * sp))
             col[y:y + th] = True
-    img[:, cw:] |= col[:, None]
+    if not run.tacet:                              # the word of a tacet has no staff, no barline (tacet.py)
+        img[:, cw:] |= col[:, None]
     x0, x1 = cw, cw + wr
     style = opts.get("rest_bar", tpl.rest_bar)
-    if run.bars > 1:                               # H-bar on the middle line
+    if run.tacet:
+        pass
+    elif run.bars > 1:                             # H-bar on the middle line
         draw_hbar(img, top, x0 + int(2 * sp), x1 - int(2 * sp), sp, style)   # across the measure (engraving)
     else:                                          # whole rest: hangs from the 2nd line
         c = (x0 + x1) // 2
         y = top + int(round(sp))
         img[y:y + int(round(0.5 * sp)), c - int(0.6 * sp):c + int(0.6 * sp)] = True
     bw = max(2, int(round(0.16 * sp)))
-    if run.final:                                  # as the source: final or double barline
+    if run.tacet:
+        pass
+    elif run.final:                                # as the source: final or double barline
         thick = max(bw + 2, int(round(FINAL_THICK_SP * sp))) if run.final == "final" else bw
         thin = x1 - thick - max(2, int(round(FINAL_GAP_DRAW_SP * sp)))
         img[top:top + h4 + 1, x1 - thick:x1] = True
@@ -527,7 +534,8 @@ def make_rest_strip(tpl: Strip, src: Strip | None, cw: int, run: RestRun,
                  opts.get("bar_raise", 1.0), opts.get("bar_size", 2.0),
                  rest_bar=style,
                  movement=run.movement,
-                 rest_label=((x0 + x1) / 2, str(run.bars)) if run.bars > 1 else None,
+                 rest_label=((x0 + x1) / 2, str(run.bars)) if run.bars > 1 and not run.tacet else None,
+                 rest_labels=[((x0 + x1) / 2, TACET_WORD, TACET_ROWS_SP * sp)] if run.tacet else [],
                  rest_src=(src, cw, run), line_sp=tpl.line_sp,
                  marks=[(x_staff, run.mark)] if run.mark else [], tempo_x=[x_staff] if run.tempo else [])
     for mask in run.tempo:

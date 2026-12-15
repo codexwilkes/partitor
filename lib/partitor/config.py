@@ -232,7 +232,7 @@ LAYOUT_DEFAULTS = {"paper": "letter", "scale": None, "gap": 10.0, "gap_min": 7.0
                    "title_page": "auto", "rests": "compress", "rest_bar": "engraved", "max_staff_mm": 8.0,
                    "group_gap": None,
                    "turns": "any", "breaks": None, "foldouts": "off",
-                   "foldside": "right", "ambitus": "auto", "group_labels": "all",
+                   "foldside": "right", "ambitus": "auto", "group_labels": "all", "tacet": "off",
                    "page_header_sp": 6.0}                  # PAGE_HEADER_SP (test_header_sp)
 
 HEADER_CLEAR_SP = 2.5  # min clearance above header ink (staff spaces)

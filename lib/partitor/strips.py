@@ -349,6 +349,8 @@ def rest_text(n: str) -> tuple[str, str, float, float]:
     line in sp) for a multi-bar rest count: Bravura time-signature digits
     (U+E080..E089, 2 sp tall, centred on the baseline; em = 4 sp), else
     SemiBold Garamond."""
+    if not n.isdigit():                               # a word (Tacet)
+        return n, "bold", 3.0, 0.8
     if _font("music")[1]:
         return "".join(chr(0xE080 + int(d)) for d in n), "music", 4.0, 1.5
     return n, "bold", 2.6, 0.8

@@ -1048,6 +1048,12 @@ as a rest to turn in; a group line counts as rest only when every staff rests.
   movement's last line under 60 % of the width stays short. Multi-bar rest
   lines are drawn at the width; the H-bar spans the measure, with a serif at
   each end. In a group score the rest line keeps the system bracket.
+- Tacet (1.0.0, layout key `tacet`, `set ID "Part:tacet=off"`): in a part, a movement in which every bar passes
+  the rest test (`lines.rest_only_bars`; a line made of rest runs counts; a line that cannot be read, a bar with a
+  note, a mark, a number or a doubtful rest does not) is drawn as one line: the movement title and the word Tacet,
+  no staff, no barline (`tacet.apply_tacet`, `RestRun.tacet`). A part with rests only in the whole piece prints
+  that line alone. The part record keeps `tacet` (the movement numbers) and `movements`; each is a problem
+  `part.tacet` (look). The key is `off` when it is missing; `new` writes `auto`. A group is not changed.
 - H-bar look (0.8.31, layout key `rest_bar`, `--rest-bar`, `set ID rest_bar=...`; the SMuFL
   restHBar of Bravura is the model). `engraved` (default): a bar 1 sp thick on the middle line,
   thin serifs (0.16 sp, as a barline) from line 2 to line 4. `bold`: serifs 0.35 sp thick over
@@ -1410,11 +1416,11 @@ Details:
 - `set` keys: title, subtitle, composer, composer_short, pages (auto or N), paper (letter, a4 or
   ledger), gap, min_gap, ink, scale, min_staff_mm, margin_top, margin_bottom,
   margin_side, gutter, binding, duplex, bar_numbers, bar_raise, bar_size, large, cutline (dotted, marks or off), logo,
-  max_staff_mm, title_page, group_gap, rests, rest_bar (engraved, bold or heavy), turns, foldouts, foldside, group_labels (all, first or none: the staff names of a group part on each system, on the first system of each movement, or never; `first` indents that system by the width of the full names and sets the others at the page width less the short forms set with `Part:short=`), ambitus (auto or off: print the ranges read from the notes; a new piece has auto, 1.0.0-rc.3), page_header_sp (2-20), and per part
+  max_staff_mm, title_page, group_gap, rests, rest_bar (engraved, bold or heavy), turns, foldouts, foldside, tacet (auto or off: a movement of rests only prints the word Tacet; a new piece has auto), group_labels (all, first or none: the staff names of a group part on each system, on the first system of each movement, or never; `first` indents that system by the width of the full names and sets the others at the page width less the short forms set with `Part:short=`), ambitus (auto or off: print the ranges read from the notes; a new piece has auto, 1.0.0-rc.3), page_header_sp (2-20), and per part
   breaks
   (per part, as `Name:key=value`: pages, gap, min_gap, scale, min_staff_mm, max_staff_mm,
   group_gap, title_page, bar_raise, bar_size, ink, turns, breaks, and since 0.8.4
-  paper, margin_top, margin_bottom, margin_side, gutter, binding, duplex, foldouts, foldside, group_labels).
+  paper, margin_top, margin_bottom, margin_side, gutter, binding, duplex, foldouts, foldside, group_labels, tacet).
   Bad keys or values change nothing. `reflow` and `reflow_offer` (removed in 0.39.0): `=off` removes a
   stored value, any other value is refused with the reason.
 - `bars ID`: one line per system with its first bar and letters; `p N` pickup
@@ -1720,6 +1726,7 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | 2 | `stagecache` | Stage cache of the page analysis (§12.4) |
 | 3 | `analysis` | Page loop, preview, cache read and write around `analyse_page` |
 | 3 | `cueplace` | Cues in the lines of a part: split of a rest, drawing of a cue (§13) |
+| 3 | `tacet` | A movement of rest bars only becomes the word Tacet with the movement title (§4.2 item 9) |
 | 3 | `render` | Packing, page plan, part drawing |
 | 4 | `partplan` | Part planning: the options table of `plan` (§5.8) |
 | 4 | `library` | Item folder, ids, load and save, parts folder swap, `step_size` |
@@ -1743,7 +1750,7 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | §4.2 items 1, 3, 7 (barlines, numbers, pickups) | `bars` |
 | §4.2 item 2 (the clef and key prefix; re-flow removed) | `prefixes` |
 | §4.2 items 5, 8 (bar number place, rehearsal letters) | `strips` |
-| §4.2 item 9 (multi-bar rests) | `lines`, `hbars` |
+| §4.2 item 9 (multi-bar rests, tacet) | `lines`, `hbars`, `tacet` |
 | §4.3 items 1, 6, 12 (gate, text ownership, system window) | `ownership` |
 | §4.3 items 2, 3, 5, 9, 10 (scan, plausibility, grouping, edges, conditioning) | `vision` |
 | §4.3 item 4 (per-system mapping) | `mapping` |
@@ -2160,6 +2167,7 @@ Severity: `blocks` (the parts are wrong until it is answered), `harm` (the parts
 | `ambitus.unread` | uncertain | look | the notes on ledger lines are not read (`clef.ledger_unread`, 0.63.0) in a piece with a part whose range is from the notes and printed; one problem a piece. Fixes: `k` (type the ranges), `off`, keep (`keep`: `ambitus_ledger_ok`), in `ambitus.unread` |
 | `ambitus.doubt` | uncertain | harm | each doubtful side (`clef.ambitus_report(...)["sides"]`) that is not checked (`side_checked`), of an ambitus that is not set by hand; id `ambitus.doubt:<part>:<side>`. Fix "Look at the notes" opens `ambitus.check` for the part; `data`: `side` and `cands` (`checks.side_cands`: every struck candidate and the first 2 that are not, with number, pitch, bar, page, system and `view`, the place of the note on the proof) |
 | `turn.playing` | conflict | harm | `built.parts[].bad_turns` |
+| `part.tacet` | uncertain | look | `built.parts[].tacet` (movement numbers); one problem each. Fix "Keep the rests": `Part:tacet=off` in `item.set` |
 | `parts.name` | uncertain | look | a part with the name `Staff N` |
 
 Planned kinds (they need data that the build does not keep yet): rests only on some pages, a

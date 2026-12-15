@@ -29,6 +29,7 @@ PROBLEM_KINDS = {
     "ambitus.doubt": ("uncertain", "harm"),
     "ambitus.unread": ("uncertain", "look"),
     "turn.playing": ("conflict", "harm"),
+    "part.tacet": ("uncertain", "look"),
     "parts.name": ("uncertain", "look"),
 }
 PROBLEM_SEVERITY = ("blocks", "harm", "look")
@@ -262,6 +263,13 @@ def problems(data: dict) -> list[dict]:
             add(_problem("turn.playing", r["part"], _place("", part=r["part"]),
                          f"{r['part']}: {r['bad_turns']} page turn(s) while the part plays.",
                          [_fix("Change the layout of the part", "", "layout.pages")]), "")
+    for r in (data.get("built") or {}).get("parts") or []:   # part.tacet
+        for n in r.get("tacet") or []:
+            whole = len(r.get("tacet") or []) == 1 and int(r.get("movements") or 0) <= 1
+            add(_problem("part.tacet", f"{r['part']}:{n}", _place("", part=r["part"]),
+                         f"{r['part']}: " + ("the piece" if whole else f"movement {n}")
+                         + " prints Tacet (every bar of the part is a rest).",
+                         [_fix("Keep the rests", f"{r['part']}:tacet=off", "item.set")]), "")
     return [out[t[-1] - 1] for t in sorted(order)]
 
 
@@ -292,7 +300,7 @@ JOB_STEPS = (("parts", "Parts and names", "p", ("system.parts", "parts.name")),
              ("bars", "Bar numbers", "b", ("bars.count", "bars.kept", "bars.doubtful")),
              ("clefs", "Clefs and ambitus", "k", ("clef.odd", "ambitus.unread", "ambitus.doubt")),
              ("groups", "Groups", "g", ()),
-             ("layout", "Page turns", "f", ("turn.playing",)),
+             ("layout", "Page turns", "f", ("turn.playing", "part.tacet")),
              ("build", "Build", "r", ()))
 
 

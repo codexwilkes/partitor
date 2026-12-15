@@ -112,7 +112,7 @@ def cmd_new(a: argparse.Namespace) -> int:
         # a new piece prints the ambitus read from the noteheads (layout key ambitus auto, 1.0.0-rc.3:
         # the benchmark gate passes); `partitor set ID ambitus=off` turns it off
         keep = {"id": iid, "slug": "new", "created": time.strftime("%Y-%m-%d"),
-                "layout": {"ambitus": "auto"}}
+                "layout": {"ambitus": "auto", "tacet": "auto"}}
         save_item(item, {**keep, "source": src.name})
         print(f"\n  {GRN}✔{RST}  item:  {item.name}  (moved {src.name} here)")
         rc = run_detect(item, rng, "", "", jobs=jobs)

@@ -109,6 +109,7 @@ flowchart TB
   end
   subgraph L3["Level 3"]
     cueplace["cueplace"]
+    tacet["tacet"]
     analysis["analysis"]
     render["render"]
   end

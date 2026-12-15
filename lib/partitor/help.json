@@ -339,6 +339,21 @@
    ],
    "answer": "partitor takes text more than 6 staff spaces above the top staff of a page as a page header. A header that sits closer, or a title that sits higher, needs another value for this piece: <kbd>s</kbd> in the item menu, or `partitor set ID page_header_sp=4` (2 to 20). Then build. In the browser: **Settings**, field `page_header_sp`."
   },
+  "set.tacet": {
+   "section": "problems",
+   "kind": "symptom",
+   "title": "A part prints Tacet where it should print rests",
+   "asked": [
+    "tacet in the wrong place",
+    "rests became Tacet",
+    "no rests in the part",
+    "Tacet page"
+   ],
+   "screens": [
+    "item.set"
+   ],
+   "answer": "partitor prints Tacet for a movement only when every bar of the part in it is a rest. To keep the systems of rests: <kbd>s</kbd> in the item menu, or `partitor set ID \"Canto:tacet=off\"`. Then build. In the browser: **Settings**, or **Keep the rests** on the problem."
+  },
   "part.missing": {
    "section": "problems",
    "kind": "symptom",
@@ -699,6 +714,27 @@
    "steps": {
     "cli": "Press `f` and the part (`f Canto`) to compare paper, staff size and fold-outs; then give the number of the option to set. Or press `m` to move a system to the next page.",
     "web": "Choose Fix page turns: each option of the part shows its paper, staff size, pages and turns; choose Use this option. Or choose Move page turns, then Move the last systems to the next page. Then choose Build the parts."
+   }
+  },
+  "part.tacet": {
+   "section": "kinds",
+   "kind": "problem",
+   "title": "A movement of a part prints Tacet.",
+   "asked": [
+    "tacet",
+    "the part does not play in a movement",
+    "Tacet instead of rests",
+    "a page of Tacet"
+   ],
+   "screens": [
+    "item.set"
+   ],
+   "see": "A movement of a part prints Tacet.",
+   "why": "Every bar of the part in that movement is a rest, so the part prints the word Tacet with the title of the movement, not the systems of rests.",
+   "check": "That the part really does not play there.",
+   "steps": {
+    "cli": "If the part plays, type `Part:tacet=off` in `s` (for example `Canto:tacet=off`) and build again. If it does not, leave it.",
+    "web": "If the part plays, choose Keep the rests, then choose Build the parts. If it does not, leave it."
    }
   },
   "parts.name": {

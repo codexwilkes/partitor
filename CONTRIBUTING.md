@@ -170,6 +170,7 @@ name. The modules and their import levels (`tools/modules.txt`):
 | 2 | `stagecache` | Stage cache of the page analysis |
 | 3 | `analysis` | Page loop, preview |
 | 3 | `cueplace` | Cues in the lines of a part: split of a rest, drawing |
+| 3 | `tacet` | A movement of rest bars only becomes the word Tacet |
 | 3 | `render` | Packing, part drawing |
 | 4 | `partplan` | Part planning: options of a part (paper, staff size, page turns) |
 | 4 | `library` | Item folder, ids, load and save, `step_size` |

@@ -112,6 +112,19 @@ do.cli: Press `f` and the part (`f Canto`) to compare paper, staff size and fold
 
 do.web: Choose Fix page turns: each option of the part shows its paper, staff size, pages and turns; choose Use this option. Or choose Move page turns, then Move the last systems to the next page. Then choose Build the parts.
 
+## A movement of a part prints Tacet. {#part.tacet}
+
+asked: tacet; the part does not play in a movement; Tacet instead of rests; a page of Tacet
+screens: item.set
+
+why: Every bar of the part in that movement is a rest, so the part prints the word Tacet with the title of the movement, not the systems of rests.
+
+check: That the part really does not play there.
+
+do.cli: If the part plays, type `Part:tacet=off` in `s` (for example `Canto:tacet=off`) and build again. If it does not, leave it.
+
+do.web: If the part plays, choose Keep the rests, then choose Build the parts. If it does not, leave it.
+
 ## A part has no name. {#parts.name}
 
 asked: part has no name; Staff 2; name the part; file name of the part

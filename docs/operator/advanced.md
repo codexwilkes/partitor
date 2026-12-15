@@ -143,6 +143,7 @@ Pick a part. Type its range (`F3-A4`), `auto`, `off` or `on`. <kbd>Enter</kbd> k
 | `gap=7` | space between systems |
 | `Trombones:group_gap=5` | staff spaces between the staves of a group |
 | `Trombones:group_labels=first` | the staff names of a group on the first system of each movement only (`all`: on every system; `none`: no names) |
+| `Canto:tacet=off` | keep the systems of rests in a movement where the part does not play (`auto`: print the word Tacet there) |
 | `page_header_sp=4` | text above the top staff farther than this (2-20 spaces, else 6) is a page header, not in the parts |
 
 **Ledger** (`paper=ledger`): 17×11 in, landscape, staff up to 8 mm (Letter: 3.6–3.8 mm on long systems). Systems are 2.2 times as wide, so there are about twice as many pages. There is no large-print copy. Print double-sided, flip on the short edge. Two-page spreads are wide: check your stand.
@@ -187,6 +188,7 @@ Press <kbd>o</kbd> in the item menu, or run `partitor check ID`. partitor lists 
 | `ambitus.doubt` | The lowest or the highest note of a part may be a misread note. | Press `k` and the part, then Enter: partitor shows the notes in doubt with their numbers. Type `x1` if note 1 is not a note: the next note takes its place. Type `u1` to take it back. Press Enter when the lowest (or highest) note is right. Or type the range (`F3-A4`), or `off` for none. |
 | `ambitus.unread` | The notes on ledger lines are not read in this piece: the lowest and highest notes may be wrong. | Press `k`. Type `k` to type the range of each part, `keep` to use the ranges as read, or `off` for no range in this piece. Enter asks again later. |
 | `turn.playing` | A page turn of a part comes while the part plays. | Press `f` and the part (`f Canto`) to compare paper, staff size and fold-outs; then give the number of the option to set. Or press `m` to move a system to the next page. |
+| `part.tacet` | A movement of a part prints Tacet. | If the part plays, type `Part:tacet=off` in `s` (for example `Canto:tacet=off`) and build again. If it does not, leave it. |
 | `parts.name` | A part has no name. | Press `p` and give the name. The name is printed on the part and in its file name. |
 
 ## Help at a question {#ask-help eyebrow="Command line"}

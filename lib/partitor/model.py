@@ -135,3 +135,4 @@ class RestRun:
     mark: str | None = None      # rehearsal letter at the first bar of the run
     final: str = ""              # "final" or "double": the last bar ends a movement or a part of it
     tempo: list = field(default_factory=list)    # images of the tempo marks over its first bar
+    tacet: bool = False          # the part does not play in this movement: the word "Tacet", no staff (tacet.py)

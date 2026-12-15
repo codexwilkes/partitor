@@ -52,6 +52,13 @@ screens: item.set
 
 partitor takes text more than 6 staff spaces above the top staff of a page as a page header. A header that sits closer, or a title that sits higher, needs another value for this piece: <kbd>s</kbd> in the item menu, or `partitor set ID page_header_sp=4` (2 to 20). Then build. In the browser: **Settings**, field `page_header_sp`.
 
+## A part prints Tacet where it should print rests {#set.tacet}
+
+asked: tacet in the wrong place; rests became Tacet; no rests in the part; Tacet page
+screens: item.set
+
+partitor prints Tacet for a movement only when every bar of the part in it is a rest. To keep the systems of rests: <kbd>s</kbd> in the item menu, or `partitor set ID "Canto:tacet=off"`. Then build. In the browser: **Settings**, or **Keep the rests** on the problem.
+
 ## A part is missing on some systems {#part.missing}
 
 asked: part missing; staff without part; red system; part not on every system

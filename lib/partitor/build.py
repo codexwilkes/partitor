@@ -53,6 +53,7 @@ from .render import (
     staff_sp, turns,
 )
 from .strips import group_strip, make_strip, own_group_gap, set_bar_geometry
+from .tacet import apply_tacet
 
 
 # =============================================================================
@@ -884,7 +885,8 @@ def cmd_build(a: argparse.Namespace) -> int:
             opts = own_opts(name)
             _note(f"{name}: own layout " + " ".join(f"{k}={v}" for k, v in own.items()))
         # the multi-bar rest lines (they print nothing; find_prefixes is the cost)
-        strips = merge_rest_bars(lines.fill_rests(strips, opts), opts)
+        strips, tacets, n_mvt = apply_tacet(lines.fill_rests(strips, opts), {**opts, "tacet": "off"} if group else opts)   # "Tacet" for a movement of rests only
+        strips = merge_rest_bars(strips, opts)
         if group:
             for s_ in strips:
                 if s_.rest_src is not None:
@@ -975,6 +977,7 @@ def cmd_build(a: argparse.Namespace) -> int:
                "staff_max_mm": round(h_max, 2), "gap": round(g, 2),
                "turns": len(tl), "bad_turns": nbad,
                "file": fn.name, **big,
+               **({"tacet": tacets, "movements": n_mvt} if tacets else {}),
                **({"foldout": LAST_RENDER["foldout"], "foldouts": LAST_RENDER["foldouts"],
                    "flaps": LAST_RENDER["flaps"], "assemble": LAST_RENDER["assemble"]} if LAST_RENDER.get("foldout") else {}),
                **({"group": True} if extra.get("members") else {}),

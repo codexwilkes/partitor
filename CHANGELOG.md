@@ -12,6 +12,10 @@ Every piece analyses its pages again once, at its next build (the analysis code 
 
 ### Added
 
+- A part that does not play in a movement prints the word Tacet with the movement title, not lines of rests: the
+  layout key `tacet` (`auto`: a new piece; `off`: a piece made before, and the value of a part without the key).
+  A movement is tacet only when every bar of the part in it passes the rest test. Each one is a problem to look
+  at, with the fix "Keep the rests" (`set ID "Part:tacet=off"`). A group is not changed.
 - A group part can print its staff names on the first system of each movement only: `set ID "Trombones:group_labels=first"`.
   The first system holds the full names and is indented by them; the other systems hold the short forms set with
   `Part:short=`, or no names and no indent. `none` prints no names. `all` (the default, and the value of a part

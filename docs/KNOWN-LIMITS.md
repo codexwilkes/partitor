@@ -112,6 +112,12 @@ per-system consistency.
 - Margins and sizes are estimates from test prints on a few printers. Check the
   first print of every part.
 
+## Tacet
+
+- A movement is printed as Tacet only when every bar of the part in it passes the rest test; a doubt keeps the
+  lines of rests. Not verified on a real score: the tests use synthetic lines. A part that has no staff in the
+  source at all is not built (no line to take the clef from), so it has no Tacet page.
+
 ## Cues
 
 - A cue is whole bars of one voice, with its own clef and key at a small size (0.6 of the staff by

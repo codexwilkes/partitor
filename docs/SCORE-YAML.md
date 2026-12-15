@@ -160,6 +160,7 @@ Kind: input (every key).
 | `page_header_sp` | float, 2-20 | none: the top-level `page_header_sp` (6). Text above the top staff of a page farther than this (staff spaces) is page header. Kept by every analysis (`set page_header_sp=`) | 0.64.0 |
 | `ambitus` | `auto` \| `off` | auto (a piece made by 0.61.0 to 1.0.0-rc.2 is written with `off`; a later one with `auto`): with `off` a range read from the notes (`from: auto`) is not printed | 0.61.0 |
 | `group_labels` | `all` \| `first` \| `none` | all: the same staff labels on each system of a group part. `first`: the full staff names on the first system of each movement, the short forms set with `short` (or nothing) on the others. `none`: no staff names | 1.0.0 |
+| `tacet` | `auto` \| `off` | off (a piece made by `new` from 1.0.0 is written with `auto`): with `auto` a part prints the word Tacet, with the movement title, for each movement in which every bar of the part passes the rest test; with `off` it prints the lines of rests | 1.0.0 |
 | `parts` | map part or group -> map | none | ≤0.4.0 |
 
 `layout.parts.<part or group>` holds the keys of `config.PART_SET_KEYS` (by their layout name;
@@ -167,7 +168,7 @@ each with the type and default of the same key in `layout`), and `short` and `pi
 
 | Key | Type | Default | Added |
 |---|---|---|---|
-| `page_count`, `gap`, `gap_min`, `scale`, `min_staff_mm`, `max_staff_mm`, `group_gap`, `reflow`, `title_page`, `bar_raise`, `bar_size`, `ink`, `turns`, `breaks`, `paper`, `margin_top`, `margin_bottom`, `margin_side`, `gutter`, `binding`, `duplex`, `foldouts`, `foldside`, `group_labels` | as in `layout` | the item's `layout` value (`reflow`: not used since 0.39.0) | ≤0.4.0 |
+| `page_count`, `gap`, `gap_min`, `scale`, `min_staff_mm`, `max_staff_mm`, `group_gap`, `reflow`, `title_page`, `bar_raise`, `bar_size`, `ink`, `turns`, `breaks`, `paper`, `margin_top`, `margin_bottom`, `margin_side`, `gutter`, `binding`, `duplex`, `foldouts`, `foldside`, `group_labels`, `tacet` | as in `layout` | the item's `layout` value (`reflow`: not used since 0.39.0) | ≤0.4.0 |
 | `short` | str, at most `SHORT_MAX` | the part name | 0.8.30 |
 | `pins` | map `{bars: [int], lines: str}` | none | 0.8.39 |
 
