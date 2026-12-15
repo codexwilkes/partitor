@@ -615,6 +615,18 @@ class TestLibrary(unittest.TestCase):
                     pt.apply_set(data, bad)
                 self.assertEqual(repr(data["layout"]), before)
 
+    def test_apply_set_group_labels(self):
+        data = {"title": "A", "layout": {}, "parts": ["Alto", "Basso"], "groups": {"Trombones": ["Alto", "Basso"]}}
+        pt.apply_set(data, ["Trombones:group_labels=first"])
+        self.assertEqual(data["layout"][pt.PART_LAYOUT_KEY]["Trombones"], {"group_labels": "first"})
+        self.assertIn("group_labels", pt.PART_SET_KEYS)
+        pt.apply_set(data, ["Trombones:group_labels=none"])
+        self.assertEqual(data["layout"][pt.PART_LAYOUT_KEY]["Trombones"]["group_labels"], "none")
+        self.assertEqual(pt.LAYOUT_DEFAULTS["group_labels"], "all")      # key missing = the old output
+        with self.assertRaises(ValueError):
+            pt.apply_set(data, ["Trombones:group_labels=some"])
+        self.assertEqual(data["layout"][pt.PART_LAYOUT_KEY]["Trombones"]["group_labels"], "none")
+
     def test_expand_contract_ladder(self):
         def d(pages, staff, smax, gap=10.0):
             return {"layout": {"gap": gap},

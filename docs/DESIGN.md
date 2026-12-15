@@ -1410,11 +1410,11 @@ Details:
 - `set` keys: title, subtitle, composer, composer_short, pages (auto or N), paper (letter, a4 or
   ledger), gap, min_gap, ink, scale, min_staff_mm, margin_top, margin_bottom,
   margin_side, gutter, binding, duplex, bar_numbers, bar_raise, bar_size, large, cutline (dotted, marks or off), logo,
-  max_staff_mm, title_page, group_gap, rests, rest_bar (engraved, bold or heavy), turns, foldouts, foldside, ambitus (auto or off: print the ranges read from the notes; a new piece has auto, 1.0.0-rc.3), page_header_sp (2-20), and per part
+  max_staff_mm, title_page, group_gap, rests, rest_bar (engraved, bold or heavy), turns, foldouts, foldside, group_labels (all, first or none: the staff names of a group part on each system, on the first system of each movement, or never; `first` indents that system by the width of the full names and sets the others at the page width less the short forms set with `Part:short=`), ambitus (auto or off: print the ranges read from the notes; a new piece has auto, 1.0.0-rc.3), page_header_sp (2-20), and per part
   breaks
   (per part, as `Name:key=value`: pages, gap, min_gap, scale, min_staff_mm, max_staff_mm,
   group_gap, title_page, bar_raise, bar_size, ink, turns, breaks, and since 0.8.4
-  paper, margin_top, margin_bottom, margin_side, gutter, binding, duplex, foldouts, foldside).
+  paper, margin_top, margin_bottom, margin_side, gutter, binding, duplex, foldouts, foldside, group_labels).
   Bad keys or values change nothing. `reflow` and `reflow_offer` (removed in 0.39.0): `=off` removes a
   stored value, any other value is refused with the reason.
 - `bars ID`: one line per system with its first bar and letters; `p N` pickup

@@ -74,6 +74,7 @@ SET_KEYS = {
     "turns": ("turns", ("any", "rest")), "breaks": ("breaks", "breaks"),
     "foldouts": ("foldouts", ("off", "on")), "foldside": ("foldside", ("right", "left", "auto")),
     "ambitus": ("ambitus", ("auto", "off")),
+    "group_labels": ("group_labels", ("all", "first", "none")),
     "page_header_sp": ("page_header_sp", float),
 }
 SET_RANGES = {    # set key -> (low, high) of the number keys; wide on purpose (0.8.82)
@@ -86,7 +87,7 @@ GAP_MAX = 14.0        # expand never sets a wider gap (sp)
 PART_SET_KEYS = {"pages", "gap", "min_gap", "scale", "min_staff_mm", "max_staff_mm", "group_gap",
                  "title_page", "bar_raise", "bar_size", "ink", "turns", "breaks",
                  "paper", "margin_top", "margin_bottom", "margin_side", "gutter", "binding", "duplex",
-                 "foldouts", "foldside", "short"}
+                 "foldouts", "foldside", "short", "group_labels"}
 REMOVED_KEYS = {      # set key -> why it is refused; `KEY=off` drops a stored value (0.39.0)
     k: "re-flow was removed in 0.39.0 (DESIGN.md §4.2 item 2); for a larger staff use paper=ledger"
     for k in ("reflow", "reflow_offer")}

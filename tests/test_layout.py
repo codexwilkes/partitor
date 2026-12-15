@@ -995,6 +995,45 @@ class TestEngravedLook(unittest.TestCase):
         self.assertEqual(vary[0].indent, vary[1].indent)
         self.assertGreater(vary[1].indent, 0)
 
+    def test_group_labels_first_none_all(self):
+        # CL-2: `first` = full names on the first line of each movement, the set short
+        # forms (or nothing) on the others; `none` = no names; `all` = as before
+        def g(mvt=False):
+            s = self.line([(70, 44)], [198])
+            s.bracket = True
+            s.movement = mvt
+            s.staff_labels = [(p, 40, 80) for p in ("Trombone I", "Trombone II")]
+            return s
+        lines = [g(), g(), g(True), g()]
+        base = pt.finish_lines(lines, "G", True)
+        self.assertEqual(pt.finish_lines(lines, "G", True, group_labels="all")[1].staff_labels,
+                         base[1].staff_labels)                      # the default is `all`
+        out = pt.finish_lines(lines, "G", True, group_labels="first")
+        names = [[n for n, *_ in s.staff_labels] for s in out]
+        self.assertEqual(names, [["Trombone I", "Trombone II"], [], ["Trombone I", "Trombone II"], []])
+        self.assertGreater(out[0].indent, 0)
+        self.assertEqual(out[1].indent, 0)                          # no name, no indent
+        self.assertEqual(out[0].indent, out[2].indent)
+        self.assertEqual({s.img.shape[1] for s in out}, {out[0].img.shape[1]})   # right edges align
+        self.assertEqual(pt.staff_end(out[1]), pt.staff_end(out[0]))   # the same right edge
+        self.assertGreater(pt.staff_end(out[1]) - out[1].staff_x0, pt.staff_end(out[0]) - out[0].staff_x0)
+        sm = {"Trombone II": "Tr. II"}
+        out = pt.finish_lines(lines, "G", True, short_map=sm, group_labels="first")
+        self.assertEqual([n for n, *_ in out[1].staff_labels], ["Tr. II"])
+        self.assertGreater(out[1].indent, 0)
+        self.assertEqual({s.img.shape[1] for s in out}, {out[0].img.shape[1]})
+        out = pt.finish_lines(lines, "G", True, short_map=sm, group_labels="none")
+        self.assertEqual([s.staff_labels for s in out], [[]] * 4)
+        self.assertEqual([s.indent for s in out], [0] * 4)
+        amb = {"Trombone I": ("C3", 21, 37), "Trombone II": ("F2", 14, 30)}
+        out = pt.finish_lines(lines, "G", True, amb_map=amb, group_labels="first")
+        self.assertEqual(len(out[0].ambitus_marks), 2)              # the ambitus stays on the first line
+        self.assertEqual([n for n, *_ in out[0].name_labels], ["Trombone I", "Trombone II"])
+        self.assertEqual(out[2].ambitus_marks, [])
+        self.assertEqual(pt.label_column(lines, 10.0, None, None, "none"), 0)
+        self.assertGreater(pt.label_column(lines, 10.0, None, None, "first"), 0)
+        self.assertEqual(pt.label_column(lines, 10.0, None, None, "all"), pt.label_column(lines, 10.0))
+
     def test_group_first_line_names_only_when_there_is_room(self):
         # 0.8.29: the ambitus always shows; the full names stand left of it
         # only when the first line is short enough to hold them

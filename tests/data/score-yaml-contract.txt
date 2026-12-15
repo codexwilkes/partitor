@@ -102,6 +102,7 @@ layout.foldouts	`off` \| `on`
 layout.foldside	`right` \| `left` \| `auto`
 layout.page_header_sp	float, 2-20
 layout.ambitus	`auto` \| `off`
+layout.group_labels	`all` \| `first` \| `none`
 layout.parts	map part or group -> map
 layout.parts.*.page_count	as in `layout`
 layout.parts.*.gap	as in `layout`
@@ -126,6 +127,7 @@ layout.parts.*.binding	as in `layout`
 layout.parts.*.duplex	as in `layout`
 layout.parts.*.foldouts	as in `layout`
 layout.parts.*.foldside	as in `layout`
+layout.parts.*.group_labels	as in `layout`
 layout.parts.*.short	str, at most `SHORT_MAX`
 layout.parts.*.pins	map `{bars: [int], lines: str}`
 ambitus.*.from	`auto` \| `on` \| `off` \| `operator`

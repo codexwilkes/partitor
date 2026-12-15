@@ -265,14 +265,48 @@ def put_smallcaps(page: pymupdf.Page, x_right: float, base: float, text: str,
 AMB_W_SP = 8.0          # ambitus width in staff spaces (ambitus_width / sp)
 
 
+GROUP_LABEL_MODES = ("all", "first", "none")
+
+
+def line_columns(strips: list[Strip], sp: float, amb_map: dict | None = None,
+                 short_map: dict | None = None, mode: str = "first") -> list[int]:
+    """line_columns -> the label column (px) of each line of a group for the
+    group_labels modes `first` and `none` (CL-2). first: the first line of the
+    score and of each movement holds the full staff names (its ambitus, on the
+    first line of the score, stands right of them); the other lines hold the
+    short forms the operator set (`Part:short=`) and no column when none is set.
+    none: no names; only the first line keeps the column its ambitus needs."""
+    size = LABEL_SP * sp
+    cols = []
+    for i, s in enumerate(strips):
+        labels = [n for n, *_ in s.staff_labels]
+        amb = i == 0 and bool(amb_map) and any(amb_map.get(n) for n in labels)
+        w = 0.0
+        if labels and mode == "first" and (i == 0 or s.movement):
+            w = max(text_len(n, "regular", size) for n in labels) + 3.0 * sp
+            if amb:
+                w += (AMB_W_SP + 1.0) * sp
+        elif labels and mode == "first":
+            set_ = [(short_map or {})[n] for n in labels if (short_map or {}).get(n)]
+            if set_:
+                w = max(text_len(v, "regular", size) for v in set_) + 3.0 * sp
+        if amb:
+            w = max(w, (AMB_W_SP + 3.0) * sp)
+        cols.append(int(w))
+    return cols
+
+
 def label_column(strips: list[Strip], sp: float, amb_map: dict | None = None,
-                 short_map: dict | None = None) -> int:
+                 short_map: dict | None = None, mode: str = "all") -> int:
     """label_column -> width (px) of the label column finish_lines puts left of
     the lines of a group (short staff names; the ambitus of each staff on
     the first line needs AMB_W_SP + 3 sp); 0 when no line has labels. short_map:
-    {part: the operator's short form}."""
+    {part: the operator's short form}. mode: group_labels; `first` and `none`
+    give the widest column of line_columns."""
     if not any(s.staff_labels for s in strips):
         return 0
+    if mode != "all":
+        return max(line_columns(strips, sp, amb_map, short_map, mode), default=0)
     size = LABEL_SP * sp
     shorts = {n: short_name(n, (short_map or {}).get(n)) for s in strips for n, *_ in s.staff_labels}
     col = int(max(text_len(v, "regular", size) for v in shorts.values()) + 3.0 * sp)
@@ -300,7 +334,8 @@ def group_name_indent(s: Strip, room: int, target: int, amb_map: dict | None) ->
 
 def finish_lines(strips: list[Strip], name: str, group: bool,
                  amb: tuple | None = None, amb_map: dict | None = None,
-                 short_map: dict | None = None, width: int | None = None) -> list[Strip]:
+                 short_map: dict | None = None, width: int | None = None,
+                 group_labels: str = "all") -> list[Strip]:
     """finish_lines -> the lines of one part or group at one width: the
     longest staff sets it; other lines are justified (a movement's short
     last line stays short). A first line shorter by INDENT_MIN_SP or more
@@ -312,10 +347,16 @@ def finish_lines(strips: list[Strip], name: str, group: bool,
     (operator request 2026-10-25); the first line is indented for it when there is
     room (else the ambitus stays beside the part name in the heading).
     width: the line length to justify to when it is longer than the longest
-    staff (ledger paper: render.ledger_width, P-046)."""
+    staff (ledger paper: render.ledger_width, P-046). group_labels (a group):
+    `all` as above; `first` the full names on the first line of each movement
+    and the set short forms (or nothing) on the others; `none` no names (CL-2,
+    line_columns); each line is as long as the page width less its column."""
     if not strips:
         return strips
     sp = strips[0].sp
+    cols = (line_columns(strips, sp, amb_map, short_map, group_labels)
+            if group and group_labels in ("first", "none") and any(s.staff_labels for s in strips) else None)
+    cmax = max(cols) if cols else 0
     ends = [staff_end(s) - s.staff_x0 for s in strips if s.rest_src is None]
     base = max(ends) if ends else max(s.img.shape[1] - s.staff_x0 for s in strips)
     # the line length; wider than the longest staff only on ledger (P-046). The indent of the
@@ -325,6 +366,11 @@ def finish_lines(strips: list[Strip], name: str, group: bool,
     for i, s in enumerate(strips):
         length = staff_end(s) - s.staff_x0
         last_of_mvt = i + 1 == len(strips) or strips[i + 1].movement
+        if cols is not None:
+            # CL-2: this line is as long as the width less its own column
+            out.append(justify(s, target + cmax - cols[i])
+                       if s.rest_src is not None or not (last_of_mvt and length < RAGGED_LAST * base) else s)
+            continue
         amb_w = (AMB_W_SP + 1.5) * sp
         if i == 0 and not group and s.rest_src is None and amb \
            and base - length >= amb_w:
@@ -353,7 +399,25 @@ def finish_lines(strips: list[Strip], name: str, group: bool,
         elif s.rest_src is not None or not (last_of_mvt and length < RAGGED_LAST * base):
             s = justify(s, target)
         out.append(s)
-    if group and any(s.staff_labels for s in out):
+    if cols is not None:
+        fin = []
+        for j, s in enumerate(out):
+            names, full, marks = [], [], []
+            p_ = pad_left(s, cols[j])
+            for n, t_, b_ in s.staff_labels:
+                a_ = (amb_map or {}).get(n) if j == 0 else None
+                if a_:
+                    xl = p_.staff_x0 - (2.0 if p_.bracket else 1.0) * sp - AMB_W_SP * sp
+                    marks.append((int(xl), int(round(b_)), *a_))
+                    if group_labels == "first":
+                        full.append((n, t_, b_))
+                elif group_labels == "first" and (j == 0 or s.movement):
+                    names.append((n, t_, b_))
+                elif group_labels == "first" and (short_map or {}).get(n):
+                    names.append(((short_map or {})[n], t_, b_))
+            fin.append(dc_replace(p_, staff_labels=names, name_labels=full, ambitus_marks=marks))
+        out = fin
+    elif group and any(s.staff_labels for s in out):
         # one label column on every line (else the lines with names would
         # stick out at the right): short names, full names on the first
         # line where they fit the column

@@ -911,7 +911,8 @@ def cmd_build(a: argparse.Namespace) -> int:
             for w_ in cue_w:
                 _warn(f"cue:  {w_}")
         plan_src = None
-        plan_lbl = (label_column(strips, strips[0].sp, extra.get("ambitus_map"), extra.get("short_map"))
+        glab = opts.get("group_labels", "all")
+        plan_lbl = (label_column(strips, strips[0].sp, extra.get("ambitus_map"), extra.get("short_map"), glab)
                     if lines_dir is not None and extra.get("members") else 0.0)
         if lines_dir is not None:             # the lines as the plan command needs them (before justify),
             try:                              # with the lines a cue splits off (CUE-1)
@@ -927,9 +928,9 @@ def cmd_build(a: argparse.Namespace) -> int:
         lw = None                         # ledger: the lines stretch up to 1.35 times (P-046)
         if opts.get("paper") in config.SIZE_FIRST:
             lw = ledger_width(strips, dpi, opts, label_column(strips, strips[0].sp, extra.get("ambitus_map"),
-                                                              extra.get("short_map")) if group else 0.0)
+                                                              extra.get("short_map"), glab) if group else 0.0)
         strips = finish_lines(strips, name, group, extra.get("ambitus"),
-                              extra.get("ambitus_map"), extra.get("short_map"), width=lw)
+                              extra.get("ambitus_map"), extra.get("short_map"), width=lw, group_labels=glab)
         if cue_here:                      # at the final width: justify would smear a cue
             strips, cue_w = cueplace.draw_cues(strips)
             for w_ in cue_w:

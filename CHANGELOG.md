@@ -10,6 +10,13 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 Every piece analyses its pages again once, at its next build (the analysis code changed).
 
+### Added
+
+- A group part can print its staff names on the first system of each movement only: `set ID "Trombones:group_labels=first"`.
+  The first system holds the full names and is indented by them; the other systems hold the short forms set with
+  `Part:short=`, or no names and no indent. `none` prints no names. `all` (the default, and the value of a part
+  without the key) prints the same names on each system as before.
+
 ### Fixed
 
 - Two systems are told apart by the music, not by the gap between them. A break is found where the bracket or

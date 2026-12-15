@@ -618,6 +618,31 @@ class TestBatchExtras(unittest.TestCase):
             self.assertTrue(doc[0].get_drawings())              # bracket
 
 
+    def test_build_group_labels(self):
+        # CL-2: the key of a group reaches the build; `all` (and no key) print the names as before
+        with tempfile.TemporaryDirectory() as d:
+            pdf = os.path.join(d, "s.pdf")
+            make_score_pdf(pdf)
+            env = dict(os.environ, PARTITOR_ALLOW_ROOT="1")
+            run = lambda *a: subprocess.run([sys.executable, SRC, *a], capture_output=True,
+                                            text=True, env=env)
+            self.assertEqual(run("detect", pdf, "--dpi", "300").returncode, 0)
+            lp = Path(d, "s.partitor", "layout.yaml")
+            lay = yaml.safe_load(lp.read_text())
+            lay["groups"] = {"Low": ["Tenor", "Bass"]}
+            text = {}
+            for mode in (None, "all", "first", "none"):
+                lay["layout"] = {pt.PART_LAYOUT_KEY: {"Low": {"group_labels": mode}} if mode else {}}
+                lp.write_text(yaml.safe_dump(lay, sort_keys=False))
+                r = run("build", pdf, "--large", "off")
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                text[mode] = pymupdf.open(next(Path(d, "s.partitor", "parts").glob("*Low.pdf")))[0].get_text()
+            self.assertEqual(text[None], text["all"])
+            self.assertIn("Ten.", text["all"])                  # the short form on a later system
+            self.assertNotIn("Ten.", text["first"])
+            self.assertNotIn("\nBass\n", text["none"])
+
+
 @needs_deps
 class TestLedger(unittest.TestCase):
     """Paper ledger: 17 x 11 in landscape (0.3.0-dev.35)."""

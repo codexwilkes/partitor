@@ -351,6 +351,7 @@ layout key as a list (a choice), a number field with its range, or a text field 
 | S34 | `reflow`, `reflow_offer` (removed keys) | no | N/A | Removed in 0.39.0. `set` refuses them on both. |
 | S35 | `ambitus` (piece: print the ranges read from the notes; 0.61.0) | no (one part: `Part:ambitus=`, menu `k`) | Yes | **Settings** (the form lists the key from `item.set`) |
 | S36 | `page_header_sp` (piece: text above the top staff farther than this is a page header; 0.64.0) | no | Yes | **Settings** (a number field; the form lists the key from `item.set`) |
+| S37 | `group_labels` (a group part: `all`, `first` or `none`: the staff names of a group on each system, on the first system of a movement only, or not at all; 1.0.0) | yes (`Group:group_labels=first`) | Yes | **Settings** (the form lists the key from `item.set`; a part's own value is a typed `set`) |
 
 ## 5 Linux platform: tools, sandbox and environment
 
