@@ -157,6 +157,7 @@ Kind: input (every key).
 | `breaks` | list of int or null | null | ≤0.4.0 |
 | `foldouts` | `off` \| `on` | off | 0.8.5 |
 | `foldside` | `right` \| `left` \| `auto` | right | 0.8.8 |
+| `ocr_languages` | `eng,deu` (some of eng, deu, lat, ita, fra) | none: the library's `ocr_languages`, else `eng`. The languages of the text that the analysis reads (part names, titles). Data that is not installed is left out with one warning. A change analyses the pages again (`set ID ocr_languages=eng,deu`) | 1.0.0 |
 | `page_header_sp` | float, 2-20 | none: the top-level `page_header_sp` (6). Text above the top staff of a page farther than this (staff spaces) is page header. Kept by every analysis (`set page_header_sp=`). The library default (`settings.yaml` of the library, `set page_header_sp=N` with no piece id) is the value the next analysis of a piece writes at the top level | 0.64.0 |
 | `ambitus` | `auto` \| `off` | auto (a piece made by 0.61.0 to 1.0.0-rc.2 is written with `off`; a later one with `auto`): with `off` a range read from the notes (`from: auto`) is not printed | 0.61.0 |
 | `group_labels` | `all` \| `first` \| `none` | all: the same staff labels on each system of a group part. `first`: the full staff names on the first system of each movement, the short forms set with `short` (or nothing) on the others. `none`: no staff names | 1.0.0 |
@@ -206,6 +207,7 @@ One file in the library folder, next to `inbox/`, `library/` and `logo.png` (it 
 | Key | Values | Built-in | Added |
 |---|---|---|---|
 | `page_header_sp` | float, 2-20 | 6 | 1.0.0 |
+| `ocr_languages` | list of eng, deu, lat, ita, fra | `[eng]` | 1.0.0 |
 
 ## Other files of the item record
 

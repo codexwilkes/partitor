@@ -611,12 +611,19 @@ shows its version (`build.json` and `SOURCE.txt` name the commit, AGPL section 1
 | pymupdf | 1.28.2 | AGPL-3.0-or-later (or the Artifex commercial licence) | PyPI (`pyemscripten_2025_0_wasm32` wheel) |
 | tesseract.js-core | 6.1.2 (Tesseract 5.1.0, SIMD build) | Apache-2.0 | npm registry |
 | tessdata_fast eng | 4.1.0 | Apache-2.0 | github.com/tesseract-ocr/tessdata_fast |
+| tessdata_fast deu | 4.1.0 | Apache-2.0 | github.com/tesseract-ocr/tessdata_fast |
+| tessdata_fast lat | 4.1.0 | Apache-2.0 | github.com/tesseract-ocr/tessdata_fast |
+| tessdata_fast ita | 4.1.0 | Apache-2.0 | github.com/tesseract-ocr/tessdata_fast |
+| tessdata_fast fra | 4.1.0 | Apache-2.0 | github.com/tesseract-ocr/tessdata_fast |
 
 The hashes are in `manifest.json`. The npm tarballs match the registry's sha512; the three Pyodide
 wheels match `pyodide-lock.json` of the npm package; the PyMuPDF wheel matches PyPI.
-`eng.traineddata` is the file of tag 4.1.0 of tessdata_fast: its sha256 equals Ubuntu's
-`/usr/share/tesseract-ocr/5/tessdata/eng.traineddata` (package tesseract-ocr-eng 1:4.1.0-2, source
-tessdata_fast), so the browser reads with the same language data as Linux. The `tessdata` (best)
+The five `*.traineddata` files (eng, deu, lat, ita, fra; 1.1 to 4.1 MiB, each far under the 25 MiB a file of Cloudflare Pages) are the files of tag 4.1.0 of tessdata_fast: each sha256 equals Ubuntu's
+`/usr/share/tesseract-ocr/5/tessdata/<lang>.traineddata` (packages tesseract-ocr-eng, -deu, -lat, -ita, -fra, source
+tessdata_fast), so the browser reads with the same language data as Linux. The worker loads all five at start; a language
+that fails to load is left out (the engine then warns, as on Linux with missing data). A piece reads other languages
+when its `ocr_languages` says so (`web/ocr-bridge.js`: one Tesseract per language set, loaded on first use). Tesseract itself is
+another build than the Ubuntu program, so a word can read differently there (as for English). The `tessdata` (best)
 file of the same tag is another file.
 
 The Pyodide packages are not on the npm registry or PyPI; the build takes them from the Pyodide

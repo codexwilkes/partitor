@@ -46,10 +46,16 @@ to `partitor-init` (`--library PATH`, `--memory SIZE`). For a NAS (SMB library) 
    ```bash
    sudo apt install git python3-venv tesseract-ocr
    # SMB library: also cifs-utils
+   # a score with German, Latin, Italian or French part names or titles (optional):
+   sudo apt install tesseract-ocr-deu tesseract-ocr-lat tesseract-ocr-ita tesseract-ocr-fra
    ```
 
-   Tesseract reads the staff names and the bar numbers. partitor uses its English data (`eng`),
-   which `tesseract-ocr` includes. No other language package is needed.
+   Tesseract reads the staff names, the titles and the bar numbers. partitor reads English (`eng`),
+   which `tesseract-ocr` includes. For another language, install its package and set it:
+   `partitor set ocr_languages=eng,deu` for the library, or `partitor set ID ocr_languages=eng,deu`
+   for one piece (the pages of the piece are analysed again). Without the data the setting is
+   ignored with one warning, and the text is read in English. `partitor-quick-install` installs the
+   four packages. The installer checks them and warns when one is missing; it never stops for it.
 
 2. Get the code. The clone is the install: the venv lives inside it.
 

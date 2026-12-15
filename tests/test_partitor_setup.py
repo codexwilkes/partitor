@@ -495,6 +495,15 @@ class TestSetup(SetupFixture):
         self.assertIn("Run: sudo apt install tesseract-ocr", r.stdout)
         self.assertEqual(self.calls(), "")
 
+    def test_missing_language_data_is_a_warning_with_the_command_not_a_failure(self):
+        r = self.run_s(extra={"STUB_MISSING": "tesseract-ocr-deu tesseract-ocr-lat"})
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("WARN OCR language data missing (optional, for the setting ocr_languages): "
+                      "tesseract-ocr-deu tesseract-ocr-lat", r.stdout)
+        self.assertIn("Run: sudo apt install tesseract-ocr-deu tesseract-ocr-lat", r.stdout)
+        r = self.run_s()
+        self.assertIn("ok   OCR language data: deu lat ita fra", r.stdout)
+
     def test_cifs_utils_needed_only_in_smb_mode(self):
         r = self.run_s(extra={"STUB_MISSING": "cifs-utils"})
         self.assertEqual(r.returncode, 0, r.stdout)

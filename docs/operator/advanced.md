@@ -145,6 +145,7 @@ Pick a part. Type its range (`F3-A4`), `auto`, `off` or `on`. <kbd>Enter</kbd> k
 | `Trombones:group_labels=first` | the staff names of a group on the first system of each movement only (`all`: on every system; `none`: no names) |
 | `Canto:strip=on` | a long strip: no page turns, the pages are taped side by side (the page turn options offer it when no turn falls in a rest) |
 | `Canto:tacet=off` | keep the systems of rests in a movement where the part does not play (`auto`: print the word Tacet there) |
+| `ocr_languages=eng,deu` | the languages of the text that the analysis reads (eng, deu, lat, ita, fra; else the library's, else eng); the pages are analysed again; without an id (`partitor set ocr_languages=eng,lat`) it is the default of every piece |
 | `page_header_sp=4` | text above the top staff farther than this (2-20 spaces, else 6) is a page header, not in the parts; without a piece id (`partitor set page_header_sp=4`) it is the default of every piece analysed after it |
 
 **Ledger** (`paper=ledger`): 17×11 in, landscape, staff up to 8 mm (Letter: 3.6–3.8 mm on long systems). Systems are 2.2 times as wide, so there are about twice as many pages. There is no large-print copy. Print double-sided, flip on the short edge. Two-page spreads are wide: check your stand.

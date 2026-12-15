@@ -105,7 +105,10 @@ const ready = (async () => {
   py.unpackArchive(await fetchBytes("engine.zip" + V), "zip", {extractDir: "/engine"});
   let ocr = "off";
   try {
-    await setupOcr(TesseractCore, await fetchBytes("eng.traineddata"), {locateFile: f => "./" + f});
+    const trained = {eng: await fetchBytes("eng.traineddata")};      // the other languages: P-029; one that fails to load is left out
+    await Promise.all(["deu", "lat", "ita", "fra"].map(async l => {
+      try { trained[l] = await fetchBytes(l + ".traineddata"); } catch (e) { out(`OCR language ${l} not loaded: ${e}\n`); } }));
+    await setupOcr(TesseractCore, trained, {locateFile: f => "./" + f});
     ocr = partitorOcrVersion();
   } catch (e) { out(`OCR not loaded: ${e}\n`); }
   py.FS.mkdirTree("/partitor");

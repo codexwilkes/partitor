@@ -52,6 +52,13 @@ screens: item.set
 
 partitor takes text more than 6 staff spaces above the top staff of a page as a page header. A header that sits closer, or a title that sits higher, needs another value for this piece: <kbd>s</kbd> in the item menu, or `partitor set ID page_header_sp=4` (2 to 20). Then build. In the browser: **Settings**, field `page_header_sp`. For every new piece of the library: `partitor set page_header_sp=4` (a piece with a value of its own keeps it; a piece takes the library value when it is analysed).
 
+## A part name or a title is read wrongly in German, Latin, Italian or French {#set.ocr-languages}
+
+asked: umlaut misread; accent misread; part name in German; Latin title; language of the text
+screens: item.set
+
+partitor reads staff names and titles of a scan in English unless you say more. Install the language data (`tesseract-ocr-deu`, `-lat`, `-ita`, `-fra`), then run `partitor set ID ocr_languages=eng,deu` for one piece, or `partitor set ocr_languages=eng,deu` for every piece. partitor says how many pages are analysed again; then run `partitor analyse ID` or build. Without the data the setting is ignored with one warning. In the browser: **Settings**, `ocr_languages` (tick the languages); the data of all five is in the page.
+
 ## A part has no rest to turn the page in {#plan.strip}
 
 asked: no rest to turn the page; no page turn is good; pages taped together; long strip; pages side by side on stands

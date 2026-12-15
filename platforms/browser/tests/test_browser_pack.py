@@ -144,6 +144,18 @@ class OcrHookTests(unittest.TestCase):
         self.assertIs(calls[1][3], True)
 
     @unittest.skipIf(np is None, "numpy is missing")
+    def test_runner_sends_the_languages_only_when_they_are_not_english(self):
+        calls = []
+        gray = np.full((3, 5), 255, dtype=np.uint8)
+        with fake_pyodide(ocr=lambda *a: calls.append(a) or "x", version="5.1.0"):
+            run = pack.ocr_runner()
+            run(gray, False)
+            run(gray, False, "eng")
+            run(gray, False, "eng+deu")
+        self.assertEqual([len(c) for c in calls], [4, 4, 5])          # an older bridge call stays as it was
+        self.assertEqual(calls[2][4], "eng+deu")
+
+    @unittest.skipIf(np is None, "numpy is missing")
     def test_runner_result_is_text(self):
         with fake_pyodide(ocr=lambda *a: 12, version="5.1.0"):
             self.assertEqual(pack.ocr_runner()(np.zeros((2, 2), np.uint8), True), "12")
@@ -310,6 +322,16 @@ class WebFileTests(unittest.TestCase):
         self.assertIn("SetPageSegMode(7)", js)
         self.assertIn('"0123456789"', js)
         self.assertIn("SetImage(p, w, h, 1, w)", js)
+
+    def test_bridge_loads_a_tesseract_for_each_language_set_once_and_the_worker_all_five_files(self):
+        js = (self.WEB / "ocr-bridge.js").read_text(encoding="utf-8")
+        self.assertIn("partitorOcrLangs", js)
+        self.assertIn("apis.get(langs)", js)                       # one api per set, made on first use
+        self.assertIn('langs || "eng"', js)                        # bar numbers and English: the English api
+        worker = (self.WEB / "worker.js").read_text(encoding="utf-8")
+        for lang in ("eng", "deu", "lat", "ita", "fra"):
+            self.assertIn(lang, worker)
+        self.assertIn('fetchBytes("eng.traineddata")', worker)
 
     def test_a_browser_too_old_for_pyodide_gets_a_plain_message(self):
         probe = "<script data-probe>self.partitorSyntaxOk = class { static { } };"
@@ -828,11 +850,11 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         css = html[html.index("<style>"):html.index("</style>")]
         self.assertIn("@supports (grid-template-columns: subgrid) {", css)
-        self.assertIn("#form .rows > label, #sys .rows > label { display: grid; grid-column: 1 / -1; "
-                      "grid-template-columns: subgrid;", css)
+        self.assertIn("#form .rows > label, #sys .rows > label, #form .rows > .grp, #sys .rows > .grp "
+                      "{ display: grid; grid-column: 1 / -1; grid-template-columns: subgrid;", css)      # .grp: check boxes (ocr_languages)
         self.assertIn("#form, #sys { container-type: inline-size; }", css)
         self.assertIn("@container (max-width: 560px) {", css)
-        self.assertIn(".rows > label > .lab { text-align: right;", css)          # 0.47.0: and text-wrap: balance
+        self.assertIn(".rows > label > .lab, .rows > .grp > .lab { text-align: right;", css)          # 0.47.0: and text-wrap: balance
         self.assertNotIn("#sys label span { min-width: 12rem; }", css)
         js = html[html.index("<script>"):]
         rows = js[js.index("function partRows"):js.index("function namesForm")]

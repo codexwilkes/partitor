@@ -76,12 +76,29 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(ids["tessdata_fast eng"]["sha256"],
                          "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2")
 
+    def test_the_real_manifest_has_the_four_language_files_of_ubuntu(self):
+        """P-029: deu, lat, ita and fra of tessdata_fast 4.1.0: Ubuntu's files, each far under 25 MiB (build-browser stops above)."""
+        ids = {it["id"]: it for it in bb.load_manifest(PACK / "manifest.json")}
+        want = {"deu": "19d219bbb6672c869d20a9636c6816a81eb9a71796cb93ebe0cb1530e2cdb22d",
+                "lat": "3859d8ba60404f4b79830622625bbc76fb4ee2808eac1ad360ffa77f0a533328",
+                "ita": "b8f89e1e785118dac4d51ae042c029a64edb5c3ee42ef73027a6d412748d8827",
+                "fra": "ced037562e8c80c13122dece28dd477d399af80911a28791a66a63ac1e3445ca"}
+        for lang, sha in want.items():
+            it = ids[f"tessdata_fast {lang}"]
+            self.assertEqual((it["sha256"], it["file"], it["version"]), (sha, f"{lang}.traineddata", "4.1.0"))
+            self.assertIn(f"/{lang}.traineddata", it["url"])
+            local = Path(f"/usr/share/tesseract-ocr/5/tessdata/{lang}.traineddata")
+            if local.is_file():
+                self.assertEqual(bb.sha256_of(local), sha)
+                self.assertLess(local.stat().st_size, bb.MAX_FILE)
+
     def test_the_real_manifest_names_the_files_the_worker_loads(self):
         names = set()
         for it in bb.load_manifest(PACK / "manifest.json"):
             names |= {it["file"]} if "file" in it else set(it["extract"].values())
         for f in ("pyodide.js", "pyodide.asm.wasm", "pyodide-lock.json", "python_stdlib.zip",
-                  "tesseract-core-simd.js", "tesseract-core-simd.wasm", "eng.traineddata"):
+                  "tesseract-core-simd.js", "tesseract-core-simd.wasm", "eng.traineddata", "deu.traineddata",
+                  "lat.traineddata", "ita.traineddata", "fra.traineddata"):
             self.assertIn(f, names)
 
     def test_every_licence_is_in_the_readme_and_notice(self):

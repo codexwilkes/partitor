@@ -163,16 +163,16 @@
             gap: var(--sp-1) var(--sp-2); align-items: center; margin: var(--sp-2) 0; line-height: var(--lh-dense); }
     .rows.two { grid-template-columns: max-content minmax(0, max-content); }
     .rows.names { grid-template-columns: fit-content(15rem) minmax(8rem, 1fr) max-content; }  /* label, name, extract */
-    #form .rows > label, #sys .rows > label { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid;
+    #form .rows > label, #sys .rows > label, #form .rows > .grp, #sys .rows > .grp { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid;
             align-items: center; margin: 0; }
-    .rows > label > .lab { text-align: right; text-wrap: balance; }
+    .rows > label > .lab, .rows > .grp > .lab { text-align: right; text-wrap: balance; }
     .rows > label > .rest { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
     .rows select, .rows input[type=text], .rows input[type=number] { width: 100%; }
     .rows input.range { width: 9em; }                 /* a range: C4-F5, auto, off */
     @container (max-width: 560px) {
       .rows { grid-template-columns: repeat(3, minmax(0, max-content)) minmax(0, 1fr); row-gap: var(--sp-1); }
       .rows.two { grid-template-columns: minmax(0, 1fr); }
-      .rows > label > .lab { grid-column: 1 / -1; text-align: left; margin-top: var(--sp-2); }
+      .rows > label > .lab, .rows > .grp > .lab { grid-column: 1 / -1; text-align: left; margin-top: var(--sp-2); }
     }
   }
   /* steps and problems: a problem is a note (website .note: a 3 px rule); its kind has a word, a colour and a rule */
@@ -808,12 +808,17 @@ function settingsForm(d) {
       const now = part && k.key in part.values ? part.values[k.key] : k.value;
       let f;
       if (k.kind === "choice") { f = picker(k.key, k.choices.map(c => [c, c])); f.value = String(now); }
+      else if (k.kind === "langs") {      // the OCR languages: a check box each; value = the ticked ones as eng,deu
+        const have = String(now).split(","); f = el("span"); f.setAttribute("role", "group"); f.setAttribute("aria-label", k.key);
+        const bx = k.choices.map(c => { const b = el("input"), l = el("label"); b.type = "checkbox"; b.value = c; b.checked = have.includes(c);
+          l.append(b, ` ${c} `); f.append(l); return b; });
+        Object.defineProperty(f, "value", {get: () => bx.filter(b => b.checked).map(b => b.value).join(",")}); }
       else { f = el("input"); f.type = k.kind === "number" ? "number" : "text";
         if (k.kind === "number") { f.step = "any"; if (k.min !== null) f.min = k.min; if (k.max !== null) f.max = k.max; }
         f.value = now === null || now === undefined ? "" : String(now); f.setAttribute("aria-label", k.key); }
       return {k, f, was: f.value}; });
-    rows.replaceChildren(...fields.map(({k, f}) => { const l = el("label"), lab = el("span", `${k.key} (${k.text})`);
-      lab.className = "lab"; l.append(lab, f); return l; })); };
+    rows.replaceChildren(...fields.map(({k, f}) => { const l = el(k.kind === "langs" ? "div" : "label"), lab = el("span", `${k.key} (${k.text})`);
+      lab.className = "lab"; if (k.kind === "langs") l.className = "grp"; l.append(lab, f); return l; })); };
   who.onchange = draw; draw();
   const pairs = () => fields.filter(x => x.f.value !== x.was && x.f.value.trim())
     .map(x => shq(`${who.value ? who.value + ":" : ""}${x.k.key}=${x.f.value.trim()}`));

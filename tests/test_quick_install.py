@@ -50,7 +50,7 @@ class QuickInstall(unittest.TestCase):
     def test_installs_missing_packages_then_init_then_group(self):
         r, calls = self.run_q(SUDO_USER="anna")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("apt-get install -y python3-venv tesseract-ocr", calls)
+        self.assertIn("apt-get install -y python3-venv tesseract-ocr tesseract-ocr-deu tesseract-ocr-lat tesseract-ocr-ita tesseract-ocr-fra", calls)
         self.assertIn("init --yes", calls)
         self.assertIn("usermod -aG partitor anna", calls)
         self.assertLess(calls.index("apt-get"), calls.index("init"))

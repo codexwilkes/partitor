@@ -14,7 +14,7 @@ from pathlib import Path
 
 import yaml
 
-from . import config, history, journal, outfile, record
+from . import config, history, journal, libsettings, outfile, record
 
 try:
     import fcntl
@@ -78,6 +78,7 @@ SET_KEYS = {
     "tacet": ("tacet", ("auto", "off")),
     "strip": ("strip", ("off", "on")),
     "page_header_sp": ("page_header_sp", float),
+    "ocr_languages": ("ocr_languages", "ocrlangs"),
 }
 SET_RANGES = {    # set key -> (low, high) of the number keys; wide on purpose (0.8.82)
     "gap": (1.0, 40.0), "min_gap": (1.0, 40.0), "scale": (0.1, 4.0),
@@ -113,6 +114,8 @@ def set_value(key: str, val) -> str:
         if key == "breaks":
             return "none"
         lk = SET_KEYS.get(key, (key, None))[0]
+        if lk == "ocr_languages":
+            return "(the library's)"
         return f"{LAYOUT_DEFAULTS.get(lk)} (default)"
     return str(val)
 
@@ -849,6 +852,8 @@ def apply_set(data: dict, pairs: list[str]) -> list[str]:
             if val is not None and any(b < 0 for b in val):
                 raise ValueError("breaks: bar numbers are 0 or more")
             val = val or None
+        elif kind == "ocrlangs":
+            val = None if v.lower() in ("default", "library", "auto", "none", "") else ",".join(libsettings.parse_langs(v))
         elif kind == "gapsp":
             val = None if v.lower() in ("auto", "source", "none") else float(v)
             if val is not None and not 1.0 <= val <= 40.0:

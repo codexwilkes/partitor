@@ -171,6 +171,18 @@ if (( ${#missing[@]} )); then
   exit 1                                   # later steps need them
 fi
 ok "apt packages: ${APT_PKGS[*]}"
+# the language data of `ocr_languages` (P-029): optional, a warning and never a failure
+lang_missing=()
+for l in deu lat ita fra; do
+  st="$(dpkg-query -W -f='${Status}' "tesseract-ocr-$l" 2>/dev/null || true)"
+  [[ "$st" == "install ok installed" ]] || lang_missing+=("tesseract-ocr-$l")
+done
+if (( ${#lang_missing[@]} )); then
+  warn "OCR language data missing (optional, for the setting ocr_languages): ${lang_missing[*]}"
+  echo "  Run: sudo apt install ${lang_missing[*]}"
+else
+  ok "OCR language data: deu lat ita fra"
+fi
 
 # 2. system user
 if ent="$(getent passwd "$SVC_USER")"; then

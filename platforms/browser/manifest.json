@@ -75,6 +75,42 @@
       "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/eng.traineddata",
       "sha256": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2",
       "file": "eng.traineddata"
+    },
+    {
+      "id": "tessdata_fast deu",
+      "version": "4.1.0",
+      "licence": "Apache-2.0",
+      "project": "https://github.com/tesseract-ocr/tessdata_fast",
+      "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/deu.traineddata",
+      "sha256": "19d219bbb6672c869d20a9636c6816a81eb9a71796cb93ebe0cb1530e2cdb22d",
+      "file": "deu.traineddata"
+    },
+    {
+      "id": "tessdata_fast lat",
+      "version": "4.1.0",
+      "licence": "Apache-2.0",
+      "project": "https://github.com/tesseract-ocr/tessdata_fast",
+      "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/lat.traineddata",
+      "sha256": "3859d8ba60404f4b79830622625bbc76fb4ee2808eac1ad360ffa77f0a533328",
+      "file": "lat.traineddata"
+    },
+    {
+      "id": "tessdata_fast ita",
+      "version": "4.1.0",
+      "licence": "Apache-2.0",
+      "project": "https://github.com/tesseract-ocr/tessdata_fast",
+      "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/ita.traineddata",
+      "sha256": "b8f89e1e785118dac4d51ae042c029a64edb5c3ee42ef73027a6d412748d8827",
+      "file": "ita.traineddata"
+    },
+    {
+      "id": "tessdata_fast fra",
+      "version": "4.1.0",
+      "licence": "Apache-2.0",
+      "project": "https://github.com/tesseract-ocr/tessdata_fast",
+      "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/fra.traineddata",
+      "sha256": "ced037562e8c80c13122dece28dd477d399af80911a28791a66a63ac1e3445ca",
+      "file": "fra.traineddata"
     }
   ]
 }

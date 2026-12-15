@@ -182,6 +182,7 @@ def cmd_detect(a: argparse.Namespace) -> int:
             sys_joins = []
     # the operator's page-header distance of the piece (`set page_header_sp`, P-677)
     config.TUNE["page_header_sp"] = header_sp({"layout": prev.get("layout"), "page_header_sp": a.page_header_sp})
+    libsettings.ocr_setup((prev.get("layout") or {}).get("ocr_languages"), library_root())
     joins = parse_joins(sys_joins)
     if sys_joins:
         _note(f"systems:  {len(sys_joins)} join(s) kept from the earlier analysis: "
@@ -528,6 +529,7 @@ def cmd_build(a: argparse.Namespace) -> int:
     _head("Analysis")
     dpi = int(lay["dpi"])
     config.TUNE["page_header_sp"] = header_sp(lay)
+    libsettings.ocr_setup((lay.get("layout") or {}).get("ocr_languages"), library_root())
     doc = pymupdf.open(pdf)
     pages = parse_pages(lay.get("pages"), doc.page_count)
     expect = {s["id"]: s["staves"] for s in lay["systems"]}

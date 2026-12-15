@@ -37,7 +37,8 @@ BRACKET_ZONE_SP = 2.0     #   music: bracket (this near the start) or edge
 BARNUM_ZONE_SP = 4.5      # printed bar numbers: this far above the top line
 PAPER_GUARD = 230         # local ink must be darker than this (flattened)
 
-TUNE = {'page_header_sp': PAGE_HEADER_SP}   # set from layout / CLI
+TUNE = {'page_header_sp': PAGE_HEADER_SP,   # set from layout / CLI
+        'ocr_languages': 'eng'}             # tesseract languages of the analysis ('eng+deu'); libsettings.ocr_setup
 
 
 def yaml_load(text: str):
@@ -135,6 +136,9 @@ LAYOUT_HELP = """\
 #     printed double-sided (auto; --title-page)
 #   logo: on | off; the logo on the first page and the back page: the file of
 #     PARTITOR_LOGO, else logo.png in the library folder (on; `set ID logo=off`)
+#   ocr_languages: the languages of the text that the analysis reads (part names, titles): some of
+#     eng, deu, lat, ita, fra, as eng,deu (none: the library's value, else eng;
+#     `set ID ocr_languages=eng,deu`). A change analyses the pages again.
 #   min_staff_mm: smallest staff height (5, 2-15; --min-staff-mm)
 #   page_count: force this many pages (none; --page-count)
 #   margin_top, margin_bottom, margin_side: mm (15, 15, 15; --margin-top,
@@ -239,7 +243,8 @@ LAYOUT_DEFAULTS = {"paper": "letter", "scale": None, "gap": 10.0, "gap_min": 7.0
                    "group_gap": None,
                    "turns": "any", "breaks": None, "foldouts": "off",
                    "foldside": "right", "ambitus": "auto", "group_labels": "all", "tacet": "off", "strip": "off",
-                   "page_header_sp": 6.0}                  # PAGE_HEADER_SP (test_header_sp)
+                   "page_header_sp": 6.0,                  # PAGE_HEADER_SP (test_header_sp)
+                   "ocr_languages": None}                  # None: the library's, else eng (libsettings)
 
 HEADER_CLEAR_SP = 2.5  # min clearance above header ink (staff spaces)
 

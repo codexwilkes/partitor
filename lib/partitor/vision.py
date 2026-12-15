@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 import pymupdf
 
-from .config import DEWARP_MIN_PX, MAX_SKEW_DEG, PAPER_GUARD, TRACK_BANDS
+from .config import DEWARP_MIN_PX, MAX_SKEW_DEG, PAPER_GUARD, TRACK_BANDS, TUNE
 from .mapping import _NUMERALS, fold_accents
 from .model import Staff
 
@@ -873,13 +873,17 @@ def ocr_line(img: np.ndarray, digits: bool = False) -> str:
         return ""
     pad = np.pad(img, 20, constant_values=False)
     gray = np.where(pad, 0, 255).astype(np.uint8)
+    langs = "eng" if digits else TUNE["ocr_languages"]       # digits: the same reading in every language
     if runner is not None:
-        return re.sub(r"\s+", " ", str(runner(gray, bool(digits)))).strip()
+        got = runner(gray, bool(digits)) if langs == "eng" else runner(gray, bool(digits), langs)
+        return re.sub(r"\s+", " ", str(got)).strip()
     ok, png = cv2.imencode(".png", gray)
     if not ok:
         return ""
     try:
         cmd = [_TESS["path"], "stdin", "stdout", "--psm", "7"]
+        if langs != "eng":
+            cmd += ["-l", langs]
         if digits:
             cmd += ["-c", "tessedit_char_whitelist=0123456789"]
         r = subprocess.run(cmd, input=png.tobytes(), capture_output=True, timeout=30)

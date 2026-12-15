@@ -49,17 +49,19 @@ def console_init() -> None:
 
 
 def ocr_runner():
-    """ocr_runner -> a function (gray, digits) -> str that calls js.partitorOcr(bytes, width,
-    height, digits) of web/ocr-bridge.js; None when the bridge is not loaded (then the engine
+    """ocr_runner -> a function (gray, digits[, langs]) -> str that calls js.partitorOcr(bytes, width,
+    height, digits[, langs]) of web/ocr-bridge.js (langs 'eng+deu' only when it is not English); None when the bridge is not loaded (then the engine
     warns that OCR is missing, as on a computer without tesseract)."""
     js = _js()
     if js is None or getattr(js, "partitorOcr", None) is None:
         return None
     from pyodide.ffi import to_js  # type: ignore[import-not-found]
 
-    def run(gray, digits: bool) -> str:
+    def run(gray, digits: bool, langs: str | None = None) -> str:
         h, w = gray.shape
         data = memoryview(gray.astype("uint8", copy=False).tobytes())
+        if langs and langs != "eng":
+            return str(js.partitorOcr(to_js(data), w, h, bool(digits), langs))
         return str(js.partitorOcr(to_js(data), w, h, bool(digits)))
     return run
 

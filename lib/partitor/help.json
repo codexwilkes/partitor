@@ -141,7 +141,7 @@
    "screens": [
     "new.pdf"
    ],
-   "answer": "partitor works on vector PDFs and on scans. Clean scans work best. Scans need Tesseract. partitor uses it only to read staff names and bar numbers, and it uses the English data. On Ubuntu the package `tesseract-ocr` is enough. The Windows installer bundles it. A name in another language can be misread: correct it by hand in the item menu (`p`)."
+   "answer": "partitor works on vector PDFs and on scans. Clean scans work best. Scans need Tesseract. partitor uses it only to read staff names and bar numbers, and it uses the English data unless you say more: for German, Latin, Italian or French names and titles install the language package (`tesseract-ocr-deu`, `-lat`, `-ita`, `-fra`) and run `partitor set ocr_languages=eng,deu` (for every piece) or `partitor set ID ocr_languages=eng,deu` (one piece; its pages are analysed again). In the browser: **Settings**, `ocr_languages`. On Ubuntu the package `tesseract-ocr` is enough for English. The Windows installer bundles English only. A name can still be misread: correct it by hand in the item menu (`p`)."
   },
   "general.privacy": {
    "section": "general",
@@ -338,6 +338,22 @@
     "item.set"
    ],
    "answer": "partitor takes text more than 6 staff spaces above the top staff of a page as a page header. A header that sits closer, or a title that sits higher, needs another value for this piece: <kbd>s</kbd> in the item menu, or `partitor set ID page_header_sp=4` (2 to 20). Then build. In the browser: **Settings**, field `page_header_sp`. For every new piece of the library: `partitor set page_header_sp=4` (a piece with a value of its own keeps it; a piece takes the library value when it is analysed)."
+  },
+  "set.ocr-languages": {
+   "section": "problems",
+   "kind": "symptom",
+   "title": "A part name or a title is read wrongly in German, Latin, Italian or French",
+   "asked": [
+    "umlaut misread",
+    "accent misread",
+    "part name in German",
+    "Latin title",
+    "language of the text"
+   ],
+   "screens": [
+    "item.set"
+   ],
+   "answer": "partitor reads staff names and titles of a scan in English unless you say more. Install the language data (`tesseract-ocr-deu`, `-lat`, `-ita`, `-fra`), then run `partitor set ID ocr_languages=eng,deu` for one piece, or `partitor set ocr_languages=eng,deu` for every piece. partitor says how many pages are analysed again; then run `partitor analyse ID` or build. Without the data the setting is ignored with one warning. In the browser: **Settings**, `ocr_languages` (tick the languages); the data of all five is in the page."
   },
   "plan.strip": {
    "section": "problems",

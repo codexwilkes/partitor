@@ -137,7 +137,7 @@ text format does not change).
 | `page_header_sp` | `6.0` | Analysis tunable. The analysis writes the built-in value at the top level; `set page_header_sp=N` (2-20, one piece, `layout.page_header_sp`) goes before it in every analysis and build (P-677). |
 | `format`, `written_by`, `analysed_by` | `1`, `0.38.0`, `0.38.0` | The stamp of the file (§12.10). Written at each save; not a setting. |
 
-**Library settings** (1.0.0, `libsettings.py`). A default for a piece that has no value of its own is kept in `settings.yaml` in the library folder (next to `inbox/`, `library/`, `logo.png`); `partitor set KEY=VALUE` with no piece id writes it, `partitor set` alone lists it. A missing file or key is the built-in value; a value that is wrong is not used and gives one warning. The key `page_header_sp` (2-20) is the value that `new` and `analyse` give the analysis of a piece (`build.run_detect`); a piece's own `layout.page_header_sp` still goes before it. The browser has no form for it (CLI-WEB-PARITY S40).
+**Library settings** (1.0.0, `libsettings.py`). A default for a piece that has no value of its own is kept in `settings.yaml` in the library folder (next to `inbox/`, `library/`, `logo.png`); `partitor set KEY=VALUE` with no piece id writes it, `partitor set` alone lists it. A missing file or key is the built-in value; a value that is wrong is not used and gives one warning. The key `page_header_sp` (2-20) is the value that `new` and `analyse` give the analysis of a piece (`build.run_detect`); a piece's own `layout.page_header_sp` still goes before it. The key `ocr_languages` (a list of `eng`, `deu`, `lat`, `ita`, `fra`; P-029) is the languages in which the analysis reads part names, titles and other text; the piece's own `layout.ocr_languages` (`set ID ocr_languages=eng,deu`) goes before it, then `eng`. `libsettings.ocr_setup` resolves them for `detect` and `build`, leaves out a language whose data is not on this computer (`libsettings.ocr_available`: `tesseract --list-langs`, or `hooks.ocr_langs` for a pack) with one warning that names the package, and puts the result in `TUNE["ocr_languages"]`; a change analyses the pages again (`set` says how many). The browser has no form for the library defaults (CLI-WEB-PARITY S40); a piece's own `ocr_languages` is a row of **Settings** with a check box for each language (S41).
 
 `partitor set` rejects unknown keys and changes nothing (§6.2 lists them). A number key has a range,
 wide on purpose, and a value outside it, or not finite, is refused with the range (0.8.82):
@@ -1424,7 +1424,7 @@ Details:
 - `set` keys: title, subtitle, composer, composer_short, pages (auto or N), paper (letter, a4 or
   ledger), gap, min_gap, ink, scale, min_staff_mm, margin_top, margin_bottom,
   margin_side, gutter, binding, duplex, bar_numbers, bar_raise, bar_size, large, cutline (dotted, marks or off), logo,
-  max_staff_mm, title_page, group_gap, rests, rest_bar (engraved, bold or heavy), turns, foldouts, foldside, strip (off or on: a long strip, §5.7), tacet (auto or off: a movement of rests only prints the word Tacet; a new piece has auto), group_labels (all, first or none: the staff names of a group part on each system, on the first system of each movement, or never; `first` indents that system by the width of the full names and sets the others at the page width less the short forms set with `Part:short=`), ambitus (auto or off: print the ranges read from the notes; a new piece has auto, 1.0.0-rc.3), page_header_sp (2-20), and per part
+  max_staff_mm, title_page, group_gap, rests, rest_bar (engraved, bold or heavy), turns, foldouts, foldside, ocr_languages (some of eng, deu, lat, ita, fra, as `eng,deu`; or `default`: the library's; the pages are analysed again; §3), strip (off or on: a long strip, §5.7), tacet (auto or off: a movement of rests only prints the word Tacet; a new piece has auto), group_labels (all, first or none: the staff names of a group part on each system, on the first system of each movement, or never; `first` indents that system by the width of the full names and sets the others at the page width less the short forms set with `Part:short=`), ambitus (auto or off: print the ranges read from the notes; a new piece has auto, 1.0.0-rc.3), page_header_sp (2-20), and per part
   breaks
   (per part, as `Name:key=value`: pages, gap, min_gap, scale, min_staff_mm, max_staff_mm,
   group_gap, title_page, bar_raise, bar_size, ink, turns, breaks, and since 0.8.4
@@ -1870,7 +1870,7 @@ applies those edits to every result, read or new.
 
 - **Key.** SHA-256 of: the PDF content hash, page number, dpi, OCR on or off, the system base
   (always 0 with the cache), the operator's system joins on that page (only when there are
-  some: a page without joins keeps its entry, 0.8.22), `TUNE["page_header_sp"]`, `ANALYSIS_CACHE_FORMAT`, a
+  some: a page without joins keeps its entry, 0.8.22), `TUNE["page_header_sp"]`, the OCR languages (`TUNE["ocr_languages"]`; in the key only when they are not just `eng`, so an English piece keeps its entries), `ANALYSIS_CACHE_FORMAT`, a
   hash of the source of every module that `ownership` reaches by relative imports
   (so a code change cannot give a stale hit, with or without a new release number), the
   versions of cv2,
@@ -2018,8 +2018,9 @@ Policy of the maintainer (keep it):
   `None` keeps the core value.
 - **OCR runner.** `vision.ocr_line` pads the crop and makes the gray image (ink 0, paper 255) on
   every system. Without a runner it sends the image as PNG to the tesseract program (`--psm 7`;
-  bar numbers with the digit whitelist), as before. With a runner it calls `runner(gray, digits)`
-  instead; the runner reads one line, with only 0-9 when `digits` is true. `stagecache.tesseract_id`
+  bar numbers with the digit whitelist), as before; the languages of the text (`ocr_languages`) add `-l eng+deu`, and bar numbers
+  are always read in English. With a runner it calls `runner(gray, digits)` (and `runner(gray, digits, "eng+deu")` when the
+  languages are not just English) instead; the runner reads one line, with only 0-9 when `digits` is true. `stagecache.tesseract_id`
   is then `runner <ocr_id>`, so the cache key changes with the OCR engine. `cmd_detect` warns
   "tesseract not found" only when there is neither a program nor a runner.
 - **Question protocol (the engine API for screens).** Every question of the engine goes through

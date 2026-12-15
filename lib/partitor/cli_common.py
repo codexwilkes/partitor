@@ -121,7 +121,7 @@ def locks_item(fn):
     return run
 
 
-ACCEPTS = {"pages": "1-99 | auto", "gapsp": "1-40 (sp) | source",
+ACCEPTS = {"pages": "1-99 | auto", "gapsp": "1-40 (sp) | source", "ocrlangs": "eng,deu,lat,ita,fra | default",
            "breaks": "per part: 45,60 | +45 | -45 | none"}   # parsers of SET_KEYS in words
 
 
@@ -163,10 +163,14 @@ def settings_data(data: dict) -> dict:
             continue
         back[lk] = name
         d = LAYOUT_DEFAULTS.get(lk)
-        kind = "choice" if isinstance(how, tuple) else "number" if how is float else "text"
+        kind = "choice" if isinstance(how, tuple) else "number" if how is float else \
+            "langs" if how == "ocrlangs" else "text"
         lo, hi = SET_RANGES.get(name, (None, None))
+        if kind == "langs":                    # the value in force: the piece's, else the library's, else English
+            d = ",".join(libsettings.load(library_root()).get(lk) or ["eng"])
         keys.append({"key": name, "value": lay.get(lk, d), "default": d, "kind": kind,
-                     "choices": list(how) if kind == "choice" else [], "min": lo, "max": hi,
+                     "choices": list(libsettings.OCR_LANGS) if kind == "langs" else
+                     list(how) if kind == "choice" else [], "min": lo, "max": hi,
                      "part": name in PART_SET_KEYS, "set": lk in lay,
                      "text": " | ".join(how) if kind == "choice" else
                      (f"{lo:g}-{hi:g}" if lo is not None else "number") if kind == "number" else
@@ -213,6 +217,9 @@ def _set_library(a: argparse.Namespace) -> int:
         _ok(f"set:  library {c}")
     if any(c.startswith("page_header_sp:") for c in changes):
         _note("set:  a piece with no page_header_sp of its own takes it at its next analysis (analyse ID)")
+    if any(c.startswith("ocr_languages:") for c in changes):
+        _note("set:  a piece with no ocr_languages of its own reads its text in these languages and analyses its "
+              "pages again at its next build (partitor set ID shows the pages first)")
     return 0
 
 
@@ -238,7 +245,7 @@ def _set_item(a: argparse.Namespace) -> int:
         refused.append(f"set: {e}")
         return 1
     mark_pending(data, *(c.split(": ")[0] for c in changes))
-    if any(c.startswith("page_header_sp:") for c in changes):
+    if any(c.startswith(("page_header_sp:", "ocr_languages:")) for c in changes):
         todo = analysis_estimate(item, data)[0]      # before the save: what the next build does
         if todo:
             _note(f"set:  {todo} page{'s' * (todo != 1)} will be analysed again at the next build")
@@ -284,13 +291,14 @@ def analysis_estimate(item: Path, data: dict) -> tuple[int, int, "float | None"]
     cache = stagecache.open_cache(item, data["sha256"], int(data.get("dpi") or 400))
     if cache is None:
         return len(pages), len(pages), None
-    old = config.TUNE["page_header_sp"]
+    old, old_ocr = config.TUNE["page_header_sp"], config.TUNE["ocr_languages"]
     own = (data.get("layout") or {}).get("page_header_sp")                  # as detect and build key it
     config.TUNE["page_header_sp"] = float(data.get("page_header_sp", old) if own is None else own)
     try:
+        libsettings.ocr_setup((data.get("layout") or {}).get("ocr_languages"), library_root(), warn=False)
         have = cache.present(pages, 0, parse_joins(data.get("system_joins")))
     finally:
-        config.TUNE["page_header_sp"] = old
+        config.TUNE["page_header_sp"], config.TUNE["ocr_languages"] = old, old_ocr
     return len(pages) - have, len(pages), stagecache.page_seconds(cache.folder)
 
 

@@ -7,19 +7,34 @@ is not in it, is the built-in value."""
 from __future__ import annotations
 
 import math
+import re
+import subprocess
 from pathlib import Path
 
 import yaml
 
 from . import config
-from .console import _warn
+from .console import _note, _warn
 from .outfile import WriteDenied, replace_file, sync
 
 FILE = "settings.yaml"
 HEADER_RANGE = (2.0, 20.0)            # page_header_sp, staff spaces (library.SET_RANGES)
-KEYS = {"page_header_sp": "a number from 2 to 20 (staff spaces)"}      # key -> what it accepts
+OCR_LANGS = ("eng", "deu", "lat", "ita", "fra")      # tesseract names; the data files are tessdata_fast
+OCR_WORDS = "some of eng, deu, lat, ita, fra, written eng,deu (English first)"
+KEYS = {"page_header_sp": "a number from 2 to 20 (staff spaces)",      # key -> what it accepts
+        "ocr_languages": "the languages of the text: eng,deu,lat,ita,fra"}
 HELP = ("# partitor library settings: defaults for a piece with no value of its own.\n"
         "# Change them with `partitor set KEY=VALUE` (no piece id), not by hand.\n")
+
+
+def parse_langs(val) -> list[str]:
+    """parse_langs -> the OCR languages of a text ('eng,deu', 'eng+deu', 'eng deu') or a list, once each, in
+    the order given; ValueError when empty or when one is not in OCR_LANGS."""
+    words = [w for w in re.split(r"[,+\s]+", val) if w] if isinstance(val, str) else [str(w) for w in val]
+    words = [w.strip().lower() for w in words]
+    if not words or any(w not in OCR_LANGS for w in words):
+        raise ValueError(f"ocr_languages: {OCR_WORDS}")
+    return list(dict.fromkeys(words))
 
 
 def _clean(key: str, val):
@@ -32,6 +47,8 @@ def _clean(key: str, val):
         if not (math.isfinite(val) and lo <= val <= hi):
             raise ValueError(f"{key}: a number from {lo:g} to {hi:g}")
         return val
+    if key == "ocr_languages":
+        return parse_langs(val)
     raise ValueError(f"{key}: not a library setting (the keys: {', '.join(KEYS)})")
 
 
@@ -85,6 +102,8 @@ def show(key: str, val) -> str:
     """show -> a value as `set` prints it ('built-in' when the library has none)."""
     if val is None:
         return "built-in"
+    if isinstance(val, list):
+        return ",".join(val)
     return f"{val:g}" if isinstance(val, float) else str(val)
 
 
@@ -121,3 +140,49 @@ def lines(root: Path) -> list[str]:
 def header_sp(root: Path) -> float | None:
     """header_sp -> the library value of page_header_sp, or None (the built-in value)."""
     return load(root).get("page_header_sp")
+
+
+_HAVE: dict = {"langs": None}          # the languages `tesseract --list-langs` named, asked once per run
+
+
+def ocr_available() -> list[str] | None:
+    """ocr_available -> the OCR languages this computer can read (tesseract names), or None when it
+    cannot tell (no OCR at all; the missing program has its own warning). A pack with a runner says
+    it (hooks.ocr_langs); else `tesseract --list-langs`, asked once per run."""
+    from . import hooks, vision
+    if vision._TESS.get("runner") is not None:
+        return hooks.ocr_langs()
+    path = vision._TESS["path"]
+    if path is None:
+        return None
+    if _HAVE["langs"] is None:
+        try:
+            r = subprocess.run([path, "--list-langs"], capture_output=True, timeout=30)
+            lines = r.stdout.decode("utf-8", "replace").splitlines()[1:]      # the first line names the folder
+            _HAVE["langs"] = [x.strip() for x in lines if x.strip()]
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+    return _HAVE["langs"]
+
+
+def ocr_setup(layout_value, root: Path, warn: bool = True) -> str:
+    """ocr_setup -> the OCR languages of this analysis as tesseract takes them ('eng', 'eng+deu') and
+    sets config.TUNE["ocr_languages"] to it. The piece's own value goes before the library's, then
+    English. A language whose data this computer lacks is left out with one warning that names the
+    package (hooks.ocr_langs, else `tesseract --list-langs`); then the stage cache key follows what is
+    read, so installing the data later analyses the pages again."""
+    from . import vision
+    want = parse_langs(layout_value) if layout_value else load(root).get("ocr_languages") or ["eng"]
+    if want != ["eng"]:
+        have = ocr_available()
+        if have is not None:
+            gone = [w for w in want if w not in have]
+            if gone and warn:
+                _warn(f"ocr:  language data missing: {', '.join(gone)}; the text is read in "
+                      f"{', '.join(w for w in want if w in have) or 'English'} only", help="general.scans")
+                if vision._TESS["runner"] is None:
+                    _note("Fix: apt install " + " ".join(f"tesseract-ocr-{g}" for g in gone))
+            if gone:
+                want = [w for w in want if w in have] or ["eng"]
+    config.TUNE["ocr_languages"] = "+".join(want)
+    return config.TUNE["ocr_languages"]

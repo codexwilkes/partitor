@@ -53,13 +53,13 @@ not change; a row that goes away keeps its ID with the status of the time.
 
 | Status | Rows |
 |---|---|
-| Yes | 180 |
+| Yes | 181 |
 | Typed | 2 |
 | Partial | 4 |
 | No | 0 |
 | Dev | 10 |
 | N/A | 25 |
-| Total | 221 |
+| Total | 222 |
 
 The counts are of the rows of sections 1 to 6. Section 7 lists 9 functions of the web app only.
 
@@ -354,7 +354,8 @@ layout key as a list (a choice), a number field with its range, or a text field 
 | S37 | `group_labels` | yes | Yes | **Settings** (the form lists the key from `item.set`; a group part: `all` on each system, `first` on the first system of a movement only, `none` no names; 1.0.0; a part's own value is a typed `set`) |
 | S38 | `tacet` | yes | Yes | **Settings** (the form lists the key from `item.set`; `auto` prints the word Tacet for a movement of rests only, `off` keeps the systems of rests, a new piece has `auto`; 1.0.0); the problem has the fix "Keep the rests" (the same typed `set`) |
 | S39 | `strip` | yes | Yes | **Settings** (the form lists the key from `item.set`); the page-turn options of a part offer **Lay the pages side by side** when no turn falls in a rest |
-| S40 | `page_header_sp` as a library default (`set KEY=VALUE` with no piece id; `settings.yaml`; 1.0.0) | no | Dev | The page has no library settings form: a piece takes the value from its own **Settings** (S36). G19. |
+| S40 | `page_header_sp` and `ocr_languages` as library defaults (`set KEY=VALUE` with no piece id; `settings.yaml`; 1.0.0) | no | Dev | The page has no library settings form: a piece takes the value from its own **Settings** (S36). G19. |
+| S41 | `ocr_languages` (piece: the languages of the text that the analysis reads; 1.0.0) | no | Yes | **Settings** (a check box for each language; the form lists the key from `item.set`); the browser carries the data of all five languages |
 
 ## 5 Linux platform: tools, sandbox and environment
 

@@ -143,6 +143,8 @@ class StageCache:
         """raw -> the text the key hashes: the base, page, sys_base, header limit and joins."""
         raw = f"{self.base}|page={pno}|sys_base={sys_base}|" \
               f"header_sp={config.TUNE['page_header_sp']!r}"
+        if config.TUNE["ocr_languages"] != "eng":              # English only: the key as before
+            raw += f"|ocr={config.TUNE['ocr_languages']}"
         if joins:
             raw += f"|joins={','.join(str(j) for j in sorted(joins))}"
         return raw
