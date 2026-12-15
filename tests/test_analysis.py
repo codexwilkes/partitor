@@ -538,6 +538,81 @@ class TestStaffTracking(unittest.TestCase):
         self._link(ink, st, 2, 100)
         self.assertEqual([len(g) for g in pt.group_systems(ink, st, 24, 3)], [2, 2])
 
+    def _two_systems_of_four(self, gap_between=200, gap_inside=264):
+        """Staves of 96 px; system gaps `gap_inside`, the gap between the systems `gap_between`."""
+        tops, y = [], 100
+        for k in range(8):
+            tops.append(y)
+            y += 96 + (gap_between if k == 3 else gap_inside)
+        st = [pt.Staff(0, i, [t + k * 24 for k in range(5)], 100, 1800) for i, t in enumerate(tops)]
+        return st, np.zeros((y + 200, 1900), bool)
+
+    def test_group_systems_start_line_that_ends_is_a_break_whatever_the_gap_size(self):
+        # Padouana 22 p1: the gap between two systems of 4 is smaller than the gaps inside them,
+        # the first system is indented, and a clef reaches up into the gap (0.3 ink in the zone)
+        for indent in (300, 100):                  # indented, and the starts equal (evidence 1 alone)
+            with self.subTest(indent=indent):
+                st, ink = self._two_systems_of_four()
+                for s_ in st[:4]:
+                    s_.x0 = s_.x0_found = indent
+                for i in (0, 1, 2):
+                    self._link(ink, st, i, indent - 30, 8)
+                for i in (4, 5, 6):
+                    self._link(ink, st, i, 100, 8)
+                g0, g1 = int(st[3].bottom), int(st[4].top)
+                ink[g1 - int(0.3 * (g1 - g0)):g1, 140:146] = True          # the clef, in the zone
+                self.assertEqual([len(g) for g in pt.group_systems(ink, st, 24, 3)], [4, 4])
+
+    def test_group_systems_starts_that_differ_are_a_break(self):
+        # no start line and no barlines on the neighbours: the starts, 6 sp apart, show the break
+        st = self._gap_staves(10)
+        for s_ in st:
+            s_.x0 = s_.x0_found = 300 if s_.idx < 4 else 100
+        ink = np.zeros((2300, 1900), bool)
+        self._link(ink, st, 8, 100)
+        self.assertEqual([len(g) for g in pt.group_systems(ink, st, 24, 3)], [4, 4, 2])   # the last cut: the start line of 8-9 ends
+
+    def test_group_systems_start_line_with_ink_left_at_its_columns_stays_joined(self):
+        # a start line that the scan broke between two systems of one page: ink left at its own
+        # columns is no proof of an end (rule (c) decides as before)
+        st, ink = self._two_systems_of_four(gap_between=264)
+        for i in (0, 1, 2, 4, 5, 6):
+            self._link(ink, st, i, 100, 8)
+        g0, g1 = int(st[3].bottom), int(st[4].top)
+        ink[g0:g0 + (g1 - g0) // 4, 100:108] = True
+        self.assertEqual([len(g) for g in pt.group_systems(ink, st, 24, 3)], [8])
+
+    def _barlined(self, st, ink, xs_by_staff):
+        for i, xs in xs_by_staff.items():
+            for x in xs:
+                ink[int(st[i].top):int(st[i].bottom) + 1, x:x + 2] = True
+
+    def test_group_systems_barlines_that_differ_are_a_break(self):
+        # no start line on the neighbours (one page gap elsewhere has one): barlines per staff
+        st = [pt.Staff(0, i, [t + k * 24 for k in range(5)], 100, 1800)
+              for i, t in enumerate(range(100, 100 + 200 * 10, 200))]
+        ink = np.zeros((2300, 1900), bool)
+        self._link(ink, st, 8, 100)
+        for i in range(4):
+            self._barlined(st, ink, {i: (400, 700, 1000, 1300, 1600)})
+        for i in range(4, 8):
+            self._barlined(st, ink, {i: (550, 850, 1150, 1450, 1750)})
+        self.assertEqual([len(g) for g in pt.group_systems(ink, st, 24, 3)], [4, 4, 2])
+        # the same page with all barlines at one x: nothing proves a break
+        ink2 = np.zeros_like(ink)
+        self._link(ink2, st, 8, 100)
+        for i in range(8):
+            self._barlined(st, ink2, {i: (400, 700, 1000, 1300, 1600)})
+        self.assertEqual([len(g) for g in pt.group_systems(ink2, st, 24, 3)], [8, 2])
+
+    def test_barlines_disagree_needs_four_columns_on_each_staff(self):
+        st = self._gap_staves(2)
+        ink = np.zeros((600, 1900), bool)
+        self._barlined(st, ink, {0: (400, 700, 1000), 1: (550, 850, 1150)})
+        self.assertFalse(pt.barlines_disagree(ink, st[0], st[1], 24))
+        self._barlined(st, ink, {0: (1300,), 1: (1450,)})
+        self.assertTrue(pt.barlines_disagree(ink, st[0], st[1], 24))
+
     def test_group_systems_wider_blank_gap_stays_a_cut(self):
         st = self._gap_staves(6)
         for s_ in st[3:]:                      # gap 2 is 40% wider than the rest

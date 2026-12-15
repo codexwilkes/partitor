@@ -642,6 +642,57 @@ def gap_column_fraction(ink: np.ndarray, a: Staff, b: Staff, thick: int
     return ink[g0:g1 + 1].mean(axis=0)
 
 
+def staff_barline_xs(ink: np.ndarray, st: Staff, sp: float) -> list[float]:
+    """staff_barline_xs -> x of the thin columns that stand over the whole height of one staff
+    (a barline drawn on this staff alone, or a stem that crosses it), right of its clef zone."""
+    top, bot = int(st.top), int(st.bottom) + 1
+    if bot <= top or st.x1 <= st.x0:
+        return []
+    cov = ink[top:bot, st.x0:st.x1 + 1].mean(axis=0) >= 0.85
+    d = np.diff(np.concatenate(([0], cov.astype(np.int8), [0])))
+    out = []
+    for u, v in zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1)):
+        xc = st.x0 + (u + v - 1) / 2.0
+        if v - u <= 1.2 * sp and xc > st.x0 + 3.5 * sp:
+            out.append(float(xc))
+    return out
+
+
+def barlines_disagree(ink: np.ndarray, a: Staff, b: Staff, sp: float) -> bool:
+    """barlines_disagree -> True when the barlines drawn on staff a and on staff b do not stand at
+    the same x: two staves of one system have the same bars, two systems do not. Needs 4 or more
+    columns on each staff, and at most a quarter of the fewer of them in common (the end of the
+    system may stand at one x on both; so may a stem)."""
+    xa, xb = staff_barline_xs(ink, a, sp), staff_barline_xs(ink, b, sp)
+    if min(len(xa), len(xb)) < 4:
+        return False
+    common = sum(1 for x in xa if any(abs(x - y) <= 0.6 * sp for y in xb))
+    return 4 * common <= min(len(xa), len(xb))
+
+
+def break_evidence(ink: np.ndarray, staves: list[Staff], i: int, sp: float, fracs: list,
+                   conn: list) -> str:
+    """break_evidence -> why the gap after staff i is a break between two systems, or ''.
+
+    Musical structure first, spacing last (0.65 order of evidence): (1) the system-start line,
+    bracket or brace, of a neighbouring gap runs solid at some columns and the gap here is blank
+    at those columns: the line ends above and starts again below; (2) the barlines of the two
+    staves do not stand at one x; (3) the two staves start 3 sp or more apart. Evidence 1 or 2
+    overrides rule (c) of group_systems, a gap size and a few marks in the gap (a clef that
+    reaches up into it). Padouana 22 p1: gap 204 px against 264 px in the systems, a clef above
+    staff 5 makes 0.26 ink in the zone."""
+    a, b = staves[i], staves[i + 1]
+    cols = sorted({int(c) for k in (i - 1, i + 1) if 0 <= k < len(conn) for c in conn[k]})
+    if cols and float(fracs[i][cols].max()) < 0.15:
+        return "start line ends"
+    if barlines_disagree(ink, a, b, sp):
+        return "barlines differ"
+    if a.x0_found >= 0 and b.x0_found >= 0 and abs(a.x0_found - b.x0_found) >= 3 * sp \
+            and abs(a.x0 - b.x0) >= 3 * sp:
+        return "starts differ"
+    return ""
+
+
 def group_systems(ink: np.ndarray, staves: list[Staff], sp: float, thick: int
                   ) -> list[list[Staff]]:
     """group_systems -> staves grouped into systems.
@@ -650,7 +701,9 @@ def group_systems(ink: np.ndarray, staves: list[Staff], sp: float, thick: int
     at least 50% ink across the gap (solid, dotted or broken barline,
     bracket), or (b) two or more columns across the staff are at least 60%
     ink (Mensurstriche), or (c) it has no evidence but is no wider than
-    1.2 x the median joined gap on the page. A page with no joined gap
+    1.2 x the median joined gap on the page, and (d) none of the structure evidence of
+    break_evidence() (a start line that ends, barlines that differ, starts that differ) shows a
+    break between the two staves. A page with no joined gap
     falls back to gap-size clustering. Rule (c) needs some ink (0.15) in
     the system-start zone when two or more gaps on the page have a bracket
     or barline (0.3.0-dev.21). On a page where eight or more gaps have one
@@ -661,8 +714,12 @@ def group_systems(ink: np.ndarray, staves: list[Staff], sp: float, thick: int
         return []
     joined: list[bool | None] = []
     zone_max: list[float] = []
+    fracs: list[np.ndarray] = []
+    conn: list[np.ndarray] = []                   # columns of a solid start line, by gap
     for a, b in zip(staves, staves[1:]):
         frac = gap_column_fraction(ink, a, b, thick)
+        fracs.append(frac)
+        conn.append(np.zeros(0, int))
         # the starts as found count too: extend_starts may have moved a start
         # left over the connector (score A p17: staves start at x 404, the system
         # barline stands there, the start moved to 346)
@@ -672,6 +729,7 @@ def group_systems(ink: np.ndarray, staves: list[Staff], sp: float, thick: int
         zm = float(frac[zx0:zx1].max()) if frac[zx0:zx1].size else 0.0
         zone_max.append(zm)
         if zm >= 0.5:
+            conn[-1] = np.flatnonzero(frac[zx0:zx1] >= 0.5) + zx0
             joined.append(True)
             continue
         inner = frac[max(a.x0, b.x0) + int(1 * sp):min(a.x1, b.x1)] >= 0.6
@@ -693,8 +751,12 @@ def group_systems(ink: np.ndarray, staves: list[Staff], sp: float, thick: int
         # many solid connectors and no weak one: two systems of a full score whose gap is as
         # narrow as the gaps in them, with a few marks in it, stay two (MFO, 14 + 14 staves)
         clean = n_bar >= 8 and min(zm for zm in zone_max if zm >= 0.5) >= 0.9
-        joined = [True if j else bool(not clean and g <= lim and (zm >= 0.15 or n_bar < 2))
-                  for g, j, zm in zip(gaps_all, joined, zone_max)]
+        # musical structure first: a start line that ends, barlines that differ or starts that
+        # differ prove a break, whatever the gap size and the marks in the gap say
+        proved = [not j and bool(break_evidence(ink, staves, i, sp, fracs, conn))
+                  for i, j in enumerate(joined)]
+        joined = [True if j else bool(not clean and not pr and g <= lim and (zm >= 0.15 or n_bar < 2))
+                  for g, j, zm, pr in zip(gaps_all, joined, zone_max, proved)]
         # ... and not a cut inside a run of equal gaps: a gap with no ink at
         # all that equals (within 3%) a neighbouring gap the rules above
         # joined, and that has no ink at the system start either, stays
@@ -706,7 +768,7 @@ def group_systems(ink: np.ndarray, staves: list[Staff], sp: float, thick: int
         for _ in range(len(joined)):
             more = False
             for i, (g, zm) in enumerate(zip(gaps_all, zone_max)):
-                if joined[i] or zm >= 0.15 or g > lim:
+                if joined[i] or zm >= 0.15 or g > lim or proved[i]:
                     continue
                 for k in (i - 1, i + 1):
                     if 0 <= k < len(joined) and joined[k] and zone_max[k] < 0.15 \

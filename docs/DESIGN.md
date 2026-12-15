@@ -515,6 +515,13 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
      On a page where eight or more gaps have a solid connector and no
      connector is weaker than 90 %, a gap without one is never joined by its width (two systems of
      a full score, `group_systems`).
+     Musical structure comes before spacing (`vision.break_evidence`, 1.0.0-rc.4): a gap that the
+     rules above would join by its width is a break when (1) the start line of a neighbouring gap runs
+     solid at some columns and the gap itself is blank there (the bracket ends above and starts again
+     below), or (2) the barlines drawn on the two staves do not stand at one x (`barlines_disagree`:
+     4 or more columns on each staff, at most a quarter in common), or (3) the two staves start 3 sp
+     or more apart. The gap size decides only when none of these shows anything. The system is not
+     marked uncertain then (not built: no place in the record for it).
      `system_joins` in the layout (`p5:4` = no system ends after staff 4 of
      source page 5; `vision.join_groups`, applied right after `group_systems`).
      Safety gate: a staff track within 1.6 sp of

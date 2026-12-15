@@ -8,6 +8,16 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+Every piece analyses its pages again once, at its next build (the analysis code changed).
+
+### Fixed
+
+- Two systems are told apart by the music, not by the gap between them. A break is found where the bracket or
+  brace at the start of the systems ends, or where the barlines drawn on the staves do not stand at one x, or
+  where the staves start at different places. The size of the gap decides only when none of these shows
+  anything. Before, a page whose systems stood closer than the staves inside them was read as one system of
+  eight staves, with no clefs and no part names.
+
 ## 1.0.0-rc.3 — 2026-12-14
 
 The third candidate of 1.0.0: a new piece prints the ranges read from the notes, saved answers survive a join,
