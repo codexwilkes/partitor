@@ -20,6 +20,10 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
   the first of them, another step opens its form. They replace the six steps of before; **Groups** and
   **Ambitus** stay under **All commands**.
 
+### Fixed
+
+- The Windows setup holds the text recognition data for German, French, Italian and Latin too: `ocr_languages` works there.
+
 ## 1.0.0-rc.4 — 2026-12-15
 
 The fourth candidate of 1.0.0: the languages of the text, library settings, Back at the questions of a new

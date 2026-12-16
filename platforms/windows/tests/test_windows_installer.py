@@ -65,12 +65,15 @@ class FetchTests(unittest.TestCase):
         for d in [bundle.TESSERACT_SHA256, *bundle.TESSDATA_SHA256.values()]:
             self.assertRegex(d, r"^[0-9a-f]{64}$")
 
-    def test_language_is_english_only(self):
-        """No other language file is bundled; the pack reports English only."""
-        self.assertEqual(set(bundle.TESSDATA_SHA256), {"eng"})
+    def test_languages_are_the_ones_of_the_setting(self):
+        """The setup holds the data of the five documented languages, the same pinned files as the browser build."""
+        man = (Path(__file__).resolve().parents[2] / "browser" / "manifest.json").read_text(encoding="utf-8")
+        self.assertEqual(set(bundle.TESSDATA_SHA256), {"eng", "deu", "fra", "ita", "lat"})
+        for lang, digest in bundle.TESSDATA_SHA256.items():
+            self.assertRegex(man, rf'4\.1\.0/{lang}\.traineddata",\s*"sha256": "{digest}"')
 
     def test_vision_adds_a_language_only_for_other_than_english(self):
-        """The bundle holds English only: the pack tells partitor so (ocr_langs), and English runs without -l."""
+        """English runs without -l; another language of the bundle is asked for with -l."""
         src = (Path(__file__).resolve().parents[3] / "lib" / "partitor" / "vision.py").read_text(encoding="utf-8")
         self.assertRegex(src, r'"-l"')
         self.assertIn('"eng"', src)

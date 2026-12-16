@@ -20,10 +20,14 @@ TESSERACT_URL = ("https://digi.bib.uni-mannheim.de/tesseract/"
 TESSERACT_SHA256 = "c885fff6998e0608ba4bb8ab51436e1c6775c2bafc2559a19b423e18678b60c9"
 
 # tessdata_fast 4.1.0: the same file as the Ubuntu package tesseract-ocr-eng 1:4.1.0-2.
-# English only: partitor calls Tesseract without -l (lib/partitor/vision.py ocr_line), so no other language is used.
+# The languages of the setting ocr_languages; the same pinned files as platforms/browser/manifest.json.
 TESSDATA_URL = "https://github.com/tesseract-ocr/tessdata_fast/raw/4.1.0/{lang}.traineddata"
 TESSDATA_SHA256 = {
     "eng": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2",
+    "deu": "19d219bbb6672c869d20a9636c6816a81eb9a71796cb93ebe0cb1530e2cdb22d",
+    "fra": "ced037562e8c80c13122dece28dd477d399af80911a28791a66a63ac1e3445ca",
+    "ita": "b8f89e1e785118dac4d51ae042c029a64edb5c3ee42ef73027a6d412748d8827",
+    "lat": "3859d8ba60404f4b79830622625bbc76fb4ee2808eac1ad360ffa77f0a533328",
 }
 INNO_VERSION = "6.7.3"
 # The Tesseract server answers 403 to the default Python User-Agent.
@@ -109,7 +113,7 @@ def stage_tesseract(cache: Path, stage: Path, sevenzip: str, run=subprocess.run,
 
 
 def check_tesseract(stage: Path, run=subprocess.run) -> None:
-    """The staged program runs, has the pinned version and lists the English language."""
+    """The staged program runs, has the pinned version and lists the pinned languages."""
     out = run([str(stage / "tesseract.exe"), "--list-langs"], check=True, capture_output=True,
               text=True, env={**os.environ, "TESSDATA_PREFIX": str(stage / "tessdata")}).stdout
     missing = sorted(set(TESSDATA_SHA256) - set(out.split()))

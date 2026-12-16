@@ -39,8 +39,8 @@ loads them). The program itself has had a short smoke test.
 
 Run `partitor-<version>-setup.exe`. It needs no administrator rights.
 
-- The program goes to `%LOCALAPPDATA%\Programs\partitor`. Tesseract and its English language data
-  are inside it. partitor reads staff names and bar numbers in English only; the setting `ocr_languages` finds no other language data and is ignored with one warning.
+- The program goes to `%LOCALAPPDATA%\Programs\partitor`. Tesseract and its data for English, German, French, Italian and Latin
+  are inside it. partitor reads in English; for another of these languages set `ocr_languages` (for example `partitor set ocr_languages=eng,deu`).
 - The wizard asks for the library folder. The default is `Documents\partitor`. A folder on a network
   share also works. The installer makes `inbox` and `library` in it and sets the user variable
   `PARTITOR_LIBRARY`.

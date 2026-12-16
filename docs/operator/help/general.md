@@ -55,7 +55,7 @@ The programs and fonts that partitor uses have their own licences. `NOTICE` in t
 asked: scan; scanned PDF; phone photo; OCR; Tesseract; language of staff names; image PDF
 screens: new.pdf
 
-partitor works on vector PDFs and on scans. Clean scans work best. Scans need Tesseract. partitor uses it only to read staff names and bar numbers, and it uses the English data unless you say more: for German, Latin, Italian or French names and titles install the language package (`tesseract-ocr-deu`, `-lat`, `-ita`, `-fra`) and run `partitor set ocr_languages=eng,deu` (for every piece) or `partitor set ID ocr_languages=eng,deu` (one piece; its pages are analysed again). In the browser: **Settings**, `ocr_languages`. On Ubuntu the package `tesseract-ocr` is enough for English. The Windows installer bundles English only. A name can still be misread: correct it by hand in the item menu (`p`).
+partitor works on vector PDFs and on scans. Clean scans work best. Scans need Tesseract. partitor uses it only to read staff names and bar numbers, and it uses the English data unless you say more: for German, Latin, Italian or French names and titles install the language package (`tesseract-ocr-deu`, `-lat`, `-ita`, `-fra`) and run `partitor set ocr_languages=eng,deu` (for every piece) or `partitor set ID ocr_languages=eng,deu` (one piece; its pages are analysed again). In the browser: **Settings**, `ocr_languages`. On Ubuntu the package `tesseract-ocr` is enough for English. The Windows installer bundles all five languages. A name can still be misread: correct it by hand in the item menu (`p`).
 <!-- Source: KNOWN-LIMITS.md (OCR) and INSTALL.md. -->
 
 ## What happens to my scores? Does this site collect data? {#general.privacy}
