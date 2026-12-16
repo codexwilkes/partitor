@@ -405,6 +405,7 @@ need them (the operator's rule: the same functions, another way of work).
 | W04 | Change bars by a tap on the proof | Tap a barline (remove) or inside a bar (split) | `d S:B`, `a S:B P` in the bar menu. |
 | W05 | One problem at a time | **Later**, **Next problem**, **Show all problems again**, **Changed** and **Undo** | `partitor check`, menu key `o`. |
 | W06 | The steps of the work with their state | **Steps**: **Score**, **Parts**, **Systems**, **Bars**, **Layout**, **Build**, **Check the parts**; a step with open problems opens its first one | The same seven lines (`Bars: 2 open`) at the top of `partitor check` and menu key `o`. |
+| W10 | Part viewer: web only, the CLI opens the PDFs | **See the parts**: each built part page by page, with page turns, rests of several bars and cues marked | Open the PDFs of `parts/`; `partitor plan` for the page turns. |
 | W07 | The place of a question framed on the proof | A frame and a scroll to it | The text names the place (`p1.s1`). |
 | W08 | Plain words for codes | Clef names, "page 1, system 1", menu keys in words | Codes: `G2`, `p1.s1`, `t`. |
 | W09 | The status of each piece at a glance | The status on each card; the main action of the newest piece | The `*` mark and the status in the menu. |

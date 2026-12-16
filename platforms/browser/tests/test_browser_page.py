@@ -414,6 +414,112 @@ class PiecesTests(Tmp):
                 page.parts_zip(self.lib, folder)
 
 
+@unittest.skipIf(pymupdf is None, "PyMuPDF is not installed")
+class PartViewTests(Tmp):
+    """UX5: the part viewer reads the built PDFs and the marks that the build reported."""
+    FOLDER = "2026-12-0001-piece"
+
+    def setUp(self):
+        super().setUp()
+        it = self.lib / self.FOLDER
+        (it / "parts").mkdir(parents=True)
+        (it / "parts.new").mkdir()
+        rows = []
+        for n, (name, pages) in enumerate((("Canto", 3), ("Basso", 1)), 1):
+            f = f"{n:02d}-{name}.pdf"
+            make_pdf(it / "parts.new" / f, pages)
+            rows.append(f"  - {{part: {name}, pages: {pages}, staff_mm: 7.0, gap: 9.0, file: {f}}}\n")
+        (it / "2026-12-0001-score.yaml").write_text(
+            "title: T\nbuilt:\n  date: x\n  parts:\n" + "".join(rows), encoding="utf-8")
+        self.it = it
+        turns = [{"pdf_page": 1, "bar": 24, "rest": 0, "resting": False, "movement": False},
+                 {"pdf_page": 2, "bar": 57, "rest": 6, "resting": True, "movement": False}]
+        marks = [{"kind": "rest", "page": 1, "box": [.2, .3, .3, .35], "text": "6 bars rest"},
+                 {"kind": "cue", "page": 0, "box": [.1, .1, .4, .2], "text": "Cue: Basso"}]
+        page.save_marks(it / "parts.new" / "01-Canto.pdf", marks, turns)
+        for f in (it / "parts.new").iterdir():
+            f.rename(it / "parts" / f.name)
+
+    def view(self, part=0, pg=0, width=240):
+        return page.part_view(self.lib, self.FOLDER, part, pg, width)
+
+    def test_page_1_of_each_part_renders(self):
+        for i, name in enumerate(("Canto", "Basso")):
+            info, png = self.view(i)
+            self.assertEqual((info["parts"], info["part"], info["page"]), (["Canto", "Basso"], i, 0))
+            self.assertTrue(png.startswith(page.PNG_MAGIC))
+            self.assertEqual(pymupdf.Pixmap(png).width, 240)
+
+    def test_the_marks_of_a_page_come_from_the_build(self):
+        info, _ = self.view(0, 0)
+        self.assertEqual(info["pages"], 3)
+        self.assertEqual([(m["kind"], m["text"], m.get("bad", False)) for m in info["marks"]],
+                         [("cue", "Cue: Basso", False), ("turn", "Page turn after bar 24, while the part plays", True)])
+        info, _ = self.view(0, 1)
+        self.assertEqual([(m["kind"], m["text"], m.get("bad", False)) for m in info["marks"]],
+                         [("rest", "6 bars rest", False), ("turn", "Page turn after bar 57, in a rest", False)])
+        self.assertEqual(self.view(0, 2)[0]["marks"], [])
+        self.assertTrue(info["known"])
+
+    def test_a_part_without_marks_or_with_another_file_shows_no_marks(self):
+        self.assertFalse(self.view(1)[0]["known"])
+        make_pdf(self.it / "parts" / "01-Canto.pdf", 2)                 # built again elsewhere
+        info, _ = self.view(0, 0)
+        self.assertEqual((info["known"], info["marks"]), (False, []))
+
+    def test_numbers_out_of_range_give_the_nearest_page_and_part(self):
+        info, _ = self.view(9, 99)
+        self.assertEqual((info["part"], info["page"]), (1, 0))
+        self.assertLessEqual(pymupdf.Pixmap(self.view(0, 0, 999999)[1]).width, page.VIEW_MAX_PX)
+
+    def test_no_parts_is_an_error_in_words(self):
+        for f in (self.it / "parts").glob("*.pdf"):
+            f.unlink()
+        with self.assertRaisesRegex(ValueError, "build first"):
+            self.view()
+        with self.assertRaises(ValueError):
+            page.part_view(self.lib, "../x", 0, 0, 100)
+
+    def test_the_entry_saves_the_marks_of_a_build_and_answers_the_page(self):
+        pdf = self.it / "parts" / "02-Basso.pdf"
+        with mock.patch.object(entry, "_watcher", None):
+            entry._on_event("part_marks", {"pdf": str(pdf), "turns": [],
+                                           "marks": [{"kind": "rest", "page": 0, "box": [0, 0, 1, 1], "text": "2 bars rest"}]})
+        with mock.patch.object(entry, "_library", lambda: self.lib):
+            info = json.loads(entry.part_view(json.dumps({"folder": self.FOLDER, "part": 1, "page": 0, "width": 200})))
+            self.assertEqual([m["text"] for m in info["marks"]], ["2 bars rest"])
+            self.assertTrue(entry.part_png().startswith(page.PNG_MAGIC))
+            bad = json.loads(entry.part_view(json.dumps({"folder": "nope", "part": 0, "page": 0, "width": 200})))
+            self.assertIn("error", bad)
+
+
+class PartViewerPageTests(unittest.TestCase):
+    """The viewer of the musician page: its functions run in Node with a small DOM."""
+    html = (ROOT / "platforms" / "browser" / "web" / "index.html").read_text(encoding="utf-8")
+
+    def test_the_worker_answers_a_viewer_request_while_the_question_waits(self):
+        w = (ROOT / "platforms" / "browser" / "web" / "worker.js").read_text(encoding="utf-8")
+        f = w[w.index("function waitAnswer(msg)"):w.index("self.partitorAsk =")]
+        self.assertIn('text.startsWith("\\u0000")', f)
+        self.assertIn("partView(", f)
+
+    def test_the_menu_has_the_way_to_the_viewer(self):
+        f = self.html[self.html.index("function builtList(q)"):self.html.index("// Resume after a reload: the command")]
+        self.assertIn('button("See the parts", () => openViewer(q))', f)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_the_problems_of_a_mark(self):
+        start = self.html.index("function viewerProblems(")
+        code = self.html[start:self.html.index("\n}\n", start) + 3] + r"""
+const q = {data: {problems: [{id: "turn.playing:Canto", kind: "turn.playing", place: {part: "Canto"}},
+  {id: "part.tacet:Basso:2", kind: "part.tacet", place: {part: "Basso"}}, {id: "x", kind: "bars.count", place: {}}]}};
+console.log(JSON.stringify([viewerProblems(q, "Canto").map(p => p.id), viewerProblems(q, "Basso").map(p => p.id), viewerProblems(q, "Alto")]));
+"""
+        r = subprocess.run(["node", "-"], input=code, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), [["turn.playing:Canto"], ["part.tacet:Basso:2"], []])
+
+
 class MusicianPageStyleTests(unittest.TestCase):
     """The style block of the musician page (web/index.html) after 0.47.0: the type and colours of
     partitor.ca. The fonts come from the page's own origin (COEP), the colours are tokens of :root,

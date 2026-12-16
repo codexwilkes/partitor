@@ -10,6 +10,7 @@
 - {q: can I run it on windows 11, id: general.windows}
 - {q: use it online without installing, id: general.browser}
 - {q: what are the steps at the top, id: web.steps}
+- {q: see the parts before download, id: web.parts-view}
 - {q: is partitor free, id: general.licence}
 - {q: license for my orchestra, id: general.licence}
 - {q: can I sell the parts, id: general.licence}

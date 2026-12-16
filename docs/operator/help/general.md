@@ -33,6 +33,13 @@ screens: item.menu
 
 A piece has seven steps: score, parts, systems, bars, layout, build, and check the parts. Each one is done, shows its count of open problems (“Bars: 2 open”), or says “not yet” (before a build). A step with open problems opens the first of them. `partitor check ID` prints the same steps.
 
+## Can I look at the parts before I download them? {#web.parts-view}
+
+asked: see the parts; part viewer; view the part pages; preview a part
+screens: item.menu
+
+In the web app, yes. After a build, **See the parts** under **Your parts** shows each part page by page, with the page turns, the rests of several bars and the cues marked. A red mark is a page turn while the part plays. In the terminal, open the PDF files in the `parts` folder of the piece.
+
 ## What licence does partitor use? {#general.licence}
 
 asked: license; is it free; AGPL; can I use it for my ensemble; open source; commercial use; sell the parts

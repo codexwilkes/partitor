@@ -2126,7 +2126,9 @@ Policy of the maintainer (keep it):
   end of a build), `item` (folder, id: the item menu shows this item) and `problems` (id,
   problems: the open problems of that item, §12.7; the item menu sends them before each
   answer, and `item.menu` has them as `data.problems`) and `warning` (text, help: every warning
-  line, with the id of its help entry or none; `console._warn(msg, help=ID)`). So the order and the
+  line, with the id of its help entry or none; `console._warn(msg, help=ID)`) and `part_marks` (pdf,
+  marks, turns: a part PDF was rendered; marks: the rests of several bars and the cues on its pages,
+  computed only while a page listens). So the order and the
   checks of every wizard stay in one place for Linux and the browser; a page draws forms from the
   questions, it does not copy the flow.
 - **Stage cache.** No module of the stage-cache hash (`stagecache.analysis_modules`, §12.4)

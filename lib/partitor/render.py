@@ -5,13 +5,13 @@ from __future__ import annotations
 
 import hashlib
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
 import pymupdf
 
-from . import config, outfile
+from . import config, console, outfile
 from .clef import ACC_GLYPH, CLEF_BOTTOM
 from .config import AMB_SP, PAPER, SYSTEM_GAP_FACTOR, composer_surname
 from .console import _warn
@@ -809,6 +809,29 @@ def draw_strip_marks(page: pymupdf.Page, f: Face) -> None:
     put_text(page, (xl - 4.0 - tw, f.height / 2), tape, "italic", STRIP_MARK_SIZE)
 
 
+_MARKS: list = []    # while a platform page listens: one list, the rests and cues of the part that is drawn
+
+
+def line_marks(page: pymupdf.Page, s: Strip, x: float, y: float, k: float) -> list[dict]:
+    """line_marks -> the multi-bar rest counts and the cues of one drawn line (its image at x, y in
+    pt, k pt a pixel), each with the page (from 0), a box as fractions of the page and its text: the
+    marks of the part viewer of a platform page."""
+    pw, ph = page.rect.width, page.rect.height
+
+    def mark(kind: str, x0: float, y0: float, x1: float, y1: float, text: str) -> dict:
+        box = [(x + x0 * k) / pw, (y + y0 * k) / ph, (x + x1 * k) / pw, (y + y1 * k) / ph]
+        return {"kind": kind, "page": page.number, "box": [round(float(v), 4) for v in box], "text": text}
+    out = []
+    for lb in ([s.rest_label] if s.rest_label else []) + list(s.rest_labels):
+        rb = rest_boxes(replace(s, rest_label=lb, rest_labels=[]))[0]
+        n = str(lb[1])
+        out.append(mark("rest", rb[0], rb[1], rb[2], rb[3], f"{n} bars rest" if n.isdigit() else n))
+    for i, (x0, y0, x1, y1) in enumerate(s.cue_boxes):
+        name = str(s.cue_labels[i][3]) if i < len(s.cue_labels) else ""
+        out.append(mark("cue", x0, y0, x1, y1, f"Cue: {name}" if name else "Cue"))
+    return out
+
+
 def draw_face(page: pymupdf.Page, pg: list, strips: list[Strip], name: str, meta: dict,
               opts: dict, k: float, left_ink: float, f: Face) -> None:
     """draw_face: one content page: title band or running head, folio, the
@@ -857,6 +880,8 @@ def draw_face(page: pymupdf.Page, pg: list, strips: list[Strip], name: str, meta
         hpx, wpx = s.img.shape
         x = L + dx + (left_ink - anchor(s)) * k
         rect = pymupdf.Rect(x, top + y, x + wpx * k, top + y + hpx * k)
+        for found in _MARKS:
+            found.extend(line_marks(page, s, x, top + y, k))
         if s.bar_no is not None:
             # bar number above the staff start, clear of the clef
             base, _, _ = bar_mark(s)
@@ -1179,7 +1204,23 @@ def sheet_places(faces: list[dict], plan, title_page: bool) -> dict:
 def render_part(name: str, strips: list[Strip], meta: dict, dpi: int,
                 opts: dict, out: Path) -> int:
     """render_part -> physical page count. Writes out (PDF). meta: title,
-    subtitle, composer, members (group score: its parts, top to bottom)."""
+    subtitle, composer, members (group score: its parts, top to bottom). While a
+    platform page listens, the event part_marks follows: the rests and cues on the
+    pages (not of a part with fold-outs) and the turns."""
+    marks: list = []
+    if console.listening() and not folds_wanted(opts):
+        _MARKS.append(marks)
+    try:
+        n = _render_part(name, strips, meta, dpi, opts, out)
+    finally:
+        _MARKS.clear()
+    if console.listening():
+        console.event("part_marks", pdf=str(out), marks=marks, turns=list(LAST_RENDER.get("turns") or []))
+    return n
+
+
+def _render_part(name: str, strips: list[Strip], meta: dict, dpi: int,
+                 opts: dict, out: Path) -> int:
     pw, ph = PAPER[opts["paper"]]
     k = 72.0 / dpi * (opts.get("scale") or 1.0)
     breaks, pins, bwarn = page_limits(strips, opts)

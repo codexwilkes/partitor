@@ -321,6 +321,11 @@ def yes(prompt: str, default: bool | None = True, *, key: str | None = None, ite
     return default if not ans else ans.startswith("y")
 
 
+def listening() -> bool:
+    """listening: a platform page takes the events (event). Linux: False."""
+    return _UI["event"] is not None
+
+
 def event(kind: str, **data) -> None:
     """event: progress or state for a platform pack's page (for example the page of the analysis,
     or the item that a menu opened). Linux: nothing. data must be JSON values."""

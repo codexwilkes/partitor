@@ -15,7 +15,8 @@
 // (show the proof of an item), {logoPut: bytes} (the library logo, /partitor/logo.png), {logoRemove: true}.
 // Messages to the page: {out}, {ask, context, question?}, {event: {kind, data}}, {ready, ocr, version,
 // recovered (the label of a command that a reload stopped, its work put back from the journal)},
-// {proof: {title, pages, pdf}},
+// {proof: {title, pages, pdf}}, {partView: {parts, part, page, pages, marks, known, png} or {error}} (the answer to
+// "\u0000" + JSON {folder, part, page, width} in the answer buffer while a question waits),
 // {done, items, info, zip?, parts?, folder?, importError?, exists?, logo?, logoError?}, {error}. ready and the
 // answer to a logo message carry logo: the bytes of the library logo, or null. info: one dict a
 // piece (title, composer, status, parts) for the musician page (index.html).
@@ -69,10 +70,23 @@ function waitAnswer(msg) {
   const flag = new Int32Array(sab, 0, 2);
   Atomics.store(flag, 0, 0);
   postMessage(msg);
-  Atomics.wait(flag, 0, 0);                        // the worker sleeps until the page answers
-  const n = Atomics.load(flag, 1);
-  since = "";
-  return dec.decode(new Uint8Array(sab, 8, n).slice());
+  for (;;) {
+    Atomics.wait(flag, 0, 0);                      // the worker sleeps until the page answers
+    const text = dec.decode(new Uint8Array(sab, 8, Atomics.load(flag, 1)).slice());
+    if (!text.startsWith("\u0000")) { since = ""; return text; }
+    Atomics.store(flag, 0, 0);                     // the part viewer: a picture, and the question waits on
+    postMessage(partView(text.slice(1)));
+  }
+}
+let entryMod = null;                               // partitor_browser.entry, once it is loaded
+function partView(request) {
+  try {
+    const info = JSON.parse(entryMod.part_view(request));
+    if (info.error) return {partView: info};
+    const b = entryMod.part_png(), png = b.toJs();
+    b.destroy();
+    return {partView: {...info, png}};
+  } catch (e) { return {partView: {error: String(e).slice(-300)}}; }
 }
 // The question protocol: the pack's ask_handler (partitor_browser/pack.py) calls this. The engine
 // prints no prompt in this case, so the question line and the answer go to the output here, as in
@@ -136,6 +150,7 @@ sys.path[:0] = ["/engine/lib", "/engine/platforms/browser"]
 `);
   await sync(py, false);
   const entry = py.pyimport("partitor_browser.entry");
+  entryMod = entry;
   entry.setup_page((title, pages, pdf, clean) => {    // called from Python before a question
     const p = pages.toJs(), d = pdf.toJs(), c = clean.toJs();     // copies; Pyodide frees the argument proxies
     postMessage({proof: {title, pages: p, pdf: d, clean: c}}, [...p.map(x => x.buffer), d.buffer, ...c.map(x => x.buffer)]);

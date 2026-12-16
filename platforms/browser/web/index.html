@@ -222,6 +222,26 @@
   #pick[hidden] { display: none; }
   #pick p { margin: 0 0 var(--sp-2); }
   #pick .row { margin-bottom: 0; }
+  /* the part viewer: one page, as wide as the dialog; the marks stand on it */
+  #viewer { box-sizing: border-box; width: min(58rem, calc(100vw - 1rem)); max-width: none; max-height: calc(100dvh - 1rem);
+            padding: var(--sp-2); color: var(--ink); background: var(--paper); border: var(--bw) solid var(--line); border-radius: var(--r); }
+  #viewer::backdrop { background: var(--shadow); }
+  .vbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); margin: 0 0 var(--sp-2); }
+  .vbar h2 { margin: 0; }
+  .vpart { display: flex; align-items: center; gap: var(--sp-2); flex: 1 1 12rem; justify-content: center; min-width: 0; }
+  .vpart select { min-width: 0; flex: 0 1 20rem; }
+  #vstat { font-variant-numeric: tabular-nums; }
+  #vmarks p { font-size: var(--fs-small); color: var(--muted); }
+  #vprobs details { margin: 0 0 var(--sp-2); }
+  #vpage { position: relative; }
+  #vpage img { display: block; width: 100%; height: auto; background: var(--card); border: var(--bw) solid var(--line); box-sizing: border-box; }
+  .vmark { position: absolute; padding: 0; min-width: 14px; min-height: 14px; border-radius: var(--r-mark); border: var(--bw-2) solid var(--accent); background: var(--spot); }
+  .vmark:hover { background: var(--spot-on); }
+  .vmark.turn { background: var(--accent); }
+  .vmark.turn.bad { background: var(--proof); border-color: var(--proof); }
+  .vmark.rest, .vmark.cue { border: 0; outline: var(--bw-2) solid var(--accent); outline-offset: 3px; background: transparent; }
+  .vmark.cue { outline-style: dashed; }
+  .vmark.rest:hover, .vmark.cue:hover { background: var(--spot); }
   #qhelp { margin-top: var(--sp-2); }
   #qhelp input { width: 100%; max-width: 30rem; margin-top: var(--sp-1); }
   #hhits { display: grid; justify-items: start; gap: var(--sp-1); margin: var(--sp-2) 0 0; }
@@ -277,6 +297,13 @@
   <div class="row"><button type="button" id="logsave" title="A text file of what partitor wrote during this visit. Nothing is uploaded.">Save the Log</button></div></details>
 <a id="dl" hidden></a>
 <div id="pick" role="dialog" aria-label="Change on the proof" hidden></div>
+<dialog id="viewer" aria-labelledby="vh">
+  <div class="vbar"><h2 id="vh">Your parts</h2>
+    <label class="vpart">Part <select id="vpart"></select></label>
+    <button type="button" id="vclose">Close</button></div>
+  <div class="vbar"><button type="button" id="vprev">Previous page</button><span id="vstat" role="status"></span>
+    <button type="button" id="vnext">Next page</button></div>
+  <div id="vprobs"></div><div id="vmarks"></div><div id="vpage"></div></dialog>
 <footer>partitor <span id="ver">…</span> ·
   <a href="SOURCE.txt" title="Source code (AGPL-3.0-or-later)">source</a> ·
   <a href="THIRD-PARTY.txt" title="Licences of the parts">licences</a> ·
@@ -1130,10 +1157,75 @@ function builtList(q) {
     if (p.bad_turns) li.append(button("Fix page turns", () => sendAnswer("item.menu", "plan-table",
       `f ${outputNumber(q, p.part) || p.part}`)));
     return li; }));
-  const fold = el("details");
+  const fold = el("details"), see = row(button("See the parts", () => openViewer(q)));
   fold.open = menuKey === "r" || (!(q.data.problems || []).length && parts.some(p => p.bad_turns));
-  fold.append(el("summary", `Your parts (${parts.length})`), list);
+  fold.append(el("summary", `Your parts (${parts.length})`), see, list);
   return [fold];
+}
+// The part viewer: the built parts, one page at a time, with the page turns, the multi-bar rests
+// and the cues marked. The item menu waits meanwhile: a request goes to the worker in the answer
+// buffer, with a NUL first, and the worker answers it without ending the question (worker.js).
+let vw = null;              // {q, part, page, pages, busy}
+function viewerProblems(q, part) {
+  return (q.data.problems || []).filter(p => p.place && p.place.part === part);
+}
+function viewerAsk(part, page) {
+  if (!vw || vw.busy) return;
+  vw.busy = true; $("vstat").textContent = "Drawing the page…";
+  const width = Math.round(Math.min(900, $("viewer").clientWidth || 900) * (devicePixelRatio || 1));
+  const b = enc.encode("\u0000" + JSON.stringify({folder: itemFolder, part, page, width}));
+  new Uint8Array(sab, 8, b.length).set(b); Atomics.store(flag, 1, b.length); Atomics.store(flag, 0, 1);
+  Atomics.notify(flag, 0);
+}
+function openViewer(q) {
+  if (vw && vw.busy) { $("viewer").showModal(); return; }
+  vw = {q, part: 0, page: 0, pages: 0, busy: false};
+  $("vpage").replaceChildren(); $("vmarks").replaceChildren(); $("vprobs").replaceChildren();
+  $("viewer").showModal(); viewerAsk(0, 0);
+}
+function showProblem(q, id) {
+  $("viewer").close();
+  probLater.delete(id);
+  const cards = problemCards(q.data.problems.filter(p => !probLater.has(p.id)));
+  probAt = Math.max(0, cards.findIndex(c => c.list.some(p => p.id === id)));
+  showQuestion(q, "");
+  const card = document.querySelector("#probs .prob"); if (card) card.scrollIntoView({block: "nearest"});
+}
+let vurl = "";
+function viewerShow(d) {
+  if (!vw) return;
+  vw.busy = false;
+  if (d.error) { $("vstat").textContent = `The page cannot be shown: ${d.error}`; return; }
+  Object.assign(vw, {part: d.part, page: d.page, pages: d.pages});
+  const name = d.parts[d.part], sel = $("vpart");
+  sel.replaceChildren(...d.parts.map((p, i) => { const o = el("option", p); o.value = i; return o; }));
+  sel.value = d.part;
+  $("vprev").disabled = d.page <= 0; $("vnext").disabled = d.page >= d.pages - 1;
+  $("vstat").textContent = `Page ${d.page + 1} of ${d.pages}`;
+  if (vurl) URL.revokeObjectURL(vurl);
+  vurl = URL.createObjectURL(new Blob([d.png], {type: "image/png"}));
+  const img = el("img"); img.src = vurl; img.alt = `${name}, page ${d.page + 1} of ${d.pages}`;
+  const probs = viewerProblems(vw.q, name), turn = probs.find(p => p.kind === "turn.playing");
+  const note = el("p"); note.setAttribute("role", "status");
+  const marks = d.marks.map(m => {
+    const b = button("", () => {
+      note.replaceChildren(el("span", m.text + ". "));
+      if (m.bad && turn) note.append(button("Show in the problems", () => showProblem(vw.q, turn.id)));
+    });
+    b.className = `vmark ${m.kind}${m.bad ? " bad" : ""}`; b.title = m.text; b.setAttribute("aria-label", m.text);
+    const pc = x => `${(x * 100).toFixed(2)}%`;
+    b.style.left = pc(m.box[0]); b.style.top = pc(m.box[1]);
+    b.style.width = pc(m.box[2] - m.box[0]); b.style.height = pc(m.box[3] - m.box[1]);
+    return b;
+  });
+  $("vpage").replaceChildren(img, ...marks);
+  note.textContent = !d.known ? "No marks for this file. Build the parts again to see the page turns, rests and cues."
+    : marks.length ? "Marked: page turns, rests of several bars and cues. Choose a mark to read it."
+    : "No page turn, rest of several bars or cue on this page.";
+  $("vmarks").replaceChildren(note);
+  const fold = el("details"); fold.append(el("summary", `Problems of this part (${probs.length})`),
+    ...probs.map(p => row(el("span", p.text), button("Show in the problems", () => showProblem(vw.q, p.id)))));
+  $("vprobs").replaceChildren(...(probs.length ? [fold] : []));
 }
 // Resume after a reload: the command that runs and the answers given to it stay in localStorage
 // until it ends. The worker puts its files back from the journal (journal.js); the page asks first.
@@ -1484,6 +1576,7 @@ function onWorker({data: d}) {
     l.textContent += d.out; partitorLog.push(d.out); if (atEnd) l.scrollTop = l.scrollHeight;
   }
   if (d.proof) showProof(d.proof);
+  if (d.partView) viewerShow(d.partView);
   if (d.event) {
     const {kind, data} = d.event;
     if (kind === "analysis") { $("pg").max = data.steps; $("pg").value = data.step - 0.5; $("pg").hidden = false;
@@ -1523,6 +1616,15 @@ function onWorker({data: d}) {
   }
 }
 const STOPPED = 130;                              // the exit code of a stop (cli_main.STOPPED_EXIT)
+$("vclose").onclick = () => $("viewer").close();
+$("vprev").onclick = () => viewerAsk(vw.part, vw.page - 1);
+$("vnext").onclick = () => viewerAsk(vw.part, vw.page + 1);
+$("vpart").onchange = e => viewerAsk(Number(e.target.value), 0);
+$("viewer").onkeydown = e => {
+  if (e.target.tagName === "SELECT" || !vw) return;
+  if (e.key === "ArrowLeft" && !$("vprev").disabled) viewerAsk(vw.part, vw.page - 1);
+  if (e.key === "ArrowRight" && !$("vnext").disabled) viewerAsk(vw.part, vw.page + 1);
+};
 function startWorker() {
   w = new Worker("worker.js?v=__BUILD__");       // build-browser.py puts its build token here
   w.onmessage = onWorker; w.postMessage({sab, intr});

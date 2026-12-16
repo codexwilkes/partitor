@@ -16,7 +16,9 @@ browser's storage, and a command line. Browser code only; the engine does not im
 from __future__ import annotations
 
 import builtins
+import hashlib
 import io
+import json
 import re
 import shlex
 import shutil
@@ -371,6 +373,73 @@ def parts_zip(lib: Path, folder: str) -> bytes:
         for p in pdfs:
             z.write(p, p.name)
     return buf.getvalue()
+
+
+# The part viewer of the musician page: the built part PDFs as pictures, with the marks that the
+# build reported (the engine's event part_marks). The marks of a file are kept beside the piece,
+# in view/, with the hash of the PDF they belong to: another file of the same name shows none.
+VIEW_DIR = "view"
+VIEW_MAX_PX = 2400                # the widest picture of a page
+
+
+def _digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def save_marks(pdf: Path, marks: list[dict], turns: list[dict]) -> None:
+    """save_marks: the marks and turns of a part that was just rendered to pdf (in parts.new/ of its
+    item) go to view/<file name>.json of the item."""
+    pdf = Path(pdf)
+    d = pdf.parent.parent / VIEW_DIR
+    d.mkdir(exist_ok=True)
+    (d / f"{pdf.stem}.json").write_text(
+        json.dumps({"sha256": _digest(pdf), "marks": marks, "turns": turns}), encoding="utf-8")
+
+
+def _turn_text(t: dict) -> str:
+    where = f"Page turn after bar {t['bar']}" if t.get("bar") is not None else "Page turn"
+    if t.get("movement"):
+        return f"{where}, before a new movement"
+    return f"{where}, in a rest" if t.get("resting") else f"{where}, while the part plays"
+
+
+def part_view(lib: Path, folder: str, part: int, page_no: int, width: int) -> tuple[dict, bytes]:
+    """part_view -> ({parts, part, page, pages, marks, known}, PNG): page page_no (from 0) of built
+    part number part (from 0), width px wide, with its marks: rests and cues, then the page turn
+    after it (bad: while the part plays). known: the build of this file reported its marks.
+    A number out of range gives the nearest part or page."""
+    import pymupdf
+    from partitor.library import load_item
+    item = Path(lib) / folder
+    if not item_id(folder) or Path(folder).name != folder or not item.is_dir():
+        raise ValueError(f"no item folder {folder}")
+    rows = [r for r in (load_item(item).get("built") or {}).get("parts") or []
+            if r.get("file") and Path(str(r["file"])).name == r["file"] and (item / "parts" / r["file"]).is_file()]
+    if not rows:
+        raise ValueError("no parts to show: build first")
+    part = min(max(int(part), 0), len(rows) - 1)
+    pdf = item / "parts" / rows[part]["file"]
+    saved: dict = {}
+    side = item / VIEW_DIR / f"{pdf.stem}.json"
+    if side.is_file():
+        try:
+            d = json.loads(side.read_text(encoding="utf-8"))
+            if d.get("sha256") == _digest(pdf):
+                saved = d
+        except (ValueError, AttributeError):
+            pass
+    with pymupdf.open(pdf) as doc:
+        page_no = min(max(int(page_no), 0), len(doc) - 1)
+        p = doc[page_no]
+        zoom = min(max(int(width), 100), VIEW_MAX_PX) / p.rect.width
+        png = p.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom)).tobytes("png")
+        info = {"parts": [str(r["part"]) for r in rows], "part": part, "page": page_no, "pages": len(doc),
+                "known": bool(saved)}
+    info["marks"] = [m for m in saved.get("marks") or [] if m.get("page") == page_no]
+    info["marks"] += [{"kind": "turn", "box": [0.972, 0.78, 0.996, 0.97], "text": _turn_text(t),
+                       "bad": not (t.get("resting") or t.get("movement"))}
+                      for t in saved.get("turns") or [] if t.get("pdf_page") == page_no + 1]
+    return info, png
 
 
 LOGO_LIMIT = 1024 * 1024          # bytes: the largest logo file the page takes (0.53.0)

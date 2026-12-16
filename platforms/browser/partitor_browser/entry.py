@@ -57,8 +57,11 @@ def _send_proof() -> None:
 
 
 def _on_event(kind: str, data: dict) -> None:
-    """_on_event: the item menu shows an item (event item): its proof goes to the column."""
-    if kind == "item" and data.get("folder") and _watcher.focus_folder != data["folder"]:
+    """_on_event: the item menu shows an item (event item): its proof goes to the column. A part
+    was rendered (event part_marks): its marks are kept for the part viewer."""
+    if kind == "part_marks":
+        page.save_marks(Path(str(data["pdf"])), data["marks"], data["turns"])
+    elif kind == "item" and data.get("folder") and _watcher.focus_folder != data["folder"]:
         _watcher.focus(str(data["folder"]))
 
 
@@ -152,6 +155,27 @@ def focus_item(folder: str) -> None:
 def parts_zip(folder: str) -> bytes:
     """parts_zip -> the zip of the part PDFs of one item (page.parts_zip)."""
     return page.parts_zip(_library(), str(folder))
+
+
+_png = b""
+
+
+def part_view(request: str) -> str:
+    """part_view(JSON {folder, part, page, width}) -> JSON of page.part_view, or {error}; the
+    picture of the page waits in part_png."""
+    global _png
+    _png = b""
+    try:
+        r = json.loads(str(request))
+        info, _png = page.part_view(_library(), str(r["folder"]), r["part"], r["page"], r["width"])
+    except Exception as e:                        # noqa: BLE001 - a picture must not end the question
+        return json.dumps({"error": str(e)})
+    return json.dumps(info)
+
+
+def part_png() -> bytes:
+    """part_png -> the picture of the last part_view."""
+    return _png
 
 
 def export_item(folder: str) -> bytes:

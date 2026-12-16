@@ -278,6 +278,18 @@ While the engine works, **Stop** stands at the end of the status line (a questio
   `plan --all`; **Use this option** sets it
   (`plan.option`), an option that is not possible shows its note. The fix of the problem "A page
   turn of a part comes while the part plays" opens the same form.
+- **See the parts** (in **Your parts**, and the step **Check the parts** when it has no open
+  problem): the part viewer, a dialog with one page of one built part at a time, drawn from the
+  part PDF with PyMuPDF at the width of the screen. **Part** chooses the part; **Previous page**,
+  **Next page** and the arrow keys turn; Escape closes. Marks on the page: the page turn after it
+  (red: while the part plays), the rests of several bars, and the cues. A mark says what it is;
+  the red one has **Show in the problems**, and **Problems of this part** links each problem of
+  the part to its card. The marks come from the build: the engine's event `part_marks`
+  (`render.render_part`; sent only when a platform page listens), kept by the pack in `view/` of
+  the item folder with the hash of the PDF. Parts built on Linux or before this show without
+  marks until the next build in the browser; a part with fold-outs shows its page turns only.
+  The item menu waits while the viewer is open: the page asks the worker for a picture through
+  the answer buffer, with a NUL first (`worker.js`, `waitAnswer`).
 - **All commands** also has **Build some parts…** and **Page turns where the part rests, some
   parts…**: a list of the parts to tick (`r 2 5`, `x 2 5`). **History of changes** lists the
   saved changes, newest first: the newest 20, then **Show all changes**; each has **Take back**

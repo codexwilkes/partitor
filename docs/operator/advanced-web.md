@@ -198,6 +198,8 @@ Every saved choice (names, groups, bar numbers, settings, the parts of a system)
 
 ## Steps and commands {#commands eyebrow="The piece"}
 
+After a build, **See the parts** (under **Your parts**) shows the part files one page at a time, with the page turns, the rests of several bars and the cues marked. The marks come from the build in the browser: a piece built on Linux shows its pages without marks until you build it again.
+
 The **Steps** at the top of the piece are **Score**, **Parts**, **Systems**, **Bars**, **Layout**, **Build** and **Check the parts**. A step with open problems shows the first of them. A step without one opens its form, and **Check the parts** opens the built parts. **All commands** holds the rest:
 
 | Command | Does |

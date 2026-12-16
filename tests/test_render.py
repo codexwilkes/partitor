@@ -90,6 +90,46 @@ class TestRendering(unittest.TestCase):
             self.assertNotEqual(pymupdf.open(out2)[0].get_image_info(), [])
             del n2
 
+    def test_part_marks_go_to_a_listening_page_and_change_nothing(self):
+        """UX5: the render tells a platform page where the multi-bar rests and the cues stand, as
+        fractions of the page. Without a listener nothing is computed, and the PDF is the same."""
+        img = np.zeros((120, 600), bool)
+        for k in range(5):
+            img[60 + 10 * k, :] = True
+
+        def strips():
+            out = [pt.Strip(img.copy(), 0, 60, 100, 10.0, np.zeros_like(img)) for _ in range(3)]
+            out[1].rest_label = (300.0, "12")
+            out[2].cue_boxes = [(100, 10, 250, 50)]
+            out[2].cue_labels = [(100.0, 20.0, 9.0, "Alto")]
+            return out
+        opts = {**pt.LAYOUT_DEFAULTS, "scale": 1.0, "gap": 6.0, "logo": "off"}
+        events = []
+        with tempfile.TemporaryDirectory() as d:
+            quiet, heard = Path(d, "quiet.pdf"), Path(d, "heard.pdf")
+            pt.render_part("X", strips(), {}, 400, opts, quiet)
+            self.assertEqual(events, [])
+            with mock.patch.dict(pt._UI, {"event": lambda kind, data: events.append((kind, data))}):
+                pt.render_part("X", strips(), {}, 400, opts, heard)
+            a, b = pymupdf.open(quiet), pymupdf.open(heard)
+            self.assertEqual([p.get_pixmap().samples for p in a], [p.get_pixmap().samples for p in b])
+            boxes = [i["bbox"] for i in b[0].get_image_info()]
+            pw, ph = b[0].rect.width, b[0].rect.height
+        got = [data for kind, data in events if kind == "part_marks"]
+        self.assertEqual(len(got), 1)
+        self.assertEqual(got[0]["pdf"], str(heard))
+        self.assertEqual(got[0]["turns"], pt.LAST_RENDER["turns"])
+        rest, cue = got[0]["marks"]
+        self.assertEqual((rest["kind"], rest["page"], rest["text"]), ("rest", 0, "12 bars rest"))
+        self.assertEqual((cue["kind"], cue["page"], cue["text"]), ("cue", 0, "Cue: Alto"))
+        k = 72.0 / 400
+        x0, y0 = boxes[2][0], boxes[2][1]                  # the image of the third line
+        for have, want in zip(cue["box"], ((x0 + 100 * k) / pw, (y0 + 10 * k) / ph,
+                                           (x0 + 250 * k) / pw, (y0 + 50 * k) / ph)):
+            self.assertAlmostEqual(have, want, places=3)
+        self.assertAlmostEqual((rest["box"][0] + rest["box"][2]) / 2, (boxes[1][0] + 300 * k) / pw, places=3)
+        self.assertLess(rest["box"][1], rest["box"][3])
+
     def _page_with_two_staves(self):
         """A page 1200 x 900 px: staff 0 at rows 100-140, staff 1 at rows 700-740, a header of
         system 0 above staff 0 and a printed bar number box on staff 0."""

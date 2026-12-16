@@ -151,6 +151,7 @@ At the end of the questions partitor asks “Build now?”. Above it, the page s
 - **Steps:** each step with its state: ✓ (done), the count of its open problems (“Bars: 2 open”), or “not yet” (**Build** before a build, and **Check the parts** until the parts are built).
 - **Problems:** one at a time, framed on the proof: how bad it is, **Why**, **Check**, and buttons that fix it. **Later** puts a problem aside. **Next problem** shows the next one. After a fix, **Undo** takes it back.
 - **History of changes:** the saved changes, newest first. **Take back** on each.
+- **Your parts**, after a build: **See the parts** shows each part page by page, with the page turns, the rests of several bars and the cues marked. A red mark is a page turn while the part plays; choose it, then **Show in the problems**.
 
 Check the parts, the groups and the title. If something is wrong, open its step (stage 3). Nothing is built yet.
 

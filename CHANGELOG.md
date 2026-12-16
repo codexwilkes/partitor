@@ -10,6 +10,10 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ### Added
 
+- The browser shows the built parts: **See the parts** opens each part page by page, with the page turns, the
+  rests of several bars and the cues marked. A page turn while the part plays is red and links to its problem in
+  the list. The zip of the parts stays. Parts built before, or on Linux, show without marks until the next build
+  in the browser. The part files are the same as before.
 - The steps of the work: **Score**, **Parts**, **Systems**, **Bars**, **Layout**, **Build** and **Check the parts**,
   each done, with its count of open problems, or not there yet. `check` (and menu key `o`) prints them above the
   problems (`Bars: 2 open`). The browser shows them as the step bar of a piece: a step with open problems shows
