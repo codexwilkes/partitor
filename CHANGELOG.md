@@ -8,6 +8,8 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.0.0-rc.5 — 2026-12-16
+
 ### Added
 
 - The browser shows the built parts: **See the parts** opens each part page by page, with the page turns, the
