@@ -22,6 +22,7 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ### Fixed
 
+- A movement title that a lower staff prints above itself printed twice in that staff's part (the system header and the staff's own copy). The part prints it once.
 - The Windows setup holds the text recognition data for German, French, Italian and Latin too: `ocr_languages` works there.
 
 ## 1.0.0-rc.4 — 2026-12-15

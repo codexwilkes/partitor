@@ -6,6 +6,9 @@ from __future__ import annotations
 import contextlib
 from dataclasses import replace as dc_replace
 
+import cv2
+import numpy as np
+
 from .config import D_HEADER, OWN_HEADER_BASE
 from .console import _warn
 from .model import PageResult, RestRun, Strip
@@ -39,10 +42,51 @@ def system_tempo(res: PageResult, srec: dict, stored: dict, marks: list) -> list
     return out
 
 
+TWIN_MIN_W_SP, TWIN_MAX_H_SP = 4.0, 4.0    # a text of the header: at least this wide, at most this high (sp)
+TWIN_ABOVE_SP, TWIN_SIDE_SP = 10.0, 3.0    # where the part's own copy is looked for (sp)
+TWIN_SCORE = 0.8                           # normalised correlation of the two printings
+
+
+def header_twins(res: PageResult, srec: dict, idx: list, gsys: int) -> list:
+    """header_twins -> [(row, column, mask)] of the texts of the system header that the staff
+    of the part prints above itself too (a movement title over a lower staff)."""
+    sts = [res.staves[i] for i in srec["staves"]]
+    top = min((res.staves[i] for i in idx), key=lambda s: s.top)
+    if top.top <= min(s.top for s in sts):
+        return []
+    head = res.owner == OWN_HEADER_BASE + gsys
+    if not head.any():
+        return []
+    sp = top.sp or res.sp
+    k = np.ones((max(1, int(0.2 * sp)), int(1.5 * sp) | 1), np.uint8)
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(cv2.dilate(head.astype(np.uint8), k), connectivity=8)
+    r0, r1 = max(0, int(top.top - TWIN_ABOVE_SP * sp)), int(top.top)
+    out = []
+    for j in range(1, n):
+        x, y, w, h = (int(v) for v in stats[j][:4])
+        sel = head[y:y + h, x:x + w] & (lab[y:y + h, x:x + w] == j)
+        ys, xs = np.nonzero(sel)
+        if not ys.size:
+            continue
+        mask = sel[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+        my, mx = y + int(ys.min()), x + int(xs.min())
+        mh, mw = mask.shape
+        if mw < TWIN_MIN_W_SP * sp or mh > TWIN_MAX_H_SP * sp:
+            continue
+        c0 = max(0, int(mx - TWIN_SIDE_SP * sp))
+        own = np.isin(res.owner[r0:r1, c0:int(mx + mw + TWIN_SIDE_SP * sp)], idx)
+        if own.shape[0] < mh or own.shape[1] < mw or not own.any():
+            continue
+        score = cv2.matchTemplate(own.astype(np.float32), mask.astype(np.float32), cv2.TM_CCOEFF_NORMED)
+        if float(score.max()) >= TWIN_SCORE:
+            out.append((my, mx, mask))
+    return out
+
+
 @contextlib.contextmanager
 def own_copy_only(res: PageResult, srec: dict, idx: list, gsys: int, inks: list):
-    """own_copy_only: while the line of a part is cut, a mark that stands in the system header
-    and above the part's own staff too is taken out of the header: the part prints it once."""
+    """own_copy_only: while the line of a part is cut, a mark or a text that stands in the system
+    header and above the part's own staff too is taken out of the header: the part prints it once."""
     head = OWN_HEADER_BASE + gsys
     taken = []
     for m, ink in inks:
@@ -52,6 +96,11 @@ def own_copy_only(res: PageResult, srec: dict, idx: list, gsys: int, inks: list)
             sel = ink.mask & (blk == head)
             blk[sel] = D_HEADER
             taken.append((blk, sel))
+    for y, x, mask in header_twins(res, srec, idx, gsys):
+        blk = res.owner[y:y + mask.shape[0], x:x + mask.shape[1]]
+        sel = mask & (blk == head)
+        blk[sel] = D_HEADER
+        taken.append((blk, sel))
     try:
         yield
     finally:

@@ -283,6 +283,49 @@ class PartsTest(unittest.TestCase):
             self.assertEqual(self.marked(item, part), [], part)
 
 
+@needs_deps
+class OwnTitleTest(unittest.TestCase):
+    """A title of the system header that a lower staff prints above itself too: its part
+    prints it once."""
+
+    def taken(self, own_text, part=1):
+        import types
+
+        import cv2
+        import numpy as np
+        from partitor.config import OWN_HEADER_BASE, OWN_NONE
+        from partitor.markcopy import own_copy_only
+        owner = np.full((900, 700), OWN_NONE, np.int32)
+
+        def write(text, y, code):
+            img = np.zeros(owner.shape, np.uint8)
+            cv2.putText(img, text, (100, y), cv2.FONT_HERSHEY_DUPLEX, 0.6, 1, 1)
+            owner[img > 0] = code
+        write("3. Laetatus Sum.", 150, OWN_HEADER_BASE)
+        if own_text:
+            write(own_text, 552, 1)
+        staves = [types.SimpleNamespace(idx=i, top=t, sp=12.0, system=0)
+                  for i, t in enumerate((200.0, 600.0))]
+        res = types.SimpleNamespace(owner=owner, staves=staves, sp=12.0)
+        head = owner == OWN_HEADER_BASE
+        with own_copy_only(res, {"staves": [0, 1]}, [part], 0, []):
+            left = int((owner == OWN_HEADER_BASE).sum())
+        self.assertTrue((owner[head] == OWN_HEADER_BASE).all(), "the header is put back")
+        return 1 - left / int(head.sum())
+
+    def test_the_same_title_above_the_staff_leaves_the_header(self):
+        self.assertGreater(self.taken("3. Laetatus Sum."), 0.99)
+
+    def test_another_text_above_the_staff_keeps_the_header(self):
+        self.assertEqual(self.taken("Organo tacet ad lib"), 0)
+
+    def test_no_text_above_the_staff_keeps_the_header(self):
+        self.assertEqual(self.taken(None), 0)
+
+    def test_the_top_staff_keeps_its_header(self):
+        self.assertEqual(self.taken("3. Laetatus Sum.", part=0), 0)
+
+
 class SetTempoTest(unittest.TestCase):
     """The operator's changes: tempo_add and tempo_drop."""
 
