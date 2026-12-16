@@ -173,10 +173,10 @@ your pieces** stay in view; the others wait under **All commands**. A key that t
 | ID | Function | CLI | Status | Web app (musician page) |
 |---|---|---|---|---|
 | K01 | Title and composer | menu key `t` | Yes | **Title and composer** |
-| K02 | Part names | menu key `p` | Yes | **Part names**; also the step button **Parts and names** |
+| K02 | Part names | menu key `p` | Yes | **Part names**; also the step button **Parts** |
 | K03 | Bar numbers and marks | menu key `b` | Yes | **Bar numbers**; also the step button |
 | K04 | Groups | menu key `g` | Yes | **Groups**; also the step button |
-| K05 | Ambitus | menu key `k` | Yes | **Ambitus (lowest and highest note)**; also the step button **Clefs and ambitus** |
+| K05 | Ambitus | menu key `k` | Yes | **Ambitus (lowest and highest note)** |
 | K06 | Short names | menu key `h` | Yes | **Short names of group staves** |
 | K07 | Layout: paper and pages | menu key `l` | Yes | **Paper and pages** |
 | K08 | Larger staff size | menu key `e` | Yes | **Larger staff** |
@@ -188,7 +188,7 @@ your pieces** stay in view; the others wait under **All commands**. A key that t
 | K14 | Take back the last change, or change N | menu key `z`, `z N` (`item.menu` `key-z`, `take-back-n`) | Yes | **Take back the last change**, **Undo**, **History of changes** |
 | K15 | Build, all parts or some | menu key `r`, `r PARTS` | Yes | **Build the parts**, **Build some parts…** |
 | K16 | Cues | menu key `u` | Yes | **Cues: another voice above a rest** |
-| K17 | Fit: paper, staff size, turns | menu key `f`, `f PART`, `f PART N` (`item.menu` `plan-table`, `plan-option`) | Yes | **Fit: paper, staff size, page turns**; the step button **Page turns**; **Fix page turns**. The page sends `f PART`, then the number at `plan.option`. |
+| K17 | Fit: paper, staff size, turns | menu key `f`, `f PART`, `f PART N` (`item.menu` `plan-table`, `plan-option`) | Yes | **Fit: paper, staff size, page turns**; the step button **Layout**; **Fix page turns**. The page sends `f PART`, then the number at `plan.option`. |
 | K18 | Move page turns | menu key `m` | Yes | **Move page turns** |
 | K19 | Repage: turns while resting | menu key `x`, `x PARTS` | Yes | **Page turns where the part rests**, and **Page turns where the part rests, some parts…** |
 | K20 | Back to the library | Enter at the item menu | Yes | **Back to your pieces** |
@@ -404,7 +404,7 @@ need them (the operator's rule: the same functions, another way of work).
 | W03 | Continue after a reload | The journal (`web/journal.js`) and **Continue where you stopped?** | A stopped build leaves `parts/` as it was; run the command again. An interrupted new score goes on at its next question: open the piece, or `rebuild ID` (`journal.jsonl`, both sides). |
 | W04 | Change bars by a tap on the proof | Tap a barline (remove) or inside a bar (split) | `d S:B`, `a S:B P` in the bar menu. |
 | W05 | One problem at a time | **Later**, **Next problem**, **Show all problems again**, **Changed** and **Undo** | `partitor check`, menu key `o`. |
-| W06 | The steps of the work with their counts | **Steps**: Parts and names, Bar numbers, Clefs and ambitus, Groups, Page turns, Build | The problem list. |
+| W06 | The steps of the work with their state | **Steps**: **Score**, **Parts**, **Systems**, **Bars**, **Layout**, **Build**, **Check the parts**; a step with open problems opens its first one | The same seven lines (`Bars: 2 open`) at the top of `partitor check` and menu key `o`. |
 | W07 | The place of a question framed on the proof | A frame and a scroll to it | The text names the place (`p1.s1`). |
 | W08 | Plain words for codes | Clef names, "page 1, system 1", menu keys in words | Codes: `G2`, `p1.s1`, `t`. |
 | W09 | The status of each piece at a glance | The status on each card; the main action of the newest piece | The `*` mark and the status in the menu. |

@@ -2065,8 +2065,9 @@ Policy of the maintainer (keep it):
   `s SYSTEM` (an id or the number in that list) asks that system again after the names
   (`cli_parts.ask_system_again`: `?` for each staff, the old map as the suggestion; a system left
   out is put back); `ambitus.part` gives each part with its
-  ambitus, its doubts, a suggestion and the place of its first staff. `item.menu` gives `problems` and `steps` (`checks.job_steps`: id, label, menu key,
-  problem kinds, count of open problems; build: 1 while the parts are not built as set) and
+  ambitus, its doubts, a suggestion and the place of its first staff. `item.menu` gives `problems` and `steps` (`checks.job_steps`: seven steps from Score to Check the
+  parts, each with id, label, menu key, problem kinds (`checks.STEP_OF`), count of open problems
+  (build: 1 while the parts are not built as set) and state: done, open or not yet) and
   `built` (`checks.built_parts`: each part file of the last build with pages, page turns, turns
   while the part plays and staff height; empty while changes are not built) and `change`
   (`cli_review.last_change`: the number of the saved change that menu key `z` takes back, 0 when

@@ -278,22 +278,56 @@ class ProblemsTest(unittest.TestCase):
     def test_the_steps_count_their_open_problems(self):
         stale = score(parts=["A", "Staff 2"])          # the maps name B, which is not a part (0.48.0)
         steps = {s["id"]: s for s in pt.job_steps(stale, pt.problems(stale))}
-        self.assertEqual(steps["parts"]["open"], 4)    # 3 systems name B, and Staff 2 has no name
+        self.assertEqual(steps["systems"]["open"], 3)  # 3 systems name B
+        self.assertEqual(steps["parts"]["open"], 1)    # Staff 2 has no name
         d = score(parts=["A", "Staff 2"])
         for e in d["systems"]:
             e["map"] = ["A", "Staff 2"]
         ps = pt.problems(d)
         steps = {s["id"]: s for s in pt.job_steps(d, ps)}
-        self.assertEqual(list(steps), ["parts", "bars", "clefs", "groups", "layout", "build"])
+        self.assertEqual(list(steps), ["score", "parts", "systems", "bars", "layout", "build", "check"])
+        self.assertEqual([s["label"] for s in steps.values()],
+                         ["Score", "Parts", "Systems", "Bars", "Layout", "Build", "Check the parts"])
         self.assertEqual((steps["parts"]["open"], steps["parts"]["key"]), (1, "p"))
         self.assertEqual(steps["bars"]["open"], 2)
         self.assertEqual(steps["build"]["open"], 1)                       # never built
         d["built"] = {"parts": [{"part": "A", "bad_turns": 0}]}
-        self.assertEqual(pt.job_steps(d, ps)[-1]["open"], 0)
+        self.assertEqual(pt.job_steps(d, ps)[5]["open"], 0)
         d["pending"] = ["title"]
-        self.assertEqual(pt.job_steps(d, ps)[-1]["open"], 1)
-        kinds = [k for s in steps.values() for k in s["kinds"]]
-        self.assertEqual(sorted(kinds), sorted(pt.PROBLEM_KINDS))       # every kind has a step
+        self.assertEqual(pt.job_steps(d, ps)[5]["open"], 1)
+
+    def test_every_problem_kind_has_a_step(self):
+        """A new kind without a row in STEP_OF fails here."""
+        for kind in pt.PROBLEM_KINDS:
+            with self.subTest(kind=kind):
+                self.assertEqual(len([p for p, _ in pt.STEP_OF if kind.startswith(p)]), 1)
+        ids = {s[0] for s in pt.JOB_STEPS}
+        self.assertLessEqual({sid for _, sid in pt.STEP_OF}, ids)
+        kinds_ = [k for s in pt.job_steps(score(), []) for k in s["kinds"]]
+        self.assertEqual(sorted(kinds_), sorted(pt.PROBLEM_KINDS))
+
+    def test_the_state_of_each_step(self):
+        def states(d, probs):
+            return {s["id"]: s["state"] for s in pt.job_steps(d, probs)}
+        empty = {"id": "2026-12-0001", "systems": []}
+        self.assertEqual(set(states(empty, []).values()), {"not yet"})
+        d = score()
+        bar = [{"kind": "bars.doubtful"}, {"kind": "bars.count"}]
+        self.assertEqual(states(d, bar), {"score": "done", "parts": "done", "systems": "done", "bars": "open",
+                                          "layout": "done", "build": "not yet", "check": "not yet"})
+        d["built"] = {"parts": [{"part": "A", "bad_turns": 1}]}
+        turn = [{"kind": "turn.playing"}]
+        self.assertEqual(states(d, turn)["check"], "open")
+        self.assertEqual(states(d, [])["check"], "done")
+        self.assertEqual(states(d, [])["build"], "done")
+        d["pending"] = ["title"]
+        self.assertEqual(states(d, [])["check"], "not yet")
+
+    def test_the_step_lines_of_check(self):
+        d = score()
+        self.assertEqual(pt.step_lines(d, [{"kind": "bars.doubtful"}, {"kind": "bars.count"}]),
+                         ["  Score: done", "  Parts: done", "  Systems: done", "  Bars: 2 open",
+                          "  Layout: done", "  Build: not yet", "  Check the parts: not yet"])
 
     def test_a_map_name_that_is_not_a_part_blocks(self):
         d = score()
@@ -371,8 +405,8 @@ class AmbitusPickTest(unittest.TestCase):
             with self.subTest(kw=kw):
                 d2 = {**d, **kw}
                 self.assertNotIn("ambitus.unread", kinds(pt.problems(d2)))
-        clefs = next(s for s in pt.JOB_STEPS if s[0] == "clefs")
-        self.assertEqual(clefs[1:], ("Clefs and ambitus", "k", ("clef.odd", "ambitus.unread", "ambitus.doubt")))
+        parts = next(s for s in pt.job_steps(d, []) if s["id"] == "parts")
+        self.assertLessEqual({"clef.odd", "ambitus.unread", "ambitus.doubt"}, set(parts["kinds"]))
 
     def test_a_doubtful_side_carries_its_candidates_and_closes_when_checked(self):
         d = self.score()

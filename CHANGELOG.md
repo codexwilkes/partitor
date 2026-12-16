@@ -8,6 +8,14 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+### Added
+
+- The steps of the work: **Score**, **Parts**, **Systems**, **Bars**, **Layout**, **Build** and **Check the parts**,
+  each done, with its count of open problems, or not there yet. `check` (and menu key `o`) prints them above the
+  problems (`Bars: 2 open`). The browser shows them as the step bar of a piece: a step with open problems shows
+  the first of them, another step opens its form. They replace the six steps of before; **Groups** and
+  **Ambitus** stay under **All commands**.
+
 ## 1.0.0-rc.4 — 2026-12-15
 
 The fourth candidate of 1.0.0: the languages of the text, library settings, Back at the questions of a new

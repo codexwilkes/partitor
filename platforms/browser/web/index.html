@@ -179,7 +179,7 @@
   /* steps and problems: a problem is a note (website .note: a 3 px rule); its kind has a word, a colour and a rule */
   .steps { display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; margin: 0 0 var(--sp-3); }
   .steps > span { margin: 0 var(--sp-1) 0 0; }
-  .steps .step:not(.open) { color: var(--muted); border-color: var(--field-line); }
+  .steps .step.done { color: var(--muted); border-color: var(--field-line); }
   ul.built { margin: var(--sp-1) 0; } ul.built li { margin: var(--sp-1) 0; }
   ul.built li > button { display: block; margin: var(--sp-1) 0 0; }   /* "Fix page turns" under its line, not inside the sentence */
   .prob { border-left: var(--bw-3) solid var(--muted); padding: 0 0 0 var(--sp-2); margin: var(--sp-3) 0; }
@@ -672,20 +672,32 @@ function problemPanel(q) {
       whole: ["system.parts", "clef.odd", "parts.name"].includes(p.kind)}; setMarks([m]); showMark(m, true); }
   return box;
 }
-// The job as steps (data.steps of item.menu, checks.job_steps) and forms for the names, the
-// groups and the ambitus. A step button opens its step (its menu key); its count is the open
-// problems of that step; Build says whether the parts are built as set. Each form answers the
-// engine's own question with its typed command (1=Canto, Low=2,3, G3-E5), so the terminal and
-// the page give the same parts.
-const stepLabel = s => s.id === "build" ? (s.open ? "Build: not built yet" : "Build ✓")
-  : s.open ? `${s.label} (${s.open} to check)` : `${s.label} ✓`;
+// The job as steps (data.steps of item.menu, checks.job_steps): each with its state. A step with
+// open problems shows its first one in the card below (also one that was put aside with Later);
+// Check the parts opens the part viewer; another step opens its form (its menu key). The forms for
+// the names, the groups and the ambitus answer the engine's own question with its typed command
+// (1=Canto, Low=2,3, G3-E5), so the terminal and the page give the same parts.
+const stepLabel = s => s.state === "open" ? `${s.label}: ${s.open} open`
+  : s.state === "done" ? `${s.label} ✓` : `${s.label}: not yet`;
+function openStepProblem(s, q) {
+  q.data.problems.forEach(p => { if (s.kinds.includes(p.kind)) probLater.delete(p.id); });
+  const cards = problemCards(q.data.problems.filter(p => !probLater.has(p.id)));
+  probAt = Math.max(0, cards.findIndex(c => s.kinds.includes(c.p.kind)));
+  showQuestion(q, "");
+}
 function stepBar(q) {
   const steps = q.data.steps || [], bar = el("div"); bar.className = "steps";
   bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Steps of the work");
   bar.append(el("span", "Steps:"));
   steps.forEach(s => {
-    const b = button(stepLabel(s), () => sendAnswer("item.menu", "choice", s.key));
-    b.className = `step${s.open ? " open" : ""}`;
+    const b = button(stepLabel(s), () => {
+      if (s.open && s.id !== "build") return openStepProblem(s, q);
+      if (s.id === "check") return openViewer(q);
+      sendAnswer("item.menu", "choice", s.key);
+    });
+    b.className = `step ${s.state === "done" ? "done" : "open"}`;
+    if (s.id === "check" && s.state === "not yet") b.disabled = true;
+    b.setAttribute("data-step", s.id);
     bar.append(b);
   });
   return [bar];

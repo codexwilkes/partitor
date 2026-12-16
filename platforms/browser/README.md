@@ -256,9 +256,11 @@ While the engine works, **Stop** stands at the end of the status line (a questio
   **Changed** and **Undo** show: **Undo** answers menu key **z** (the history) and Yes. A fix that
   saved nothing says "No change was saved." The keys of the item menu wait under
   **All commands**; **r** (build) and **back** stay in view.
-- **Steps** above the problems: Parts and names, Bar numbers, Clefs and ambitus, Groups, Page turns,
-  each with its count of open problems ("(2 to check)", or ✓), and Build ("not built yet", or ✓)
-  (`steps` of `item.menu`). A step button opens that step (its menu key).
+- **Steps** above the problems: Score, Parts, Systems, Bars, Layout, Build, Check the parts, each
+  with its state: ✓, "Bars: 2 open", or "Build: not yet" (`steps` of `item.menu`,
+  `checks.job_steps`; the table `checks.STEP_OF` gives each problem kind its step). A step with
+  open problems shows the first one in the card below, also one put aside with **Later**; another
+  step opens its form (its menu key); **Check the parts** opens the part viewer.
 - **partitor wrote:** above the problems, what the last menu command printed after its last
   answer (`said` of `item.menu`): the result of a key that only prints, such as **v** or **f**, or
   the `ERROR:` line of a command that stopped. After a build it waits under **What partitor wrote**.

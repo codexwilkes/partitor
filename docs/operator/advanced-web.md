@@ -99,9 +99,9 @@ The cue stands above the staff (above the top staff of a group). The bars under 
 - `align` keeps the size and the spacing of the cue (0.6 unless you give a size). The cue barline then does not meet the part barline. It counts notes as `sync` does; the clef, sharps, flats and naturals, and rehearsal letters are not notes. The bar is the first bar where the part plays. The cue does not move left of the clef room at the start of the staff, nor past the end of the system. If it cannot, or the note is not found, the build says so and leaves the cue where it falls.
 - Build the part and look at it. partitor warns when it cannot confirm that the part rests in a bar, or when the cue stands above ink.
 
-## Ambitus {#ambitus eyebrow="Clefs and ambitus"}
+## Ambitus {#ambitus eyebrow="Ambitus"}
 
-Choose the step **Clefs and ambitus**. Each part has its range (`F3-A4`) and a list that says how it is set.
+Choose **All commands**, then **Ambitus (lowest and highest note)**. Each part has its range (`F3-A4`) and a list that says how it is set.
 
 | Choose | Does |
 |---|---|
@@ -172,7 +172,7 @@ The open problems show at the top of the piece, one at a time, worst first: **Mu
 | The barlines give another bar number than the number printed in the score. | **Remove the barline** of the card, or **Find the false barline on the proof and remove it**. **Keep the printed numbers as they are** when the score is correct. |
 | The printed numbers were kept, but barlines before them may be false (or the parts print some bar numbers twice). | **Bar numbers**: tap a false barline to remove it. |
 | A barline has no stroke between the staves. | **Remove the barline**, or **It is a real barline**. |
-| A staff has another clef than the usual clef of its part. | If the score changes the clef there, choose **The clef is correct**. If not, check the range in **Clefs and ambitus**. |
+| A staff has another clef than the usual clef of its part. | If the score changes the clef there, choose **The clef is correct**. If not, check the range with **Ambitus (lowest and highest note)**. |
 | The lowest or the highest note of a part may be a misread note. | **Look at the notes**, then **✕ Not a note** under a picture that shows no note. |
 | The notes on ledger lines are not read in this piece: the lowest and highest notes may be wrong. | **Type the ranges**, **Use the ranges as read** or **Keep no ambitus**. |
 | A page turn of a part comes while the part plays. | **Fix page turns**, or **Move page turns**. Then **Build the parts**. |
@@ -198,7 +198,7 @@ Every saved choice (names, groups, bar numbers, settings, the parts of a system)
 
 ## Steps and commands {#commands eyebrow="The piece"}
 
-The **Steps** at the top of the piece open the forms: **Parts and names**, **Bar numbers**, **Clefs and ambitus**, **Groups**, **Page turns** and **Build**. **All commands** holds the rest:
+The **Steps** at the top of the piece are **Score**, **Parts**, **Systems**, **Bars**, **Layout**, **Build** and **Check the parts**. A step with open problems shows the first of them. A step without one opens its form, and **Check the parts** opens the built parts. **All commands** holds the rest:
 
 | Command | Does |
 |---|---|

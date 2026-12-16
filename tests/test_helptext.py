@@ -139,6 +139,9 @@ class HelpTest(unittest.TestCase):
             pt.show_problems(Path("2026-12-0001-x"), data)
         self.assertIn("Problems: 2026-12-0001-x (look 1)", out.getvalue())
         self.assertIn("parts.name: Press `p`", out.getvalue())
+        text = out.getvalue()                           # the steps of the work, above the list (UX4)
+        self.assertIn("  Parts: 1 open", text)
+        self.assertLess(text.index("Check the parts: not yet"), text.index("parts.name"))
         self.assertIn(("o", "open problems"), pt.ITEM_MENU_CHOICES)
 
 

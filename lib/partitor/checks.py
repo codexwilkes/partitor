@@ -295,25 +295,39 @@ def side_cands(data: dict, part: str, side: str, pages: "list[int] | None" = Non
     return out
 
 
-# the steps of the work (a page shows them as a bar): id, label, item menu key, problem kinds
-JOB_STEPS = (("parts", "Parts and names", "p", ("system.parts", "parts.name")),
-             ("bars", "Bar numbers", "b", ("bars.count", "bars.kept", "bars.doubtful")),
-             ("clefs", "Clefs and ambitus", "k", ("clef.odd", "ambitus.unread", "ambitus.doubt")),
-             ("groups", "Groups", "g", ()),
-             ("layout", "Page turns", "f", ("turn.playing", "part.tacet")),
-             ("build", "Build", "r", ()))
+# the steps of the work (a page shows them as a bar, `check` as lines): id, label, item menu key
+JOB_STEPS = (("score", "Score", "t"), ("parts", "Parts", "p"), ("systems", "Systems", "p"),
+             ("bars", "Bars", "b"), ("layout", "Layout", "f"), ("build", "Build", "r"),
+             ("check", "Check the parts", ""))
+# the step of a problem kind, by the start of the kind. Every kind has one row (a test checks).
+STEP_OF = (("system.", "systems"), ("bars.", "bars"), ("clef.", "parts"), ("ambitus.", "parts"),
+           ("parts.", "parts"), ("part.", "layout"), ("turn.", "check"))
 
 
 def job_steps(data: dict, probs: list[dict]) -> list[dict]:
-    """job_steps -> the steps of the work: id, label, the item menu key, the problem kinds and the
-    count of open problems; for build, 1 while the parts are not built as the settings say."""
+    """job_steps -> the steps of the work: id, label, the item menu key, the problem kinds of the
+    step, the count of its open problems (for build, 1 while the parts are not built as the settings
+    say) and its state: done, open, or not yet (no analysis; for build and check, no parts as set)."""
+    read = bool(data.get("systems"))
+    built = bool((data.get("built") or {}).get("parts")) and not data.get("pending")
     out = []
-    for sid, label, key, kinds in JOB_STEPS:
+    for sid, label, key in JOB_STEPS:
+        kinds = [k for k in PROBLEM_KINDS if any(k.startswith(pre) and to == sid for pre, to in STEP_OF)]
         n = sum(1 for p in probs if p["kind"] in kinds)
         if sid == "build":
-            n = int(not (data.get("built") or {}).get("parts") or bool(data.get("pending")))
-        out.append({"id": sid, "label": label, "key": key, "kinds": list(kinds), "open": n})
+            n, state = int(not built), "done" if built else "not yet"
+        elif n:
+            state = "open"
+        else:
+            state = "not yet" if not read or (sid == "check" and not built) else "done"
+        out.append({"id": sid, "label": label, "key": key, "kinds": kinds, "open": n, "state": state})
     return out
+
+
+def step_lines(data: dict, probs: list[dict]) -> list[str]:
+    """step_lines -> one terminal line a step: "  Bars: 2 open"."""
+    return [f"  {s['label']}: " + (f"{s['open']} open" if s["state"] == "open" else s["state"])
+            for s in job_steps(data, probs)]
 
 
 def built_parts(data: dict) -> list[dict]:

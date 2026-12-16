@@ -26,6 +26,13 @@ asked: web version; online; without installing; browser app; app.partitor.ca; us
 
 Yes, as an experimental public beta at [app.partitor.ca](https://app.partitor.ca/). It runs partitor inside the browser: no install, no account, and the score stays on your computer. A desktop computer works best. The [Download page](https://partitor.ca/download/#web) shows the limits.
 
+## What do the steps at the top of a piece mean? {#web.steps}
+
+asked: steps at the top; step bar; bars 2 open
+screens: item.menu
+
+A piece has seven steps: score, parts, systems, bars, layout, build, and check the parts. Each one is done, shows its count of open problems (“Bars: 2 open”), or says “not yet” (before a build). A step with open problems opens the first of them. `partitor check ID` prints the same steps.
+
 ## What licence does partitor use? {#general.licence}
 
 asked: license; is it free; AGPL; can I use it for my ensemble; open source; commercial use; sell the parts

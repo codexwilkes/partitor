@@ -7,7 +7,7 @@ import argparse
 import json
 from pathlib import Path
 
-from .checks import problem_count, problem_lines, problems
+from .checks import problem_count, problem_lines, problems, step_lines
 from .clef import ambitus_candidates, ambitus_report, part_clefs
 from .cli_common import _item_or_die, bar_summary, locks_item
 from .history import history_line, read_history, take_back
@@ -132,7 +132,7 @@ def show_problems(item: Path, data: dict | None = None, probs: list[dict] | None
     data = data if data is not None else load_item(item)
     probs = probs if probs is not None else problems(data)
     _head(f"Problems: {item.name} ({problem_count(probs)})")
-    for line in problem_report(probs):
+    for line in [*step_lines(data, probs), "", *problem_report(probs)]:
         print(line)
 
 

@@ -119,7 +119,7 @@ A change waits in “Changes not saved” until **Save changes**. Tap an orange 
 
 ### Your piece
 
-Choose **Continue** on the card of a piece to open it. **Steps** at the top open the forms: **Parts and names**, **Bar numbers**, **Clefs and ambitus**, **Groups**, **Page turns** and **Build**. **All commands** holds every command:
+Choose **Continue** on the card of a piece to open it. **Steps** at the top show where the piece stands: **Score**, **Parts**, **Systems**, **Bars**, **Layout**, **Build** and **Check the parts**. A step with open problems shows the first of them; another step opens its form. **All commands** holds every command:
 
 | Command | Edit (saved, not built) |
 |---|---|
@@ -148,13 +148,13 @@ At the end of the questions partitor asks “Build now?”. Above it, the page s
 
 ### The piece before the build
 
-- **Steps:** each step with its count of open problems (“2 to check”), or ✓. **Build** says “not built yet”, or ✓.
+- **Steps:** each step with its state: ✓ (done), the count of its open problems (“Bars: 2 open”), or “not yet” (**Build** before a build, and **Check the parts** until the parts are built).
 - **Problems:** one at a time, framed on the proof: how bad it is, **Why**, **Check**, and buttons that fix it. **Later** puts a problem aside. **Next problem** shows the next one. After a fix, **Undo** takes it back.
 - **History of changes:** the saved changes, newest first. **Take back** on each.
 
 Check the parts, the groups and the title. If something is wrong, open its step (stage 3). Nothing is built yet.
 
-**Ambitus.** The lowest and highest note of each part, printed before the first system. The proof rings them in green, with the bar. Fix them in the step **Clefs and ambitus**; **✕ Not a note** drops a false ring.
+**Ambitus.** The lowest and highest note of each part, printed before the first system. The proof rings them in green, with the bar. Fix them with **Ambitus (lowest and highest note)** under **All commands**; **✕ Not a note** drops a false ring.
 
 The card of each piece shows its status:
 

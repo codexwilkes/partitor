@@ -225,7 +225,7 @@ class ControlNameTest(unittest.TestCase):
         """A **bold** name in the last column of a Yes, Typed or Partial row is a control of the
         page: text of web/index.html, a label of checks.JOB_STEPS, or, in a row that names
         `/dev`, text of web/dev.html."""
-        steps = {label for _, label, _, _ in checks.JOB_STEPS}
+        steps = {label for _, label, _ in checks.JOB_STEPS}
         bad = []
         for r, c, _ in STATUS_ROWS:
             if c[-2] not in ("Yes", "Typed", "Partial"):

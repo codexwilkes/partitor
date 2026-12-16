@@ -14,6 +14,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -545,6 +546,37 @@ class MusicianPageScriptTests(unittest.TestCase):
         self.assertIn('b.classList.toggle("def", b.dataset.v === "r");', self.js)
         f = self.part("function problemPanel(q)", "let resume = null")
         self.assertIn("!(afterBuild && built) && !readyToBuild(q)", f)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_the_step_bar_says_each_state_and_opens_the_first_open_problem(self):
+        """UX4: the functions of the page run in Node, with the parts of the page they call."""
+        code = self.part("// The job as steps", "// A field of a part in focus") + r"""
+let probAt = 0, probLater = new Set(["b2"]), sent = [], shown = 0, viewed = 0;
+const sendAnswer = (...a) => sent.push(a), showQuestion = () => { shown++; }, openViewer = () => { viewed++; };
+const problemCards = l => l.map(p => ({p, list: [p]}));
+const made = [];
+const el = (t, text) => ({t, text, append() {}, setAttribute() {}});
+const button = (text, fn) => { const b = {text, onclick: fn, setAttribute() {}}; made.push(b); return b; };
+const q = {data: {problems: [{id: "a1", kind: "parts.name"}, {id: "b1", kind: "clef.odd"}, {id: "b2", kind: "bars.count"}],
+  steps: [{id: "score", label: "Score", key: "t", kinds: [], open: 0, state: "done"},
+          {id: "bars", label: "Bars", key: "b", kinds: ["bars.count"], open: 1, state: "open"},
+          {id: "build", label: "Build", key: "r", kinds: [], open: 1, state: "not yet"},
+          {id: "check", label: "Check the parts", key: "", kinds: ["turn.playing"], open: 0, state: "not yet"}]}};
+stepBar(q);
+const out = {labels: made.map(b => b.text), disabled: made.map(b => !!b.disabled)};
+made[1].onclick(); out.at = probAt; out.later = [...probLater]; out.shown = shown; out.sentAfterProblem = sent.length;
+made[0].onclick(); made[2].onclick(); out.sent = sent;
+q.data.steps[3].state = "done"; made.length = 0; stepBar(q); made[3].onclick(); out.viewed = viewed;
+console.log(JSON.stringify(out));
+"""
+        r = subprocess.run(["node", "-"], input=code, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        out = json.loads(r.stdout)
+        self.assertEqual(out["labels"], ["Score ✓", "Bars: 1 open", "Build: not yet", "Check the parts: not yet"])
+        self.assertEqual(out["disabled"], [False, False, False, True])
+        self.assertEqual((out["at"], out["later"], out["shown"], out["sentAfterProblem"]), (2, [], 1, 0))
+        self.assertEqual(out["sent"], [["item.menu", "choice", "t"], ["item.menu", "choice", "r"]])
+        self.assertEqual(out["viewed"], 1)
 
     def test_a_question_about_the_proof_stands_over_the_proof(self):
         self.assertIn('p.classList.toggle("onproof", true);', self.part("function propose(", "let markFocus"))

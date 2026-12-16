@@ -698,14 +698,14 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
     def test_musician_page_groups_problems_of_one_kind_and_steps_open_their_step(self):
         """C2: "Staff N has no name" came once a staff, each opening the same form: one card now.
         C3: a step button was a filter with a second Open button; it opens its step now.
-        C5: Build said (1) for "not built"."""
+        C5: Build said (1) for "not built". UX4: a step with open problems opens its first problem."""
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         self.assertIn("function problemCards(list) {", html)
         self.assertIn("const form = p.fixes.length && p.fixes.every(f => !f.answer);", html)   # a fix with its answer stays alone
         self.assertIn("problems of one kind:", html)
         self.assertIn("c.list.forEach(x => probLater.add(x.id));", html)        # Later: the whole card
-        self.assertIn('const b = button(stepLabel(s), () => sendAnswer("item.menu", "choice", s.key));', html)
-        self.assertIn('"Build: not built yet"', html)
+        self.assertIn('if (s.open && s.id !== "build") return openStepProblem(s, q);', html)
+        self.assertIn('sendAnswer("item.menu", "choice", s.key);', html)
         for gone in ("probStep", "Open: ${s.label}"):
             self.assertNotIn(gone, html)
 

@@ -109,6 +109,20 @@
    "screens": [],
    "answer": "Yes, as an experimental public beta at [app.partitor.ca](https://app.partitor.ca/). It runs partitor inside the browser: no install, no account, and the score stays on your computer. A desktop computer works best. The [Download page](https://partitor.ca/download/#web) shows the limits."
   },
+  "web.steps": {
+   "section": "general",
+   "kind": "faq",
+   "title": "What do the steps at the top of a piece mean?",
+   "asked": [
+    "steps at the top",
+    "step bar",
+    "bars 2 open"
+   ],
+   "screens": [
+    "item.menu"
+   ],
+   "answer": "A piece has seven steps: score, parts, systems, bars, layout, build, and check the parts. Each one is done, shows its count of open problems (“Bars: 2 open”), or says “not yet” (before a build). A step with open problems opens the first of them. `partitor check ID` prints the same steps."
+  },
   "general.licence": {
    "section": "general",
    "kind": "faq",
