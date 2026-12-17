@@ -129,9 +129,73 @@ def copy_tempo(stp: Strip, res: PageResult, srec: dict, idx: list, gsys: int, in
     return dc_replace(stp, tempo_x=at)
 
 
+SIG_MIN_H_SP, SIG_MAX_H_SP = 1.2, 4.6      # a time signature: this high (sp) ...
+SIG_MIN_W_SP, SIG_MAX_W_SP = 0.5, 4.0      # ... and this wide
+SIG_GAP_SP, SIG_REACH_SP = 0.3, 6.0        # it stands right of the barline: from, up to (sp)
+
+
+def timesig_ink(res: PageResult, idx: int, gsys: int, bar: int):
+    """timesig_ink -> (mask, sp) of the ink that the staff `idx` prints right after the barline
+    that starts bar `bar` of the system (the time signature of a new section), or None. The
+    mask is the staff height (top line to bottom line) and has the staff lines in it."""
+    edges = [min(s.x0 for s in res.staves if s.system == gsys)] + res.barlines.get(gsys, [])
+    if not 0 < bar < len(edges):
+        return None
+    st = res.staves[idx]
+    sp = st.sp or res.sp
+    top, bot = int(round(st.top)), int(round(st.bottom))
+    own = res.owner[top:bot + 1] == idx
+    if own.shape[0] < 3:
+        return None
+    # the vertical strokes of the barline (a double one has two): walk right over them
+    full = own.sum(0) >= 0.8 * own.shape[0]
+    x = int(edges[bar])
+    x = max(0, x - int(0.5 * sp))
+    end = int(edges[bar])
+    for xx in range(x, min(own.shape[1], int(edges[bar] + 1.5 * sp))):
+        if full[xx]:
+            end = xx + 1
+    a0 = end + max(2, int(SIG_GAP_SP * sp))
+    a1 = min(own.shape[1], end + int(SIG_REACH_SP * sp))
+    if a1 <= a0:
+        return None
+    k = max(1, int(0.2 * sp))
+    lines = cv2.morphologyEx(own.astype(np.uint8), cv2.MORPH_OPEN,
+                             np.ones((1, max(3, int(3 * sp))), np.uint8)) > 0
+    ink = own & ~cv2.dilate(lines.astype(np.uint8), np.ones((2 * k + 1, 1), np.uint8)).astype(bool)
+    ink[:, :a0] = False
+    ink[:, a1:] = False
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(ink.astype(np.uint8), connectivity=8)
+    keep = [j for j in range(1, n) if stats[j][3] >= 0.2 * sp and stats[j][2] >= 0.2 * sp]
+    if not keep:
+        return None
+    keep.sort(key=lambda j: int(stats[j][0]))
+    group = [keep[0]]                                # the glyph: pieces that touch or nearly
+    edge = int(stats[keep[0]][0] + stats[keep[0]][2])
+    rest_ = []
+    for j in keep[1:]:
+        if not rest_ and int(stats[j][0]) <= edge + int(1.2 * sp):
+            group.append(j)
+            edge = max(edge, int(stats[j][0] + stats[j][2]))
+        else:
+            rest_.append(j)
+    xs0 = min(int(stats[j][0]) for j in group)
+    xs1 = max(int(stats[j][0] + stats[j][2]) for j in group)
+    ys0 = min(int(stats[j][1]) for j in group)
+    ys1 = max(int(stats[j][1] + stats[j][3]) for j in group)
+    w, h = xs1 - xs0, ys1 - ys0
+    if not (SIG_MIN_H_SP * sp <= h <= SIG_MAX_H_SP * sp and SIG_MIN_W_SP * sp <= w <= SIG_MAX_W_SP * sp):
+        return None
+    if abs((ys0 + ys1) / 2 - own.shape[0] / 2) > 0.8 * sp:      # centred on the middle line
+        return None
+    if any(stats[j][3] >= 0.5 * sp and int(stats[j][0]) < xs1 + int(3 * sp) for j in rest_):
+        return None                                  # more ink follows closely: notes, not a signature
+    return own[:, max(0, xs0 - 1):xs1 + 1].copy(), sp
+
+
 def rest_runs(bars: int, first: int | None, movement: bool, header: tuple | None,
               marks: list, nums: list, cuts_at: list = (), closes: str = "",
-              tempo: list = (), marked: "set | None" = None) -> list[RestRun]:
+              tempo: list = (), marked: "set | None" = None, sigs: "dict | None" = None) -> list[RestRun]:
     """rest_runs -> the rest of a part in a system without its staff: one
     run, cut before each bar with a rehearsal letter, which that run carries.
     marks: [[bar index, letter]] of the system; nums: its bar numbers.
@@ -153,7 +217,7 @@ def rest_runs(bars: int, first: int | None, movement: bool, header: tuple | None
         out.append(RestRun(end - i, n, movement and i == 0 or end_at.get(i) == "final" and (marked is None or i in marked),
                            header if i == 0 else None, at.get(i),
                            final=closes if end == bars else end_at.get(end, ""),
-                           tempo=copies.get(i, [])))
+                           tempo=copies.get(i, []), timesig=(sigs or {}).get(i)))
     return out
 
 

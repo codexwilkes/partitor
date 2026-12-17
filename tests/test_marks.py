@@ -383,3 +383,90 @@ class TextInkTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@needs_deps
+class TimeSigOnRestLineTest(unittest.TestCase):
+    """The time signature that the source prints after a double barline reaches the rest line
+    of a part that has no staff there (markcopy.timesig_ink, RestRun.timesig)."""
+
+    SP = 18
+
+    def res(self, sig=True, notes=False):
+        import numpy as np
+        from types import SimpleNamespace
+        sp = self.SP
+        top = 20
+        bot = top + 4 * sp
+        owner = np.full((bot + 20, 700), -1, np.int32)
+        for k in range(5):
+            owner[top + k * sp, 10:690] = 0
+        owner[top:bot + 1, 300:304] = 0                  # a double barline: two strokes
+        owner[top:bot + 1, 311:315] = 0
+        if sig:                                            # a C: ring open to the right, centred
+            c = top + 2 * sp
+            owner[c - 14:c + 15, 330:334] = 0
+            owner[c - 14:c - 10, 330:346] = 0
+            owner[c + 11:c + 15, 330:346] = 0
+        if notes:
+            owner[top + 10:top + 40, 380:384] = 0        # a stem close behind: notes, not a signature
+        st = SimpleNamespace(top=float(top), bottom=float(bot), sp=float(sp), x0=10, system=0)
+        return SimpleNamespace(staves=[st], owner=owner, barlines={0: [157, 313, 600]}, sp=float(sp))
+
+    def test_the_signature_after_a_double_barline_is_cut(self):
+        from partitor.markcopy import timesig_ink
+        out = timesig_ink(self.res(), 0, 0, 2)
+        self.assertIsNotNone(out)
+        mask, sp = out
+        self.assertEqual(sp, self.SP)
+        self.assertEqual(mask.shape[0], 4 * self.SP + 1)
+        self.assertTrue(10 <= mask.shape[1] <= 3 * self.SP)
+
+    def test_no_signature_no_copy(self):
+        from partitor.markcopy import timesig_ink
+        self.assertIsNone(timesig_ink(self.res(sig=False), 0, 0, 2))
+        self.assertIsNone(timesig_ink(self.res(), 0, 0, 0))
+
+    def test_notes_close_behind_are_no_signature(self):
+        from partitor.markcopy import timesig_ink
+        self.assertIsNone(timesig_ink(self.res(notes=True), 0, 0, 2))
+
+    def test_the_run_carries_it_and_a_run_with_it_is_not_merged(self):
+        from partitor.markcopy import rest_runs
+        sig = (object(), 18.0)
+        runs = rest_runs(4, 1, False, None, [], [], [(1, "double")], "", sigs={2: sig})
+        self.assertEqual([r.timesig for r in runs], [None, sig])
+
+    def test_the_rest_line_shows_it_before_the_bar(self):
+        import numpy as np
+        from partitor import lines
+        from partitor.model import RestRun, Strip
+        img = np.zeros((140, 300), bool)
+        for k in range(5):
+            img[60 + 10 * k, :] = True
+        src = Strip(img, 0, 60, 100, 10.0, np.zeros_like(img))
+        glyph = np.zeros((41, 8), bool)
+        glyph[10:30, 2:4] = True
+        plain = lines.make_rest_strip(src, src, 40, RestRun(4, 9, False, None, None), {})
+        with_sig = lines.make_rest_strip(src, src, 40,
+                                         RestRun(4, 9, False, None, None, timesig=(glyph, 10.0)), {})
+        top = with_sig.staff_top
+        self.assertTrue(with_sig.img[top + 10:top + 30, 40 + 8 + 2:40 + 8 + 4].all())   # stamped after the prefix
+        self.assertFalse(plain.img[top + 12:top + 18, 40 + 8 + 2:40 + 8 + 4].any())
+        first = int(np.flatnonzero(with_sig.img[top + 22, 40 + 8 + 8:])[0])
+        self.assertGreaterEqual(first, 8)                 # the H-bar starts after the signature
+        self.assertEqual(int(np.flatnonzero(plain.img[top + 22, 40:])[0]), 20)
+
+    def test_ink_at_the_end_of_the_prefix_does_not_fill_the_rest_line(self):
+        import numpy as np
+        from partitor import lines
+        from partitor.model import RestRun, Strip
+        img = np.zeros((140, 300), bool)
+        for k in range(5):
+            img[60 + 10 * k, :] = True
+        img[55:105, 38:40] = True                         # a stroke in the last column of the prefix
+        src = Strip(img, 0, 60, 100, 10.0, np.zeros_like(img))
+        out = lines.make_rest_strip(src, src, 40, RestRun(1, 9, False, None, None), {})
+        top = out.staff_top
+        col = out.img[top:top + 41, 70]
+        self.assertEqual(int(col.sum()), 5)               # five staff lines, nothing more

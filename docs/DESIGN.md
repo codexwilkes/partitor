@@ -270,6 +270,10 @@ notehead, slur or word goes whole to one owner.
      time signature (2.5 staff spaces): the bar is judged without it only when a tempo mark stands over that
      bar, or a repeat sign closes a short bar that the upbeat completes (both together at most 1.35 of a
      bar). Without such a second sign a narrow first bar stays a bar.
+   - Rest line after a double or final barline: the source staff of the part is read right of the barline
+     (`markcopy.timesig_ink`): the glyph group that is 0.5 to 4 staff spaces wide and 1.2 to 4.6 high, centred on the
+     middle line, with no more ink within 3 staff spaces, is the time signature. It is stamped after the clef and
+     key of the rest line and the H-bar starts after it. No such group: no copy.
    - Letters after a repeat go to the first bar that is not the second half of a split bar: a repeat-sign
      stub and an upbeat that stand together give one letter.
    - Incipit (0.8.59): a first bar that shows the original notation of the

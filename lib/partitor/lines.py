@@ -493,13 +493,28 @@ def make_rest_strip(tpl: Strip, src: Strip | None, cw: int, run: RestRun,
         a0, a1 = max(0, r0), min(src.img.shape[0], r0 + h)
         img[a0 - r0:a1 - r0, :cw] = _on_the_staff(clean[a0:a1, :cw], src.staff_top - a0, sp)
         col = img[:, cw - 1].copy()                # the prefix ends in a blank gap:
-    if not col[top:top + h4 + 1].any():            # staff lines only
+    seg = col[top:top + h4 + 1]
+    runs = np.diff(np.flatnonzero(np.diff(np.r_[0, seg.astype(np.int8), 0])))[::2] if seg.any() else []
+    if not seg.any() or max(runs, default=0) > max(3, 0.35 * sp):   # none, or ink that is no staff line
+        col = np.zeros(h, bool)
         for kk in range(5):
             y = top + int(round(kk * sp))
             col[y:y + th] = True
     if not run.tacet:                              # the word of a tacet has no staff, no barline (tacet.py)
         img[:, cw:] |= col[:, None]
     x0, x1 = cw, cw + wr
+    if run.timesig is not None and not run.tacet:   # the time signature of the section, then the rest
+        sm, ssp = run.timesig
+        f = sp / ssp
+        if abs(f - 1) > 0.02:
+            sm = cv2.resize(sm.astype(np.uint8), (max(1, int(round(sm.shape[1] * f))),
+                                                  max(1, int(round(sm.shape[0] * f)))),
+                            interpolation=cv2.INTER_AREA) > 0
+        sx = cw + int(round(0.8 * sp))
+        sh = min(sm.shape[0], img.shape[0] - top)
+        if sx + sm.shape[1] + int(3 * sp) < x1:
+            img[top:top + sh, sx:sx + sm.shape[1]] |= sm[:sh]
+            x0 = sx + sm.shape[1] + int(1.2 * sp)
     style = opts.get("rest_bar", tpl.rest_bar)
     if run.tacet:
         pass
@@ -585,13 +600,13 @@ def fill_rests(items: list, opts: dict) -> list[Strip]:
 
     for k, x in enumerate(items):
         if isinstance(x, RestRun):
-            if run is not None and not x.movement and not x.mark and not x.tempo and not run.final:  # a mark starts a line
+            if run is not None and not x.movement and not x.mark and not x.tempo and not x.timesig and not run.final:  # a mark starts a line
                 run.bars += x.bars
                 run.final = x.final
             else:
                 flush(k)
                 run, run_at = RestRun(x.bars, x.first, x.movement, x.header, x.mark,
-                                      final=x.final, tempo=list(x.tempo)), k
+                                      final=x.final, tempo=list(x.tempo), timesig=x.timesig), k
         else:
             flush(k)
             out.append(x)
@@ -879,7 +894,7 @@ def coalesce_rest_lines(strips: list[Strip], opts: dict) -> list[Strip]:
         if a.rest_src is not None:
             src, cw, run0 = a.rest_src
             run = RestRun(sum(n[i:j + 1]), run0.first, run0.movement, run0.header,
-                          final=_closes(strips[j]), tempo=list(run0.tempo))
+                          final=_closes(strips[j]), tempo=list(run0.tempo), timesig=run0.timesig)
         else:
             p = pre[i]
             src, cw = (strips[p[1]], pre[p[1]][0]) if p else (None, 0)
