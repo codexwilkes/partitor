@@ -754,6 +754,9 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
       place stays, and loses it on a new system id. The staff's end is then its
       next candidate that is not struck. `uN` takes a strike back, as does
       `history --back`. Enter uses the range as it is and marks the side checked
+      (S18: first it strikes the best candidate when `clef.enter_strike` says so: seen once, 3 or
+      more steps beyond the next candidate, that next one seen at 2 places or more; the prompt
+      and the web card (`data.enter`: `strike`, `range`) say so, `uN` takes it back)
       (`ambitus.<part>.checked`: `[side, sid, staff, step, x]`); a check holds
       while the side's best candidate stays at that place (`refresh_ambitus`
       prunes it). A range, `auto`, `on` or `off` sets the part as before.

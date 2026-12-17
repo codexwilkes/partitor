@@ -91,7 +91,10 @@ and a new piece still prints no ambitus read from the notes.
 The operator is the defence. The proof rings each extreme in green with its bar
 and page. For a doubtful side (0.63.0) it rings the first two notes in doubt
 with numbers (1, 2): in menu `k`, `x1` says ring 1 is not a note and the next
-note takes its place, `u1` takes it back, and Enter uses the range. The web app
+note takes its place, `u1` takes it back, and Enter uses the range. Enter also strikes the note in ring 1 when
+the part has no other place for it: it is seen once, 3 or more steps beyond the next note, and that next note is seen at 2
+places or more (a beam or a rest block read as a head). The question says so (`Enter = C4-E5 (1 is not a note)`);
+type the range to keep a real note. The web app
 shows the same notes in pictures of their bars (**✕ Not a note**, **Undo**).
 `partitor show` lists the extremes, doubtful ones with `?`, and the places
 struck out. Menu `k` sets a range by hand; a hand value is never overwritten.

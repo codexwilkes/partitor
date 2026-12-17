@@ -957,7 +957,9 @@ class TypedFormsPageTests(unittest.TestCase):
     def test_q1_the_ambitus_check_and_the_list_beside_each_range(self):
         f = self.part("function ambitusCheckForm", "// The short names")
         # AMB-PICK (0.63.0): one side; a picture of the bar of each note in doubt; strike and undo
-        self.assertIn("button(`Use ${dash(d.range)}`, () => answer(\"\"), true)", f)
+        self.assertIn("button(`Use ${dash(en.range || d.range)}`, () => answer(\"\"), true)", f)
+        self.assertIn("d.enter || {}", f)                       # S18: Use says when it strikes ring 1
+        self.assertIn("Use takes ring ${hit.number}", f)
         self.assertNotIn('"ambitus.check", "keep"', f)                 # Enter (Use) takes the range as it is
         self.assertIn('sendAnswer("ambitus.check", "strike", `x${c.number}`)', f)
         self.assertIn('sendAnswer("ambitus.check", "unstrike", `u${c.number}`)', f)

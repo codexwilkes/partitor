@@ -741,8 +741,8 @@
    "why": "The note is far from the other notes of the part, or it was seen only once.",
    "check": "The notes that the proof rings in green with a number (1, 2). A ring can be on a sign that is not a note: a rest, a letter or a dot.",
    "steps": {
-    "cli": "Press `k` and the part, then Enter: partitor shows the notes in doubt with their numbers. Type `x1` if note 1 is not a note: the next note takes its place. Type `u1` to take it back. Press Enter when the lowest (or highest) note is right. Or type the range (`F3-A4`), or `off` for none.",
-    "web": "In the problem, choose Look at the notes. The form shows each note in doubt in a picture of its bar. Choose ✕ Not a note under a picture that shows no note: the next note takes its place. Choose Undo to take it back. Then choose Use (the range), Type a range…, or No ambitus."
+    "cli": "Press `k` and the part, then Enter: partitor shows the notes in doubt with their numbers. Type `x1` if note 1 is not a note: the next note takes its place. Type `u1` to take it back. Press Enter when the lowest (or highest) note is right: if note 1 is seen once, far beyond the next note, and that note recurs, Enter takes note 1 as not a note and the question says so (`u1` takes it back; to keep it, type the range). Or type the range (`F3-A4`), or `off` for none.",
+    "web": "In the problem, choose Look at the notes. The form shows each note in doubt in a picture of its bar. Choose ✕ Not a note under a picture that shows no note: the next note takes its place. Choose Undo to take it back. Then choose Use (the range), Type a range…, or No ambitus. When Use would take the first picture as not a note, the form says so; choose Type a range… to keep it."
    }
   },
   "ambitus.unread": {

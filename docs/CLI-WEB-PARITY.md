@@ -254,7 +254,7 @@ test of the question table does not see a missing option.
 
 | ID | Function | CLI | Status | Web app (musician page) |
 |---|---|---|---|---|
-| M33 | After an analysis: one doubtful side (lowest or highest note) of a part: use the range, give a range, or no ambitus | Enter, `G3-E5`, `off` (`ambitus.check` `range`, `off`; `keep` is N/A on the web since 0.63.0: Enter takes the range as it is) | Yes | The form *Part: lowest note* (or *highest note*): a picture of the bar of each note in doubt, **Use** with the range, **Type a range…**, **No ambitus** (0.63.0). |
+| M33 | After an analysis: one doubtful side (lowest or highest note) of a part: use the range, give a range, or no ambitus | Enter (strikes the note in ring 1 when nothing supports it: the question and the card say so), `G3-E5`, `off` (`ambitus.check` `range`, `off`; `keep` is N/A on the web since 0.63.0: Enter takes the range as it is) | Yes | The form *Part: lowest note* (or *highest note*): a picture of the bar of each note in doubt, **Use** with the range (a note says when Use strikes ring 1), **Type a range…**, **No ambitus** (0.63.0). |
 | M34 | After an analysis: read the ambitus from the notes | `auto`, `on` (`ambitus.check` `auto`) | N/A | The range of this question is read from the notes already. |
 | M35 | Choose the part | the part number (`ambitus.part` `part`) | Yes | A row a part in the **Ambitus** form. |
 | M36 | The lowest and the highest note | `C4-F5` (`ambitus.value` `range`) | Yes | The range field, **Set**, **Done**; **Use** the suggestion. |

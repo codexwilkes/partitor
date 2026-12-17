@@ -1018,6 +1018,34 @@ class TestAmbitusPick(unittest.TestCase):
         hi = clef.ambitus_candidates(amb_score(), "A", "high")
         self.assertEqual(hi[0]["step"], 12)
 
+    def test_enter_strikes_a_note_that_nothing_supports_and_no_other(self):
+        # S18: Enter at a doubtful side printed A5 for E5 (a beam read as a head). Rule: seen once,
+        # 3 or more steps beyond the next candidate, the next candidate seen at 2 places or more.
+        d = amb_score()
+        clef.refresh_ambitus(d)
+        self.assertEqual(clef.enter_strike(d, "A", "high"), 0)          # next (9) is seen once
+        self.assertEqual(clef.enter_range(d, "A", "high"), d["ambitus"]["A"]["range"])
+        d["systems"][2]["ext"][0][1][0] = [9, 150, 0]                   # 9 at two places now
+        d["systems"][2]["steps"][0][1] = 9
+        clef.refresh_ambitus(d)
+        self.assertEqual(clef.enter_strike(d, "A", "high"), 1)
+        before = d["ambitus"]["A"]["range"]
+        after = clef.enter_range(d, "A", "high")
+        self.assertNotEqual(after, before)
+        self.assertTrue(after.endswith(clef.pitch_name(clef.CLEF_BOTTOM["G2"] + 9)))
+        self.assertEqual(d["ambitus"]["A"].get("struck"), None)         # enter_range works on a copy
+        d["systems"][0]["ext"][0][1].insert(1, [11, 450, 1])            # a neighbour 1 step below
+        self.assertEqual(clef.enter_strike(d, "A", "high"), 0)
+        self.assertEqual(clef.enter_strike(d, "A", "low"), 0)           # -6 once, next -2 once
+
+    def test_enter_never_strikes_a_ledger_doubt_alone_or_a_struck_note(self):
+        d = amb_score()
+        d["systems"][2]["ext"][0][1][0] = [9, 150, 0]
+        clef.refresh_ambitus(d)
+        clef.strike(d, "A", "high", 1)
+        self.assertEqual(clef.enter_strike(d, "A", "high"), 0)          # the struck one: the best is 9 now
+        self.assertEqual(clef.enter_strike(d, "A", "nowhere"), 0)
+
     def test_a_clef_change_gives_the_pitch_of_its_own_clef(self):
         d = amb_score()
         d["systems"][1]["clefs"] = ["C3"]

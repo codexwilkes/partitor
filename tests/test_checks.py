@@ -457,6 +457,27 @@ class AmbitusPickTest(unittest.TestCase):
         self.assertEqual(data["ambitus"]["A"]["struck"], [["p1.s1", 0, -6, 100]])
         self.assertEqual(data["ambitus"]["A"]["checked"], [["low", "p1.s1", 0, -2, 300]])
 
+    def test_the_cli_enter_strikes_a_note_that_nothing_supports(self):
+        from partitor import cli_parts
+        d = self.score()
+        d["systems"][2]["ext"][0][1][0] = [9, 150, 0]
+        pt.refresh_ambitus(d)
+        store, said, asked = [copy.deepcopy(d)], [], []
+        with mock.patch.object(cli_parts, "ask", lambda p, *a, **k: (asked.append((p, k)), "")[1]), \
+                mock.patch.object(cli_parts, "load_item", lambda i: copy.deepcopy(store[-1])), \
+                mock.patch.object(cli_parts, "save_item", lambda i, data, what="": (
+                    store.append(copy.deepcopy(data)), said.append(what))), \
+                mock.patch.object(cli_parts, "annotate_proof", lambda *a, **k: None), \
+                mock.patch("builtins.print"):
+            cli_parts.check_ambitus_side("item", "A", "high")
+        self.assertIn("(1 is not a note)", asked[0][0])
+        self.assertTrue(asked[0][0].startswith("Enter = "))
+        self.assertEqual(asked[0][1]["data"]["enter"]["strike"], 1)
+        self.assertEqual(store[-1]["ambitus"]["A"]["struck"], [["p1.s1", 0, 12, 400]])
+        pt.refresh_ambitus(store[-1])                                   # save_item does it (mocked here)
+        self.assertEqual(store[-1]["ambitus"]["A"]["range"], asked[0][1]["data"]["enter"]["range"])
+        self.assertEqual(store[-1]["ambitus"]["A"]["checked"][0][:2], ["high", "p1.s2"])
+
     def test_the_cli_gives_a_wrong_number_back_as_an_error(self):
         d = self.score()
         pt.refresh_ambitus(d)

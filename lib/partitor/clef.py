@@ -550,6 +550,40 @@ def strike(data: dict, part: str, side: str, n: int, on: bool = True) -> str:
     return ""
 
 
+def enter_strike(data: dict, part: str, side: str) -> int:
+    """enter_strike -> the number (from 1, as ambitus_candidates lists it) of the candidate that Enter
+    strikes at a doubtful side, or 0 (Enter then uses the range as it is). It is the best candidate that is
+    not struck, when it is seen once, stands 3 or more steps beyond the next candidate, and that next
+    one is seen at 2 places or more: a note that no other place of the part supports, in a part whose next
+    note recurs (a beam, a rest block or a letter read as a head; S17 gate: Enter at every question printed
+    2 wrong ranges). A note with a neighbour within 2 steps, a doubt of ledger lines alone, or a side that
+    is not doubtful is never struck by Enter. Type the range to keep a note that is real."""
+    if side not in ambitus_report(data, part)["sides"]:
+        return 0
+    cands = ambitus_candidates(data, part, side)
+    live = [c_ for c_ in cands if not c_["struck"]]
+    if not live:
+        return 0
+    best = live[0]
+    nxt = next((c_ for c_ in live if c_["d"] != best["d"]), None)
+    if nxt is None or abs(best["d"] - nxt["d"]) < 3:
+        return 0
+    if sum(1 for c_ in live if c_["d"] == best["d"]) != 1 or sum(1 for c_ in live if c_["d"] == nxt["d"]) < 2:
+        return 0
+    return cands.index(best) + 1
+
+
+def enter_range(data: dict, part: str, side: str) -> str:
+    """enter_range -> the range of the part after Enter at a doubtful side (enter_strike applied to a
+    copy): what the question offers as its default."""
+    n = enter_strike(data, part, side)
+    if not n:
+        return ((data.get("ambitus") or {}).get(part) or {}).get("range") or "none"
+    d2 = copy.deepcopy(data)
+    strike(d2, part, side, n)
+    return (refresh_ambitus(d2).get(part) or {}).get("range") or "none"
+
+
 def refresh_ambitus(data: dict) -> dict:
     """refresh_ambitus -> data['ambitus']: {part: {range, from}} for every
     extracted part. from: auto (computed from the noteheads), on (computed

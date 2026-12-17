@@ -941,6 +941,13 @@ function ambitusCheckForm(d) {
   const lead = el("p"); const r = el("span", dash(d.range)); r.className = "range";
   lead.append("Range ", r, `. Is the ringed sign a note of the ${d.part}? Strike out what is not a note.`);
   box.append(lead);
+  const en = d.enter || {}, hit = en.strike ? (d.cands || []).find(c => c.number === en.strike) : null;
+  if (hit) {                                      // Use strikes the note that no other place supports
+    const w = el("p"); w.className = "enter";
+    w.append(`Use takes ring ${hit.number} (${hit.pitch}) as not a note: no other place of the ${d.part} supports it, `
+      + "and the next note recurs. Choose Type a range\u2026 to keep it.");
+    box.append(w);
+  }
   const where = c => `bar ${c.bar ?? "?"}, page ${c.page}, system ${c.system}`;
   for (const c of (d.cands || []).filter(c => c.struck)) {
     const line = el("p"); line.className = "struck"; line.append(el("s", `${c.pitch}, ${where(c)}`), " not a note ");
@@ -965,7 +972,7 @@ function ambitusCheckForm(d) {
   const t = el("input"); t.type = "text"; t.className = "range"; t.placeholder = "G3-E5"; t.setAttribute("aria-label", `Ambitus of ${d.part}`);
   const say = el("p"); say.setAttribute("role", "alert");
   const ty = button("Type a range…", () => { typed.hidden = !typed.hidden; if (!typed.hidden) t.focus(); }); ty.className = "link";
-  box.append(row(button(`Use ${dash(d.range)}`, () => answer(""), true), ty,
+  box.append(row(button(`Use ${dash(en.range || d.range)}`, () => answer(""), true), ty,
                  button("No ambitus", () => sendAnswer("ambitus.check", "off", "off"))));
   typed.append(row(t, button("Set this range", () => { const v = t.value.trim();
     if (!/-/.test(v)) { say.textContent = "Give the lowest and the highest note, such as G3-E5."; return; }
