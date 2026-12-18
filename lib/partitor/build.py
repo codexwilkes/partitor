@@ -43,7 +43,7 @@ from .lines import (
 )
 from .partplan import read_source, with_drawn_cues
 from .mapping import assign_maps, reference_key
-from .markcopy import copy_tempo, late_marks, own_copy_only, rest_runs, system_tempo, timesig_ink
+from .markcopy import copy_tempo, late_marks, own_copy_only, rest_runs, system_tempo, timesig_runs
 from .model import PageResult, RestRun, Strip
 from .typography import missing_fonts
 from .parallel import RENDER_WORKER_GB, job_count, page_worker_gb, worker_memory
@@ -691,22 +691,12 @@ def cmd_build(a: argparse.Namespace) -> int:
                 cuts_at = section_cuts(eff_of.get(srec["id"], ls_), nbars_)
                 copies = [(m["bar"], ink.mask) for m, ink in tempo_ink
                           if not (hdr_ is not None and ink.held_by([]))]
-                def sigs_of(names):
-                    if res is None:
-                        return {}
-                    ii = [srec["staves"][i] for i, x in enumerate(m) if x in names]
-                    out_ = {}
-                    for b_, _k in cuts_at:
-                        sg = timesig_ink(res, ii[0], gsys, b_ + 1) if ii else None
-                        if sg is not None:
-                            out_[b_ + 1] = sg
-                    return out_
                 rest = lambda names: rest_runs(nb_, b0_, new_move, hdr_,
                                          [*(marks_of.get(srec["id"]) or []),
                                           *[[0, t] for t in late(srec["id"], names)]],
                                          nums_of.get(srec["id"]) or [],
                                          cuts_at, sec_ends.get(srec["id"], ""), copies,
-                                         marked.get(srec["id"], set()), sigs_of(names))
+                                         marked.get(srec["id"], set()), timesig_runs(res, [srec["staves"][i] for i, x in enumerate(m) if x in names], gsys, cuts_at))
                 for part in ap:
                     if part not in m or part in idle:
                         ap[part].extend(rest([part]))

@@ -193,6 +193,13 @@ def timesig_ink(res: PageResult, idx: int, gsys: int, bar: int):
     return own[:, max(0, xs0 - 1):xs1 + 1].copy(), sp
 
 
+def timesig_runs(res, idx: list, gsys: int, cuts_at: list) -> dict:
+    """timesig_runs -> {bar index: (mask, sp)} of the time signature at the start of each section that
+    cuts_at opens, read on the first staff of idx (a part's staves in the system)."""
+    sigs = {b + 1: timesig_ink(res, idx[0], gsys, b + 1) for b, _k in cuts_at} if res is not None and idx else {}
+    return {b: sg for b, sg in sigs.items() if sg is not None}
+
+
 def rest_runs(bars: int, first: int | None, movement: bool, header: tuple | None,
               marks: list, nums: list, cuts_at: list = (), closes: str = "",
               tempo: list = (), marked: "set | None" = None, sigs: "dict | None" = None) -> list[RestRun]:

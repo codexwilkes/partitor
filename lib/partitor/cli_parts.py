@@ -307,8 +307,7 @@ def _side_lines(data: dict, part: str, side: str, cands: list[dict], why: str) -
 
 def check_ambitus_side(item: Path, part: str, side: str) -> None:
     """One doubtful side of a part (AMB-PICK): its candidates, numbered as the proof rings them.
-    xN: N is not a note (strike, stored by place); uN: take it back; Enter (or k): use the range
-    as it is now and mark the side checked; a range (G3-E5), auto or off: set as by hand."""
+    xN: not a note; uN: take it back; Enter (or k): the range offered, side checked; a range, auto, off."""
     err = ""
     while True:
         data = load_item(item)
@@ -320,21 +319,17 @@ def check_ambitus_side(item: Path, part: str, side: str) -> None:
         print()
         for ln in _side_lines(data, part, side, cands, why):
             print(ln)
-        en = enter_strike(data, part, side)         # Enter strikes a note that nothing supports
-        ern = enter_range(data, part, side)
+        en, ern = enter_strike(data, part, side), enter_range(data, part, side)
         form = {"part": part, "side": side, "range": rng, "doubt": why, "cands": cands,
-                "place": staff_place(data, part), "enter": {"strike": en, "range": ern},
-                **({"error": err} if err else {})}
-        v = ask(f"Enter = {ern}" + (f" ({en} is not a note)" if en else "")
-                + ", x1 = 1 is not a note, u1 = take it back, a range (G3-E5), off", "",
+                "place": staff_place(data, part), "enter": {"strike": en, "range": ern}, **({"error": err} if err else {})}
+        v = ask(f"Enter = {ern}" + (f" ({en} is not a note)" if en else "") + ", x1 = 1 is not a note, "
+                "u1 = take it back, a range (G3-E5), off", "",
                 key="ambitus.check", item=data.get("id"), _shown=ern, data=form)
         err = ""
         f = answers.forms_of("ambitus.check", v)
         if f in (["enter"], ["keep"]) or not v:
             if en:
                 strike(data, part, side, en)
-                _ok(f"ambitus:  {part}: {cands[en - 1]['pitch']} in bar {cands[en - 1]['bar']} is not a note "
-                    f"(u{en} takes it back)")
             check_side(data, part, side)
             save_item(item, data, f"{part}: the {'lowest' if side == 'low' else 'highest'} note checked")
             annotate_proof(item)
