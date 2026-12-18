@@ -37,7 +37,9 @@ result. The proof PDF (`<id>-proof.pdf`) is the place to look first.
 Not verified on a real score:
 
 - A tacet movement: see "Tacet" below (synthetic tests only).
-- An upbeat bar with no tempo mark over it and no repeat sign after it can be read as a full bar 1, with no
+- An upbeat bar with no tempo mark over it and no repeat sign after it is offered as a pickup only when the
+  last bar of the movement is short too, ends with a final or double barline, and the two add up to one bar
+  (synthetic tests only; no real score with this shape). Otherwise it can be read as a full bar 1, with no
   question when the source prints no bar numbers. Check bar 1; the bar menu (`p 1`) sets a pickup.
 - An attacca between movements: a page turn there is reported as at any movement start. Check the source.
 - A full score with more than 20 staves on a page.

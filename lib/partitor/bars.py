@@ -80,6 +80,7 @@ PICKUP_SHORT = 0.4    # a first bar this many bars short is a pickup
 TIME_SIG_SP = 2.5     # a time signature: in a movement's first bar, in no other system's prefix
 SPLIT_PART = 0.85     # each half of a split bar is at most this of a bar
 SPLIT_SUM = 1.35      # ... and both halves together at most this
+PICKUP_SUM_LOW, PICKUP_SUM_HIGH = 0.85, 1.15   # the upbeat and the last bar of the movement add up to one bar
 
 
 def _nbars(r: dict) -> int:
@@ -230,8 +231,16 @@ def propose_bar_rules(systems: list[dict]) -> dict:
             closing = [content(k, int(i)) for k in seg for i, kind in systems[k].get("repeats") or []
                        if kind == "end" and 0 <= int(i) < int(systems[k].get("bars", 0) or 0)
                        and (int(i) > 0 or k != k0)]
+            # a short last bar that ends the movement (final or double barline) and with the first
+            # bar makes one bar: the upbeat and its completion (no repeat, no tempo mark)
+            kl = seg[-1]
+            wl = systems[kl].get("widths") or []
+            ended = bool(wl) and len(wl) - 1 in {*(systems[kl].get("finals") or []),
+                                                  *(systems[kl].get("doubles") or [])}
+            last = wl[-1] / typical(kl) if ended and (kl != k0 or len(wl) > 1) else None
+            completes = last is not None and PICKUP_SUM_LOW <= timed + last <= PICKUP_SUM_HIGH
             if first <= 1.0 - PICKUP_SHORT or (timed <= 1.0 - PICKUP_SHORT and (
-                    _marked(systems[k0], 0)
+                    _marked(systems[k0], 0) or completes
                     or any(c <= SPLIT_PART and timed + c <= SPLIT_SUM for c in closing))):
                 rules["pickup"].append(systems[k0]["id"])
         for b in _boundaries(systems, seg, flat):

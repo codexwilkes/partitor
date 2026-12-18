@@ -269,7 +269,8 @@ notehead, slur or word goes whole to one owner.
      least 0.4 of a bar short -> bar 0; the next bar is 1. The first system of a movement also holds the
      time signature (2.5 staff spaces): the bar is judged without it only when a tempo mark stands over that
      bar, or a repeat sign closes a short bar that the upbeat completes (both together at most 1.35 of a
-     bar). Without such a second sign a narrow first bar stays a bar.
+     bar). A short last bar of the movement with a final or double barline completes it too when
+     the two add up to 0.85 to 1.15 bars. Without such a second sign a narrow first bar stays a bar.
    - Rest line after a double or final barline: the source staff of the part is read right of the barline
      (`markcopy.timesig_ink`): the glyph group that is 0.5 to 4 staff spaces wide and 1.2 to 4.6 high, centred on the
      middle line, with no more ink within 3 staff spaces, is the time signature. It is stamped after the clef and

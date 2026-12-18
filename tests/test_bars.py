@@ -876,6 +876,21 @@ class TestBarRules(unittest.TestCase):
         sy[0]["repeats"], sy[1]["repeats"] = [], []
         self.assertEqual(pt.propose_bar_rules(sy)["pickup"], [])
 
+    def test_pickup_completed_by_the_last_bar_without_a_repeat(self):
+        # no repeat, no tempo mark: a short first bar and a short last bar that ends the movement
+        # (final barline) add up to one bar
+        sy = self.menuetto()
+        sy[0]["repeats"], sy[1]["repeats"] = [], []
+        sy[0]["widths"] = sy[0]["widths"][:-1] + [10.2]
+        sy[-1]["widths"] = sy[-1]["widths"][:-1] + [5.5]
+        self.assertEqual(pt.propose_bar_rules(sy)["pickup"], [])            # no final barline: no evidence
+        sy[-1]["finals"] = [8]
+        self.assertEqual(pt.propose_bar_rules(sy)["pickup"], ["p1.s1"])
+        sy[-1]["widths"] = sy[-1]["widths"][:-1] + [11.3]                   # a full last bar: no upbeat
+        self.assertEqual(pt.propose_bar_rules(sy)["pickup"], [])
+        sy[-1]["widths"] = sy[-1]["widths"][:-1] + [2.0]                    # too short to complete it
+        self.assertEqual(pt.propose_bar_rules(sy)["pickup"], [])
+
     def test_pickup_under_a_tempo_mark_without_a_repeat(self):
         sy = self.menuetto()
         sy[0]["repeats"], sy[1]["repeats"] = [], []
