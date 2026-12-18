@@ -8,6 +8,31 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.0.0-rc.6 — 2026-12-17
+
+The sixth candidate of 1.0.0: the last known defects of the parts and the questions. The printed parts are still
+to be checked on paper.
+
+Every piece analyses its pages again once, at its next build (the analysis code changed).
+
+### Added
+
+- A part that the source never prints (it is in the part list, and no system maps a staff to it) prints one page
+  with its name and the word Tacet, when its `tacet` key is `auto` (a new piece). The staff size comes from another part.
+- An upbeat with no repeat sign and no tempo mark over it is offered as a pickup when the last bar of the movement
+  is short too, ends with a final or double barline, and the two add up to one bar.
+
+### Fixed
+
+- At a range question that doubts a note, Enter no longer keeps a note seen once that stands 3 or more steps beyond
+  the next note (a beam or a rest block read as a head). Enter strikes it; the question says so, `u1` takes it back,
+  and typing the range keeps the note. The web card agrees.
+- A rest line that starts a new section after a double barline shows the time signature that the source prints there.
+- The rest line of a part could print a black block when the last column of its clef and key held ink. It prints the staff lines.
+- A page number that one page shows, at an outer edge in the top margin, and that is the PDF page number or one more or
+  less, is left out of the parts. Before, it could split a rest.
+- The part viewer of the browser marks the rests, cues and page turns only on parts built in the browser after 1.0.0-rc.5: listed in the known limits.
+
 ## 1.0.0-rc.5 — 2026-12-16
 
 ### Added
