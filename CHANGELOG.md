@@ -8,6 +8,12 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.0.0 — 2026-12-18
+
+The first stable release. It is 1.0.0-rc.6 with no code change: the printed parts were checked on paper and
+are right. The command line on Linux (Ubuntu LTS with systemd) is the supported program. The web app is a public
+beta. Windows and macOS are best effort. A break of the interface needs a MAJOR number from now on.
+
 ## 1.0.0-rc.6 — 2026-12-17
 
 The sixth candidate of 1.0.0: the last known defects of the parts and the questions. The printed parts are still
