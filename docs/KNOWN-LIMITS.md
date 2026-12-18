@@ -121,8 +121,10 @@ per-system consistency.
 
 - A movement is printed as Tacet only when every bar of the part in it passes the rest test and the analysis read no
   notehead on its staves; a doubt keeps the
-  lines of rests. Not verified on a real score: the tests use synthetic lines. A part that has no staff in the
-  source at all is not built (no line to take the clef from), so it has no Tacet page.
+  lines of rests. Not verified on a real score: the tests use synthetic lines. A part in the part list that no
+  system maps to a staff (the source prints no staff for it) gets one page with its name and "Tacet", when its
+  `tacet` key is `auto`; the staff size comes from another part. A part that the map names by a typing mistake
+  gets that page too: check the part list.
 
 ## Cues
 

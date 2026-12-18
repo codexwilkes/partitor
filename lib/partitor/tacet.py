@@ -4,6 +4,8 @@
 the lines of rests (layout key `tacet`, DESIGN.md §4.2 item 9)."""
 from __future__ import annotations
 
+from dataclasses import replace as dc_replace
+
 import numpy as np
 
 from .lines import make_rest_strip, rest_only_bars
@@ -82,3 +84,18 @@ def apply_tacet(strips: list[Strip], opts: dict) -> tuple[list[Strip], list[int]
         last = b + 1
     out.extend(strips[last:])
     return out, [n for n, _, _ in found], len(movements(strips))
+
+
+def whole_piece_tacet(part: str, part_strips: dict, opts: dict) -> list[Strip] | None:
+    """whole_piece_tacet -> the one line "Tacet" of a part that the source never prints (no staff of
+    any system is mapped to it: the caller checks), or None: with `tacet: off`, or when no
+    other part has a line to take the staff and the title block from. The part stays in the part
+    list that the operator wrote (`parts`)."""
+    if opts.get("tacet", "off") != "auto":
+        return None
+    tpl = next((s for strips in part_strips.values() for s in strips
+                if isinstance(s, Strip) and s.rest_src is None and s.movement and s.hdr.any()), None) \
+        or next((s for strips in part_strips.values() for s in strips if isinstance(s, Strip)), None)
+    if tpl is None:
+        return None
+    return [tacet_strip(dc_replace(tpl, movement=True), opts)]

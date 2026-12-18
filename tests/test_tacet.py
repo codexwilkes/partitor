@@ -112,6 +112,23 @@ class TestTacet(unittest.TestCase):
         self.assertTrue(w.img.shape[1] > out[1].img.shape[1])
         self.assertFalse(w.img[w.staff_top:w.staff_bottom + 1].any())
 
+    def test_a_part_the_source_never_prints_gets_one_tacet_line(self):
+        import dataclasses
+        m = music(first=True)
+        hdr = np.zeros_like(m.img)
+        hdr[2:10, 5:55] = True                                         # the movement title above the staff
+        tpl = [dataclasses.replace(m, movement=True, hdr=hdr, img=m.img | hdr)]
+        parts = {"Flute": tpl, "Tacet part": []}
+        out = tacet.whole_piece_tacet("Tacet part", parts, ON)
+        self.assertEqual(len(out), 1)
+        self.assertEqual([lb[1] for lb in out[0].rest_labels], ["Tacet"])
+        self.assertTrue(out[0].movement)
+        self.assertFalse(out[0].img[out[0].staff_top:out[0].staff_bottom + 1].any())
+        self.assertEqual(tacet.apply_tacet(out, ON)[1], [1])          # the build records it as a tacet
+        self.assertIsNone(tacet.whole_piece_tacet("Tacet part", parts, {**ON, "tacet": "off"}))
+        self.assertIsNone(tacet.whole_piece_tacet("Tacet part", parts, pt.LAYOUT_DEFAULTS))
+        self.assertIsNone(tacet.whole_piece_tacet("Tacet part", {"Tacet part": [pt.RestRun(2, 1)]}, ON))
+
     def test_problem_part_tacet(self):
         data = {"built": {"parts": [{"part": "Canto", "tacet": [2], "movements": 3},
                                     {"part": "Bass", "tacet": [1], "movements": 1}]}}

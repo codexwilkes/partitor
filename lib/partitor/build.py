@@ -53,7 +53,7 @@ from .render import (
     staff_sp, turns,
 )
 from .strips import group_strip, make_strip, own_group_gap, set_bar_geometry
-from .tacet import apply_tacet
+from .tacet import apply_tacet, whole_piece_tacet
 
 
 # =============================================================================
@@ -1016,7 +1016,12 @@ def cmd_build(a: argparse.Namespace) -> int:
         if part in skip:
             steps.append(("skip", f"part:  {part}  (not extracted)"))
         elif not any(isinstance(x, Strip) for x in strips):
-            steps.append(("warn", f"part:  {part}  ({why_no_part(strips)})"))
+            mapped = any(part in (sr.get("map") or []) for sr in lay["systems"])
+            tac = None if mapped else whole_piece_tacet(part, part_strips, own_opts(part))
+            if tac is not None:        # a named part that the source never prints: one page "Tacet"
+                steps.append(("emit", part, tac, num, {"ambitus": ambitus_for(amb_data, part)}, False))
+            else:
+                steps.append(("warn", f"part:  {part}  ({why_no_part(strips)})"))
         else:
             steps.append(("emit", part, strips, num, {"ambitus": ambitus_for(amb_data, part)},
                           False))
