@@ -56,10 +56,12 @@ score of two or more parts):
 - A final or double barline splits a multi-bar rest. A new movement that has no large title gets its space and
   new line only when a final barline and a tempo word from the list stand there. The bar numbers start again at 1 there only when a printed number of the source after the
   mark counts back to 1; else they go on.
-- A page number or a running head above the first staff is left out of the parts only when two or more pages
-  of the analysed range show it (a number that follows the pages, or the same text at the same place). One
-  seen on a single page can be copied into a part and stop the merge of the rest bars there. A smaller
-  page-header distance leaves it out (**Settings**, or `partitor set ID page_header_sp=4`).
+- A page number or a running head above the first staff is left out of the parts when two or more pages
+  of the analysed range show it (a number that follows the pages, or the same text at the same place). A number
+  seen on a single page is left out too when it stands at an outer edge in the top margin of the page and is the
+  PDF page number or one more or less. Other text seen on one page (a running head, a number that is not near
+  the page) can be copied into a part and stop the merge of the rest bars there. A smaller page-header distance
+  leaves it out (**Settings**, or `partitor set ID page_header_sp=4`).
 
 ## Ambitus
 

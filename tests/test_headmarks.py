@@ -33,6 +33,15 @@ class PageHeaderDropTest(unittest.TestCase):
         self.assertEqual(page_header_drops([page(0, (900, 140, 915, 156, "11")),
                                             page(1, (30, 140, 45, 156, "40"))]), {})
 
+    def test_a_lone_number_that_is_the_pdf_page_or_a_neighbour_is_left_out(self):
+        top = (900, 40, 915, 56)                        # at the outer edge, in the top margin
+        self.assertEqual(page_header_drops([page(3, (*top, "4"))]), {"p4.s1": [list(top)]})
+        self.assertEqual(page_header_drops([page(3, (*top, "3"))]), {"p4.s1": [list(top)]})
+        self.assertEqual(page_header_drops([page(3, (*top, "5"))]), {"p4.s1": [list(top)]})
+        self.assertEqual(page_header_drops([page(3, (*top, "9"))]), {})          # a number far from the page
+        self.assertEqual(page_header_drops([page(3, (900, 140, 915, 156, "4"))]), {})   # below the margin
+        self.assertEqual(page_header_drops([page(3, (300, 40, 315, 56, "4"))]), {})     # not at an edge
+
     def test_a_number_away_from_edge_and_centre_stays(self):
         rows = [page(0, (300, 140, 315, 156, "1")), page(1, (300, 140, 315, 156, "2"))]
         self.assertEqual(page_header_drops(rows), {})

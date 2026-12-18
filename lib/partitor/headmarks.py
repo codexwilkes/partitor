@@ -14,6 +14,8 @@ SAME_Y = 0.015      # a running head stands at the same height (page heights) ..
 SAME_X = 0.05       # ... and at the same side distance (page widths; mirrored pages too)
 HEAD_ABOVE_SP = 3.0  # a running head stands this far above the first staff
 HEAD_MIN_CHARS = 4
+LONE_TOP = 0.08     # a number seen on one page only: its centre is in this top part of the page (page heights),
+LONE_NEAR = 1       # ... at an outer edge, and it is the PDF page number or this near to it
 _NUMBER = re.compile(r"^(?:[-–—]\s*)?(\d{1,4})(?:\s*[-–—])?$")
 
 
@@ -48,9 +50,14 @@ def page_header_drops(pages: "list[tuple[int, str, list, tuple]]") -> dict[str, 
             elif len(text) >= HEAD_MIN_CHARS and box[3] <= frame[3] - HEAD_ABOVE_SP * frame[2]:
                 heads.append((" ".join(text.split()).lower(), off, y, pno, sid, box))
     out: dict[str, list] = {}
-    for key, _pno, sid, box in seq:
+    for key, pno, sid, box in seq:
         if len(numbers[key]) >= 2:
             out.setdefault(sid, []).append(box)
+        elif abs(key - 1) <= LONE_NEAR:                # one page only: the PDF page number or a neighbour of it,
+            frame = next(f for q, _s, _r, f in pages if q == pno)   # at an outer edge in the top margin
+            off, y = _row_place([*box, ""], frame)
+            if off > EDGE_OFF and y <= LONE_TOP and box[3] <= frame[3] - HEAD_ABOVE_SP * frame[2]:
+                out.setdefault(sid, []).append(box)
     for text, off, y, pno, sid, box in heads:
         if any(q != pno and t == text and abs(o - off) <= SAME_X and abs(z - y) <= SAME_Y
                for t, o, z, q, _s, _b in heads):

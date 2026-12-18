@@ -370,7 +370,8 @@ notehead, slur or word goes whole to one owner.
    lists of `tempo.py`. Every part prints each mark (`markcopy.py`): the ink of
    the mark is stamped above the staff as header ink, unless the part's own staff
    or the system header prints it already, and a rest is cut at its bar.
-   Page numbers and running heads that two or more pages show
+   Page numbers and running heads that two or more pages show (a number on one page too, when it is at an outer
+   edge in the top margin and is the PDF page number or a neighbour of it)
    are left out of the parts (`headmarks.py`, key `head_drop`). The H-bar has a serif at
    each end; its look is the layout key `rest_bar` (0.8.31, §5.5). A movement of rests only prints "Tacet" (§4.2, tacet, 1.0.0).
    A part whose staves in a system show no notehead and no stem is a rest
