@@ -113,6 +113,19 @@ opened the test site, analysed an 8-page score in about 5 minutes and asked its 
   build 126 s without the cache, 11 s with it). About 0.6 MB a page. All caches together stay
   under 150 MiB: after each command the cache of the item analysed longest ago goes first. **Save zip**
   leaves the cache out, and an opened zip brings none.
+- **Start-up.** Measured on a quiet laptop in headless Chromium, from localhost (so no network time), partitor 1.0.2: the page said
+  ready after 8.4 s. Pyodide took 3.9 s, numpy, OpenCV and PyMuPDF 3.0 s, the engine import 0.9 s, the OCR 0.4 s. Now the worker
+  says ready after Pyodide, PyYAML, `engine.zip`, the library sync and the engine import (about 5.7 s), and loads the rest in the
+  background (about 9 s in all). The library list (list, delete, Save zip, Show proof) needs none of them (a test imports the entry
+  module with numpy, OpenCV and PyMuPDF blocked). Every other command waits for the background load (`heavyReady`), so it is never
+  slower than before by more than about 0.6 s. The page also keeps the list of the last visit in `localStorage` (`partitor-app-list`,
+  a copy; the library stays in IndexedDB) and shows it at once, with the buttons off, until the worker says ready; a list of
+  another build is not shown. The big files (engine, wheels) start to download at once, at low priority.
+  Tried and left out (2026-12-19): the Pyodide start is 3.8 s of Python start-up, not wasm compile (0.06 s), and the cache headers
+  (`immutable`) did not change it. A Pyodide memory snapshot (`_makeSnapshot`, with the engine imported) restored in 0.3 s, but it is
+  private and experimental in Pyodide 0.29.5: it holds no files of the in-memory file system, `loadPackage` cannot run before it, and
+  after a restore `import numpy` raised a fatal "function signature mismatch" in Node, and the browser tab crashed during an analysis.
+  Try it again with a later Pyodide.
 - **Download.** About 52 MiB (about 40 MB with gzip) at the first visit; the browser caches it. The largest
   file is the PyMuPDF wheel (18 MB). The build checks that no file is above 25 MiB.
 - **Minimum browser.** Pyodide 0.29.5 uses class static blocks, a JavaScript syntax that Safari
@@ -150,7 +163,7 @@ native integer (WebAssembly has 32 bits).
 |---|---|
 | `partitor_browser/pack.py` | The hooks: OCR through `js.partitorOcr`, `ocr_id` from `js.partitorOcrVersion`, library `/partitor`, a fixed memory value (2 GiB; the page cannot read free memory, and the value only caps the job count), no console set-up, the setup hint; the question protocol: `ask_handler` sends each question as JSON to `js.partitorAsk`, `event_handler` sends each event to `js.partitorEvent` (`BEFORE_ASK` and `ON_EVENT`: the entry's proof column). |
 | `partitor_browser/entry.py` | `run(*args)`: sets `PARTITOR_JOBS=1`, calls `hooks.install(pack)`, runs one command, returns the exit code. |
-| `web/worker.js` | The Web Worker: loads Pyodide, the packages, `engine.zip` and the OCR; mounts the library at `/partitor` (IDBFS; not `/lib`, which hides the packages of Pyodide); waits for the page's answer (`SharedArrayBuffer` and `Atomics.wait`) to a question as data (`partitorAsk`), or to `input()` without it; passes the engine's events to the page (`partitorEvent`); gives the page's stop byte to Pyodide (`setInterruptBuffer`). |
+| `web/worker.js` | The Web Worker: loads Pyodide, PyYAML and `engine.zip`, says ready, then loads numpy, OpenCV, PyMuPDF and the OCR in the background (see "Start-up"); mounts the library at `/partitor` (IDBFS; not `/lib`, which hides the packages of Pyodide); waits for the page's answer (`SharedArrayBuffer` and `Atomics.wait`) to a question as data (`partitorAsk`), or to `input()` without it; passes the engine's events to the page (`partitorEvent`); gives the page's stop byte to Pyodide (`setInterruptBuffer`). |
 | `web/ocr-bridge.js` | Loads the WebAssembly Tesseract and gives `partitorOcr(bytes, width, height, digits)`: one line (page segmentation mode 7), digits 0-9 for bar numbers, as `tesseract --psm 7` on Linux. |
 | `partitor_browser/page.py` | For the test page: the proof to show (drawn as PNG pages with PyMuPDF, before each question, only when the file changed), an item folder into the library (folder or zip) and out (zip), the command line. |
 | `web/onetab.js` | `partitorOneTab`: one tab of the browser runs partitor (the Web Lock `partitor-library`); a second tab waits or takes it (see "Limits"). |

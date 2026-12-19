@@ -290,7 +290,9 @@ def build(root: Path, cache: Path, out: Path, manifest: Path) -> list[str]:
     version = (root / "VERSION").read_text(encoding="utf-8").strip()
     pymupdf = next(it["file"] for it in items if it["id"] == "pymupdf")
     (out / "build.json").write_text(json.dumps({"version": version, "commit": commit, "dirty": dirty,
-                                                "pymupdf": pymupdf, "token": token}, indent=1) + "\n",
+                                                "pymupdf": pymupdf,
+                                                "heavy": [it["file"] for it in items if it["id"] in ("numpy", "opencv-python", "pymupdf")],
+                                                "token": token}, indent=1) + "\n",
                                     encoding="utf-8", newline="\n")
     (out / "SOURCE.txt").write_text(
         f"partitor {version}, commit {commit}{' with local changes' if dirty else ''}.\n"

@@ -102,10 +102,42 @@ self.partitorEvent = (kind, json) => {
   postMessage({event: {kind, data: JSON.parse(json)}});
 };
 
+// The big files start to download at once, at low priority, so they come while Pyodide starts. The
+// HTTP cache keeps them for loadPackage and fetchBytes below. 
+const prefetch = build => {
+  for (const f of ["engine.zip" + V, ...(build.heavy || [build.pymupdf])])
+    fetch(f, {priority: "low"}).then(r => r.arrayBuffer(), () => {});
+};
+// The heavy part: numpy, OpenCV, PyMuPDF and Tesseract. The page shows the library without them; every
+// command except the light ones (LIGHT) waits for this (heavyReady).
+let heavyReady = null;
+function startHeavy(py, build, t0) {
+  const mark = name => console.debug(`[start-up] ${name} ${((performance.now() - t0) / 1000).toFixed(2)} s`);
+  return heavyReady = (async () => {
+    await py.loadPackage(["numpy", "opencv-python", "./" + build.pymupdf]);
+    mark("packages loaded");
+    let ocr = "off";
+    try {
+      const trained = {eng: await fetchBytes("eng.traineddata")};      // the other languages: P-029; one that fails to load is left out
+      await Promise.all(["deu", "lat", "ita", "fra"].map(async l => {
+        try { trained[l] = await fetchBytes(l + ".traineddata"); } catch (e) { out(`OCR language ${l} not loaded: ${e}\n`); } }));
+      await setupOcr(TesseractCore, trained, {locateFile: f => "./" + f});
+      ocr = partitorOcrVersion();
+    } catch (e) { out(`OCR not loaded: ${e}\n`); }
+    mark("ocr ready");
+    postMessage({heavy: {ocr}});
+    return ocr;
+  })();
+  heavyReady.catch(e => out(`partitor could not load OpenCV or PyMuPDF: ${e}\n`));
+  return heavyReady;
+}
 const ready = (async () => {
   const t0 = performance.now();
+  const mark = name => console.debug(`[start-up] ${name} ${((performance.now() - t0) / 1000).toFixed(2)} s`);
   const build = await (await fetch("build.json" + V)).json();
+  prefetch(build);
   const py = await loadPyodide({indexURL: "./"});
+  mark("pyodide loaded");
   py.setStdout({write: buf => { const s = dec.decode(buf); out(s); const i = s.lastIndexOf("\n");
     pending = i < 0 ? pending + s : s.slice(i + 1); since = (since + s).slice(-20000); return buf.length; }});
   py.setStderr({write: buf => { out(dec.decode(buf)); return buf.length; }});
@@ -115,16 +147,10 @@ const ready = (async () => {
     out(ans + "\n"); pending = "";
     return ans + "\n";
   }});
-  await py.loadPackage(["numpy", "opencv-python", "pyyaml", "./" + build.pymupdf]);
+  await py.loadPackage(["pyyaml"]);                // the library list needs only this
+  mark("pyyaml loaded");
   py.unpackArchive(await fetchBytes("engine.zip" + V), "zip", {extractDir: "/engine"});
-  let ocr = "off";
-  try {
-    const trained = {eng: await fetchBytes("eng.traineddata")};      // the other languages: P-029; one that fails to load is left out
-    await Promise.all(["deu", "lat", "ita", "fra"].map(async l => {
-      try { trained[l] = await fetchBytes(l + ".traineddata"); } catch (e) { out(`OCR language ${l} not loaded: ${e}\n`); } }));
-    await setupOcr(TesseractCore, trained, {locateFile: f => "./" + f});
-    ocr = partitorOcrVersion();
-  } catch (e) { out(`OCR not loaded: ${e}\n`); }
+  mark("engine unpacked");
   py.FS.mkdirTree("/partitor");
   py.FS.mount(py.FS.filesystems.IDBFS, {}, "/partitor");
   await sync(py, true);
@@ -149,6 +175,7 @@ os.makedirs("/partitor/library", exist_ok=True)
 sys.path[:0] = ["/engine/lib", "/engine/platforms/browser"]
 `);
   await sync(py, false);
+  mark("library synced");
   const entry = py.pyimport("partitor_browser.entry");
   entryMod = entry;
   entry.setup_page((title, pages, pdf, clean) => {    // called from Python before a question
@@ -156,8 +183,10 @@ sys.path[:0] = ["/engine/lib", "/engine/platforms/browser"]
     postMessage({proof: {title, pages: p, pdf: d, clean: c}}, [...p.map(x => x.buffer), d.buffer, ...c.map(x => x.buffer)]);
   });
   const lib = JSON.parse(entry.after_command());
-  postMessage({ready: ((performance.now() - t0) / 1000).toFixed(1), ocr, version: build.version,
+  mark("entry imported, ready");
+  postMessage({ready: ((performance.now() - t0) / 1000).toFixed(1), ocr: "loading", version: build.version,
                items: lib.items, info: lib.info, logo: logoNow(entry), recovered});
+  startHeavy(py, build, t0);
   return {py, entry};
 })();
 ready.catch(e => postMessage({error: String(e)}));
@@ -170,6 +199,7 @@ onmessage = async ({data}) => {
   }
   try {
     const {py, entry} = await ready;
+    if (!(data.exportItem || data.deleteItem || data.focus)) await heavyReady;   // LIGHT: these three need neither OpenCV nor PyMuPDF
     const t = performance.now();
     const res = {};
     let rc = 0, transfer = [];

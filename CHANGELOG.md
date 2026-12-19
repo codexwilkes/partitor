@@ -8,6 +8,13 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+### Changed
+
+- Browser version: faster start. The library list shows after about 5.7 s instead of 8.4 s (measured on a quiet laptop, localhost),
+  because numpy, OpenCV, PyMuPDF and the OCR load in the background after the page is ready; a command that needs them waits.
+  The page shows the list of the last visit at once, with its buttons off, until partitor is ready. The large downloads start
+  at once, at low priority.
+
 ## 1.0.2 — 2026-12-19
 
 Fixes only (PATCH): one clef fix. Every piece analyses its pages again once, at its next build (the analysis code changed).

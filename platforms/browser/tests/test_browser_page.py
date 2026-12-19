@@ -1400,6 +1400,72 @@ class EngineDataPageTests(unittest.TestCase):
         self.assertLess(panel.index("...menuNotes(q)"), panel.index("...problemCount(probs)"))
 
 
+class StartUpTests(unittest.TestCase):
+    """The start-up order of the musician page (README.md, "Start-up"): the library list needs neither
+    OpenCV nor PyMuPDF, so the worker loads them after it says ready, and the page shows the list of the
+    last visit at once."""
+
+    WEB = ROOT / "platforms" / "browser" / "web"
+
+    def test_the_entry_module_imports_without_the_heavy_libraries(self):
+        code = (
+            "import sys, importlib.abc\n"
+            "class Block(importlib.abc.MetaPathFinder):\n"
+            "    def find_spec(self, name, path, target=None):\n"
+            "        if name.split('.')[0] in ('cv2', 'numpy', 'pymupdf', 'fitz'):\n"
+            "            raise ImportError('blocked ' + name)\n"
+            "sys.meta_path.insert(0, Block())\n"
+            f"sys.path[:0] = [{str(ROOT / 'lib')!r}, {str(ROOT / 'platforms' / 'browser')!r}]\n"
+            "import partitor_browser.entry\n"
+            "print('ok')\n")
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.stdout.strip(), "ok", r.stderr[-400:])
+
+    def test_the_library_list_works_without_the_heavy_libraries(self):
+        code = (
+            "import sys, importlib.abc, tempfile, os\n"
+            "class Block(importlib.abc.MetaPathFinder):\n"
+            "    def find_spec(self, name, path, target=None):\n"
+            "        if name.split('.')[0] in ('cv2', 'numpy', 'pymupdf', 'fitz'):\n"
+            "            raise ImportError('blocked ' + name)\n"
+            "sys.meta_path.insert(0, Block())\n"
+            f"sys.path[:0] = [{str(ROOT / 'lib')!r}, {str(ROOT / 'platforms' / 'browser')!r}]\n"
+            "from pathlib import Path\n"
+            "from partitor_browser import page\n"
+            "d = Path(tempfile.mkdtemp())\n"
+            "print(page.item_info(d), page.item_folders(d))\n")
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.stdout.strip(), "[] []", r.stderr[-400:])
+
+    def test_the_worker_says_ready_before_the_heavy_packages(self):
+        w = (self.WEB / "worker.js").read_text(encoding="utf-8")
+        self.assertEqual(w.count("loadPackage("), 2)
+        self.assertIn('py.loadPackage(["pyyaml"])', w)              # the list needs only this
+        self.assertLess(w.index('py.loadPackage(["pyyaml"])'), w.index("postMessage({ready"))
+        self.assertGreater(w.index('py.loadPackage(["numpy"'), w.index("function startHeavy"))
+        self.assertIn("startHeavy(py, build, t0);", w)
+        self.assertLess(w.index("postMessage({ready"), w.index("startHeavy(py, build, t0);"))
+        self.assertNotIn("setupOcr(", w[:w.index("function startHeavy")])   # OCR starts with the heavy part
+
+    def test_only_the_light_commands_skip_the_wait(self):
+        w = (self.WEB / "worker.js").read_text(encoding="utf-8")
+        m = re.search(r"if \(!\(([^)]*)\)\) await heavyReady;", w)
+        self.assertIsNotNone(m)
+        self.assertEqual(sorted(re.findall(r"data\.(\w+)", m.group(1))), ["deleteItem", "exportItem", "focus"])
+
+    def test_the_worker_starts_the_big_downloads_at_once(self):
+        w = (self.WEB / "worker.js").read_text(encoding="utf-8")
+        self.assertLess(w.index("prefetch(build);"), w.index("await loadPyodide"))
+
+    def test_the_page_keeps_and_shows_the_list_of_the_last_visit(self):
+        h = (self.WEB / "index.html").read_text(encoding="utf-8")
+        self.assertIn("function showSnapshot()", h)
+        self.assertIn('if (!keepSnapshot) saveSnapshot(items);', h)
+        self.assertRegex(h, r"function startWorker\(\) \{\n  showSnapshot\(\);")
+        self.assertIn('snap.build !== "__BUILD__"', h)             # a list of another build is not shown
+        self.assertRegex(h, r'for \(const el of document.querySelectorAll\("#home input, #home button"\)\) el.disabled = true;')
+
+
 class NumberFieldTest(unittest.TestCase):
     def test_number_fields_are_styled_as_the_other_fields(self):
         """The settings form makes number inputs; they had the small default look of the browser."""

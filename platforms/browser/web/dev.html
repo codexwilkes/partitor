@@ -166,6 +166,7 @@ function onWorker({data: d}) {
   }
   if (d.proof) showProof(d.proof);
   if (d.event) onEvent(d.event);
+  if (d.heavy) $("s").textContent = $("s").textContent.replace(/Tesseract [^)]*/, "Tesseract " + d.heavy.ocr);
   if (d.ready) { $("s").textContent = `Ready in ${d.ready} s (partitor ${d.version}, Tesseract ${d.ocr}).`;
     setItems(d.items); busy(false); working(false); }
   if (d.ask !== undefined) { $("qt").textContent = d.ask.trim() || "answer"; $("qc").textContent = d.context || ""; $("q").hidden = false; working(false);

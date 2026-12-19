@@ -330,6 +330,8 @@ class BuildTests(unittest.TestCase):
         self.assertIn("MiniSearch 7.2.0, MIT", (out / "THIRD-PARTY.txt").read_text(encoding="utf-8"))
         info = json.loads((out / "build.json").read_text(encoding="utf-8"))
         self.assertEqual(info["pymupdf"], "pymupdf-1-wasm32.whl")
+        self.assertIsInstance(info["heavy"], list)                   # the files the worker loads after "ready"
+        self.assertIn("pymupdf-1-wasm32.whl", info["heavy"])
         for name in bb.PAGES:
             page = (out / name).read_text(encoding="utf-8")
             self.assertNotIn(bb.BUILD_MARK, page, name)

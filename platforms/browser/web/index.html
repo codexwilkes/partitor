@@ -385,9 +385,26 @@ const QWORDS = {"new.pages": "Which pages of the PDF are the score? Leave the bo
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const STATE = {"built": "built", "ready to build": "ready", "changes not built": "ready"};
 
+// The list of pieces of the last visit stays in localStorage (a copy; the library itself is in IndexedDB),
+// so the page shows it at once, before the engine is ready. Its buttons stay off until partitor is ready.
+const SNAP = "partitor-app-list";
+let keepSnapshot = false;                       // true while the list of the last visit is drawn: it is not saved again
+function saveSnapshot(items) { try { localStorage.setItem(SNAP, JSON.stringify({build: "__BUILD__", items})); } catch (e) { /* full or off */ } }
+function showSnapshot() {
+  try {
+    const snap = JSON.parse(localStorage.getItem(SNAP) || "null");
+    if (!snap || snap.build !== "__BUILD__" || !Array.isArray(snap.items) || !snap.items.length) return;
+    keepSnapshot = true;
+    try { showList(snap.items); } finally { keepSnapshot = false; }
+    $("home").hidden = false;
+    for (const el of document.querySelectorAll("#home input, #home button")) el.disabled = true;
+    working(true, "Loading partitor… Your pieces from the last visit show below. The buttons work when partitor is ready.");
+  } catch (e) { /* no copy: the page waits as before */ }
+}
 function showList(items) {                      // one card a piece, newest first
   if (!items) return;
   info = items;
+  if (!keepSnapshot) saveSnapshot(items);
   $("f").parentElement.classList.toggle("primary", !items.length);   // one main action: New score only when empty
   $("find").hidden = items.length < 2;            // G11: a filter when there is more than one piece
   if (!items.length) { $("list").innerHTML = '<p class="meta">No piece yet.</p>'; return; }
@@ -1633,6 +1650,7 @@ $("viewer").onkeydown = e => {
   if (e.key === "ArrowRight" && !$("vnext").disabled) viewerAsk(vw.part, vw.page + 1);
 };
 function startWorker() {
+  showSnapshot();
   w = new Worker("worker.js?v=__BUILD__");       // build-browser.py puts its build token here
   w.onmessage = onWorker; w.postMessage({sab, intr});
 }
