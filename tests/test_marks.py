@@ -431,6 +431,15 @@ class TimeSigOnRestLineTest(unittest.TestCase):
         from partitor.markcopy import timesig_ink
         self.assertIsNone(timesig_ink(self.res(notes=True), 0, 0, 2))
 
+    def test_a_part_without_a_staff_reads_the_system_staves(self):
+        from partitor.markcopy import timesig_runs
+        res = self.res()
+        self.assertEqual(timesig_runs(res, [], 0, [(1, "double")]), {})        # nothing to read on
+        out = timesig_runs(res, [], 0, [(1, "double")], [0])                   # the staves of the system
+        self.assertEqual(list(out), [2])
+        self.assertEqual(timesig_runs(res, [0], 0, [(1, "double")], [0]).keys(), out.keys())
+        self.assertEqual(timesig_runs(self.res(sig=False), [], 0, [(1, "double")], [0]), {})
+
     def test_the_run_carries_it_and_a_run_with_it_is_not_merged(self):
         from partitor.markcopy import rest_runs
         sig = (object(), 18.0)

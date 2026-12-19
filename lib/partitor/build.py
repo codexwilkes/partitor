@@ -696,7 +696,7 @@ def cmd_build(a: argparse.Namespace) -> int:
                                           *[[0, t] for t in late(srec["id"], names)]],
                                          nums_of.get(srec["id"]) or [],
                                          cuts_at, sec_ends.get(srec["id"], ""), copies,
-                                         marked.get(srec["id"], set()), timesig_runs(res, [srec["staves"][i] for i, x in enumerate(m) if x in names], gsys, cuts_at))
+                                         marked.get(srec["id"], set()), timesig_runs(res, [srec["staves"][i] for i, x in enumerate(m) if x in names], gsys, cuts_at, list(srec["staves"])))
                 for part in ap:
                     if part not in m or part in idle:
                         ap[part].extend(rest([part]))
