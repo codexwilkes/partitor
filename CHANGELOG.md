@@ -8,6 +8,10 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.0.1 — 2026-12-19
+
+Documentation only. No code change.
+
 ### Changed
 
 - The architecture page (`docs/ARCHITECTURE.md`) now describes the browser version as well as Linux: the opening
