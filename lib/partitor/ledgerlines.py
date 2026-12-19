@@ -213,7 +213,7 @@ def _octave_eight_below(owner: np.ndarray, st: Staff, idx: int, sp: float,
 def _eight_on_next_clef(owner: np.ndarray, st: Staff, idx: int, sp: float,
                         x0: int, x1: int, lo: float, hi: float) -> bool:
     """The 8 touches the top of the clef of the staff below, and the ink of the pair is owned by that staff
-    (Schein p12, P-662): one blob over 2 sp high. Its top 1.6 sp are taken as the 8: they must be 0.6-1.4 sp wide,
+    (benchmark score p12, P-662): one blob over 2 sp high. Its top 1.6 sp are taken as the 8: they must be 0.6-1.4 sp wide,
     centred like an 8, 1.2 times as high as wide, and have a hole."""
     import cv2
     import numpy as np

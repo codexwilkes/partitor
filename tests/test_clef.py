@@ -358,7 +358,7 @@ class TestClefsAndSpacing(unittest.TestCase):
 
     def _eight_on_next_clef(self, with_eight: bool = True):
         """P-662: the 8 under a G clef touches the top of the clef of the staff below, and the ink of the pair
-        belongs to the staff below (scan, Schein p12): one blob, 3 sp high, owned by index 1."""
+        belongs to the staff below (benchmark scan p12): one blob, 3 sp high, owned by index 1."""
         sp, x0 = 21, 40
         owner = np.full((520, 260), -1, np.int32)
         st = pt.Staff(0, 0, [60 + sp * k for k in range(5)], x0, 250)
