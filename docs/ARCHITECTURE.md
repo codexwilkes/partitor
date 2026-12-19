@@ -8,17 +8,40 @@ Contributors: the diagrams follow the contract at the end of this page.
 
 ## The parts of a run
 
-partitor is a command-line program. It has no web interface, no server and no network access.
-An experimental browser pack (`platforms/browser/`) runs the same engine inside a web browser, from
-static files: there is still no server program, and the engine makes no network request.
-On Linux you start the wrapper `bin/partitor` as root. The wrapper checks the paths and the
-library folder and never reads a PDF. It starts the engine as the system user `partitor`, in a
-sandbox (`docs/SANDBOX.md`). The engine reads score PDFs from the `inbox` folder of the library
-and writes proofs and parts into the `library` folder.
+partitor runs in two ways: as a command-line program on Linux (the supported system), or in a web
+browser (a public beta, `platforms/browser/`). Both run the same engine. Neither has a server program
+that handles your scores.
+
+**In the browser.** The page is static files. The host only sends them. The engine runs inside the
+browser, in WebAssembly, in the browser's own sandbox. Your scores stay on your computer and nothing
+is uploaded. The library of your pieces is kept in the browser's storage, and the browser can clear it:
+**Save zip** keeps a copy of a piece. The browser cannot open a network share.
 
 ```mermaid
 flowchart TB
-  subgraph terminal["Your terminal"]
+  subgraph computer["Your computer"]
+    subgraph browser["Web browser: its own sandbox"]
+      page["Page: questions, proof and buttons"]
+      engine["Engine in WebAssembly, with OCR in WebAssembly"]
+      store["Browser storage: your pieces"]
+    end
+    files["Your files: score PDFs, parts, saved zips"]
+  end
+  host["Web host: sends the page files only"]
+  host -->|"page files"| page
+  page --> engine
+  engine <--> store
+  files <-->|"import PDFs and zips, download parts and zips"| page
+```
+
+**On Linux (terminal).** You start the wrapper `bin/partitor` as root. The wrapper checks the paths
+and the library folder and never reads a PDF. It starts the engine as the system user `partitor`, in
+a sandbox (`docs/SANDBOX.md`) with no network. The engine reads score PDFs from the `inbox` folder of
+the library and writes proofs and parts into the `library` folder.
+
+```mermaid
+flowchart TB
+  subgraph terminal["Your terminal (Linux)"]
     op["Terminal or SSH"]
   end
   subgraph host["Linux host"]
@@ -50,11 +73,12 @@ folder is internal.
 ## From score to parts
 
 Five stages. You can go back from Review to Edit as often as you like. Nothing is built until
-the last stage.
+the last stage. On Linux you add a score by putting the PDF in the inbox. In the browser you click
+**New score from a PDF**.
 
 ```mermaid
 flowchart TB
-  drop["1 Drop: PDF in the inbox"]
+  drop["1 Add: the score PDF"]
   analyse["2 Analyse: read every page"]
   edit["3 Edit: names, choices, layout"]
   review["4 Review: proof and settings"]

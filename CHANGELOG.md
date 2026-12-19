@@ -8,6 +8,12 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+### Changed
+
+- The architecture page (`docs/ARCHITECTURE.md`) now describes the browser version as well as Linux: the opening
+  covers both, the browser has its own diagram (page, engine in WebAssembly, browser storage, your files), the
+  Linux diagram is labelled, and stage 1 is "Add" instead of "Drop".
+
 ## 1.0.0 — 2026-12-18
 
 The first stable release. It is 1.0.0-rc.6 with no code change: the printed parts were checked on paper and

@@ -59,8 +59,9 @@ Status: early public release. Read `docs/KNOWN-LIMITS.md` before you rely on it.
   Your corrections persist when you analyse again.
 - You can rebuild one part, change its paper or staff size, and print again,
   without a new analysis of the whole score.
-- Your scores stay on your own computer or your own NAS. There is no network
-  use and nothing is sent anywhere.
+- Your scores stay on your own computer or your own NAS. The engine makes no
+  network connection and nothing is sent anywhere. In the web browser version
+  the host sends only the page files, and the scores stay in the browser.
 
 ## For clarity
 
