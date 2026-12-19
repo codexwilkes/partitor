@@ -356,6 +356,29 @@ class TestClefsAndSpacing(unittest.TestCase):
         clef_x = (st.x0 + int(0.9 * sp), st.x0 + int(3.4 * sp))
         self.assertTrue(clef._octave_eight_below(owner, st, 0, sp, clef_x))
 
+    def _eight_on_next_clef(self, with_eight: bool = True):
+        """P-662: the 8 under a G clef touches the top of the clef of the staff below, and the ink of the pair
+        belongs to the staff below (scan, Schein p12): one blob, 3 sp high, owned by index 1."""
+        sp, x0 = 21, 40
+        owner = np.full((520, 260), -1, np.int32)
+        st = pt.Staff(0, 0, [60 + sp * k for k in range(5)], x0, 250)
+        bot = int(st.bottom)
+        cx, h = x0 + int(2.3 * sp), int(1.4 * sp)
+        top = bot + int(2.1 * sp)
+        if with_eight:
+            cv2.ellipse(owner, (cx, top + h // 4), (7, h // 4), 0, 0, 360, 1, 3)       # the 8: two rings
+            cv2.ellipse(owner, (cx, top + 3 * h // 4), (8, h // 4), 0, 0, 360, 1, 3)
+        owner[top + h:top + h + int(1.1 * sp), cx - 5:cx + 6] = 1                      # the curl of the next clef
+        return owner, st, sp
+
+    def test_eight_below_joined_to_the_clef_of_the_next_staff(self):
+        owner, st, sp = self._eight_on_next_clef()
+        self.assertTrue(clef._octave_eight_below(owner, st, 0, sp))
+
+    def test_no_eight_when_only_the_next_clef_stands_there(self):
+        owner, st, sp = self._eight_on_next_clef(with_eight=False)
+        self.assertFalse(clef._octave_eight_below(owner, st, 0, sp))
+
     def test_eight_below_not_right_of_the_clef(self):
         # a ring with a hole right of the clef (a lyric letter) is no 8
         owner, st, sp = self._late_eight_staff(4.2, 3.0)

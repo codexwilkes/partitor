@@ -1108,6 +1108,40 @@ def _octave_eight_below(owner: np.ndarray, st: Staff, idx: int, sp: float,
             k_, _, _, _ = cv2.connectedComponentsWithStats(np.pad(inv, 1, constant_values=1), connectivity=4)
             if k_ - 1 >= 2:                           # outside + at least one hole
                 return True
+    return _eight_on_next_clef(owner, st, idx, sp, x0, x1, lo, hi)
+
+
+def _eight_on_next_clef(owner: np.ndarray, st: Staff, idx: int, sp: float,
+                        x0: int, x1: int, lo: float, hi: float) -> bool:
+    """The 8 touches the top of the clef of the staff below, and the ink of the pair is owned by that staff
+    (Schein p12, P-662): one blob over 2 sp high. Its top 1.6 sp are taken as the 8: they must be 0.6-1.4 sp wide,
+    centred like an 8, 1.2 times as high as wide, and have a hole."""
+    import cv2
+    import numpy as np
+    y0, y1 = int(st.bottom + 1.2 * sp), min(owner.shape[0], int(st.bottom + 4.6 * sp))
+    if y1 <= y0:
+        return False
+    m = ((owner[y0:y1, x0:x1] == idx) | (owner[y0:y1, x0:x1] == idx + 1)).astype(np.uint8)
+    n, lab, stt, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
+    for j in range(1, n):
+        x, y, w, h, a = stt[j]
+        if h <= 2.0 * sp or w > 2.2 * sp:
+            continue
+        hs = int(1.6 * sp)
+        top8 = (lab[y:y + hs, x:x + w] == j).astype(np.uint8)
+        rows = np.flatnonzero(top8.any(axis=1))
+        cols = np.flatnonzero(top8.any(axis=0))
+        if len(rows) == 0:
+            continue
+        w8, h8 = cols[-1] - cols[0] + 1, rows[-1] + 1
+        if not 0.6 * sp <= w8 <= 1.4 * sp or h8 < 1.2 * w8:
+            continue
+        if not lo <= x0 + x + (cols[0] + cols[-1] + 1) / 2.0 - st.x0 <= hi:
+            continue
+        inv = 1 - top8
+        k_, _, _, _ = cv2.connectedComponentsWithStats(np.pad(inv, 1, constant_values=1), connectivity=4)
+        if k_ - 1 >= 2:
+            return True
     return False
 
 
