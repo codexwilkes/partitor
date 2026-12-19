@@ -8,6 +8,10 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.0.3 — 2026-12-19
+
+Browser version only (PATCH): a faster start. No change to the engine or the public surface.
+
 ### Changed
 
 - Browser version: faster start. The library list shows after about 5.7 s instead of 8.4 s (measured on a quiet laptop, localhost),
