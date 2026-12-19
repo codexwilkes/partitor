@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Nathan Wilkes
-"""Ledger lines beside a notehead, a head joined to its ledger line, and the strokes of a sharp (notehead steps, clef.note_steps)."""
+"""Ledger lines beside a notehead, a head joined to its ledger line, the strokes of a sharp (notehead steps, clef.note_steps) and the 8 under a G clef (clef.clef_signature)."""
 from __future__ import annotations
 
 
@@ -157,4 +157,88 @@ def _two_strokes(ink: np.ndarray, x: int, w: int, yc: float, sp: float) -> bool:
             if not between[a:a + end_rows].any(axis=1).all() \
                     and not between[b - end_rows:b].any(axis=1).all():   # of round heads closes them
                 return True
+    return False
+
+
+def _octave_eight_below(owner: np.ndarray, st: Staff, idx: int, sp: float,
+                        clef_x: "tuple[int, int] | None" = None) -> bool:
+    """A small '8' under a G clef (vocal tenor): a piece 0.5-1.7 sp high,
+    0.3-1.2 sp wide, with a hole (up to 2.0 x 1.4 sp when 1.35 times as
+    high as wide: a scan with a large 8), 1.2-4 sp below the bottom line, centred
+    under the clef (0.8-2.6 sp after the staff start; lyrics start later).
+    Some engravings let the 8 touch the clef's curl: the window then cuts
+    the curl and the blob is curl + 8, too wide. A second window starts
+    1.7 sp below the line, under the curl, and takes the 8 alone.
+    clef_x: the page columns of the clef as found. The 8 is then centred
+    from the clef's left edge to 0.3 sp past its right edge, in a window to
+    0.6 sp past it and 4.6 sp below the line: a clef that starts about 1 sp
+    after the staff start has its 8 near 2.8 sp, past the fixed range, and
+    its 8 may reach 4 sp below the line (0.46.2). There a label can stand
+    under the clef too: the 8 must then be 1.3 sp high or more and 1.35
+    times as high as wide (the o of "[o Cembalo]" is 0.9 sp, 1.24)."""
+    import cv2
+    import numpy as np
+    x0, x1 = max(0, int(st.x0 + 0.25 * sp)), int(st.x0 + 3.4 * sp)
+    lo, hi, deep = 0.8 * sp, 2.6 * sp, 4.0       # centre of the 8, after the staff start; window depth
+    if clef_x is not None:
+        x0, x1 = max(0, int(clef_x[0] - 0.3 * sp)), int(clef_x[1] + 0.6 * sp)
+        lo, hi, deep = clef_x[0] - st.x0, clef_x[1] + 0.3 * sp - st.x0, 4.6
+    for top in (1.2, 1.7):
+        y0, y1 = int(st.bottom + top * sp), min(owner.shape[0], int(st.bottom + deep * sp))
+        if y1 <= y0:
+            continue
+        m = (owner[y0:y1, x0:x1] == idx).astype(np.uint8)
+        n, lab, stt, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
+        for j in range(1, n):
+            x, y, w, h, a = stt[j]
+            if not (0.5 * sp <= h <= 2.0 * sp and 0.3 * sp <= w <= 1.4 * sp):
+                continue
+            if (h > 1.7 * sp or w > 1.2 * sp) and h < 1.35 * w:
+                continue                              # a large 8 (score X: 1.8 x 1.2 sp) is tall, a letter not
+            cx = x0 + x + w / 2.0 - st.x0
+            if not lo <= cx <= hi:
+                continue
+            if y + h >= m.shape[0] - 1:
+                continue                              # runs on down: not a small digit
+            if clef_x is not None and (h < 1.3 * sp or h < 1.35 * w):
+                continue                              # a letter of a label (o: 0.9 sp, h/w 1.2); an 8: 1.6 sp, 1.4-1.6
+            blob = (lab[y:y + h, x:x + w] == j).astype(np.uint8)
+            inv = 1 - blob
+            k_, _, _, _ = cv2.connectedComponentsWithStats(np.pad(inv, 1, constant_values=1), connectivity=4)
+            if k_ - 1 >= 2:                           # outside + at least one hole
+                return True
+    return _eight_on_next_clef(owner, st, idx, sp, x0, x1, lo, hi)
+
+
+def _eight_on_next_clef(owner: np.ndarray, st: Staff, idx: int, sp: float,
+                        x0: int, x1: int, lo: float, hi: float) -> bool:
+    """The 8 touches the top of the clef of the staff below, and the ink of the pair is owned by that staff
+    (Schein p12, P-662): one blob over 2 sp high. Its top 1.6 sp are taken as the 8: they must be 0.6-1.4 sp wide,
+    centred like an 8, 1.2 times as high as wide, and have a hole."""
+    import cv2
+    import numpy as np
+    y0, y1 = int(st.bottom + 1.2 * sp), min(owner.shape[0], int(st.bottom + 4.6 * sp))
+    if y1 <= y0:
+        return False
+    m = ((owner[y0:y1, x0:x1] == idx) | (owner[y0:y1, x0:x1] == idx + 1)).astype(np.uint8)
+    n, lab, stt, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
+    for j in range(1, n):
+        x, y, w, h, a = stt[j]
+        if h <= 2.0 * sp or w > 2.2 * sp:
+            continue
+        hs = int(1.6 * sp)
+        top8 = (lab[y:y + hs, x:x + w] == j).astype(np.uint8)
+        rows = np.flatnonzero(top8.any(axis=1))
+        cols = np.flatnonzero(top8.any(axis=0))
+        if len(rows) == 0:
+            continue
+        w8, h8 = cols[-1] - cols[0] + 1, rows[-1] + 1
+        if not 0.6 * sp <= w8 <= 1.4 * sp or h8 < 1.2 * w8:
+            continue
+        if not lo <= x0 + x + (cols[0] + cols[-1] + 1) / 2.0 - st.x0 <= hi:
+            continue
+        inv = 1 - top8
+        k_, _, _, _ = cv2.connectedComponentsWithStats(np.pad(inv, 1, constant_values=1), connectivity=4)
+        if k_ - 1 >= 2:
+            return True
     return False
