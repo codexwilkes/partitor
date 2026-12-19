@@ -8,6 +8,16 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.0.2 — 2026-12-19
+
+Fixes only (PATCH): one clef fix. Every piece analyses its pages again once, at its next build (the analysis code changed).
+
+### Fixed
+
+- Clefs: a small 8 under a G clef (a vocal tenor part) that touches the clef of the staff below was missed, so the staff read G2
+  instead of G8 (Schein p12 system 2 and p9 on the benchmark scans; 2 staves on 166 pages, no other staff changed). The part's
+  notes stand at the same staff positions in both readings; the clef sign and the range label now agree with the score.
+
 ## 1.0.1 — 2026-12-19
 
 Documentation only. No code change.

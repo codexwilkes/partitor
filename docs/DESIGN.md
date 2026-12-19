@@ -800,6 +800,9 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
       read from the score, at the staff positions of the source. Names are
       the pitch on the staff: G8 has the bottom line of G2 (E4). No clef
       transposes, and G2 is never changed to G8.
+      An 8 that touches the top of the clef of the staff below is owned by that staff (one blob over 2 sp
+      high): its top 1.6 sp are tested as an 8 too, 0.6-1.4 sp wide, 1.2 times as high as wide, with a hole
+      (1.0.2, `ledgerlines._eight_on_next_clef`).
     - `score.yaml` `ambitus: {part: {range: C4-F5, from}}`. `from`: `auto`
       (computed, refreshed on every save), `on` (computed for a continuo-like
       part), `operator` (`set ID "Part:ambitus=C4-F5"`, never overwritten),
@@ -1726,7 +1729,7 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | 0 | `mapping` | Staff label to part map, accent folding (`fold_accents`); `reference_key` (0.48.0) |
 | 0 | `answers` | The answer list: the Forms of each question, `forms_of` (§12.6, 0.48.0) |
 | 0 | `bars` | Bar numbers, bar marks, barline edits |
-| 0 | `ledgerlines` | The ledger lines beside a notehead; a head joined to its ledger line; the two strokes of a sharp |
+| 0 | `ledgerlines` | The ledger lines beside a notehead; a head joined to its ledger line; the two strokes of a sharp; the 8 under a G clef |
 | 0 | `journal` | The answers of an unfinished `new`, and their resume (§12.11) |
 | 0 | `headmarks` | Page numbers and running heads that the parts leave out |
 | 0 | `tempo` | The word list and the metronome pattern of a tempo mark |
