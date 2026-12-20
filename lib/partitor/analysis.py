@@ -3,6 +3,7 @@
 """Page loop and preview: analyse_one, iter_pages, preview_page."""
 from __future__ import annotations
 
+import argparse
 import html
 import re
 import time
@@ -11,9 +12,12 @@ from pathlib import Path
 import cv2
 import numpy as np
 import pymupdf
+import yaml
 
 from .bars import MARK_BAR_SP, edit_barlines, edit_said
-from .config import D_BARNUM, D_EDGE, D_NOISE, D_NOMUSIC, NOISE_WARN_FRAC, OWN_HEADER_BASE
+from .config import (D_BARNUM, D_EDGE, D_NOISE, D_NOMUSIC, LAYOUT_DEFAULTS, NOISE_WARN_FRAC, OWN_HEADER_BASE,
+                     sha256)
+from . import config, record
 from .console import _fail, _ok, _progress, _progress_end, _skip, _warn, event
 from .model import PageResult, Staff
 from .stagecache import StageCache
@@ -306,3 +310,131 @@ def write_preview_index(pdir: Path, items: list[str], pdfname: str) -> Path:
 
 PROOF_H = 1400        # preview page height (px); a constant, nothing sets it
 STAFF_TAG_DIV = 5.0      # staff number drawn at sp / STAFF_TAG_DIV (cv2 font scale; 7.0 before 0.31.0)
+
+
+def read_layout(path: Path) -> dict:
+    """_read_layout -> the saved layout record of a work folder; {} when it is absent or not YAML."""
+    if path.is_file():
+        try:
+            return config.yaml_load(path.read_text(encoding="utf-8")) or {}
+        except yaml.YAMLError:
+            return {}
+    return {}
+
+
+def entry_fields(entries: list[dict], sysrecs: list[dict], bars: list[int]) -> None:
+    """_entry_fields: copy what the analysis found on each system record (bars, widths, repeats,
+    steps, ext, tempo ...) into its layout entry, in place. A key is written only when it has a value."""
+    for e, r, b in zip(entries, sysrecs, bars):
+        e["bar"] = b
+        e["bars"] = r["nbars"]
+        e["widths"] = r.get("widths", [])
+        if r.get("repeats"):
+            e["repeats"] = r["repeats"]
+        if r.get("weak"):
+            e["weak"] = [int(i) for i in r["weak"]]
+        if r.get("maybe"):
+            e["maybe"] = [[int(n), int(p)] for n, p in r["maybe"]]
+        if r.get("tail", 0) >= 3:             # room for a barline after the last
+            e["tail"] = float(r["tail"])
+        if r.get("anchors"):
+            e["anchors"] = [[int(x[0]), int(x[1])] for x in r["anchors"]]
+        if any(r.get("steps") or []):
+            e["steps"] = r["steps"]
+        if any(r.get("ext") or []):
+            e["ext"] = r["ext"]                 # the candidate notes of each staff (AMB-PICK)
+        if r.get("restart"):
+            e["restart"] = True
+        if r.get("title_above"):
+            e["title_above"] = True
+        if r.get("tempo"):
+            e["tempo"] = r["tempo"]
+        for k_ in ("finals", "doubles"):
+            if r.get(k_):
+                e[k_] = r[k_]
+        if r.get("geom"):
+            e["geom"] = {"page": int(r["page"]) + 1, **r["geom"]}
+
+
+def layout_record(pdf: Path, a: argparse.Namespace, pages: list[int], titles: list[str],
+                   composers: list[str], names: list[str], bar_rules: dict, rules_status: str,
+                   entries: list[dict], sysrecs: list[dict], sys_joins: list[str],
+                   sys_cuts: list[str], old_data: dict) -> dict:
+    """_layout_record -> the layout record that detect writes (stamped as an analysis)."""
+    lay = {
+        "source": pdf.name, "sha256": sha256(pdf), "dpi": a.dpi,
+        "pages": f"{pages[0] + 1}-{pages[-1] + 1}",
+        "title": a.title or (titles[0] if titles else ""),
+        "subtitle": a.subtitle,
+        "composer": a.composer or (composers[0] if composers else ""),
+        "parts": names,
+        "page_header_sp": a.page_header_sp,
+        "bar_rules": bar_rules,
+        "bar_rules_status": rules_status,
+        "systems": entries,
+        "layout": {},
+    }
+    if sysrecs and all(isinstance(r.get("ledger"), list) for r in sysrecs):
+        # the ledger health of the piece (clef.ledger_health, AMB-PICK): heads at step -2
+        # and 10 with the ledger-line rule, and without it
+        lay["ledger"] = [sum(int(r["ledger"][0]) for r in sysrecs),
+                         sum(int(r["ledger"][1]) for r in sysrecs)]
+    lay.update({k: v for k, v in (("system_joins", sys_joins), ("system_cuts", sys_cuts)) if v})
+    # the stamp: this analysis; the format never lower than the file had (record.stamped)
+    return record.stamped({**lay, "format": record.format_of(old_data)}, analysed=True)
+
+
+def layout_options(lay: dict, a: argparse.Namespace) -> tuple[dict, set]:
+    """_layout_options -> (the layout options of a build, the keys the command line set): the
+    defaults, then the saved layout, then the command-line options."""
+    opts = dict(LAYOUT_DEFAULTS)
+    opts.update({k: v for k, v in (lay.get("layout") or {}).items() if k in LAYOUT_DEFAULTS})
+    cli_set = set()
+    for key in LAYOUT_DEFAULTS:
+        v = getattr(a, key, None)
+        if v is not None:
+            opts[key] = v
+            cli_set.add(key)
+    return opts, cli_set
+
+
+def float_gaps(opts: dict) -> None:
+    """_float_gaps: the number options as floats; gap_min never above gap (in place)."""
+    for key in ("gap", "gap_min", "bar_raise", "bar_size", "max_staff_mm"):
+        opts[key] = float(opts[key])
+    if opts["gap_min"] > opts["gap"]:
+        opts["gap_min"] = opts["gap"]
+
+
+def system_maps(lay: dict) -> tuple[dict, bool]:
+    """_system_maps -> ({system id: map}, bad). bad is True when a map is missing, has the wrong
+    length, holds '?' or names a part that does not exist; each fault prints a `map:` failure."""
+    sysmaps = {}
+    bad = False
+    for srec in lay["systems"]:
+        m = srec.get("map")
+        if m is None or len(m) != srec["staves"] or "?" in m:
+            _fail(f"map:  {srec['id']}  ({srec['staves']} staves, map {m})")
+            bad = True
+        else:                            # a name that is not a part: its music would be lost (0.48.0)
+            for k, name in enumerate(m, 1):
+                if name != "-" and name not in (lay.get("parts") or []):
+                    _fail(f"map:  {srec['id']}  (staff {k}: '{name}' is not a part)")
+                    bad = True
+        sysmaps[srec["id"]] = m
+    return sysmaps, bad
+
+
+def bar_spans(eff_sys: list[dict]) -> dict[str, int]:
+    """_bar_spans -> {system id: bars} for multi-bar rests: from the line-start numbers when the next
+    system of the movement has one (a printed number corrected a wrong barline count), else the
+    counted bars."""
+    span: dict[str, int] = {}
+    for k_, s_ in enumerate(eff_sys):
+        nb_ = int(s_.get("bars") or 0)
+        nx_ = eff_sys[k_ + 1] if k_ + 1 < len(eff_sys) else None
+        if nx_ is not None and not nx_.get("restart") and isinstance(s_.get("bar"), int) \
+           and isinstance(nx_.get("bar"), int) and nx_["bar"] > s_["bar"]:
+            nb_ = nx_["bar"] - s_["bar"]
+        span[s_["id"]] = nb_
+    return span

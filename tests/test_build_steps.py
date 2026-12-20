@@ -15,22 +15,22 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import support  # noqa: E402,F401  (puts lib/ on the path)
 
-from partitor import build  # noqa: E402
+from partitor import analysis, build  # noqa: E402
 
 
 class ReadLayout(unittest.TestCase):
     def test_absent_and_bad_yaml_give_empty(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "layout.yaml"
-            self.assertEqual(build._read_layout(p), {})
+            self.assertEqual(analysis.read_layout(p), {})
             p.write_text("a: [unclosed\n", encoding="utf-8")
-            self.assertEqual(build._read_layout(p), {})
+            self.assertEqual(analysis.read_layout(p), {})
 
     def test_reads_a_mapping(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "layout.yaml"
             p.write_text("title: T\n", encoding="utf-8")
-            self.assertEqual(build._read_layout(p), {"title": "T"})
+            self.assertEqual(analysis.read_layout(p), {"title": "T"})
 
 
 class EntryFields(unittest.TestCase):
@@ -39,7 +39,7 @@ class EntryFields(unittest.TestCase):
         recs = [{"nbars": 4, "widths": [1, 2], "weak": [1.0], "tail": 5, "steps": [[0, 0]],
                  "restart": True, "page": 0, "geom": {"y": 1}, "doubles": ["x"]},
                 {"nbars": 2, "tail": 2, "steps": [[], []], "ext": [[]]}]
-        build._entry_fields(entries, recs, [1, 5])
+        analysis.entry_fields(entries, recs, [1, 5])
         a, b = entries
         self.assertEqual((a["bar"], a["bars"], a["weak"], a["tail"]), (1, 4, [1], 5.0))
         self.assertEqual(a["geom"], {"page": 1, "y": 1})
@@ -55,7 +55,7 @@ class LayoutRecord(unittest.TestCase):
             pdf.write_bytes(b"x")
             a = argparse.Namespace(dpi=200, title="", subtitle="", composer="C", page_header_sp=0)
             recs = [{"ledger": [1, 2]}, {"ledger": [3, 4]}]
-            lay = build._layout_record(pdf, a, [0, 2], ["T"], [], ["A"], {}, "proposed",
+            lay = analysis.layout_record(pdf, a, [0, 2], ["T"], [], ["A"], {}, "proposed",
                                        [], recs, ["1+2"], [], {})
         self.assertEqual((lay["title"], lay["composer"], lay["pages"]), ("T", "C", "1-3"))
         self.assertEqual(lay["ledger"], [4, 6])
@@ -65,16 +65,16 @@ class LayoutRecord(unittest.TestCase):
 
 class BuildSteps(unittest.TestCase):
     def test_layout_options_order_and_cli_set(self):
-        a = argparse.Namespace(**{k: None for k in build.LAYOUT_DEFAULTS})
+        a = argparse.Namespace(**{k: None for k in analysis.LAYOUT_DEFAULTS})
         a.gap = 7
         lay = {"layout": {"gap_min": 2, "nonsense": 1}}
-        opts, cli = build._layout_options(lay, a)
+        opts, cli = analysis.layout_options(lay, a)
         self.assertEqual((opts["gap"], opts["gap_min"], cli), (7, 2, {"gap"}))
         self.assertNotIn("nonsense", opts)
 
     def test_float_gaps(self):
         o = {"gap": "3", "gap_min": 5, "bar_raise": 1, "bar_size": 2, "max_staff_mm": 9}
-        build._float_gaps(o)
+        analysis.float_gaps(o)
         self.assertEqual((o["gap"], o["gap_min"], o["bar_size"]), (3.0, 3.0, 2.0))
 
     def test_system_maps_names_each_fault(self):
@@ -86,7 +86,7 @@ class BuildSteps(unittest.TestCase):
             {"id": "p1.s3", "staves": 1, "map": ["B"]}]}
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            maps, bad = build._system_maps(lay)
+            maps, bad = analysis.system_maps(lay)
         self.assertTrue(bad)
         self.assertEqual(list(maps), ["p1.s1", "p1.s2", "p1.s3"])
         self.assertIn("p1.s2", out.getvalue())
@@ -95,7 +95,7 @@ class BuildSteps(unittest.TestCase):
     def test_bar_spans_use_the_next_line_start(self):
         eff = [{"id": "a", "bars": 3, "bar": 1}, {"id": "b", "bars": 2, "bar": 5},
                {"id": "c", "bars": 2, "bar": 7, "restart": True}, {"id": "d", "bars": 4, "bar": 1}]
-        self.assertEqual(build._bar_spans(eff), {"a": 4, "b": 2, "c": 2, "d": 4})
+        self.assertEqual(analysis.bar_spans(eff), {"a": 4, "b": 2, "c": 2, "d": 4})
 
 
 class BarsMenuSteps(unittest.TestCase):
