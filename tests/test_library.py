@@ -1089,6 +1089,21 @@ class TestLibrary(unittest.TestCase):
         self.assertEqual([s["map"] for s in data["systems"]], [["A", "B", "C"]])
         self.assertEqual(data["system_joins"], ["p1:1"])
 
+    def test_choose_maps_enter_takes_a_piano_but_does_not_guess_a_repeated_choir(self):
+        for key, sug, answers_, want in (
+                ("pf", ["P", "P"], [""], ["P", "P"]),                      # the suggestion is the grouping
+                ("ch", ["S", "A", "S", "A"], ["", "1 2 1 2"], ["S", "A", "S", "A"])):   # Enter: no default
+            item = self.share / "library" / f"2026-0{len(key)}-{key}"
+            item.mkdir(exist_ok=True)
+            pt.save_item(item, {"id": f"2026-0{len(key)}", "slug": key, "parts": ["P", "S", "A"] if key == "pf" else ["S", "A"],
+                                "system_joins": ["p1:1"],
+                                "systems": [{"id": "p1.s1", "staves": len(sug), "map": ["?"] * len(sug), "suggest": sug,
+                                             "why": "joined systems"}]})
+            _, out = self.quiet_input(answers_, pt.choose_maps, item)
+            self.assertEqual(pt.load_item(item)["systems"][0]["map"], want, key)
+            if key == "ch":
+                self.assertIn("no suggestion for every staff", out)
+
     def test_choose_maps_j_on_the_last_system_is_refused(self):
         item = self.share / "library" / "2026-006-l"
         item.mkdir()

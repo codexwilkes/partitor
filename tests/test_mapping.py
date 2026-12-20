@@ -460,6 +460,24 @@ class TestJoinKeepsMaps(unittest.TestCase):
             self.assertEqual(maps, [["?"] * 6, ["T2"]])
             self.assertEqual(pt.load_item(self.item)["systems"][0]["suggest"], ["S1", "A1", "T1"] * 2)
 
+    def test_a_piano_cut_into_two_one_staff_systems_suggests_one_part_on_two_staves(self):
+        from partitor import mapping
+        data = {"systems": [{"id": "p1.s1", "staves": 1, "map": ["Piano"]},
+                            {"id": "p1.s2", "staves": 1, "map": ["Piano"]}]}
+        got = mapping.regroup_systems(data, ["p1:1"])
+        self.assertEqual(got["systems"][0]["map"], ["?", "?"])
+        self.assertEqual(got["systems"][0]["suggest"], ["Piano", "Piano"])
+
+    def test_default_suggestion_of_joined_systems(self):
+        from partitor import mapping
+        d = mapping.default_suggestion
+        j = "joined systems"
+        self.assertEqual(d(["Piano", "Piano"], j), ["Piano", "Piano"])                  # one part on the next staff
+        self.assertEqual(d(["Violin", "Piano", "Piano", "Cello"], j), ["Violin", "Piano", "Piano", "Cello"])
+        self.assertEqual(d(["S", "A", "T", "S", "A", "T"], j), ["S", "A", "T", "?", "?", "?"])   # two choirs
+        self.assertEqual(d(["A", "-", "-", "A"], j), ["A", "-", "-", "?"])
+        self.assertEqual(d(["S", "A", "T", "S", "A", "T"], ""), ["S", "A", "T", "S", "A", "T"])  # an answer of the operator
+
     def test_regroup_renumbers_the_page_and_the_dropped_systems(self):
         from partitor import mapping
         data = {"systems": [{"id": "p1.s1", "staves": 1, "map": ["S"]},

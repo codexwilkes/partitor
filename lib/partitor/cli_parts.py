@@ -22,7 +22,7 @@ from .bars import system_dropped
 from .library import (
     build_names, drop_systems, item_file, load_item, mark_pending, merge_item_keys, part_names, save_item,
 )
-from .mapping import (clefs_compatible, open_twice, reference_key, regroup_systems, reopen_systems,
+from .mapping import (clefs_compatible, default_suggestion, open_twice, reference_key, regroup_systems, reopen_systems,
                       split_is_exact)
 from .proof import _proof_pages, annotate_proof, proof_from_preview, staff_place, system_view
 
@@ -599,7 +599,7 @@ def _choose_maps(item: Path) -> bool | None:
         todo = [next(x for x in data["systems"] if x["id"] == i) for i in order]
         s_ = todo[k - 1]
         n = s_["staves"]
-        sug = s_.get("suggest") or []
+        sug = default_suggestion(s_.get("suggest") or [], s_.get("why") or "")   # joined systems: no guessed repeats
         clefs = s_.get("clefs") or []
         labels = [x for x in (s_.get("labels") or []) if x]
         back = False
@@ -670,6 +670,9 @@ def _choose_maps(item: Path) -> bool | None:
                 if reanalyse(item):
                     raise Abort()
                 return None
+            if form is not None and not ans and len(sug) == n and "?" in sug:
+                print(f"     {YLW}no suggestion for every staff: give a number for each of the {n} staves{RST}")
+                continue
             if form is not None and not ans and len(sug) == n:
                 bad = [x for x in dict.fromkeys(sug) if x not in parts and x not in ("-", "?")]
                 if bad:

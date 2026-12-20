@@ -433,6 +433,20 @@ def reopen_systems(data: dict, asked: dict[str, list[str]]) -> dict:
     return data
 
 
+def default_suggestion(sug: list[str], why: str = "") -> list[str]:
+    """default_suggestion -> what Enter may take of the suggestion of a system. For joined systems
+    (`why` 'joined systems') a name that repeats stays one part on two staves only on the next
+    staff (a piano cut into two systems of one staff, a grand staff); any other repeat (two choirs
+    with the same names) gives '?': that staff has no default, Enter asks for the numbers."""
+    if why != "joined systems":
+        return list(sug)
+    out, last = [], {}
+    for j, x in enumerate(sug):
+        out.append("?" if x not in ("-", "?") and x in last and last[x] != j - 1 else x)
+        last[x] = j
+    return out
+
+
 def split_is_exact(data: dict, cut: str) -> bool:
     """split_is_exact -> True when `cut` ('p5:4') falls inside one saved system whose per-staff lists
     (map, suggest, clefs, labels) all have one entry for each staff: the split of that system by
