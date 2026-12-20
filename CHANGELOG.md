@@ -8,6 +8,21 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.1.2 — 2026-12-20
+
+Refactor and speed, no change of output (PATCH: no new key, file or command). Every piece analyses its pages again once, at its next build (the analysis code changed).
+
+### Changed
+- The shift search of the line starts (`prefixes._aligned_bands`, 153 shifts) runs in one pass with the same result: the
+  build of the long test piece takes a median 11.6 s of CPU against 17.6 s (10 runs each, one job; the search was 44 % of it).
+  The result is the same shift as before (400 random bands in the tests, G0 0 differences).
+- Large functions split: `detect` (layout read, entry fields, layout record), `build` (options, system maps, bar spans),
+  the bars menu (row tags, split bar, barline edit) and `analyse_page` (footer, barline ends, movement starts, system marks,
+  staff steps) hand these steps to functions with their own tests. The `PageResult` of 12 pages is byte-equal before and after.
+  The layout steps of detect and build now live in `analysis`.
+- `tools/doc-gate.sh --page`: a gate for a change of the web page only (`platforms/browser/web/`, `platforms/browser/tests/`,
+  docs): the doc tests and the browser tests, about 8 minutes, no engine suite and no G0. `docs/RELEASING.md` has the row.
+
 ## 1.1.1 — 2026-12-20
 
 Fixes for the browser page and its tests (PATCH: no new key, file or command).
