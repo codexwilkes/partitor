@@ -134,6 +134,78 @@ def _font_warning(effect: str = "the parts use a fallback: an ambitus has no cle
         _warn("fonts:  not found: " + ", ".join(gone) + "  (PARTITOR_FONTS, share/fonts); " + effect)
 
 
+def _read_layout(path: Path) -> dict:
+    """_read_layout -> the saved layout record of a work folder; {} when it is absent or not YAML."""
+    if path.is_file():
+        try:
+            return config.yaml_load(path.read_text(encoding="utf-8")) or {}
+        except yaml.YAMLError:
+            return {}
+    return {}
+
+
+def _entry_fields(entries: list[dict], sysrecs: list[dict], bars: list[int]) -> None:
+    """_entry_fields: copy what the analysis found on each system record (bars, widths, repeats,
+    steps, ext, tempo ...) into its layout entry, in place. A key is written only when it has a value."""
+    for e, r, b in zip(entries, sysrecs, bars):
+        e["bar"] = b
+        e["bars"] = r["nbars"]
+        e["widths"] = r.get("widths", [])
+        if r.get("repeats"):
+            e["repeats"] = r["repeats"]
+        if r.get("weak"):
+            e["weak"] = [int(i) for i in r["weak"]]
+        if r.get("maybe"):
+            e["maybe"] = [[int(n), int(p)] for n, p in r["maybe"]]
+        if r.get("tail", 0) >= 3:             # room for a barline after the last
+            e["tail"] = float(r["tail"])
+        if r.get("anchors"):
+            e["anchors"] = [[int(x[0]), int(x[1])] for x in r["anchors"]]
+        if any(r.get("steps") or []):
+            e["steps"] = r["steps"]
+        if any(r.get("ext") or []):
+            e["ext"] = r["ext"]                 # the candidate notes of each staff (AMB-PICK)
+        if r.get("restart"):
+            e["restart"] = True
+        if r.get("title_above"):
+            e["title_above"] = True
+        if r.get("tempo"):
+            e["tempo"] = r["tempo"]
+        for k_ in ("finals", "doubles"):
+            if r.get(k_):
+                e[k_] = r[k_]
+        if r.get("geom"):
+            e["geom"] = {"page": int(r["page"]) + 1, **r["geom"]}
+
+
+def _layout_record(pdf: Path, a: argparse.Namespace, pages: list[int], titles: list[str],
+                   composers: list[str], names: list[str], bar_rules: dict, rules_status: str,
+                   entries: list[dict], sysrecs: list[dict], sys_joins: list[str],
+                   sys_cuts: list[str], old_data: dict) -> dict:
+    """_layout_record -> the layout record that detect writes (stamped as an analysis)."""
+    lay = {
+        "source": pdf.name, "sha256": sha256(pdf), "dpi": a.dpi,
+        "pages": f"{pages[0] + 1}-{pages[-1] + 1}",
+        "title": a.title or (titles[0] if titles else ""),
+        "subtitle": a.subtitle,
+        "composer": a.composer or (composers[0] if composers else ""),
+        "parts": names,
+        "page_header_sp": a.page_header_sp,
+        "bar_rules": bar_rules,
+        "bar_rules_status": rules_status,
+        "systems": entries,
+        "layout": {},
+    }
+    if sysrecs and all(isinstance(r.get("ledger"), list) for r in sysrecs):
+        # the ledger health of the piece (clef.ledger_health, AMB-PICK): heads at step -2
+        # and 10 with the ledger-line rule, and without it
+        lay["ledger"] = [sum(int(r["ledger"][0]) for r in sysrecs),
+                         sum(int(r["ledger"][1]) for r in sysrecs)]
+    lay.update({k: v for k, v in (("system_joins", sys_joins), ("system_cuts", sys_cuts)) if v})
+    # the stamp: this analysis; the format never lower than the file had (record.stamped)
+    return record.stamped({**lay, "format": record.format_of(old_data)}, analysed=True)
+
+
 def cmd_detect(a: argparse.Namespace) -> int:
     """detect: analyse the pages, write layout.yaml and the preview.
 
@@ -171,13 +243,7 @@ def cmd_detect(a: argparse.Namespace) -> int:
     jobs = job_count(getattr(a, "jobs", None), worker_gb, len(pages))
     cache = stagecache.open_cache(out, sha256(pdf), a.dpi)
     # the operator's system joins and splits of an earlier analysis stay (system_joins, system_cuts)
-    prev: dict = {}
-    prev_lay = out / getattr(a, "layout_name", "layout.yaml")
-    if prev_lay.is_file():
-        try:
-            prev = config.yaml_load(prev_lay.read_text(encoding="utf-8")) or {}
-        except yaml.YAMLError:
-            prev = {}
+    prev = _read_layout(out / getattr(a, "layout_name", "layout.yaml"))
     sys_joins, sys_cuts = (list(prev.get(k) or []) for k in ("system_joins", "system_cuts"))
     # the operator's page-header distance of the piece (`set page_header_sp`, P-677)
     config.TUNE["page_header_sp"] = header_sp({"layout": prev.get("layout"), "page_header_sp": a.page_header_sp})
@@ -243,35 +309,7 @@ def cmd_detect(a: argparse.Namespace) -> int:
     parts = [p.strip() for p in a.parts.split(",") if p.strip()] if a.parts else []
     names, entries = assign_maps(sysrecs, parts)
     bars, resync, used = assign_bars(sysrecs)
-    for e, r, b in zip(entries, sysrecs, bars):
-        e["bar"] = b
-        e["bars"] = r["nbars"]
-        e["widths"] = r.get("widths", [])
-        if r.get("repeats"):
-            e["repeats"] = r["repeats"]
-        if r.get("weak"):
-            e["weak"] = [int(i) for i in r["weak"]]
-        if r.get("maybe"):
-            e["maybe"] = [[int(n), int(p)] for n, p in r["maybe"]]
-        if r.get("tail", 0) >= 3:             # room for a barline after the last
-            e["tail"] = float(r["tail"])
-        if r.get("anchors"):
-            e["anchors"] = [[int(x[0]), int(x[1])] for x in r["anchors"]]
-        if any(r.get("steps") or []):
-            e["steps"] = r["steps"]
-        if any(r.get("ext") or []):
-            e["ext"] = r["ext"]                 # the candidate notes of each staff (AMB-PICK)
-        if r.get("restart"):
-            e["restart"] = True
-        if r.get("title_above"):
-            e["title_above"] = True
-        if r.get("tempo"):
-            e["tempo"] = r["tempo"]
-        for k_ in ("finals", "doubles"):
-            if r.get(k_):
-                e[k_] = r[k_]
-        if r.get("geom"):
-            e["geom"] = {"page": int(r["page"]) + 1, **r["geom"]}
+    _entry_fields(entries, sysrecs, bars)
     drops = page_header_drops([(int(r["page"]), r["id"], r["head_rows"], r["head_frame"])
                                for r in sysrecs if r.get("head_frame")])
     for e in entries:
@@ -282,13 +320,7 @@ def cmd_detect(a: argparse.Namespace) -> int:
             "head(s) left out of the parts")
     # the operator's bar edits and answers of an earlier analysis stay (each
     # edit only where the line has the bars it had then)
-    old_data: dict = {}
-    old_lay = out / getattr(a, "layout_name", "layout.yaml")
-    if old_lay.is_file():
-        try:
-            old_data = config.yaml_load(old_lay.read_text(encoding="utf-8")) or {}
-        except yaml.YAMLError:
-            old_data = {}
+    old_data = _read_layout(out / getattr(a, "layout_name", "layout.yaml"))
     old_rules = old_data.get("bar_rules") or {}
     keep_rules = {k: list(old_rules[k]) for k in ("bar_edits", "bars_ack", "bars_found", "bars_real")
                   if old_rules.get(k)}
@@ -380,27 +412,8 @@ def cmd_detect(a: argparse.Namespace) -> int:
     if lay_path.exists() and not a.force:
         _warn(f"layout:  {lay_path} exists, not overwritten (use --force)")
     else:
-        lay = {
-            "source": pdf.name, "sha256": sha256(pdf), "dpi": a.dpi,
-            "pages": f"{pages[0] + 1}-{pages[-1] + 1}",
-            "title": a.title or (titles[0] if titles else ""),
-            "subtitle": a.subtitle,
-            "composer": a.composer or (composers[0] if composers else ""),
-            "parts": names,
-            "page_header_sp": a.page_header_sp,
-            "bar_rules": bar_rules,
-            "bar_rules_status": rules_status,
-            "systems": entries,
-            "layout": {},
-        }
-        if sysrecs and all(isinstance(r.get("ledger"), list) for r in sysrecs):
-            # the ledger health of the piece (clef.ledger_health, AMB-PICK): heads at step -2
-            # and 10 with the ledger-line rule, and without it
-            lay["ledger"] = [sum(int(r["ledger"][0]) for r in sysrecs),
-                             sum(int(r["ledger"][1]) for r in sysrecs)]
-        lay.update({k: v for k, v in (("system_joins", sys_joins), ("system_cuts", sys_cuts)) if v})
-        # the stamp: this analysis; the format never lower than the file had (record.stamped)
-        lay = record.stamped({**lay, "format": record.format_of(old_data)}, analysed=True)
+        lay = _layout_record(pdf, a, pages, titles, composers, names, bar_rules, rules_status,
+                             entries, sysrecs, sys_joins, sys_cuts, old_data)
         lay_path.write_text(LAYOUT_HELP + yaml.safe_dump(
             lay, sort_keys=False, allow_unicode=True, default_flow_style=None,
             width=100), encoding="utf-8", newline="\n")
