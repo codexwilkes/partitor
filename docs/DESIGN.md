@@ -1383,7 +1383,7 @@ partitor repage <id> [part ...]           page breaks again from the saved lines
 partitor plan <id> [part] [N]             options of a part; with N: set option N
 partitor plan <id> --group Name=A,B       try a group of parts in a temporary copy (read-only)
 partitor pages <id> <part> [--move PAGE=N]  pages and turns (§5.9)
-partitor analyse <id> [--yes] [--join pP:N] [--unjoin pP:N] [--drop pP.sN] [--undrop pP.sN] | analyse --all
+partitor analyse <id> [--yes] [--join pP:N] [--unjoin pP:N] [--split pP:N] [--unsplit pP:N] [--drop pP.sN] [--undrop pP.sN] | analyse --all
 partitor bars | parts | groups | cues | meta | proof <id>
 partitor cues <id> [part]                 cues of a part or group (menu; §13)
 partitor cue <id> LINE... --parts LIST    the same cues for several parts (§13)
@@ -1497,7 +1497,14 @@ Details:
      page, `systems_drop` and `title_asked` follow), so the names and the maps of the other systems
      stay (P-697; when both halves name the same part, the joined system is open with the saved
      names as the suggestion: a part on two staves is the operator's answer); it says `join:  names kept: N, asked again: …`. Then the analysis runs
-     again. In the choices, `j` does the same for the system asked about and
+     again. `analyse ID --split p5:4` is the reverse (record key `system_cuts`, 1.1.0): a system ends
+     after staff 4 of source page 5. The analysis applies the joins, then the cuts (`vision.join_groups`,
+     `vision.cut_groups`; one signed tuple a page, a join positive and a cut negative, `analysis.parse_joins`,
+     is part of the stage-cache key). A cut and a join of one place cancel: the later answer is stored
+     (`cli_joins.set_join`, `set_cut`). `regroup_systems` splits the saved system that holds the staff, each name,
+     clef and label staying on its staff; when the system was the reference (the one detect reads the names
+     from) its two halves are asked again, the saved names as the suggestion (`why` `split system`, kept by
+     `merge_item_keys`); `--unsplit` joins the two halves like a join. In the choices, `j` does the same for the system asked about and
      the one below it, and the questions start over.
      A join changes the staff count, so the analysis reads the part names from
      the page again. So `cli_parts.set_join` first adds to `join_undo` one name
@@ -2131,7 +2138,7 @@ Policy of the maintainer (keep it):
   other parts, only when the part list `cues.part` follows) and `error`. `pages.move` gives `part`
   and `pages` (`cli_items.page_rows`: page, bars, systems, room, turn, manual, pin, move) and takes
   `clear` (as `pages --clear`). `short.part` gives `parts` (number, name, short, own).
-  `parts.names` gives `joins` (cut, where) and takes `unjoin p5:4` (`cli_parts.unjoin_systems`:
+  `parts.names` gives `joins`, `cuts` (cut, where) and `cut_places` (the places where a system can be cut) and takes `split p5:4`, `unsplit p5:4` (`cli_parts.split_systems`, as the join) and `unjoin p5:4` (`cli_parts.unjoin_systems`:
   the time, `analyse.again`, then the join is taken back and the score analysed again).
   `new.pages` takes `pieces` (`cli_items.new_pieces`, with `build.find_pieces` as `partitor
   pieces`: 200 dpi, no label OCR) and asks again with data `pieces` (from, to, title).

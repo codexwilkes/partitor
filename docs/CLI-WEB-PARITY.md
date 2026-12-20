@@ -53,13 +53,13 @@ not change; a row that goes away keeps its ID with the status of the time.
 
 | Status | Rows |
 |---|---|
-| Yes | 182 |
+| Yes | 186 |
 | Typed | 2 |
 | Partial | 4 |
 | No | 0 |
 | Dev | 10 |
 | N/A | 25 |
-| Total | 223 |
+| Total | 227 |
 
 The counts are of the rows of sections 1 to 6. Section 7 lists 9 functions of the web app only.
 
@@ -104,6 +104,8 @@ page since 0.60.0. Section 9 gives each gap with its rows.
 | C23 | Analyse every item of the library | `partitor analyse --all` | Dev | `/dev` only (operator, 2026-12-09): the page analyses one piece at a time, and the engine says for each piece when a new analysis finds more on it (B10). G13. |
 | C24 | Two systems that the analysis took apart are one system | `partitor analyse ID --join pP:N`; system answer `j` (`parts.staff_numbers` `join-below`) | Yes | **Join with the system below** in the form of a system. For a system that the analysis does not ask about: **Part names** > **Systems** > **Give the parts of this system again**, then **Join with the system below**. |
 | C25 | Take a join back | `partitor analyse ID --unjoin pP:N`; names answer `unjoin pP:N` (`parts.names` `unjoin`) | Yes | **Part names** > **Systems** > **Joined systems** > **Take back the join**. The engine asks, then analyses again. |
+| C67 | A system that the analysis took as one is two systems (the reverse of C24) | `partitor analyse ID --split pP:N`; names answer `split pP:N` (`parts.names` `split`) | Yes | **Part names** > **Systems** > **Split this system…** (a place below a staff of the system). The engine asks, then analyses again. |
+| C68 | Take a split back | `partitor analyse ID --unsplit pP:N`; names answer `unsplit pP:N` (`parts.names` `unsplit`) | Yes | **Part names** > **Systems** > **Split systems** > **Take back the split**. The engine asks, then analyses again. |
 | C26 | Leave a whole system out | `partitor analyse ID --drop pP.sN`; system answer `d` (`parts.staff_numbers` `drop-system`) | Yes | **Leave the whole system out** in the form of a system (it asks first). For another system: **Give the parts of this system again** first. |
 | C27 | Put a system that was left out back | `partitor analyse ID --undrop pP.sN` | Yes | **Part names** > **Systems**: a system marked "(left out)" > **Give the parts of this system again** (`s pP.sN` puts it back). |
 | C28 | Leave out the systems above a title | question `parts.drop_above` (yes or no) | Yes | Yes and No; the systems are framed on the proof. |
@@ -223,6 +225,8 @@ test of the question table does not see a missing option.
 | M10 | Part N goes into part M: one part on two staves | `N+M` (`join`) | Yes | **Same part as…** |
 | M11 | Of a part on two staves or more, keep only staff k | `N/k`, `N/last` (`keep-staff`) | Yes | **Keep only staff…** |
 | M12 | Take back a join of two systems | `unjoin pP:N` (`unjoin`) | Yes | **Take back the join** (C25). |
+| M72 | Cut a system in two after a staff | `split pP:N` (`split`) | Yes | **Split this system…** (C67). |
+| M73 | Take back a cut of a system | `unsplit pP:N` (`unsplit`) | Yes | **Take back the split** (C68). |
 | M13 | Ask a system again after the names | `s pP.sN` (`ask-system`) | Yes | **Give the parts of this system again**. |
 | M14 | Several changes in one answer | `1=Canto;3=-` | Yes | **Save names** sends all changes of the form in one answer. |
 | M15 | A new name for each part, as a comma list | `A,T,B` (`all-names`) | Typed | The name fields do the same. |

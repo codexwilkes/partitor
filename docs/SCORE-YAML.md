@@ -62,6 +62,7 @@ Columns:
 | `systems` | list of map | no music: detect again | ≤0.4.0 | mixed | see [systems](#systems) |
 | `layout` | map | every setting at its default | ≤0.4.0 | input | see [layout](#layout) |
 | `system_joins` | list of str `pN:K` | no joins | 0.8.22 | input | no system ends after staff K of page N |
+| `system_cuts` | list of str `pN:K` | no cuts | 1.1.0 | input | a system ends after staff K of page N (the reverse of `system_joins`); a place in both lists is a join |
 | `built` | map | not built | ≤0.4.0 | derived | see [built](#built) |
 | `pending` | list of str | nothing to build | ≤0.4.0 | state | edits saved, not built; always kept (it cannot be computed again) |
 | `groups` | map name -> list of part | no group scores | ≤0.4.0 | input | |

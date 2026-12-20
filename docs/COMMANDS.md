@@ -216,6 +216,8 @@ Analyse the source again (proof, allocation).
 | `--all` | every library item, as --yes |
 | `--join` `pP:N` | no system ends after staff N of source page P: two systems the analysis took apart are one (p5:4); saved, kept by every analysis; then analyse |
 | `--unjoin` `pP:N` | take a join back |
+| `--split` `pP:N` | a system ends after staff N of source page P: a system that the analysis took as one is two (p5:4), the reverse of --join; saved, kept by every analysis; then analyse |
+| `--unsplit` `pP:N` | take a split back |
 | `--drop` `pP.sN` | leave a whole system out (a title, a piece of another work above the music): p1.s1; no part reads it, it counts no bars, every analysis keeps it; not analysed, not built |
 | `--undrop` `pP.sN` | put a dropped system back (choices ask for its parts) |
 

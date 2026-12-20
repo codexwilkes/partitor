@@ -17,7 +17,7 @@ from . import VERSION, answers, journal
 from .cli_bars import confirm_bar_rules
 from .cli_common import _cmd_step, _item_or_die, _lib_or_die, locks_item, note_time, saved
 from . import cli_parts
-from .cli_parts import choose_maps, confirm_ambitus, rename_parts, set_drop, set_join
+from .cli_parts import choose_maps, confirm_ambitus, rename_parts, set_cut, set_drop, set_join
 from .config import (
     PART_LAYOUT_KEY, SCORE_FILE, SKIP_KEY, composer_surname, make_slug,
 )
@@ -463,6 +463,14 @@ def cmd_analyse(a: argparse.Namespace) -> int:
         if err:
             _die(f"analyse: {err}")
         _ok(f"join:  {cut} {'joined' if on else 'taken back'}")
+    cut_edits = [(c, True) for c in getattr(a, "split", None) or []] + \
+                [(c, False) for c in getattr(a, "unsplit", None) or []]
+    for cut, on in cut_edits:
+        err = set_cut(item, cut, on)
+        if err:
+            _die(f"analyse: {err}")
+        _ok(f"split:  {cut} {'cut' if on else 'taken back'}")
+    edits = edits + cut_edits
     drops = [(i, True) for i in getattr(a, "drop", None) or []] + \
             [(i, False) for i in getattr(a, "undrop", None) or []]
     for sid, on in drops:           # no analysis: the saved systems change

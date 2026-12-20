@@ -22,39 +22,10 @@ from .bars import system_dropped
 from .library import (
     build_names, drop_systems, item_file, load_item, mark_pending, merge_item_keys, part_names, save_item,
 )
+from .cli_joins import JOIN_SAVED, reference_names, set_cut, set_join, system_cut
 from .mapping import (clefs_compatible, default_suggestion, open_twice, reference_key, regroup_systems, reopen_systems,
                       split_is_exact)
 from .proof import _proof_pages, annotate_proof, proof_from_preview, staff_place, system_view
-
-
-def reference_names(data: dict) -> str:
-    """reference_names -> --parts for detect: one name per staff of the
-    reference system, from its map ('-' for a staff left out, a name twice
-    for a two-staff part). The parts list alone has fewer names when a
-    staff is left out or joined, and detect then fell back to the printed
-    labels (score C: "Canto I Yoce"; the operator's names, groups lost). A dropped
-    system (`system_dropped`) is never the reference: its '-' for every staff
-    would name every staff '-' and an analysis again would leave all systems out (0.8.69).
-    The reference is the system that detect takes (mapping.reference_key: the most printed
-    labels, then the most staves): detect uses the names only when their count is its staff
-    count. The fullest system can have more staves (a choir that starts later), and its names
-    were then dropped (0.48.0). A reference that waits for its answer (`?`) gives its full
-    suggestion (0.50.0). Without a map there: the fullest map; else the part list."""
-    systems = [e for e in data.get("systems") or [] if not system_dropped(e)]
-    if systems:
-        ref = max(systems, key=lambda e: reference_key(e, systems.index(e)))
-        m = ref.get("map") or []
-        if m and "?" not in m:
-            return ",".join(m)
-        sug = ref.get("suggest") or []            # asked again (s SYSTEM): the old map waits here (0.50.0)
-        if m and len(sug) == len(m) and "?" not in sug and all(x in (data.get("parts") or []) or x == "-" for x in sug):
-            return ",".join(sug)
-        ref = max(systems, key=lambda e: (len(e.get("map") or []), -systems.index(e)))
-        m = ref.get("map") or []
-        if m and "?" not in m:
-            return ",".join(m)
-    return ",".join(data.get("parts") or [])
-
 
 
 def reanalyse(item: Path) -> int:
@@ -67,7 +38,8 @@ def reanalyse(item: Path) -> int:
     back = data.get("join_restore")          # a join was taken back: the names from before it
     # a new join, or one taken back: the saved systems as this analysis takes them, so that the
     # names and the maps of the operator still fit (P-697)
-    regrouped = regroup_systems(data, data.get("system_joins") or [], (back or {}).get("cut") or "")
+    regrouped = regroup_systems(data, data.get("system_joins") or [], (back or {}).get("cut") or "",
+                                data.get("system_cuts") or [])
     data = regrouped or data
     twice = open_twice(data)
     rc = run_detect(item, data.get("pages"), data.get("title", ""),
@@ -126,93 +98,6 @@ def reanalyse(item: Path) -> int:
     proof_from_preview(item)
     _reset_counts()
     return 0
-
-
-def system_cut(data: dict, system_id: str) -> str:
-    """system_cut -> 'p5:4' for the end of a system: the page and the number of
-    staves down to its last staff (from the top, from 1), the form of
-    `system_joins`. '' when the id is unknown or no system follows it on the
-    page (a join needs the system below)."""
-    m = re.fullmatch(r"p(\d+)\.s(\d+)", system_id or "")
-    if not m:
-        return ""
-    pno, sno = int(m.group(1)), int(m.group(2))
-    on_page = [x for x in data.get("systems") or [] if x.get("id", "").startswith(f"p{pno}.")]
-    if not 1 <= sno < len(on_page):
-        return ""
-    return f"p{pno}:{sum(int(x.get('staves') or 0) for x in on_page[:sno])}"
-
-
-def set_join(item: Path, cut: str, on: bool = True) -> str:
-    """set_join -> '' or an error: add (on) or remove a join ('p5:4') in the
-    item's `system_joins`. The analysis is not run here. A join saves the names and the
-    settings that hang on them (`join_undo`); taking back the latest join hands them to
-    the next analysis (`join_restore`); taking back an older one hands it today's (`kept`)."""
-    if not re.fullmatch(r"p[1-9]\d*:[1-9]\d*", cut or ""):
-        return f"not a join: {cut!r} (p5:4 = no system ends after staff 4 of page 5)"
-    data = load_item(item)
-    joins = list(data.get("system_joins") or [])
-    if on and cut in joins:
-        return f"{cut} is joined already"
-    if not on and cut not in joins:
-        return f"{cut} is not joined"
-    if on:
-        _save_before_join(data, cut)
-        joins.append(cut)
-    else:
-        _take_before_join(data, cut)
-        joins.remove(cut)
-    if joins:
-        data["system_joins"] = sorted(joins, key=lambda t: tuple(int(x) for x in t[1:].split(":")))
-    else:
-        data.pop("system_joins", None)
-    save_item(item, data)
-    return ""
-
-
-JOIN_SAVED = ("parts", "groups", SKIP_KEY, "cues", "ambitus")   # what hangs on the part names
-
-
-def _save_before_join(data: dict, cut: str) -> None:
-    """Add to `join_undo` what taking this join back must restore: one name for each
-    staff (for the analysis) and the keys of JOIN_SAVED. A restore that still waits for
-    its analysis is the state to save: the item itself does not hold it yet."""
-    waiting = data.pop("join_restore", None)
-    if waiting:
-        entry = {**waiting, "cut": cut}
-    else:
-        entry = {"cut": cut, "names": reference_names(data),
-                 **{k: copy.deepcopy(data[k]) for k in JOIN_SAVED if k in data}}
-    data["join_undo"] = list(data.get("join_undo") or []) + [entry]
-
-
-def _take_before_join(data: dict, cut: str) -> None:
-    """The saved state of `cut` becomes `join_restore` when it is the latest join. Taking
-    back an older one makes its state and the later ones wrong: they are removed, and
-    `join_restore` holds the state of today."""
-    undo = list(data.get("join_undo") or [])
-    at = next((i for i, e in enumerate(undo) if e.get("cut") == cut), None)
-    waiting = data.pop("join_restore", None)
-    if at is None:                          # joined by a version that saved nothing
-        return
-    if at == len(undo) - 1:
-        data["join_restore"] = undo[at]
-    else:
-        # an older join: nothing from before it fits now. The names and settings of today stay;
-        # the saved systems are split at the cut, so each name stays on its staff
-        exact = split_is_exact(data, cut) and (not waiting or split_is_exact(data, waiting["cut"]))
-        if waiting:
-            data.update(regroup_systems(data, [], waiting["cut"]) or {})
-            data.update({k: waiting[k] for k in JOIN_SAVED if k in waiting})
-        split = regroup_systems(data, [], cut) or data
-        data["join_restore"] = {"cut": cut, "names": reference_names(split), "kept": True,
-                                **{k: copy.deepcopy(data[k]) for k in JOIN_SAVED if k in data}}
-        if not exact:                       # an exact split puts every saved answer back on its staff: nothing to check
-            _note(f"join:  {cut} is not the latest join: the names and settings stay as they are now; "
-                  "check them: partitor parts " + str(data.get("id", "")))
-    data.pop("join_undo", None)
-    if at:
-        data["join_undo"] = undo[:at]
 
 
 def _most_staves(data: dict) -> int:
@@ -405,7 +290,27 @@ def parts_data(data: dict, err: str = "") -> dict:
                          "map": list(e.get("map") or []), "dropped": e["id"] in dropped} for e in systems],
             "joins": [{"cut": c, "where": "page {}, below staff {}".format(*c[1:].split(":"))}
                       for c in data.get("system_joins") or []],
+            "cuts": [{"cut": c, "where": "page {}, below staff {}".format(*c[1:].split(":"))}
+                     for c in data.get("system_cuts") or []],
+            "cut_places": split_places(data),
             "error": err}
+
+
+def split_places(data: dict) -> list[dict]:
+    """split_places -> the places where a system can be cut, for a page's picker: for each
+    system of two staves or more, one place below each staff but the last: {cut 'p5:2', system
+    id, where}. The form of `system_cuts`."""
+    out, seen = [], {}
+    for e in data.get("systems") or []:
+        m = re.fullmatch(r"p(\d+)\.s\d+", str(e.get("id") or ""))
+        if not m:
+            continue
+        pno, n = int(m.group(1)), int(e.get("staves") or 0)
+        start = seen.get(pno, 0)
+        seen[pno] = start + n
+        out += [{"cut": f"p{pno}:{start + k}", "system": e["id"], "below": k,
+                 "where": f"{system_where(data, e)}, below staff {k}"} for k in range(1, n)]
+    return out
 
 
 def ask_system_again(data: dict, word: str) -> str:
@@ -905,6 +810,13 @@ def rename_parts(item: Path, again_pages: int = 0) -> list[str] | None:
                 continue
             data = load_item(item)
             continue
+        if "split" in form_ or "unsplit" in form_:     # split p5:4 / unsplit p5:4: cut a system, or take the cut back
+            err = "give split p5:4 alone" if len(form_) > 1 else split_systems(
+                item, data, ans.split(None, 1)[1], on="unsplit" not in form_)
+            if err:
+                continue
+            data = load_item(item)
+            continue
         if "ask-system" in form_:           # s SYSTEM: ask that system again after the names (0.49.0)
             err = "give s SYSTEM alone" if len(form_) > 1 else ask_system_again(data, ans.strip()[1:])
             if err:
@@ -960,6 +872,27 @@ def unjoin_systems(item: Path, data: dict, cut: str) -> str:
     if err:
         return err
     _ok(f"join:  {cut} taken back; analysing again")
+    if reanalyse(item):
+        raise Abort()
+    return ""
+
+
+def split_systems(item: Path, data: dict, cut: str, on: bool = True) -> str:
+    """split_systems -> '' or an error: cut a system in two from the names question (`split p5:4`,
+    as analyse --split) or take the cut back (`unsplit p5:4`, as analyse --unsplit): the time of
+    an analysis, the yes/no `analyse.again`, then set_cut and the analysis. A no changes nothing."""
+    cut = cut.strip()
+    cuts = data.get("system_cuts") or []
+    if not on and cut not in cuts:
+        return f"{cut} is not split" + (f" (splits: {', '.join(cuts)})" if cuts else "")
+    note_time(item, data)
+    if not yes("Analyse again? Names, groups and settings are kept; choices and "
+               "bar corrections are asked again", False, key="analyse.again", item=data.get("id")):
+        return f"{cut}: not changed"
+    err = set_cut(item, cut, on)
+    if err:
+        return err
+    _ok(f"split:  {cut} {'cut' if on else 'taken back'}; analysing again")
     if reanalyse(item):
         raise Abort()
     return ""

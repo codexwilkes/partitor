@@ -127,6 +127,7 @@ flowchart TB
   subgraph L5["Level 5"]
     build["build"]
     proof["proof"]
+    cli_joins["cli_joins"]
   end
   subgraph L4["Level 4"]
     partplan["partplan"]

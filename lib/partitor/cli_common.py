@@ -296,7 +296,7 @@ def analysis_estimate(item: Path, data: dict) -> tuple[int, int, "float | None"]
     config.TUNE["page_header_sp"] = float(data.get("page_header_sp", old) if own is None else own)
     try:
         libsettings.ocr_setup((data.get("layout") or {}).get("ocr_languages"), library_root(), warn=False)
-        have = cache.present(pages, 0, parse_joins(data.get("system_joins")))
+        have = cache.present(pages, 0, parse_joins(data.get("system_joins"), data.get("system_cuts")))
     finally:
         config.TUNE["page_header_sp"], config.TUNE["ocr_languages"] = old, old_ocr
     return len(pages) - have, len(pages), stagecache.page_seconds(cache.folder)

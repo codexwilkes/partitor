@@ -426,7 +426,7 @@ form was rated good on a score where no system had more staves than the referenc
 | `new.title` | the title | text (plain words) | `text` | Magnificat, 0.48.0 (Enter) |
 | `new.composer` | the composer, full name | text (plain words) | `text` | Magnificat, 0.48.0 (Enter) |
 | `new.composer_short` | the composer, short form | text (plain words) | `text` | Magnificat, 0.48.0 (Enter) |
-| `parts.names` | the names of the parts | form (`namesForm`: names, Same part as, Keep only staff, Systems, Joined systems) | `no-extract`, `extract`, `rename`, `join`, `keep-staff`, `unjoin`, `ask-system` | Magnificat, 0.48.0 (rename, the fold `5+4`, Done); 0.49.0 (`s p7.s2`); 0.50.0 (Take back the join) |
+| `parts.names` | the names of the parts | form (`namesForm`: names, Same part as, Keep only staff, Systems, Joined systems, Split systems) | `no-extract`, `extract`, `rename`, `join`, `keep-staff`, `unjoin`, `split`, `unsplit`, `ask-system` | Magnificat, 0.48.0 (rename, the fold `5+4`, Done); 0.49.0 (`s p7.s2`); 0.50.0 (Take back the join); 1.1.0 (Split this system…, Take back the split; not yet in a browser run) |
 | `parts.redetect` | another number of names: analyse again? | yes/no | `yes`, `no` | Riccio, Canzon La Finetta, 0.51.0 (two names typed for 4 parts: the question, then No) |
 | `parts.drop_above` | leave out the systems above a title? | yes/no (the systems framed: `views`) | `yes`, `no` | Riccio, Canzon La Finetta, 0.51.0 (the two systems framed; Yes) |
 | `parts.staff_numbers` | the part of each staff of a system | form (`systemForm`) | `numbers`, `new-part`, `back`, `join-below`, `drop-system` | Magnificat, 0.48.0 (numbers, new part, suggestion) |

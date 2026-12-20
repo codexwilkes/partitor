@@ -149,3 +149,4 @@ systems[].tempo	list of map `x, text, box, bar, own`
 systems[].finals	list of int
 systems[].doubles	list of int
 systems[].head_drop	list of `[x0, y0, x1, y1]`
+system_cuts	list of str `pN:K`

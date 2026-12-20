@@ -170,23 +170,22 @@ def cmd_detect(a: argparse.Namespace) -> int:
     worker_gb = page_worker_gb(doc, pages, a.dpi)
     jobs = job_count(getattr(a, "jobs", None), worker_gb, len(pages))
     cache = stagecache.open_cache(out, sha256(pdf), a.dpi)
-    # the operator's system joins of an earlier analysis stay (system_joins)
-    sys_joins: list[str] = []
+    # the operator's system joins and splits of an earlier analysis stay (system_joins, system_cuts)
     prev: dict = {}
     prev_lay = out / getattr(a, "layout_name", "layout.yaml")
     if prev_lay.is_file():
         try:
             prev = config.yaml_load(prev_lay.read_text(encoding="utf-8")) or {}
-            sys_joins = list(prev.get("system_joins") or [])
         except yaml.YAMLError:
-            sys_joins = []
+            prev = {}
+    sys_joins, sys_cuts = (list(prev.get(k) or []) for k in ("system_joins", "system_cuts"))
     # the operator's page-header distance of the piece (`set page_header_sp`, P-677)
     config.TUNE["page_header_sp"] = header_sp({"layout": prev.get("layout"), "page_header_sp": a.page_header_sp})
     libsettings.ocr_setup((prev.get("layout") or {}).get("ocr_languages"), library_root())
-    joins = parse_joins(sys_joins)
-    if sys_joins:
-        _note(f"systems:  {len(sys_joins)} join(s) kept from the earlier analysis: "
-              f"{', '.join(sys_joins)}")
+    joins = parse_joins(sys_joins, sys_cuts)
+    for word, kept in (("join", sys_joins), ("split", sys_cuts)):
+        if kept:
+            _note(f"systems:  {len(kept)} {word}(s) kept from the earlier analysis: {', '.join(kept)}")
     _cache_note(cache, pages, joins)
 
     def page_out(res: PageResult, recs: list[dict]) -> tuple:
@@ -399,8 +398,7 @@ def cmd_detect(a: argparse.Namespace) -> int:
             # and 10 with the ledger-line rule, and without it
             lay["ledger"] = [sum(int(r["ledger"][0]) for r in sysrecs),
                              sum(int(r["ledger"][1]) for r in sysrecs)]
-        if sys_joins:
-            lay["system_joins"] = sys_joins
+        lay.update({k: v for k, v in (("system_joins", sys_joins), ("system_cuts", sys_cuts)) if v})
         # the stamp: this analysis; the format never lower than the file had (record.stamped)
         lay = record.stamped({**lay, "format": record.format_of(old_data)}, analysed=True)
         lay_path.write_text(LAYOUT_HELP + yaml.safe_dump(
@@ -794,7 +792,7 @@ def cmd_build(a: argparse.Namespace) -> int:
     todo = [pno for pno in pages if needs_page(pno)]
     todo_set = set(todo)
     cache = stagecache.open_cache(out, lay["sha256"], dpi)
-    joins = parse_joins(lay.get("system_joins"))
+    joins = parse_joins(lay.get("system_joins"), lay.get("system_cuts"))
     _cache_note(cache, todo, joins)
     worker_gb = page_worker_gb(doc, todo or pages, dpi)
     jobs = job_count(getattr(a, "jobs", None), worker_gb, len(todo))

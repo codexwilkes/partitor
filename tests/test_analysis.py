@@ -488,6 +488,25 @@ class TestStaffTracking(unittest.TestCase):
         self.assertEqual([len(g) for g in pt.join_groups(groups, ())], [2, 2, 3])
         self.assertEqual([len(g) for g in groups], [2, 2, 3])          # the input is kept
 
+    def test_cut_groups(self):
+        st = self._gap_staves(7)
+        groups = [st[:4], st[4:6], st[6:]]
+        self.assertEqual([len(g) for g in pt.cut_groups(groups, (2,))], [2, 2, 2, 1])
+        self.assertEqual([len(g) for g in pt.cut_groups(groups, (1, 3, 5))], [1, 2, 1, 1, 1, 1])
+        self.assertEqual([len(g) for g in pt.cut_groups(groups, (4, 6, 7, 0, 9))], [4, 2, 1])   # a system end, or none
+        self.assertEqual([len(g) for g in pt.cut_groups(groups, ())], [4, 2, 1])
+        self.assertEqual([len(g) for g in groups], [4, 2, 1])          # the input is kept
+        # a join and a cut of the page, as the analysis applies them
+        joins, cuts = pt.split_marks((4, -2, -7))
+        self.assertEqual((joins, cuts), ((4,), (2, 7)))
+        self.assertEqual([len(g) for g in pt.cut_groups(pt.join_groups(groups, joins), cuts)], [2, 4, 1])
+
+    def test_parse_joins_with_cuts(self):
+        self.assertEqual(analysis.parse_joins(["p5:4"], ["p5:2", "p6:3", "p0:1", "x"]), {4: (-2, 4), 5: (-3,)})
+        # a place in both lists (a record edited by hand) is a join
+        self.assertEqual(analysis.parse_joins(["p5:4"], ["p5:4"]), {4: (4,)})
+        self.assertEqual(analysis.parse_joins(None, None), {})
+
     def test_parse_joins(self):
         self.assertEqual(analysis.parse_joins(["p5:4", "p5:2", "p12:3", "x", "p0:1", "p3:0"]),
                          {4: (2, 4), 11: (3,)})

@@ -72,6 +72,10 @@ ANSWERS: dict[str, tuple[Form, ...]] = {
              "form"),
         Form("unjoin", r"unjoin\s+\S+", "take back the join of two systems (as analyse --unjoin p5:4); "
              "the score is analysed again after a yes", "unjoin p1:3", "form"),
+        Form("split", r"split\s+\S+", "cut a system in two after a staff (as analyse --split p5:4); "
+             "the score is analysed again after a yes", "split p1:2", "form"),
+        Form("unsplit", r"unsplit\s+\S+", "take back a cut of a system (as analyse --unsplit p5:4); "
+             "the score is analysed again after a yes", "unsplit p1:2", "form"),
         Form("ask-system", r"s\s+\S+", "ask system S again after the names (an id such as p7.s1, or its "
              "number)", "s p1.s1", "form"),
         Form("all-names", r"[^=+/]*[^=+/\s][^=+/]*", "a comma list: a new name for each part", "A,T,B",

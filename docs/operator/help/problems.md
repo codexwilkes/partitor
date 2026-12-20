@@ -101,6 +101,13 @@ screens: parts.staff_numbers
 
 Answer <kbd>j</kbd> in the choices, or `partitor analyse ID --join p5:4`. The bar numbers of that page are then counted once. Your part names and the choices of the other systems stay; partitor says which systems it asks again. When the two halves name the same parts, check the names.
 
+## A page shows one system (for example 17 staves) where the score has two {#page.split}
+
+asked: two systems taken as one; systems run together; split a system; cut a system; one system too large
+screens: parts.names
+
+Press <kbd>p</kbd> and answer `split p5:4`, or run `partitor analyse ID --split p5:4` (a system ends after staff 4 of source page 5; `--unsplit p5:4` takes it back). In the browser: choose Part names, Systems, then Split this system… at the system. partitor asks, then analyses again. Your part names stay each on its staff; when the system that is cut was the one the names were read from, its two halves are asked again with the saved names as the suggestion. A split and a join of the same place cancel: the later answer counts.
+
 ## Bar numbers are off from some system on {#bars.off}
 
 asked: wrong bar numbers; bar count wrong; missing barline; extra barline; numbers drift; split bar; short bar after a repeat

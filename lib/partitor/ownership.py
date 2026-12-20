@@ -22,7 +22,7 @@ from .model import PageResult, Staff
 from .vision import (
     binarize, clean_label, clean_title, detect_staves, dewarp, estimate_skew, flatten,
     gap_column_fraction,
-    group_systems, is_cue_text, is_footer_text, join_groups, looks_like_text, ocr_line,
+    cut_groups, group_systems, is_cue_text, is_footer_text, join_groups, looks_like_text, ocr_line, split_marks,
     read_text, render_page, rotate, rows_with_run, run_lengths, staff_tracks, text_in_rect,
 )
 
@@ -759,7 +759,8 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
     Every ink pixel gets exactly one owner: a staff index, the header of a
     system (OWN_HEADER_BASE + global system index), or a discard class.
     The safety gate results are in PageResult.gate. joins: staff numbers on
-    this page after which the operator says no system ends (join_groups)."""
+    this page after which the operator says no system ends (join_groups); a negative number is a
+    staff after which a system ends (cut_groups, `system_cuts`)."""
     ink, skew, dmax, thick, gap, tracks = prepare(page, dpi, blank)
     sp = float(thick + gap)
     h, w = ink.shape
@@ -791,7 +792,8 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
             res.gate_boxes.append((0, int(yc - 3 * sp), w, int(6 * sp)))
 
     _gate_unseen_staves(res, ink, staves, sp, thick)
-    systems = join_groups(group_systems(ink, staves, sp, thick), joins)
+    jn_, cut_ = split_marks(joins)
+    systems = cut_groups(join_groups(group_systems(ink, staves, sp, thick), jn_), cut_)
     for k, grp in enumerate(systems):
         for st in grp:
             st.system = sys_base + k
@@ -1920,11 +1922,12 @@ def merge_sizes(a: PageResult, b: PageResult, sys_base: int,
         if j not in paired:
             merged.append((list(g), b, g[0].system))
     merged.sort(key=lambda t: t[0][0].top)
-    groups = join_groups([m[0] for m in merged], joins)
+    jn_, cut_ = split_marks(joins)
+    groups = cut_groups(join_groups([m[0] for m in merged], jn_), cut_)
     srcs: list[list[tuple[PageResult, int]]] = []
-    for gr in groups:                              # the sources inside a (joined) group
+    for gr in groups:                              # the sources inside a (joined or cut) group
         ids = {id(st) for st in gr}
-        got = [(m[1], m[2]) for m in merged if id(m[0][0]) in ids]
+        got = [(m[1], m[2]) for m in merged if any(id(st) in ids for st in m[0])]
         srcs.append(sorted(got, key=lambda t: t[0] is not a))    # a's barlines first
     res = PageResult(a.page, a.shape, a.sp, a.thick, a.skew, max(a.dewarp, b.dewarp),
                      staves, [], a.owner.copy(), list(a.review) + list(b.review),

@@ -618,6 +618,12 @@ def build_parser() -> argparse.ArgumentParser:
                          "took apart are one (p5:4); saved, kept by every analysis; then analyse")
     an.add_argument("--unjoin", action="append", default=[], metavar="pP:N",
                     help="take a join back")
+    an.add_argument("--split", action="append", default=[], metavar="pP:N",
+                    help="a system ends after staff N of source page P: a system that the analysis "
+                         "took as one is two (p5:4), the reverse of --join; saved, kept by every "
+                         "analysis; then analyse")
+    an.add_argument("--unsplit", action="append", default=[], metavar="pP:N",
+                    help="take a split back")
     an.add_argument("--drop", action="append", default=[], metavar="pP.sN",
                     help="leave a whole system out (a title, a piece of another work above the "
                          "music): p1.s1; no part reads it, it counts no bars, every analysis "

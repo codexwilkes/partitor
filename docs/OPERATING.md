@@ -24,6 +24,7 @@ sandbox (`SANDBOX.md`).
 | `partitor expand ID [part]`, `contract ID [part]` | One step larger or smaller. |
 | `partitor analyse ID [--yes]`, `analyse --all` | Read the score again. |
 | `partitor analyse ID --join p5:4`, `--unjoin p5:4` | Two systems the analysis took apart are one (no system ends after staff 4 of source page 5); saved, kept by every analysis. |
+| `partitor analyse ID --split p5:4`, `--unsplit p5:4` | A system the analysis took as one is two (a system ends after staff 4 of source page 5), the reverse of `--join`; saved, kept by every analysis. |
 | `partitor analyse ID --drop p1.s1`, `--undrop p1.s1` | Leave a system out (the end of another piece above the music), or put it back. It counts no bars. No analysis is run; every later analysis keeps it. |
 | `partitor bars`, `parts`, `groups`, `meta`, `proof ID` | Edit bar numbers, part names, groups, title; redraw the proof. |
 | `partitor cues ID [part]` | Cues of one part: a small staff of another voice, or a word, above a long rest (menu; saved, not built). Menu key `u`. Guide: `operator/guide.md`. |

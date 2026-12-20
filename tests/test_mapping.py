@@ -488,3 +488,118 @@ class TestJoinKeepsMaps(unittest.TestCase):
         self.assertEqual(got["systems"][0]["suggest"], ["S", "A"])
         self.assertEqual(got["systems_drop"], ["p1.s2"])
         self.assertIsNone(mapping.regroup_systems(got, ["p1:5"]))
+
+@needs_deps
+class TestSplitSystems(unittest.TestCase):
+    """A split (`system_cuts`) is the reverse of a join: the names stay on their staves."""
+
+    def test_regroup_splits_the_saved_system_and_keeps_each_name_on_its_staff(self):
+        data = {"systems": [{"id": "p1.s1", "staves": 4, "map": ["A", "B", "C", "D"], "clefs": ["G2", "G2", "F4", "F4"],
+                             "labels": ["a", None, None, "d"]},
+                            {"id": "p1.s2", "staves": 2, "map": ["A", "B"]},
+                            {"id": "p2.s1", "staves": 2, "map": ["C", "D"]}], "title_asked": ["p1.s2"]}
+        got = mapping.regroup_systems(data, [], "", ["p1:1", "p9:1"])        # p9: no such page; p1:1 cuts the first
+        ids = [(e["id"], e["staves"], e["map"]) for e in got["systems"]]
+        # the first system was the reference (most staves): its halves are asked, the names as suggestions
+        self.assertEqual(ids[:2], [("p1.s1", 1, ["?"]), ("p1.s2", 3, ["?", "?", "?"])])
+        self.assertEqual([e.get("suggest") for e in got["systems"][:2]], [["A"], ["B", "C", "D"]])
+        self.assertEqual(got["systems"][1]["clefs"], ["G2", "F4", "F4"])
+        self.assertEqual(got["systems"][1]["labels"], [None, None, "d"])
+        self.assertEqual(ids[2:], [("p1.s3", 2, ["A", "B"]), ("p2.s1", 2, ["C", "D"])])
+        self.assertEqual(got["title_asked"], ["p1.s3"])                       # follows the renumbering
+
+    def test_a_system_that_is_not_the_reference_keeps_its_maps(self):
+        data = {"systems": [{"id": "p1.s1", "staves": 4, "map": ["A", "B", "C", "D"]},
+                            {"id": "p2.s1", "staves": 2, "map": ["C", "D"]}]}
+        got = mapping.regroup_systems(data, [], "", ["p2:1"])
+        self.assertEqual([(e["id"], e["map"]) for e in got["systems"]],
+                         [("p1.s1", ["A", "B", "C", "D"]), ("p2.s1", ["C"]), ("p2.s2", ["D"])])
+
+    def test_cuts_that_are_no_inner_staff_change_nothing(self):
+        data = {"systems": [{"id": "p1.s1", "staves": 2, "map": ["A", "B"]}, {"id": "p1.s2", "staves": 2, "map": ["A", "B"]}]}
+        self.assertIsNone(mapping.regroup_systems(data, [], "", ["p1:2", "p1:4", "p1:9", "bad"]))
+
+    def test_uncut_joins_the_two_halves_again(self):
+        data = {"systems": [{"id": "p1.s1", "staves": 1, "map": ["A"]}, {"id": "p1.s2", "staves": 2, "map": ["B", "C"]}]}
+        got = mapping.regroup_systems(data, [], "", (), "p1:1")
+        self.assertEqual([(e["id"], e["map"]) for e in got["systems"]], [("p1.s1", ["A", "B", "C"])])
+        # the same part on both halves: asked, not joined silently
+        data["systems"][1]["map"] = ["A", "C"]
+        got = mapping.regroup_systems(data, [], "", (), "p1:1")
+        self.assertEqual(got["systems"][0]["map"], ["?", "?", "?"])
+        self.assertEqual(got["systems"][0]["suggest"], ["A", "A", "C"])
+
+
+@needs_deps
+class TestSplitEndToEnd(unittest.TestCase):
+    """analyse --split / --unsplit on a page of six staves that the analysis takes as one system."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        share = Path(self.tmp.name)
+        for d in ("inbox", "library"):
+            (share / d).mkdir()
+        make_score_pdf(str(share / "inbox" / "six.pdf"), systems=1, staves=6)
+        self.env = mock.patch.dict(os.environ, {"PARTITOR_LIBRARY": str(share), "PARTITOR_JOBS": "1"})
+        self.env.start()
+        with mock.patch("builtins.input", lambda *_: ""), contextlib.redirect_stdout(io.StringIO()):
+            pt._engine_step(pt.cmd_new, argparse.Namespace(n="1", jobs=None))
+        self.item = next((share / "library").iterdir())
+        data = pt.load_item(self.item)
+        self.iid, self.names = data["id"], list(data["parts"])
+        self.assertEqual(len(self.names), 6)
+
+    def tearDown(self):
+        self.env.stop()
+        self.tmp.cleanup()
+
+    def analyse(self, **kw):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            pt._engine_step(pt.cmd_analyse, argparse.Namespace(id=self.iid, all=False, yes=True, **kw))
+        return pt.load_item(self.item), out.getvalue()
+
+    def test_split_cuts_the_system_and_the_names_stay_on_their_staves(self):
+        data, out = self.analyse(split=["p1:2"])
+        self.assertEqual(data["system_cuts"], ["p1:2"])
+        self.assertEqual([(e["id"], e["staves"]) for e in data["systems"]], [("p1.s1", 2), ("p1.s2", 4)])
+        self.assertEqual([e["suggest"] for e in data["systems"]], [self.names[:2], self.names[2:]])
+        self.assertEqual(data["parts"], self.names)
+        # the cut is kept by every analysis again, and Enter takes the saved names
+        data, _ = self.analyse()
+        self.assertEqual(data["system_cuts"], ["p1:2"])
+        with mock.patch("builtins.input", lambda *_: ""), contextlib.redirect_stdout(io.StringIO()):
+            self.assertTrue(pt.choose_maps(self.item))
+        data = pt.load_item(self.item)
+        self.assertEqual([e["map"] for e in data["systems"]], [self.names[:2], self.names[2:]])
+
+    def test_unsplit_gives_one_system_with_the_answers(self):
+        self.analyse(split=["p1:2"])
+        with mock.patch("builtins.input", lambda *_: ""), contextlib.redirect_stdout(io.StringIO()):
+            pt.choose_maps(self.item)
+        data, _ = self.analyse(unsplit=["p1:2"])
+        self.assertNotIn("system_cuts", data)
+        self.assertEqual([(e["id"], e["staves"], e["map"]) for e in data["systems"]], [("p1.s1", 6, self.names)])
+
+    def test_a_join_of_the_same_place_takes_the_split_back_and_the_reverse(self):
+        self.analyse(split=["p1:2"])
+        data, _ = self.analyse(join=["p1:2"])                     # the later answer wins
+        self.assertNotIn("system_cuts", data)
+        self.assertEqual(data["system_joins"], ["p1:2"])
+        data, _ = self.analyse(split=["p1:2"])
+        self.assertNotIn("system_joins", data)
+        self.assertEqual(data["system_cuts"], ["p1:2"])
+
+    def test_bad_and_repeated_answers_are_refused(self):
+        from partitor import cli_parts
+        self.assertIn("not a split", cli_parts.set_cut(self.item, "5:4"))
+        self.assertIn("is not split", cli_parts.set_cut(self.item, "p1:2", False))
+        self.assertEqual(cli_parts.set_cut(self.item, "p1:2"), "")
+        self.assertIn("split already", cli_parts.set_cut(self.item, "p1:2"))
+        self.assertEqual(cli_parts.set_cut(self.item, "p1:2", False), "")
+
+    def test_the_cache_key_names_the_cut(self):
+        from partitor import analysis
+        self.analyse(split=["p1:2"])
+        data = pt.load_item(self.item)
+        self.assertEqual(analysis.parse_joins(data.get("system_joins"), data.get("system_cuts")), {0: (-2,)})

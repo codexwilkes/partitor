@@ -28,7 +28,7 @@ DERIVED_SINCE: dict[str, str] = {"ledger": "0.63.0"}   # the ledger health (AMB-
 KNOWN_KEYS = frozenset({
     *STAMP_KEYS, "id", "slug", "created", "source", "sha256", "dpi", "pages", "title", "subtitle",
     "composer", "composer_short", "parts", "page_header_sp", "bar_rules", "bar_rules_status",
-    "systems", "layout", "system_joins", "built", "pending", "groups", "skip", "ambitus", "cues",
+    "systems", "layout", "system_joins", "system_cuts", "built", "pending", "groups", "skip", "ambitus", "cues",
     "systems_drop", "title_asked", "join_undo", "join_restore", "ledger", "ambitus_ledger_ok"})
 # The keys of bar_rules that this version knows; an analysis again keeps every other one.
 BAR_RULES_KEYS = frozenset({"pickup", "split", "fix", "incipit", "marks_add", "marks_drop",

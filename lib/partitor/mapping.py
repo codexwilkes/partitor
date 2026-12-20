@@ -466,12 +466,19 @@ def split_is_exact(data: dict, cut: str) -> bool:
     return False
 
 
-def regroup_systems(data: dict, joins: list[str], unjoined: str = "") -> dict | None:
+def regroup_systems(data: dict, joins: list[str], unjoined: str = "", cuts: "list[str] | tuple" = (),
+                    uncut: str = "") -> dict | None:
     """regroup_systems -> the saved score with its systems as the next analysis takes them, or
     None when it changes nothing: each cut of joins ('p5:4') at which a saved system still ends
     joins it to the one below; unjoined (a join taken back) splits the system that spans it. The
     ids of a page are numbered again, and systems_drop and title_asked follow (P-697). A copy;
     pure.
+
+    system_cuts (cuts, 'p5:4' = a system ends after staff 4) split the saved system that spans
+    each place, the saved names staying on their staves: both halves keep their maps, except
+    that the reference system (the one detect takes its names from) was cut: its halves are
+    asked again, the saved names as the suggestion. uncut (a split taken back) joins the two
+    halves like a join does.
 
     Halves of a join that name the same part are joined open (map '?', the saved names as the
     suggestion): a part on two staves is the operator's answer, never a silent result."""
@@ -481,15 +488,19 @@ def regroup_systems(data: dict, joins: list[str], unjoined: str = "") -> dict | 
         if not m:
             return None
         pages.setdefault(int(m.group(1)), []).append(([e["id"]], dict(e)))
+    live = [e for e in data.get("systems") or [] if not (e.get("map") and set(e["map"]) == {"-"})]
+    ref_id = max(live, key=lambda e: reference_key(e, live.index(e)))["id"] if live else ""
     changed = False
-    for cut in [*joins, *([unjoined] if unjoined else [])]:
+    ops = [(c, "join") for c in joins] + [(unjoined, "split")] * bool(unjoined) \
+        + [(c, "cut") for c in cuts] + [(uncut, "join")] * bool(uncut)
+    for cut, op in ops:
         m = re.fullmatch(r"p(\d+):(\d+)", cut or "")
         if not m or int(m.group(1)) not in pages:
             continue
         row, k, seen = pages[int(m.group(1))], int(m.group(2)), 0
         for i, (ids, e) in enumerate(row):
             end = seen + int(e.get("staves") or 0)
-            if cut != unjoined and end == k and i + 1 < len(row):
+            if op == "join" and end == k and i + 1 < len(row):
                 both = shared_names(e, row[i + 1][1])
                 one = _join_two(e, row[i + 1][1])
                 if both:
@@ -499,8 +510,12 @@ def regroup_systems(data: dict, joins: list[str], unjoined: str = "") -> dict | 
                 row[i:i + 2] = [(ids + row[i + 1][0], one)]
                 changed = True
                 break
-            if cut == unjoined and seen < k < end:
-                row[i:i + 1] = [(ids, part) for part in _split_two(e, k - seen)]
+            if op in ("split", "cut") and seen < k < end:
+                halves = _split_two(e, k - seen)
+                if op == "cut" and ref_id in ids and "?" not in (e.get("map") or ["?"]):
+                    halves = tuple({**h, "suggest": list(h.get("map") or []), "map": ["?"] * int(h["staves"]),
+                                    "why": "split system"} for h in halves)
+                row[i:i + 1] = [(ids, part) for part in halves]
                 changed = True
                 break
             seen = end

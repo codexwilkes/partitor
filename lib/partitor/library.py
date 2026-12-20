@@ -724,6 +724,13 @@ def merge_item_keys(item: Path, keep: dict, again: bool = False,
         for e in data.get("systems") or []:
             o = old.get(e["id"])
             om = (o or {}).get("map") or []
+            osug = (o or {}).get("suggest") or []
+            if o and o.get("why") == "split system" and "?" in om and e.get("staves") == o.get("staves") \
+                    and len(osug) == len(e.get("map") or []) and set(osug) <= named:
+                # the reference system was cut (mapping.regroup_systems): its half is asked again,
+                # with the names that were saved on these staves as the suggestion
+                e["suggest"], e["map"], e["why"] = list(osug), ["?"] * len(osug), "split system"
+                continue
             if not o or "?" in om or not set(om) <= named or len(om) != len(e.get("map") or []):
                 continue                             # only a map that names parts of the new list
             if e["map"] == om:

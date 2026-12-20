@@ -159,6 +159,13 @@ class TestStageCache(unittest.TestCase):
         self.assertNotEqual(self.cache.key(0, 0, (3,)), self.cache.key(0, 0, (4,)))
         self.assertEqual(self.cache.key(0, 0, (3, 4)), self.cache.key(0, 0, (4, 3)))
 
+    def test_key_changes_with_the_system_cuts(self):
+        """a cut (system_cuts) is a negative number in the signed tuple of the page: it is not the join of the same place"""
+        self.assertNotEqual(self.cache.key(0, 0), self.cache.key(0, 0, (-3,)))
+        self.assertNotEqual(self.cache.key(0, 0, (3,)), self.cache.key(0, 0, (-3,)))
+        self.assertNotEqual(self.cache.key(0, 0, (-3,)), self.cache.key(0, 0, (-4,)))
+        self.assertEqual(self.cache.key(0, 0, (-4, 3)), self.cache.key(0, 0, (3, -4)))
+
     def test_key_without_joins_is_the_old_key(self):
         self.assertEqual(self.cache.key(0, 0), self.cache.key(0, 0, ()))
 

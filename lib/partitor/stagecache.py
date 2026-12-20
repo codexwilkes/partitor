@@ -37,7 +37,7 @@ KEY_WHY = {"src": "the analysis code of partitor changed", "format": "the cache 
            "tesseract": "the text reader changed", "pdf": "the source PDF changed",
            "dpi": "the resolution changed", "ocr": "the text-reading setting changed",
            "sys_base": "the number of systems before this page changed",
-           "header_sp": "the page-header setting changed", "joins": "the system joins on this page changed"}
+           "header_sp": "the page-header setting changed", "joins": "the system joins or cuts on this page changed"}
 
 _PKG = Path(__file__).resolve().parent
 _CACHE_NP_OK = {"_reconstruct", "ndarray", "dtype", "scalar", "_frombuffer"}

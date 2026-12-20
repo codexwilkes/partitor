@@ -784,6 +784,11 @@ function namesForm(d) {
     ul.append(...d.systems.map(x => { const li = el("li", `${places(x.id)}: ${x.dropped ? "(left out)"
         : `${x.staves} staves: ${x.map.join(", ")}`} `);
       li.append(button("Give the parts of this system again", () => sendAnswer("parts.names", "ask-system", `s ${x.id}`)));
+      const here = (d.cut_places || []).filter(c => c.system === x.id);   // a system of two staves or more can be cut in two
+      if (here.length) { const sel = picker(`Split ${places(x.id)}`, [["", "Split this system…"],
+          ...here.map(c => [c.cut, `split below staff ${c.below}`])]);
+        sel.onchange = () => { if (sel.value) sendAnswer("parts.names", "split", `split ${sel.value}`); };
+        li.append(sel); }
       return li; }));
     fold.append(el("summary", `Systems (${d.systems.length})`), ul);
     if ((d.joins || []).length) {              // Q8: a join of two systems, taken back (then analysed again)
@@ -791,6 +796,11 @@ function namesForm(d) {
       jl.append(...d.joins.map(j => { const li = el("li", `${j.where}: two systems joined as one `);
         li.append(button("Take back the join", () => sendAnswer("parts.names", "unjoin", `unjoin ${j.cut}`))); return li; }));
       fold.append(el("h4", "Joined systems"), jl); }
+    if ((d.cuts || []).length) {               // a system cut in two, taken back (then analysed again)
+      const cl = el("ul"); cl.className = "systems";
+      cl.append(...d.cuts.map(j => { const li = el("li", `${j.where}: a system cut in two `);
+        li.append(button("Take back the split", () => sendAnswer("parts.names", "unsplit", `unsplit ${j.cut}`))); return li; }));
+      fold.append(el("h4", "Split systems"), cl); }
     out.push(fold); }
   if (formSaved === "parts.names" && !d.error) out.push(savedNote("Names saved."));
   out.push(row(button("Save names", () => { const o = ops(); if (o.length) { formSaved = "parts.names"; sendAnswer("parts.names", "rename", o.join(";")); } else answer(""); }, true),

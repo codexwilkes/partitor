@@ -40,16 +40,22 @@ def parse_pages(spec: str | None, count: int) -> list[int]:
 JOIN_RE = re.compile(r"p(\d+):(\d+)")
 
 
-def parse_joins(items: "list[str] | None") -> dict[int, tuple[int, ...]]:
-    """parse_joins -> {zero-based page: staff numbers} from the layout key
+def parse_joins(items: "list[str] | None", cuts: "list[str] | None" = None) -> dict[int, tuple[int, ...]]:
+    """parse_joins -> {zero-based page: signed staff numbers} from the layout keys
     `system_joins` (strings 'p5:4' = no system break after staff 4 of page
-    5, staves counted from the top from 1). A bad string is skipped."""
+    5, staves counted from the top from 1) and `system_cuts` (the same form: a system
+    ends after staff 4). A join is a positive number, a cut a negative one (vision.split_marks
+    reads them); both are part of the cache key. A bad string is skipped. A place that is in
+    both lists (a record that was edited by hand) counts as a join."""
     out: dict[int, set[int]] = {}
-    for t in items or []:
-        m = JOIN_RE.fullmatch(str(t).strip())
-        if m and int(m.group(1)) >= 1 and int(m.group(2)) >= 1:
-            out.setdefault(int(m.group(1)) - 1, set()).add(int(m.group(2)))
-    return {p: tuple(sorted(v)) for p, v in out.items()}
+    for sign, lst in ((1, items), (-1, cuts)):
+        for t in lst or []:
+            m = JOIN_RE.fullmatch(str(t).strip())
+            if m and int(m.group(1)) >= 1 and int(m.group(2)) >= 1:
+                out.setdefault(int(m.group(1)) - 1, set()).add(sign * int(m.group(2)))
+    for v in out.values():
+        v -= {-k for k in v if k > 0}              # a join and a cut of one place: the join stays
+    return {p: tuple(sorted(v)) for p, v in out.items() if v}
 
 
 def analyse_one(doc: "pymupdf.Document", pno: int, dpi: int, nsys: int, ocr: bool = True,
@@ -68,7 +74,7 @@ def analyse_one(doc: "pymupdf.Document", pno: int, dpi: int, nsys: int, ocr: boo
     barlines of those systems (build). cache: the stage cache of the item (DESIGN.md
     §12.4); the result of analyse_page is read from it or stored in it, before
     bar_edits are applied. joins ({page: staff numbers}, parse_joins): the
-    operator's system joins; they are part of the cache key."""
+    operator's system joins (positive) and cuts (negative); they are part of the cache key."""
     jn = (joins or {}).get(pno, ())
     res = cache.get(pno, nsys, jn) if cache is not None else None
     if res is None:

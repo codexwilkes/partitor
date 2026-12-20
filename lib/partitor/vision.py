@@ -834,6 +834,13 @@ def _join_by_rhythm(groups: list[list[Staff]], gaps_all: list[float],
     return out
 
 
+def split_marks(marks: "tuple[int, ...] | list[int]") -> tuple[tuple[int, ...], tuple[int, ...]]:
+    """split_marks -> (joins, cuts): the operator's corrections of the systems of one page as one
+    signed tuple (the analysis and its cache key carry one list): +N = `system_joins` 'pP:N',
+    -N = `system_cuts` 'pP:N'. Both lists come back as plain staff numbers."""
+    return (tuple(sorted(m for m in marks if m > 0)), tuple(sorted(-m for m in marks if m < 0)))
+
+
 def join_groups(groups: list[list[Staff]], cuts: "tuple[int, ...] | list[int]"
                 ) -> list[list[Staff]]:
     """join_groups -> systems with the breaks after the given staves removed.
@@ -851,6 +858,31 @@ def join_groups(groups: list[list[Staff]], cuts: "tuple[int, ...] | list[int]"
             out[-1] = out[-1] + g
         else:
             out.append(list(g))
+        seen += len(g)
+    return out
+
+
+def cut_groups(groups: list[list[Staff]], cuts: "tuple[int, ...] | list[int]"
+               ) -> list[list[Staff]]:
+    """cut_groups -> systems with a break put after the given staves: the reverse of join_groups.
+
+    cuts: staff numbers on the page, counted from the top from 1; "after staff 4" ends a system
+    there when staff 4 is an inner staff of a system (the system is cut in two). This is the
+    operator's correction of a wrong join (`system_cuts` in the layout). A number that is no
+    inner staff (a system end already, or not on the page) is ignored."""
+    cuts = set(cuts)
+    if not cuts:
+        return groups
+    out: list[list[Staff]] = []
+    seen = 0
+    for g in groups:
+        part: list[Staff] = []
+        for k, st in enumerate(g):
+            part.append(st)
+            if seen + k + 1 in cuts and k + 1 < len(g):
+                out.append(part)
+                part = []
+        out.append(part)
         seen += len(g)
     return out
 

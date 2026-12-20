@@ -181,6 +181,10 @@ LAYOUT_HELP = """\
 #   on source page 5: two systems that the analysis took apart are one. Set in
 #   the choices of the analysis (answer j) or with partitor analyse <id> --join
 #   p5:4 (--unjoin p5:4 takes it back); kept by every analysis again.
+# system_cuts: ['p5:4', ...]: a system ends after staff 4 (from the top, from 1) on
+#   source page 5: a system that the analysis took as one is two (the reverse of
+#   system_joins). Set with partitor analyse <id> --split p5:4 or `split p5:4` in the
+#   part names (--unsplit p5:4 takes it back); kept by every analysis again.
 # join_undo: written by a join, one entry per join: the names and the settings
 #   from before it (--unjoin of the latest join puts them back). join_restore:
 #   an entry that waits for an analysis that succeeds. Do not edit them.
