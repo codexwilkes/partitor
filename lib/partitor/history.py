@@ -94,6 +94,9 @@ def take_back(entries: list[dict], n: int, data: dict) -> dict:
         raise ValueError(f"no entry {n}")
     if entry.get("what") == "analysis":
         raise ValueError(f"entry {n} is an analysis: it cannot be taken back")
+    for key, undo in (("system_joins", "analyse --unjoin pP:N"), ("system_cuts", "analyse --unsplit pP:N")):
+        if any(c["key"] == key for c in entry["changes"]):      # the systems changed with it: not a value to put back
+            raise ValueError(f"entry {n} changed the systems of the score: take it back with {undo}")
     out = copy.deepcopy(data)
     for c in entry["changes"]:
         k = c["key"]

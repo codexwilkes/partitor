@@ -1077,7 +1077,8 @@ as a rest to turn in; a group line counts as rest only when every staff rests.
   `part.tacet` (look). The key is `off` when it is missing; `new` writes `auto`. A group is not changed.
   A part in the `parts` list that no system maps to a staff (the source never prints it) prints one page: the
   part name and the word Tacet (`tacet.whole_piece_tacet`; staff size and title block from the first part that
-  has a line; with `tacet: off` it gets no file, as before).
+  has a line; with `tacet: off` it gets no file, as before). A part with a staff in every system that is
+  idle in all of them (`build`: only `RestRun` items, no `Strip`) gets that page too (1.1.0).
 - H-bar look (0.8.31, layout key `rest_bar`, `--rest-bar`, `set ID rest_bar=...`; the SMuFL
   restHBar of Bravura is the model). `engraved` (default): a bar 1 sp thick on the middle line,
   thin serifs (0.16 sp, as a barline) from line 2 to line 4. `bold`: serifs 0.35 sp thick over

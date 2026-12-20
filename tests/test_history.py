@@ -108,6 +108,16 @@ class FileTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no entry 9"):
             pt.take_back(pt.read_history(self.path), 9, c)
 
+    def test_a_join_or_a_split_is_not_taken_back_by_the_history(self):
+        """the saved systems changed with the key: `analyse --unjoin` / `--unsplit` take it back, with an analysis"""
+        for key, word in (("system_joins", "--unjoin"), ("system_cuts", "--unsplit")):
+            with self.subTest(key=key):
+                a = score()
+                b = {**copy.deepcopy(a), key: ["p1:2"]}
+                pt.record(self.path, a, b)
+                with self.assertRaisesRegex(ValueError, f"changed the systems.*{word}"):
+                    pt.take_back(pt.read_history(self.path)[-1:], pt.read_history(self.path)[-1]["n"], b)
+
     def test_the_list_names_no_key_of_score_yaml(self):
         a = score()
         b = {**copy.deepcopy(a), "bar_rules": {"fix": {"p1.s2": 9}}, "layout": {"gap": 11.0}}

@@ -210,7 +210,7 @@ Every saved choice (names, groups, bar numbers, settings, the parts of a system)
 | Need | Do |
 |---|---|
 | See the saved choices | `partitor history ID` |
-| Put back the values from before entry 14 | `partitor history ID --back 14`. Saved, not built. If the same choice changed again later, partitor names that entry: take it back first |
+| Put back the values from before entry 14 | `partitor history ID --back 14`. Saved, not built. If the same choice changed again later, partitor names that entry: take it back first. A join or a split of systems is not taken back here: use `--unjoin` or `--unsplit` |
 
 ## Menu keys {#keys eyebrow="Command line"}
 

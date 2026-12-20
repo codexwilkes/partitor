@@ -219,6 +219,34 @@ class BackTest(_Wizard):
         self.assertEqual(asked[:3], ["parts.names", "new.composer_short", "parts.names"])
 
 
+@needs_deps
+class JoinedSystemJournalTest(unittest.TestCase):
+    """The question of a joined system (Enter refused, then the numbers) keeps one journal line for each answer."""
+
+    def test_a_refused_enter_and_the_numbers_are_two_lines(self):
+        from partitor import journal
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.addCleanup(journal.close)
+        item = Path(tmp.name) / "2026-001-x"
+        item.mkdir()
+        pt.save_item(item, {"id": "2026-001", "slug": "x", "parts": ["S", "A"], "system_joins": ["p1:2"],
+                            "systems": [{"id": "p1.s1", "staves": 4, "map": ["?"] * 4, "suggest": ["S", "A", "S", "A"],
+                                         "why": "joined systems"}]})
+        journal.begin(item, {"start": "id: x\n"})
+        replies = iter(["", "1 2 1 2"])
+        ui = dict(console._UI)
+        console._UI["ask"] = lambda q: next(replies)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertTrue(pt.choose_maps(item))
+        finally:
+            console._UI.update(ui)
+        self.assertEqual([e["q"] for e in journal.load(item)["answers"]], ["parts.staff_numbers"] * 2)
+        self.assertEqual([e["a"] for e in journal.load(item)["answers"]], ["", "1 2 1 2"])
+        self.assertEqual(pt.load_item(item)["systems"][0]["map"], ["S", "A", "S", "A"])
+
+
 class BackUnitTest(unittest.TestCase):
     def setUp(self):
         from partitor import journal

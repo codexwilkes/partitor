@@ -128,7 +128,9 @@ per-system consistency.
   lines of rests. Not verified on a real score: the tests use synthetic lines. A part in the part list that no
   system maps to a staff (the source prints no staff for it) gets one page with its name and "Tacet", when its
   `tacet` key is `auto`; the staff size comes from another part. A part that the map names by a typing mistake
-  gets that page too: check the part list.
+  gets that page too: check the part list. A part with a staff in the source that is idle in every system
+  (every staff of it holds only rests, no notehead read) gets that page too (1.1.0); before, it had no file.
+  With `tacet: off` such a part has no file ("only rests on these pages").
 
 ## Cues
 

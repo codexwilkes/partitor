@@ -196,7 +196,7 @@ Every saved choice (names, groups, bar numbers, settings, the parts of a system)
 |---|---|
 | Take back the last change | **All commands**, **Take back the last change**. It asks first |
 | See the saved choices | **History of changes** on the screen of the piece, then **Show all changes** |
-| Take back an older change | **Take back** on its entry. It asks first. An analysis cannot be taken back |
+| Take back an older change | **Take back** on its entry. It asks first. An analysis cannot be taken back, and neither can a join or a split of systems: use **Take back the join** or **Take back the split** (Part names, Systems) |
 
 ## Steps and commands {#commands eyebrow="The piece"}
 

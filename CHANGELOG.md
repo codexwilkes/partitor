@@ -8,6 +8,33 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.1.0 — 2026-12-20
+
+New option and record key (MINOR): `system_cuts` and `analyse --split`. Every piece analyses its pages again once, at its next build (the analysis code changed).
+
+### Added
+
+- Split correction, the reverse of `--join`: `partitor analyse ID --split p5:4` says that a system ends after staff 4 of source
+  page 5, so a system that the analysis took as one is two; `--unsplit p5:4` takes it back. The same in the part names
+  (`split p5:4`, `unsplit p5:4`) and on the page (Part names, Systems, Split this system…, Take back the split). The record key
+  `system_cuts` is kept by every analysis. Your part names stay each on its staff; when the system that is cut was the one the
+  names were read from, its two halves are asked again with the saved names as the suggestion. A split and a join of the same
+  place cancel: the later answer counts. Help: "A page shows one system … where the score has two".
+
+### Fixed
+
+- A part that is idle in every system (a staff in the source, only rests, no notehead read) now gets a part file with the page
+  "Tacet", as a part that the source never prints. Before it had no file ("only rests on these pages"). With `tacet: off` nothing changes.
+- Taking back an older join: the saved systems are split at the cut with every per-staff list (names, suggestions, clefs, labels)
+  cut on the same staff. When each list fits, the note "not the latest join: check the names" is not printed; it stays when an
+  older entry has lists of another length. After the analysis a warning names a difference between the saved and the new systems.
+- Two joined systems that name the same part: Enter takes a part on two staves only on the next staff (a piano cut into two systems
+  of one staff). Any other repeat (two choirs with the same names) has no default: the question asks for the numbers.
+
+### Changed
+
+- The code of joins and splits moved from `cli_parts` to the new module `cli_joins` (no change of behaviour).
+
 ## 1.0.4 — 2026-12-20
 
 Fixes only (PATCH): no new key, file or command. The analysis code did not change.
