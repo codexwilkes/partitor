@@ -1665,8 +1665,9 @@ lists what a run would change (exit 0).
 - `tools/test-parallel.py` is the local runner of the full suite: the same discovery as CI,
   split by test class over 4 processes (`--jobs N`), balanced by `tools/test-weights.txt`.
   It fails when a test fails, a process dies, a test file does not import, or the number of tests
-  that ran differs from the number found, so the split cannot lose a test. It is not a CI step:
-  CI runs `unittest discover -s tests` in one process. The tests of different classes make their
+  that ran differs from the number found, so the split cannot lose a test. `--shard K/N`
+  runs one balanced group of classes: CI runs it as `--shard K/4` in a matrix of 4 runners
+  per Python version, so every class runs once per version (the serial CI run took 18 minutes). The tests of different classes make their
   own temp and library folders, so they can run side by side; keep it so.
 - `check` of the golden tool does not count a change of the comment lines of `layout.yaml` /
   `score.yaml` (the help text of `config.LAYOUT_HELP`); it prints how many files differ only there.

@@ -99,7 +99,9 @@ tests as CI does, runs them in 4 processes (`--jobs N`) and fails when a test fa
 dies or the number of tests that ran differs from the number found. It splits by test class,
 using the seconds in `tools/test-weights.txt` (a class not listed counts 0.05 s per test; the
 numbers only balance the load). It needs about 2 GB more memory than a serial run. More than 4
-processes was slower on 8 cores. CI stays serial (`unittest discover -s tests`).
+processes was slower on 8 cores. CI runs the same tool as `--shard K/4` (one runner per
+shard and Python version, 4 shards each); each shard checks that the tests that ran equal
+the tests found for its classes.
 
 The operator guide `docs/operator-flow.html` is generated. Edit `docs/operator/guide.md`,
 `docs/operator/help/problems.md` or `docs/operator/operator.css` (rules: `docs/operator/README.md`), then run

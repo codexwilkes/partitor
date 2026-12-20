@@ -172,7 +172,8 @@ Change no file while a long step runs; after a change, run the gate on the final
    differs from the number found).
 4. The main G0 check.
 
-CI runs the full suite in one process on every push, and the tag waits for it.
+CI runs the full suite on every push, split over 4 runners per Python version
+(`tools/test-parallel.py --shard K/4`), and the tag waits for all of them.
 
 `tools/doc-gate.sh` refuses a change outside the first row. `tests/test_ci.py` checks that every test that reads `docs/` is on its list (`DOC_TESTS` for `tests/`, `PACK_DOC_TESTS` for `platforms/*/tests/`).
 

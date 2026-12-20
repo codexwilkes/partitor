@@ -8,6 +8,14 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+### Changed
+- CI runs the unit tests in 4 shards per Python version (3.12, 3.13), one runner each, with
+  `tools/test-parallel.py --shard K/4`. Every test class runs once per version; each shard fails when the
+  tests that ran differ from the tests found for its classes. The wall time falls from about 18 minutes
+  to the time of the heaviest shard. The job names now end in `shard K/4`; the release and deploy checks
+  read all jobs, so they need no change.
+- `tools/test-parallel.py`: new option `--shard K/N`.
+
 ## 1.1.0 — 2026-12-20
 
 New option and record key (MINOR): `system_cuts` and `analyse --split`. Every piece analyses its pages again once, at its next build (the analysis code changed).

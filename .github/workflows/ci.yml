@@ -2,7 +2,8 @@
 # Copyright (C) 2026 Nathan Wilkes
 #
 # CI: repo gate, module structure and shellcheck, tests on Ubuntu (Python 3.12 and
-# 3.13), and a best-effort run on macOS (failures there do not block). The tests use
+# 3.13, each in 4 shards, one runner per shard: the serial run took 18 minutes),
+# and a best-effort run on macOS (failures there do not block). The tests use
 # synthetic PDFs; corpus tests skip because no scores are in the repo.
 # Actions are pinned by version tag; dependabot proposes updates.
 name: ci
@@ -36,12 +37,13 @@ jobs:
         run: shellcheck -S warning bin/partitor bin/partitor-init bin/partitor-install bin/partitor-quick-install tools/check-repo.sh tools/bench-start.sh tools/doc-gate.sh tools/test-live.sh platforms/browser/deploy-browser.sh
 
   test-ubuntu:
-    name: tests (Ubuntu 24.04, Python ${{ matrix.python }})
+    name: tests (Ubuntu 24.04, Python ${{ matrix.python }}, shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         python: ["3.12", "3.13"]
+        shard: [1, 2, 3, 4]         # the K of --shard K/4; tools/test-parallel.py splits by test class
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -54,11 +56,13 @@ jobs:
           python -m pip install --only-binary=:all: -r requirements.txt
       - name: packages of the operator guide builder (the tests run it with the system python3)
         run: sudo apt-get install -y --no-install-recommends python3-markdown-it python3-yaml
-      - name: tests
-        run: python -m unittest discover -s tests -v
+      - name: tests (one quarter of the test classes; the run fails when the count that ran differs from the count found)
+        run: python tools/test-parallel.py --jobs 1 --shard ${{ matrix.shard }}/4
       - name: modules import alone; the package comes from lib/ (not another install)
+        if: matrix.shard == 1
         run: python tools/check-modules.py --import
       - name: start-up time (information only, no gate)
+        if: matrix.shard == 1
         run: time python lib/partitor-engine --version
 
   test-macos:

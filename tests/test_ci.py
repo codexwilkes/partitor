@@ -26,7 +26,7 @@ WF = os.path.join(ROOT, ".github", "workflows", "ci.yml")
 # tests; never lower it (CONTRIBUTING.md: the number of tests must not fall). The one exception
 # is a feature that is removed with the operator's word: 0.39.0 removed re-flow and its 36 tests
 # (1725 -> 1692, 3 new tests of the removal).
-MIN_TESTS = 2311
+MIN_TESTS = 2321
 
 
 def text(*parts):
@@ -81,6 +81,16 @@ class TestWorkflow(unittest.TestCase):
 
     def test_ubuntu_matrix_has_312(self):
         self.assertIn("3.12", self.wf["jobs"]["test-ubuntu"]["strategy"]["matrix"]["python"])
+
+    def test_ubuntu_shards_cover_the_whole_suite(self):
+        job = self.wf["jobs"]["test-ubuntu"]
+        shards = job["strategy"]["matrix"]["shard"]
+        run = " ".join(str(st.get("run", "")) for st in job["steps"])
+        self.assertEqual(shards, list(range(1, len(shards) + 1)))
+        self.assertIn("tools/test-parallel.py", run)
+        self.assertIn(f"--shard ${{{{ matrix.shard }}}}/{len(shards)}", run)    # N of K/N = the matrix size
+        self.assertNotIn("unittest discover", run)    # a plain discover run would repeat all tests per shard
+        self.assertIn("shard", job["name"])           # a job name holds the shard: release.yml lists jobs by name
 
     def test_macos_does_not_block(self):
         self.assertTrue(self.wf["jobs"]["test-macos"]["continue-on-error"])

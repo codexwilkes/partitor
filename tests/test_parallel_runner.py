@@ -70,10 +70,10 @@ def make_root(files, weights=None):
     return tmp, root
 
 
-def run_tool(root, jobs):
+def run_tool(root, jobs, shard=None):
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
-        rc = tp.run(root, jobs)
+        rc = tp.run(root, jobs, shard)
     return rc, buf.getvalue()
 
 
@@ -112,6 +112,9 @@ class TestSplit(unittest.TestCase):
         # c.E has 1 test and no weight: 0.05 s, so it goes after the weighted ones
         bins = tp.split({"x.X": 1, "x.Y": 100}, {"x.X": 1.0}, 2)
         self.assertEqual(bins, [["x.Y"], ["x.X"]])      # 100 tests = 5.0 s > 1.0 s
+
+    def test_keep_empty_gives_every_bin(self):
+        self.assertEqual(len(tp.split({"a.A": 1}, {}, 4, True)), 4)
 
     def test_the_split_is_the_same_every_time(self):
         self.assertEqual(tp.split(self.COUNTS, self.WEIGHTS, 3),
@@ -206,6 +209,30 @@ class TestRun(unittest.TestCase):
             rc, out = run_tool(root, 1)
         self.assertEqual(rc, 0, out)
         self.assertEqual(out.count("process "), 1)
+
+    def test_the_shards_together_run_every_test_once(self):
+        tmp, root = make_root({"test_p.py": PASSING, "test_f.py": PASSING.replace("TestA", "TestA2").replace("TestB", "TestB2")})
+        ran = 0
+        with tmp:
+            for k in (1, 2, 3):
+                rc, out = run_tool(root, 1, (k, 3))
+                self.assertEqual(rc, 0, out)
+                self.assertIn(f"shard {k}/3:", out)
+                ran += int(out.split("Ran ")[1].split(" ")[0])
+        self.assertEqual(ran, 6)
+
+    def test_an_empty_shard_runs_nothing_and_passes(self):
+        tmp, root = make_root({"test_p.py": PASSING})   # 2 classes, 5 shards
+        with tmp:
+            rc, out = run_tool(root, 1, (5, 5))
+        self.assertEqual(rc, 0, out)
+        self.assertIn("0 class(es)", out)
+
+    def test_a_bad_shard_is_an_error(self):
+        for bad in ("0/3", "4/3", "x", "1/0"):
+            with self.subTest(shard=bad), contextlib.redirect_stderr(io.StringIO()), \
+                    self.assertRaises(SystemExit):
+                tp.main(["--shard", bad])
 
     def test_jobs_below_one_is_an_error(self):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
