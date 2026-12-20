@@ -63,6 +63,41 @@ class LayoutRecord(unittest.TestCase):
         self.assertNotIn("system_cuts", lay)
 
 
+class BuildSteps(unittest.TestCase):
+    def test_layout_options_order_and_cli_set(self):
+        a = argparse.Namespace(**{k: None for k in build.LAYOUT_DEFAULTS})
+        a.gap = 7
+        lay = {"layout": {"gap_min": 2, "nonsense": 1}}
+        opts, cli = build._layout_options(lay, a)
+        self.assertEqual((opts["gap"], opts["gap_min"], cli), (7, 2, {"gap"}))
+        self.assertNotIn("nonsense", opts)
+
+    def test_float_gaps(self):
+        o = {"gap": "3", "gap_min": 5, "bar_raise": 1, "bar_size": 2, "max_staff_mm": 9}
+        build._float_gaps(o)
+        self.assertEqual((o["gap"], o["gap_min"], o["bar_size"]), (3.0, 3.0, 2.0))
+
+    def test_system_maps_names_each_fault(self):
+        import contextlib
+        import io
+        lay = {"parts": ["A"], "systems": [
+            {"id": "p1.s1", "staves": 2, "map": ["A", "-"]},
+            {"id": "p1.s2", "staves": 2, "map": ["A", "?"]},
+            {"id": "p1.s3", "staves": 1, "map": ["B"]}]}
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            maps, bad = build._system_maps(lay)
+        self.assertTrue(bad)
+        self.assertEqual(list(maps), ["p1.s1", "p1.s2", "p1.s3"])
+        self.assertIn("p1.s2", out.getvalue())
+        self.assertIn("'B' is not a part", out.getvalue())
+
+    def test_bar_spans_use_the_next_line_start(self):
+        eff = [{"id": "a", "bars": 3, "bar": 1}, {"id": "b", "bars": 2, "bar": 5},
+               {"id": "c", "bars": 2, "bar": 7, "restart": True}, {"id": "d", "bars": 4, "bar": 1}]
+        self.assertEqual(build._bar_spans(eff), {"a": 4, "b": 2, "c": 2, "d": 4})
+
+
 class BarsMenuSteps(unittest.TestCase):
     """The step functions of cmd_bars (cli_bars): rules and systems in, rules and message out."""
 

@@ -486,6 +486,62 @@ def why_no_part(items: list) -> str:
         else "no staves mapped"
 
 
+def _layout_options(lay: dict, a: argparse.Namespace) -> tuple[dict, set]:
+    """_layout_options -> (the layout options of a build, the keys the command line set): the
+    defaults, then the saved layout, then the command-line options."""
+    opts = dict(LAYOUT_DEFAULTS)
+    opts.update({k: v for k, v in (lay.get("layout") or {}).items() if k in LAYOUT_DEFAULTS})
+    cli_set = set()
+    for key in LAYOUT_DEFAULTS:
+        v = getattr(a, key, None)
+        if v is not None:
+            opts[key] = v
+            cli_set.add(key)
+    return opts, cli_set
+
+
+def _float_gaps(opts: dict) -> None:
+    """_float_gaps: the number options as floats; gap_min never above gap (in place)."""
+    for key in ("gap", "gap_min", "bar_raise", "bar_size", "max_staff_mm"):
+        opts[key] = float(opts[key])
+    if opts["gap_min"] > opts["gap"]:
+        opts["gap_min"] = opts["gap"]
+
+
+def _system_maps(lay: dict) -> tuple[dict, bool]:
+    """_system_maps -> ({system id: map}, bad). bad is True when a map is missing, has the wrong
+    length, holds '?' or names a part that does not exist; each fault prints a `map:` failure."""
+    sysmaps = {}
+    bad = False
+    for srec in lay["systems"]:
+        m = srec.get("map")
+        if m is None or len(m) != srec["staves"] or "?" in m:
+            _fail(f"map:  {srec['id']}  ({srec['staves']} staves, map {m})")
+            bad = True
+        else:                            # a name that is not a part: its music would be lost (0.48.0)
+            for k, name in enumerate(m, 1):
+                if name != "-" and name not in (lay.get("parts") or []):
+                    _fail(f"map:  {srec['id']}  (staff {k}: '{name}' is not a part)")
+                    bad = True
+        sysmaps[srec["id"]] = m
+    return sysmaps, bad
+
+
+def _bar_spans(eff_sys: list[dict]) -> dict[str, int]:
+    """_bar_spans -> {system id: bars} for multi-bar rests: from the line-start numbers when the next
+    system of the movement has one (a printed number corrected a wrong barline count), else the
+    counted bars."""
+    span: dict[str, int] = {}
+    for k_, s_ in enumerate(eff_sys):
+        nb_ = int(s_.get("bars") or 0)
+        nx_ = eff_sys[k_ + 1] if k_ + 1 < len(eff_sys) else None
+        if nx_ is not None and not nx_.get("restart") and isinstance(s_.get("bar"), int) \
+           and isinstance(nx_.get("bar"), int) and nx_["bar"] > s_["bar"]:
+            nb_ = nx_["bar"] - s_["bar"]
+        span[s_["id"]] = nb_
+    return span
+
+
 def cmd_build(a: argparse.Namespace) -> int:
     start = time.monotonic()
     parallel.reset_fork_record()             # the `workers:` line is about this build only
@@ -500,37 +556,15 @@ def cmd_build(a: argparse.Namespace) -> int:
     _head("Layout")
     if lay.get("sha256") != sha256(pdf):
         _die("input PDF changed since detect", f"Run: partitor detect {pdf} --force")
-    opts = dict(LAYOUT_DEFAULTS)
-    opts.update({k: v for k, v in (lay.get("layout") or {}).items() if k in LAYOUT_DEFAULTS})
-    cli_set = set()
-    for key in LAYOUT_DEFAULTS:
-        v = getattr(a, key, None)
-        if v is not None:
-            opts[key] = v
-            cli_set.add(key)
+    opts, cli_set = _layout_options(lay, a)
     err = check_margins(opts)
     if err:
         _die(f"layout: {err}", f"Fix: edit {lay_path} or the build options")
-    for key in ("gap", "gap_min", "bar_raise", "bar_size", "max_staff_mm"):
-        opts[key] = float(opts[key])
-    if opts["gap_min"] > opts["gap"]:
-        opts["gap_min"] = opts["gap"]
+    _float_gaps(opts)
     lib_logo = library_logo(library_root())
     if lib_logo:                         # render cannot see the library: pass the file (not stored in .lines)
         opts["_logo_file"] = str(lib_logo)
-    sysmaps = {}
-    bad = False
-    for srec in lay["systems"]:
-        m = srec.get("map")
-        if m is None or len(m) != srec["staves"] or "?" in m:
-            _fail(f"map:  {srec['id']}  ({srec['staves']} staves, map {m})")
-            bad = True
-        else:                            # a name that is not a part: its music would be lost (0.48.0)
-            for k, name in enumerate(m, 1):
-                if name != "-" and name not in (lay.get("parts") or []):
-                    _fail(f"map:  {srec['id']}  (staff {k}: '{name}' is not a part)")
-                    bad = True
-        sysmaps[srec["id"]] = m
+    sysmaps, bad = _system_maps(lay)
     if bad:
         _note(f"Fix: edit {lay_path}")
         return _summary(start)
@@ -587,9 +621,7 @@ def cmd_build(a: argparse.Namespace) -> int:
         if not own:
             return opts
         o = {**opts, **own}
-        for key in ("gap", "gap_min", "bar_raise", "bar_size", "max_staff_mm"):
-            o[key] = float(o[key])
-        o["gap_min"] = min(o["gap_min"], o["gap"])
+        _float_gaps(o)
         return o
 
     # bar number at each line start (not on a movement's first line)
@@ -598,7 +630,6 @@ def cmd_build(a: argparse.Namespace) -> int:
     # bars per system for multi-bar rests: from the line-start numbers when
     # the next system of the movement has one (a printed number corrected a
     # wrong barline count), else the counted bars
-    span: dict[str, int] = {}
     edit_notes: list[str] = []
     eff_sys = effective_systems(lay["systems"], lay.get("bar_rules"), edit_notes)
     for t in edit_notes:
@@ -612,13 +643,7 @@ def cmd_build(a: argparse.Namespace) -> int:
               "partitor bars <id>  (k N keeps the printed numbers; a / d mend a "
               "misread barline; f N=B sets the number of system N)")
         return _summary(start)
-    for k_, s_ in enumerate(eff_sys):
-        nb_ = int(s_.get("bars") or 0)
-        nx_ = eff_sys[k_ + 1] if k_ + 1 < len(eff_sys) else None
-        if nx_ is not None and not nx_.get("restart") and isinstance(s_.get("bar"), int) \
-           and isinstance(nx_.get("bar"), int) and nx_["bar"] > s_["bar"]:
-            nb_ = nx_["bar"] - s_["bar"]
-        span[s_["id"]] = nb_
+    span = _bar_spans(eff_sys)
     # movements (and parts of them) that start with only a tempo mark
     eff_of = {e["id"]: e for e in eff_sys}
     tempo_at = {s_["id"]: tempo_of(s_, eff_of.get(s_["id"], s_), lay.get("bar_rules"))
