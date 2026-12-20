@@ -107,6 +107,39 @@ def _band_now(s: Strip) -> np.ndarray:
     return out
 
 
+def _best_shift_loop(A: np.ndarray, Bf: np.ndarray, h: int, v: int, m: int, w0: int) -> tuple[int, int]:
+    """_best_shift_loop -> (dy, dx): the shift of the padded band Bf with the fewest differing
+    pixels against A over its first w0 columns; the first of equal ones (dy outer, dx inner).
+    The plain search over every shift; the reference of _best_shift."""
+    best, shift = None, (v, m)
+    for dy in range(2 * v + 1):
+        for dx in range(2 * m + 1):
+            Bc = Bf[dy:dy + h, dx:dx + w0]
+            e = int((A[:, :w0] ^ Bc).sum())
+            if best is None or e < best:
+                best, shift = e, (dy, dx)
+    return shift
+
+
+def _best_shift(A: np.ndarray, Bf: np.ndarray, h: int, v: int, m: int, w0: int) -> tuple[int, int]:
+    """_best_shift -> the same (dy, dx) as _best_shift_loop, found in one pass (P-154, TK-D4). The
+    number of differing pixels is sum(A) + sum(window of B) - 2 * overlap: the window sums come from
+    an integral image (integers), the overlaps from one cross-correlation (float32, rounded: the
+    counts stay far below 2**24, so the rounded values are the exact integers)."""
+    if w0 <= 0:
+        return _best_shift_loop(A, Bf, h, v, m, w0)
+    ny, nx = 2 * v + 1, 2 * m + 1
+    a32 = np.ascontiguousarray(A[:, :w0], dtype=np.float32)
+    corr = cv2.matchTemplate(np.ascontiguousarray(Bf[:, :nx - 1 + w0], dtype=np.float32), a32,
+                             cv2.TM_CCORR)
+    ii = cv2.integral(np.ascontiguousarray(Bf[:, :nx - 1 + w0], dtype=np.uint8))
+    win = (ii[h:h + ny, w0:w0 + nx] - ii[0:ny, w0:w0 + nx]
+           - ii[h:h + ny, 0:nx] + ii[0:ny, 0:nx]).astype(np.int64)
+    err = int(A[:, :w0].sum()) + win - 2 * np.rint(corr).astype(np.int64)
+    dy, dx = np.unravel_index(int(np.argmin(err)), err.shape)
+    return int(dy), int(dx)
+
+
 def _aligned_bands(a: Strip, b: Strip, cap_px: float):
     """_aligned_bands -> (A, B, k) or None: the own ink (_band) of two lines over the
     first L px from the staff start (L at most cap_px), B moved onto A by the clef
@@ -131,13 +164,7 @@ def _aligned_bands(a: Strip, b: Strip, cap_px: float):
     t_ = max(5, int(round(0.3 * sp)) | 1)    # +-3 px at 400 dpi; a pitch step is 0.5 sp
     k = np.ones((t_, t_), np.uint8)
     w0 = min(L, int(3 * sp))                 # the clef decides the shift
-    best, shift = None, (v, m)
-    for dy in range(2 * v + 1):
-        for dx in range(2 * m + 1):
-            Bc = Bf[dy:dy + h, dx:dx + L]
-            e = int((A[:, :w0] ^ Bc[:, :w0]).sum())
-            if best is None or e < best:
-                best, shift = e, (dy, dx)
+    shift = _best_shift(A, Bf, h, v, m, w0)
     return A, Bf[shift[0]:shift[0] + h, shift[1]:shift[1] + L], k
 
 

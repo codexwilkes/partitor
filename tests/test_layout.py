@@ -2053,3 +2053,31 @@ class TestMergeRestBars(unittest.TestCase):
         self.assertEqual(pt.SET_KEYS["rest_bar"], ("rest_bar", ("engraved", "bold", "heavy")))
         self.assertEqual(set(pt.REST_BAR_STYLES), {"engraved", "bold", "heavy"})
         self.assertEqual(pt.Strip.__dataclass_fields__["rest_bar"].default, "engraved")
+
+
+class TestBestShift(unittest.TestCase):
+    """prefixes._best_shift (one pass) gives the shift of the plain search over every shift (P-154, TK-D4)."""
+
+    def test_same_shift_as_the_plain_search_on_random_bands(self):
+        from partitor import prefixes
+        rng = np.random.default_rng(7)
+        for t in range(400):
+            h, L = int(rng.integers(5, 50)), int(rng.integers(1, 200))
+            v, m = int(rng.integers(1, 6)), int(rng.integers(1, 12))
+            w0 = int(rng.integers(1, L + 1))
+            dens = float(rng.choice([0.02, 0.2, 0.5]))
+            A = rng.random((h, L)) < dens
+            B = rng.random((h + 2 * v, L + 2 * m)) < dens
+            if t % 5 == 0:
+                B[:] = False                       # no ink: every shift ties, the first one wins
+            self.assertEqual(prefixes._best_shift(A, B, h, v, m, w0),
+                             prefixes._best_shift_loop(A, B, h, v, m, w0), t)
+
+    def test_a_moved_copy_is_found(self):
+        from partitor import prefixes
+        rng = np.random.default_rng(3)
+        A = rng.random((20, 60)) < 0.3
+        v, m = 2, 4
+        B = np.zeros((20 + 2 * v, 60 + 2 * m), bool)
+        B[v + 1:v + 1 + 20, m - 2:m - 2 + 60] = A        # A sits 1 row down, 2 columns left
+        self.assertEqual(prefixes._best_shift(A, B, 20, v, m, 60), (v + 1, m - 2))
