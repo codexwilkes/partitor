@@ -1071,6 +1071,7 @@ def render_plan(name: str, strips: list[Strip], meta: dict, dpi: int, opts: dict
         page = doc.new_page(width=pw, height=ph)
         put(page, f, 0.0)
         f["pdf"] = len(doc)
+    _MARKS.clear()               # the marks stand on the part file: the sheets and flaps below add none
     if plan.folds and len(doc) % 2:
         doc.new_page(width=pw, height=ph)          # a blank back: the leaves print in pairs
     outfile.save_pdf(doc, out)
@@ -1206,9 +1207,10 @@ def render_part(name: str, strips: list[Strip], meta: dict, dpi: int,
     """render_part -> physical page count. Writes out (PDF). meta: title,
     subtitle, composer, members (group score: its parts, top to bottom). While a
     platform page listens, the event part_marks follows: the rests and cues on the
-    pages (not of a part with fold-outs) and the turns."""
+    pages of the part file (of a part with fold-outs: its leaves, not the sheets and
+    flaps) and the turns."""
     marks: list = []
-    if console.listening() and not folds_wanted(opts):
+    if console.listening():
         _MARKS.append(marks)
     try:
         n = _render_part(name, strips, meta, dpi, opts, out)

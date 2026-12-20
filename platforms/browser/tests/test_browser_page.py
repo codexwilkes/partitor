@@ -493,6 +493,82 @@ class PartViewTests(Tmp):
             self.assertIn("error", bad)
 
 
+@unittest.skipIf(pymupdf is None, "PyMuPDF is not installed")
+class PartViewRebuildTests(Tmp):
+    """UX5: a part built elsewhere (Linux, or before the marks were kept) has no view/ file: the viewer
+    draws its saved systems again and keeps the marks, which equal those of the build itself."""
+    FOLDER = "2026-12-0002-piece"
+
+    def strips(self, n=3, h=120):
+        import numpy as np
+        from partitor import strips as st
+        if h >= 300:                      # tall systems: a long stretch with no rest needs fold-outs
+            img = np.zeros((h, 400), bool)
+            out = [st.Strip(img.copy(), 0, 100, 180, 10.0, np.zeros_like(img), bar_nums=[4 * i + 1, 4 * i + 4],
+                            bar_no=4 * i + 1) for i in range(n)]
+        else:
+            img = np.zeros((h, 600), bool)
+            for k in range(5):
+                img[60 + 10 * k, :] = True
+            out = [st.Strip(img.copy(), 0, 60, 100, 10.0, np.zeros_like(img)) for _ in range(n)]
+        out[1].rest_label = (300.0, "12")
+        out[2].cue_boxes = [(100, 10, 250, 50)]
+        out[2].cue_labels = [(100.0, 20.0, 9.0, "Alto")]
+        return out
+
+    def built(self, n=3, h=120, **extra):
+        """A built item: the part file and its saved systems, as the build writes them; the marks
+        that the build itself reported are returned."""
+        from partitor import config, console, lines, render
+        it = self.lib / self.FOLDER
+        for sub in ("parts", "lines"):
+            (it / sub).mkdir(parents=True, exist_ok=True)
+        opts = {**config.LAYOUT_DEFAULTS, "scale": 1.0, "gap": 6.0, "logo": "off", **extra}
+        meta, got = {"title": "T"}, []
+        pdf = it / "parts" / "01-Canto.pdf"
+        with mock.patch.dict(console._UI, {"event": lambda k, d: got.append(d) if k == "part_marks" else None}):
+            pages = render.render_part("Canto", self.strips(n, h), meta, 400, opts, pdf)
+        lines.save_lines(lines.lines_path(it / "lines", "Canto"), "Canto", 400, meta, opts, self.strips(n, h))
+        (it / "2026-12-0002-score.yaml").write_text(
+            "title: T\nbuilt:\n  date: x\n  parts:\n"
+            f"  - {{part: Canto, pages: {pages}, staff_mm: 7.0, gap: 6.0, file: 01-Canto.pdf}}\n", encoding="utf-8")
+        return it, got[0]
+
+    def test_the_marks_are_the_marks_of_the_build(self):
+        _, built = self.built()
+        self.assertGreaterEqual(len(built["marks"]), 2)
+        info, _ = page.part_view(self.lib, self.FOLDER, 0, 0, 300)
+        self.assertTrue(info["known"])
+        self.assertEqual([m for m in info["marks"] if m["kind"] != "turn"], [m for m in built["marks"] if m["page"] == 0])
+        saved = json.loads((self.lib / self.FOLDER / "view" / "01-Canto.json").read_text(encoding="utf-8"))
+        self.assertEqual((saved["marks"], saved["turns"]), (built["marks"], built["turns"]))
+
+    def test_the_marks_of_a_part_with_fold_outs_equal_the_build_too(self):
+        from partitor import render
+        it, built = self.built(56, 300, foldouts="on", paper="letter", turns="rest", margin_side=8.0, binding=12.7)
+        self.assertTrue((it / "parts" / "01-Canto-foldout-sheets.pdf").is_file())
+        self.assertTrue(built["marks"])
+        self.assertTrue(page.rebuild_marks(it, it / "parts" / "01-Canto.pdf", "Canto"))
+        saved = json.loads((it / "view" / "01-Canto.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved["marks"], built["marks"])
+        self.assertEqual(render._MARKS, [])
+
+    def test_no_saved_systems_or_another_file_keeps_the_note(self):
+        it, _ = self.built()
+        for f in (it / "lines").iterdir():
+            f.unlink()
+        self.assertFalse(page.part_view(self.lib, self.FOLDER, 0, 0, 300)[0]["known"])
+        self.assertFalse((it / "view").exists())
+
+    def test_systems_of_another_page_count_give_no_marks(self):
+        from partitor import lines
+        it, _ = self.built()
+        pl = lines.load_lines(lines.lines_path(it / "lines", "Canto"))
+        lines.save_lines(lines.lines_path(it / "lines", "Canto"), "Canto", 400, pl["meta"], pl["opts"],
+                         self.strips(40))
+        self.assertFalse(page.part_view(self.lib, self.FOLDER, 0, 0, 300)[0]["known"])
+
+
 class PartViewerPageTests(unittest.TestCase):
     """The viewer of the musician page: its functions run in Node with a small DOM."""
     html = (ROOT / "platforms" / "browser" / "web" / "index.html").read_text(encoding="utf-8")

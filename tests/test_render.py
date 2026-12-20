@@ -911,6 +911,25 @@ class TestFoldoutRender(unittest.TestCase):
             self.assertIn("2b/2", txt)                                # the flap
             self.assertEqual(len(pymupdf.open(out)) % 2, 0)           # leaves print in pairs
 
+    def test_a_part_with_fold_outs_reports_marks_on_its_own_pages_only(self):
+        """UX5: the marks of a fold-out part are the same as those of the same part drawn without fold-outs
+        on the same pages; the sheets and flaps add none (a mark has a page of the part file)."""
+        strips = self.music(56, rests=(5,))
+        for s_ in strips[:3]:
+            s_.rest_label = (200.0, "7")
+        events = []
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.dict(pt._UI, {"event": lambda kind, data: events.append((kind, data))}):
+            out, n, info = self.render(d, strips)
+            self.assertEqual(info["foldouts"], 1)
+            got = [data for kind, data in events if kind == "part_marks"]
+            self.assertEqual(len(got), 1)
+            marks = got[0]["marks"]
+            self.assertEqual(len(marks), 3)
+            self.assertTrue(all(m["kind"] == "rest" and 0 <= m["page"] < len(pymupdf.open(out)) for m in marks))
+            self.assertEqual(len({(m["page"], tuple(m["box"])) for m in marks}), 3)
+        self.assertEqual(pt._MARKS, [])
+
     def test_assemble_text_gives_both_ways_and_where_each_fold_out_goes(self):
         import re
         for side in ("right", "left"):

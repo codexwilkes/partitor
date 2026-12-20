@@ -396,6 +396,42 @@ def save_marks(pdf: Path, marks: list[dict], turns: list[dict]) -> None:
         json.dumps({"sha256": _digest(pdf), "marks": marks, "turns": turns}), encoding="utf-8")
 
 
+def rebuild_marks(item: Path, pdf: Path, name: str) -> bool:
+    """rebuild_marks -> True when the marks of the built part file pdf (part name) are known again:
+    a part built on Linux, or before the browser kept marks, has no view/ file. The saved systems of
+    the build (lines/) are drawn once more with the options of that build, into a scratch folder;
+    the marks of that drawing are the marks of the build (the same code, the same pages), and they
+    are kept for this file. False when the saved systems are missing, cannot be read or give another
+    page count (the file is not the build they belong to)."""
+    import tempfile
+    import pymupdf
+    from partitor import console, render
+    from partitor.lines import load_lines, lines_path
+    try:
+        pl = load_lines(lines_path(item / "lines", name))
+    except ValueError:
+        return False
+    got: list = []
+    with pymupdf.open(pdf) as doc:
+        pages = len(doc)
+    with tempfile.TemporaryDirectory() as d:
+        out = Path(d) / pdf.name
+        old = console._UI["event"]
+        console._UI["event"] = lambda kind, data: got.append(data) if kind == "part_marks" else None
+        try:
+            n = render.render_part(name, pl["strips"], pl["meta"], pl["dpi"], pl["opts"], out)
+        except Exception:                          # noqa: BLE001 - the viewer shows the page without marks
+            return False
+        finally:
+            console._UI["event"] = old
+    if n != pages or not got:
+        return False
+    (item / VIEW_DIR).mkdir(exist_ok=True)
+    (item / VIEW_DIR / f"{pdf.stem}.json").write_text(
+        json.dumps({"sha256": _digest(pdf), "marks": got[0]["marks"], "turns": got[0]["turns"]}), encoding="utf-8")
+    return True
+
+
 def _turn_text(t: dict) -> str:
     where = f"Page turn after bar {t['bar']}" if t.get("bar") is not None else "Page turn"
     if t.get("movement"):
@@ -403,10 +439,24 @@ def _turn_text(t: dict) -> str:
     return f"{where}, in a rest" if t.get("resting") else f"{where}, while the part plays"
 
 
+def _saved_marks(item: Path, pdf: Path) -> dict:
+    """_saved_marks -> the kept marks of the file pdf, {} when none or when they belong to another file."""
+    side = item / VIEW_DIR / f"{pdf.stem}.json"
+    if side.is_file():
+        try:
+            d = json.loads(side.read_text(encoding="utf-8"))
+            if d.get("sha256") == _digest(pdf):
+                return d
+        except (ValueError, AttributeError):
+            pass
+    return {}
+
+
 def part_view(lib: Path, folder: str, part: int, page_no: int, width: int) -> tuple[dict, bytes]:
     """part_view -> ({parts, part, page, pages, marks, known}, PNG): page page_no (from 0) of built
     part number part (from 0), width px wide, with its marks: rests and cues, then the page turn
-    after it (bad: while the part plays). known: the build of this file reported its marks.
+    after it (bad: while the part plays). known: the marks of this file are known (the build
+    reported them, or rebuild_marks drew its saved systems again).
     A number out of range gives the nearest part or page."""
     import pymupdf
     from partitor.library import load_item
@@ -419,15 +469,9 @@ def part_view(lib: Path, folder: str, part: int, page_no: int, width: int) -> tu
         raise ValueError("no parts to show: build first")
     part = min(max(int(part), 0), len(rows) - 1)
     pdf = item / "parts" / rows[part]["file"]
-    saved: dict = {}
-    side = item / VIEW_DIR / f"{pdf.stem}.json"
-    if side.is_file():
-        try:
-            d = json.loads(side.read_text(encoding="utf-8"))
-            if d.get("sha256") == _digest(pdf):
-                saved = d
-        except (ValueError, AttributeError):
-            pass
+    saved = _saved_marks(item, pdf)
+    if not saved and rebuild_marks(item, pdf, str(rows[part]["part"])):
+        saved = _saved_marks(item, pdf)
     with pymupdf.open(pdf) as doc:
         page_no = min(max(int(page_no), 0), len(doc) - 1)
         p = doc[page_no]
