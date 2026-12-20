@@ -1765,6 +1765,7 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | 4 | `library` | Item folder, ids, load and save, parts folder swap, `step_size` |
 | 5 | `build` | `pieces`, `detect`, `build`, run and report helpers |
 | 5 | `proof` | Proof PDF |
+| 5 | `cli_joins` | Joins and splits of systems (`system_joins`, `system_cuts`) with their names |
 | 6 | `checks` | The problem list of a score (§12.7) |
 | 6 | `cli_common` | Shared CLI helpers, `set` |
 | 7 | `cli_bars` | `bars` command |
@@ -1855,7 +1856,7 @@ This map comes from function names and headings. Check it when a module exists.
 - **`global`.** `global NAME` is allowed only for a name that the same module assigns
   or defines at top level. For a name of another module write `owner.NAME = value`.
 - **Size.** At most 1 100 definition lines per module. One module is exempt
-  (`ownership`: `analyse_page` is one function of 986 lines).
+  (`ownership`: `analyse_page` is one function of 988 lines).
 - **Pickles.** Saved `.lines` files hold class paths. Files of 0.4.2 say `__main__.Strip`;
   files written since 0.5.0-dev.2 say `partitor.model.Strip`. The reader (`_LinesUnpickler`, in `lines`)
   accepts `__main__`, `partitor`, `pt` and every `partitor.*` path for `Strip` and `RestRun`

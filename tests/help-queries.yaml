@@ -33,6 +33,7 @@
 - {q: continue a piece later, id: wizard.stopped}
 - {q: a part is missing on some systems, id: part.missing}
 - {q: two systems on one page, id: page.join}
+- {q: systems run together, id: page.split}
 - {q: bar numbers are wrong, id: bars.off}
 - {q: a barline is missing, id: bars.off}
 - {q: the part has more bars than the score, id: bars.count}

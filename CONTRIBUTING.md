@@ -177,6 +177,7 @@ name. The modules and their import levels (`tools/modules.txt`):
 | 4 | `library` | Item folder, ids, load and save, `step_size` |
 | 5 | `build` | `pieces`, `detect`, `build` |
 | 5 | `proof` | Proof PDF |
+| 5 | `cli_joins` | Joins and splits of systems (`system_joins`, `system_cuts`) with their names |
 | 6 | `checks` | Problem list of a score |
 | 6 | `cli_common` | Shared CLI helpers |
 | 7 | `cli_bars` | `bars` command |
