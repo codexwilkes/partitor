@@ -156,6 +156,7 @@ CI runs the full test suite on every push. The local gate depends on what the ch
 | Change | Local gate | Tag |
 |---|---|---|
 | Only `README.md`, `CHANGELOG.md`, `VERSION`, `docs/` and the version line of `lib/partitor/__init__.py` | `tools/doc-gate.sh` (about 1 minute): the tests that read docs, and `tools/check-repo.sh` | After green CI on the commit |
+| Only the files of the row above and the web page: `platforms/browser/web/` and `platforms/browser/tests/` (no file of `lib/`) | `tools/doc-gate.sh --page` (about 8 minutes): the doc tests, all tests of `platforms/browser/tests/` and `tools/check-repo.sh`. No engine suite and no G0: the engine output cannot move | After green CI on the commit |
 | Anything under `lib/`, `tests/` or `tools/`, or a change to the help text (it changes `docs/cli.json` and `docs/COMMANDS.md`) | The full gate below | After green CI on the commit |
 
 ### Order of the full gate
@@ -175,7 +176,7 @@ Change no file while a long step runs; after a change, run the gate on the final
 CI runs the full suite on every push, split over 4 runners per Python version
 (`tools/test-parallel.py --shard K/4`), and the tag waits for all of them.
 
-`tools/doc-gate.sh` refuses a change outside the first row. `tests/test_ci.py` checks that every test that reads `docs/` is on its list (`DOC_TESTS` for `tests/`, `PACK_DOC_TESTS` for `platforms/*/tests/`).
+`tools/doc-gate.sh` refuses a change outside the first row (`--page`: the first two rows). `tests/test_ci.py` checks that every test that reads `docs/` is on its list (`DOC_TESTS` for `tests/`, `PACK_DOC_TESTS` for `platforms/*/tests/`).
 
 ## Live test
 

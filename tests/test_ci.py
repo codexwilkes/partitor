@@ -195,6 +195,17 @@ class TestDocGate(unittest.TestCase):
         for name in listed:
             self.assertTrue((root / name).is_file(), f"{name}: no such test file")
 
+    def test_doc_gate_page_variant_is_documented_and_checks_its_argument(self):
+        import subprocess
+        root = Path(HERE).parent
+        r = subprocess.run(["bash", str(root / "tools" / "doc-gate.sh"), "--nonsense"],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("usage", r.stderr)
+        script = (root / "tools" / "doc-gate.sh").read_text(encoding="utf-8")
+        self.assertIn("platforms/browser/(web|tests)/", script)
+        self.assertIn("tools/doc-gate.sh --page", (root / "docs" / "RELEASING.md").read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()
