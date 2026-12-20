@@ -8,6 +8,23 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.1.1 — 2026-12-20
+
+Fixes for the browser page and its tests (PATCH: no new key, file or command).
+
+### Fixed
+- Web browser, **See the parts**: a part built on Linux, or before the marks were kept, now shows its page turns, rests and
+  cues: the page draws its saved systems again when it opens the part, and keeps the marks. A part with fold-outs reports
+  the marks of its own pages (the sheets and flaps add none). The marks equal those of a build (tests).
+- The terminal test of the question journal (`question_four`) sent Ctrl-C when the prompt text came, before the program read;
+  under load it could fail. It now sends its keys when the program has stopped writing, and gives up after 240 s without output, not after 240 s in all.
+- Windows README: the setup bundles Tesseract data for English, German, French, Italian and Latin (since 1.0.0); the text
+  said English only.
+
+### Added
+- Browser README: B1 repeated on 10 real pages (8 equal, 2 differ in staff labels read by the OCR) and the emulated
+  phone load time.
+
 ### Changed
 - CI runs the unit tests in 4 shards per Python version (3.12, 3.13), one runner each, with
   `tools/test-parallel.py --shard K/4`. Every test class runs once per version; each shard fails when the

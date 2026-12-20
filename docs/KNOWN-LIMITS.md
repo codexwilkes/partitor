@@ -170,9 +170,8 @@ per-system consistency.
 - Web browser: experimental, a public beta (<https://app.partitor.ca/>). It is about 2.4 times slower
   than native, on one processor core (its speed depends on the processor), its OCR and some library versions differ from Linux, and the browser can clear
   its library (`platforms/browser/README.md`).
-- Web browser, **See the parts**: the rests, cues and page turns are marked only on parts built in the browser after
-  1.0.0-rc.5. Parts built on Linux or before that show the pages without marks (build again in the browser), and a
-  part with fold-outs shows its page turns only.
+- Web browser, **See the parts**: a part with no saved marks (built on Linux, or before 1.0.0-rc.5) is drawn again from
+  the saved systems of the item when it is opened. If the item has no saved systems, its pages show without marks.
 
 Performance: a 70-page score takes minutes to analyse (about 30 minutes on a
 slow mini PC); a build of one piece takes minutes. `detect` and `build` analyse

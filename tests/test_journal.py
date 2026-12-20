@@ -312,7 +312,8 @@ class TerminalTest(_Wizard):
         pid, fd = pty.fork()
         if pid == 0:
             os.execv(sys.executable, [sys.executable, os.path.join(LIB, "partitor-engine"), *args])
-        out, done, limit = b"", 0, time.monotonic() + 240
+        out, done = b"", 0
+        limit = time.monotonic() + 240      # no output for 240 s: the program hangs (a busy machine slows it, it does not stop it)
         last = time.monotonic()        # when the output last grew
         try:
             while time.monotonic() < limit:
@@ -331,6 +332,7 @@ class TerminalTest(_Wizard):
                         break
                     out += chunk
                     last = time.monotonic()
+                    limit = last + 240
         finally:
             with contextlib.suppress(ProcessLookupError):
                 if time.monotonic() >= limit:

@@ -101,7 +101,7 @@ opened the test site, analysed an 8-page score in about 5 minutes and asked its 
   against 3. Vector scores gave the same output. The cause is the deskew of a scan
   (`cv2.warpAffine`, bilinear): OpenCV 4.11 and 5.0 give up to 5 grey levels different on about
   6% of the pixels. Render, flatten and binarize are equal; after the rotation, edge pixels and
-  staff positions move by 1 px. On the 10 real test pages (B1, 2026-12-03): 4 equal, 4 with 1 px or
+  staff positions move by 1 px. On the 10 real test pages (B1, repeated 2026-12-20 with partitor 1.1.0, `detect` in Node against native: 8 equal, 2 with other staff labels: `[I]` against `[II]`, and `fay` against `Staff 3`/`Staff 4`; both are OCR, Tesseract 5.1.0 against 5.3.4, and the only differences); earlier (B1, 2026-12-03): 4 equal, 4 with 1 px or
   bar-number differences, one clef read as F4 against C4, and one page with other staff labels (OCR).
   Since partitor 0.23.0 the deskew and the dewarp use partitor's own resampling, with the same
   pixels on Linux and in the browser (`docs/DESIGN.md` §12.6); OCR remains a difference.
@@ -113,6 +113,10 @@ opened the test site, analysed an 8-page score in about 5 minutes and asked its 
   build 126 s without the cache, 11 s with it). About 0.6 MB a page. All caches together stay
   under 150 MiB: after each command the cache of the item analysed longest ago goes first. **Save zip**
   leaves the cache out, and an opened zip brings none.
+- **Load time on a phone, emulated (2026-12-20, partitor 1.1.0; emulated, not a phone).** Headless Chromium, a 390 x 844 mobile
+  viewport, a new browser context for each run (empty cache and storage), the page served from localhost (no network time),
+  CPU throttling 4x (DevTools `Emulation.setCPUThrottlingRate`): the page said ready after 7.8, 6.9 and 7.4 s (5.8 s without
+  throttling). A real phone has a slower network and other limits; the figure only shows the trend.
 - **Start-up.** Measured on a quiet laptop in headless Chromium, from localhost (so no network time), partitor 1.0.2: the page said
   ready after 8.4 s. Pyodide took 3.9 s, numpy, OpenCV and PyMuPDF 3.0 s, the engine import 0.9 s, the OCR 0.4 s. Now the worker
   says ready after Pyodide, PyYAML, `engine.zip`, the library sync and the engine import (about 5.7 s), and loads the rest in the
@@ -299,8 +303,13 @@ While the engine works, **Stop** stands at the end of the status line (a questio
   the red one has **Show in the problems**, and **Problems of this part** links each problem of
   the part to its card. The marks come from the build: the engine's event `part_marks`
   (`render.render_part`; sent only when a platform page listens), kept by the pack in `view/` of
-  the item folder with the hash of the PDF. Parts built on Linux or before this show without
-  marks until the next build in the browser; a part with fold-outs shows its page turns only.
+  the item folder with the hash of the PDF. A part with no such file (built on Linux, or before the
+  marks were kept) is drawn again from its saved systems (`lines/`) when the viewer opens it: `page.rebuild_marks` runs
+  the same `render_part` into a scratch folder and keeps the marks for the file. If the item has no saved
+  systems, or they give another page count, the page shows no marks and says so. The marks of a part with
+  fold-outs are those of its own pages (the sheets and flaps add none). A test checks that the marks of
+  a rebuild equal those of the build, also with fold-outs; a real run (La Finetta, built in Chromium, then opened with
+  `view/` removed) gave the same marks.
   The item menu waits while the viewer is open: the page asks the worker for a picture through
   the answer buffer, with a NUL first (`worker.js`, `waitAnswer`).
 - **All commands** also has **Build some parts…** and **Page turns where the part rests, some

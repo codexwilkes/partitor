@@ -64,10 +64,11 @@ py -3.12 platforms\windows\build-windows.py --installer
 
 The script builds the program (below), downloads the Tesseract installer and the language data, checks
 each file against the SHA-256 in `installer\bundle.py`, opens the Tesseract installer with 7-Zip into `dist\partitor\tesseract`
-(the installer is never run: no administrator prompt, nothing is installed on the build machine), checks that it runs and lists the English language, then writes
+(the installer is never run: no administrator prompt, nothing is installed on the build machine), checks that it runs and lists the five languages (English, German, French, Italian, Latin), then writes
 `dist\partitor-<version>-setup.exe`. The pins are `TESSERACT_SHA256` and `TESSDATA_SHA256`; to change
-the version, change the pins in the same commit. The language file is the same as the Ubuntu
-package `tesseract-ocr-eng` 1:4.1.0-2.
+the version, change the pins in the same commit. The language files are `tessdata_fast` 4.1.0, the same
+files as the Ubuntu packages `tesseract-ocr-eng` (and `-deu`, `-fra`, `-ita`, `-lat`) and the browser pack. The setup of 1.1.0
+is 110 004 669 bytes (1.0.0: 109 959 732).
 
 The icon (`installer\partitor.ico`) is made from the neume of the author's logo (`installer\neume.png`).
 Icon design: Nathan Wilkes. It is used as the icon of partitor; the AGPL licence of the code does not cover it.
