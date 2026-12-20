@@ -63,5 +63,52 @@ class LayoutRecord(unittest.TestCase):
         self.assertNotIn("system_cuts", lay)
 
 
+class BarsMenuSteps(unittest.TestCase):
+    """The step functions of cmd_bars (cli_bars): rules and systems in, rules and message out."""
+
+    def rules(self):
+        return {"pickup": [], "incipit": [], "split": [], "fix": {}, "bar_edits": [],
+                "bars_ack": [], "bars_real": [], "answered": []}
+
+    def test_row_tags(self):
+        from partitor import cli_bars
+        e = {"id": "p1.s1", "bar_nums": [1, 2], "marks": [[1, "A"]]}
+        r = self.rules()
+        r["pickup"].append("p1.s1")
+        r["split"].append("p1.s1:1")
+        tags, bn = cli_bars._row_tags(e, e, r, [e])
+        self.assertEqual(bn, [1, 2])
+        self.assertEqual(tags, ["pickup", "split bar", "mark A at bar 2"])
+
+    def test_split_toggles_and_refuses(self):
+        import contextlib
+        import io
+        from partitor import cli_bars
+        systems = [{"id": "p1.s1", "bars": 3}, {"id": "p1.s2", "bars": 3}]
+        r = self.rules()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertTrue(cli_bars._op_split("2:2", systems, systems, r))
+            self.assertEqual((r["split"], r["answered"]), (["p1.s2:1"], ["p1.s2:1"]))
+            self.assertTrue(cli_bars._op_split("2:2", systems, systems, r))
+            self.assertEqual(r["split"], [])
+            self.assertFalse(cli_bars._op_split("2:9", systems, systems, r))
+            self.assertFalse(cli_bars._op_split("1:1", systems, systems, r))
+        self.assertIn("split on: 2:2", out.getvalue())
+
+    def test_barline_delete_and_add(self):
+        import contextlib
+        import io
+        from partitor import cli_bars
+        systems = [{"id": "p1.s1", "bars": 3}]
+        r = self.rules()
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertTrue(cli_bars._op_barline("d", "1:1", systems, systems, r))
+            self.assertTrue(cli_bars._op_barline("a", "1:2 40", systems, systems, r))
+            self.assertFalse(cli_bars._op_barline("d", "1:3", systems, systems, r))
+            self.assertFalse(cli_bars._op_barline("a", "1:1 99", systems, systems, r))
+        self.assertEqual(len(r["bar_edits"]), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

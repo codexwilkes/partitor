@@ -479,6 +479,92 @@ def _proof_base(data: dict, rules: dict) -> dict:
             for e in data.get("systems") or []}
 
 
+def _row_tags(e: dict, ef: dict, rules: dict, systems: list[dict]) -> tuple[list[str], list[int]]:
+    """_row_tags -> (the tags shown after one system in the bars menu, its bar numbers).
+    e: the saved system, ef: the same with the bar edits applied."""
+    tags = []
+    if e["id"] in rules["pickup"]:
+        tags.append("pickup")
+    if e["id"] in rules["incipit"]:
+        tags.append("incipit")
+    if e["id"] in rules["fix"]:
+        tags.append("fixed")
+    mine_ = [t for t in rules["bar_edits"]
+             if parse_bar_edit(t) and parse_bar_edit(t)["sid"] == e["id"]]
+    found_ = rules.get("bars_found") or []
+    if any(t in found_ for t in mine_):
+        tags.append("barline added from printed numbers")
+    if any(t not in found_ for t in mine_):
+        tags.append("bars edited")
+    if confirmed_barlines(e, rules):
+        tags.append("barline confirmed")
+    bn_ = e.get("bar_nums") or []
+    if any(k_.startswith(e["id"] + ":") for k_ in rules["split"]):
+        tags.append("split bar")
+    tags += [f"mark {m[1]} at bar {bn_[m[0]]}" for m in (e.get("marks") or [])
+             if m[0] < len(bn_)]
+    tags += [f"tempo \"{m['text']}\" at bar {bn_[m['bar']]}"
+             for m in tempo_of(e, ef, rules) if m["bar"] < len(bn_)]
+    return tags, bn_
+
+
+def _op_split(arg: str, systems: list[dict], eff: list[dict], rules: dict) -> bool:
+    """_op_split: `s N:I` toggles the split bar I of system N. False: refused (a message is printed)."""
+    word_, = arg.split()                   # s N:I: bar I of system N
+    ln, i = _at(word_, systems)
+    sy, ef = systems[ln - 1], eff[ln - 1]
+    key = f"{sy['id']}:{i - 1}"
+    if key in rules["split"]:              # off needs no check: a bar edit may
+        rules["split"].remove(key)         # have made the place wrong
+        _answered(rules, key)
+        print(f"     split off: {ln}:{i}")
+        return True
+    cur = int(ef.get("bars") or 0)
+    if not 1 <= i <= cur:
+        print(f"     {YLW}system {ln} has {cur} bar(s): bar 1-{cur}{RST}")
+        return False
+    if i == 1 and (ln == 1 or sy.get("restart")):
+        print(f"     {YLW}system {ln} starts a movement: no bar before it{RST}")
+        return False
+    if i == 2 and stub_bar(ef):
+        print(f"     {YLW}bar 1 of system {ln} is a clef stub: delete its barline "
+              f"first (d {ln}:1), then s {ln}:1{RST}")
+        return False
+    rules["split"].append(key)
+    _answered(rules, key)
+    print(f"     split on: {ln}:{i} completes the bar before it")
+    return True
+
+
+def _op_barline(op: str, arg: str, systems: list[dict], eff: list[dict], rules: dict) -> bool:
+    """_op_barline: `d N:I` deletes the barline after bar I of system N, `a N:I [pc]` adds one at pc %.
+    The edit is added to rules['bar_edits']. False: refused (a message is printed)."""
+    w_ = arg.split()
+    if not 1 <= len(w_) <= (2 if op == "a" else 1):
+        raise ValueError(arg)
+    ln, n = _at(w_[0], systems)
+    sy = systems[ln - 1]
+    raw = int(sy.get("bars") or 0)
+    cur = int(eff[ln - 1].get("bars") or 0)
+    if op == "d":                          # stored as op j (config.py)
+        if not 1 <= n <= cur - 1:
+            print(f"     {YLW}system {ln} has {cur} bar(s): no barline to delete "
+                  f"after bar {n}{RST}")
+            return False
+        if n == 1 and stub_bar(eff[ln - 1]):
+            print("     clef stub removed; the repeat sign stays at the start "
+                  "of bar 1")
+        rules["bar_edits"].append(format_bar_edit(sy["id"], "j", n, raw))
+    else:
+        pc = int(w_[1]) if len(w_) > 1 else 50
+        after = n == cur + 1 and float(eff[ln - 1].get("tail") or 0) > 0
+        if not (1 <= n <= cur or after) or not 5 <= pc <= 95:
+            print(f"     {YLW}system {ln} has {cur} bar(s); place 5-95 %{RST}")
+            return False
+        rules["bar_edits"].append(format_bar_edit(sy["id"], "a", n, raw, pc))
+    return True
+
+
 @locks_item
 def cmd_bars(a: argparse.Namespace) -> int:
     """bars <id>: set pickups, split bars, barlines, system-start numbers and
@@ -525,29 +611,7 @@ def cmd_bars(a: argparse.Namespace) -> int:
                 for t in edit_notes:
                     _warn(f"bars:  {t}")
                 for n_, e in enumerate(systems, 1):
-                    tags = []
-                    if e["id"] in rules["pickup"]:
-                        tags.append("pickup")
-                    if e["id"] in rules["incipit"]:
-                        tags.append("incipit")
-                    if e["id"] in rules["fix"]:
-                        tags.append("fixed")
-                    mine_ = [t for t in rules["bar_edits"]
-                             if parse_bar_edit(t) and parse_bar_edit(t)["sid"] == e["id"]]
-                    found_ = rules.get("bars_found") or []
-                    if any(t in found_ for t in mine_):
-                        tags.append("barline added from printed numbers")
-                    if any(t not in found_ for t in mine_):
-                        tags.append("bars edited")
-                    if confirmed_barlines(e, rules):
-                        tags.append("barline confirmed")
-                    bn_ = e.get("bar_nums") or []
-                    if any(k_.startswith(e["id"] + ":") for k_ in rules["split"]):
-                        tags.append("split bar")
-                    tags += [f"mark {m[1]} at bar {bn_[m[0]]}" for m in (e.get("marks") or [])
-                             if m[0] < len(bn_)]
-                    tags += [f"tempo \"{m['text']}\" at bar {bn_[m['bar']]}"
-                             for m in tempo_of(e, eff[n_ - 1], rules) if m["bar"] < len(bn_)]
+                    tags, bn_ = _row_tags(e, eff[n_ - 1], rules, systems)
                     span = bar_span_text(bn_) if bn_ else f"starts at bar {e['bar']}"
                     print(f"  {n_:2d}  {e['id']:7s} {span}"
                           f"{'  (' + ', '.join(tags) + ')' if tags else ''}")
@@ -636,29 +700,8 @@ def cmd_bars(a: argparse.Namespace) -> int:
                         rules["incipit"].append(sid)
                     _answered(rules, sid)
                 elif op == "s":
-                    word_, = arg.split()                   # s N:I: bar I of system N
-                    ln, i = _at(word_, systems)
-                    sy, ef = systems[ln - 1], eff[ln - 1]
-                    key = f"{sy['id']}:{i - 1}"
-                    if key in rules["split"]:              # off needs no check: a bar edit may
-                        rules["split"].remove(key)         # have made the place wrong
-                        _answered(rules, key)
-                        print(f"     split off: {ln}:{i}")
-                    else:
-                        cur = int(ef.get("bars") or 0)
-                        if not 1 <= i <= cur:
-                            print(f"     {YLW}system {ln} has {cur} bar(s): bar 1-{cur}{RST}")
-                            continue
-                        if i == 1 and (ln == 1 or sy.get("restart")):
-                            print(f"     {YLW}system {ln} starts a movement: no bar before it{RST}")
-                            continue
-                        if i == 2 and stub_bar(ef):
-                            print(f"     {YLW}bar 1 of system {ln} is a clef stub: delete its barline "
-                                  f"first (d {ln}:1), then s {ln}:1{RST}")
-                            continue
-                        rules["split"].append(key)
-                        _answered(rules, key)
-                        print(f"     split on: {ln}:{i} completes the bar before it")
+                    if not _op_split(arg, systems, eff, rules):
+                        continue
                 elif op == "m":
                     words_ = arg.replace(",", " ").split()
                     if not words_:
@@ -705,29 +748,8 @@ def cmd_bars(a: argparse.Namespace) -> int:
                         continue
                     print(f"     tempo mark at bar {i} of system {ln}: {done}")
                 elif op in ("d", "a"):
-                    w_ = arg.split()
-                    if not 1 <= len(w_) <= (2 if op == "a" else 1):
-                        raise ValueError(arg)
-                    ln, n = _at(w_[0], systems)
-                    sy = systems[ln - 1]
-                    raw = int(sy.get("bars") or 0)
-                    cur = int(eff[ln - 1].get("bars") or 0)
-                    if op == "d":                          # stored as op j (config.py)
-                        if not 1 <= n <= cur - 1:
-                            print(f"     {YLW}system {ln} has {cur} bar(s): no barline to delete "
-                                  f"after bar {n}{RST}")
-                            continue
-                        if n == 1 and stub_bar(eff[ln - 1]):
-                            print("     clef stub removed; the repeat sign stays at the start "
-                                  "of bar 1")
-                        rules["bar_edits"].append(format_bar_edit(sy["id"], "j", n, raw))
-                    else:
-                        pc = int(w_[1]) if len(w_) > 1 else 50
-                        after = n == cur + 1 and float(eff[ln - 1].get("tail") or 0) > 0
-                        if not (1 <= n <= cur or after) or not 5 <= pc <= 95:
-                            print(f"     {YLW}system {ln} has {cur} bar(s); place 5-95 %{RST}")
-                            continue
-                        rules["bar_edits"].append(format_bar_edit(sy["id"], "a", n, raw, pc))
+                    if not _op_barline(op, arg, systems, eff, rules):
+                        continue
                 elif op == "r":
                     word_, = arg.split()
                     ln, n = _at(word_, systems)
