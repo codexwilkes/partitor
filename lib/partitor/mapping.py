@@ -433,6 +433,25 @@ def reopen_systems(data: dict, asked: dict[str, list[str]]) -> dict:
     return data
 
 
+def split_is_exact(data: dict, cut: str) -> bool:
+    """split_is_exact -> True when `cut` ('p5:4') falls inside one saved system whose per-staff lists
+    (map, suggest, clefs, labels) all have one entry for each staff: the split of that system by
+    regroup_systems then puts each saved answer on its staff with nothing guessed. An entry that
+    an older version saved with other list lengths gives False."""
+    m = re.fullmatch(r"p(\d+):(\d+)", cut or "")
+    if not m:
+        return False
+    seen = 0
+    for e in data.get("systems") or []:
+        if not str(e.get("id") or "").startswith(f"p{int(m.group(1))}."):
+            continue
+        n = int(e.get("staves") or 0)
+        if seen < int(m.group(2)) < seen + n:
+            return all(len(e[k]) == n for k in ("map", "suggest", "clefs", "labels") if e.get(k))
+        seen += n
+    return False
+
+
 def regroup_systems(data: dict, joins: list[str], unjoined: str = "") -> dict | None:
     """regroup_systems -> the saved score with its systems as the next analysis takes them, or
     None when it changes nothing: each cut of joins ('p5:4') at which a saved system still ends

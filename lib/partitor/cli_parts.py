@@ -22,7 +22,8 @@ from .bars import system_dropped
 from .library import (
     build_names, drop_systems, item_file, load_item, mark_pending, merge_item_keys, part_names, save_item,
 )
-from .mapping import clefs_compatible, open_twice, reference_key, regroup_systems, reopen_systems
+from .mapping import (clefs_compatible, open_twice, reference_key, regroup_systems, reopen_systems,
+                      split_is_exact)
 from .proof import _proof_pages, annotate_proof, proof_from_preview, staff_place, system_view
 
 
@@ -87,6 +88,10 @@ def reanalyse(item: Path) -> int:
     # staves (a choir that starts later) made them "not fit" before
     count = len(back["names"].split(",")) if back else 0
     fits = bool(back) and count in (_reference_staves(new), _most_staves(new))
+    if back and back.get("kept") and \
+            [(x["id"], x["staves"]) for x in new["systems"]] != [(x["id"], x["staves"]) for x in data["systems"]]:
+        _warn("join:  the systems of this analysis are not the ones the saved names were put on; "
+              "check them: partitor parts " + str(data.get("id", "")))
     if fits:
         for k in JOIN_SAVED:
             if k in back:
@@ -195,14 +200,16 @@ def _take_before_join(data: dict, cut: str) -> None:
     else:
         # an older join: nothing from before it fits now. The names and settings of today stay;
         # the saved systems are split at the cut, so each name stays on its staff
+        exact = split_is_exact(data, cut) and (not waiting or split_is_exact(data, waiting["cut"]))
         if waiting:
             data.update(regroup_systems(data, [], waiting["cut"]) or {})
             data.update({k: waiting[k] for k in JOIN_SAVED if k in waiting})
         split = regroup_systems(data, [], cut) or data
         data["join_restore"] = {"cut": cut, "names": reference_names(split), "kept": True,
                                 **{k: copy.deepcopy(data[k]) for k in JOIN_SAVED if k in data}}
-        _note(f"join:  {cut} is not the latest join: the names and settings stay as they are now; "
-              "check them: partitor parts " + str(data.get("id", "")))
+        if not exact:                       # an exact split puts every saved answer back on its staff: nothing to check
+            _note(f"join:  {cut} is not the latest join: the names and settings stay as they are now; "
+                  "check them: partitor parts " + str(data.get("id", "")))
     data.pop("join_undo", None)
     if at:
         data["join_undo"] = undo[:at]

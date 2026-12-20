@@ -2262,7 +2262,7 @@ class TestJoinKeepsNames(unittest.TestCase):
         self.cli("analyse", "1", "--join", "p1:3", "--yes")
         self.cli("analyse", "1", "--join", "p1:6", "--yes")
         r = self.cli("analyse", "1", "--unjoin", "p1:3", "--yes")
-        self.assertIn("not the latest join", r.stdout)
+        self.assertNotIn("not the latest join", r.stdout)          # the split is exact: no warning (1.1.0)
         self.assertNotIn("join_undo", self.data())
         self.assertEqual(self.unused(), [])
 

@@ -416,7 +416,36 @@ class TestJoinKeepsMaps(unittest.TestCase):
         parts, maps, out = self.analyse(unjoin=["p1:3"])          # not the latest join
         self.assertEqual(maps, [names[:3], names[3:]])
         self.assertEqual(parts, names)
+        self.assertNotIn("is not the latest join", out)          # the split is exact: nothing to check
+        self.assertNotIn("not the ones the saved names", out)
+        # the system maps of the page equal a fresh run with the join of p1:6 only
+        got = pt.load_item(self.item)["systems"]
+        self.assertEqual([(e["id"], e["staves"], e["map"]) for e in got],
+                         [("p1.s1", 3, names[:3]), ("p1.s2", 4, names[3:])])
+        for e in got:                                              # every per-staff list fits its system
+            self.assertTrue(all(len(e[k]) == e["staves"] for k in ("clefs", "labels") if e.get(k)))
+
+    def test_an_older_join_with_lists_of_another_length_still_says_check(self):
+        data = pt.load_item(self.item)
+        names = ["S1", "A1", "T1", "S2", "A2", "T2", "B"]
+        data["parts"] = names
+        data["systems"][2]["map"] = ["B"]
+        pt.save_item(self.item, data)
+        self.analyse(join=["p1:3"])
+        self.analyse(join=["p1:6"])
+        data = pt.load_item(self.item)
+        data["systems"][0]["clefs"] = data["systems"][0]["clefs"][:-1]     # saved by an older version
+        pt.save_item(self.item, data)
+        _, _, out = self.analyse(unjoin=["p1:3"])
         self.assertIn("is not the latest join: the names and settings stay", out)
+
+    def test_split_is_exact(self):
+        from partitor import mapping
+        e = {"id": "p1.s1", "staves": 4, "map": ["A", "B", "C", "D"], "clefs": ["G2"] * 4, "labels": [None] * 4}
+        self.assertTrue(mapping.split_is_exact({"systems": [e]}, "p1:2"))
+        self.assertFalse(mapping.split_is_exact({"systems": [e]}, "p1:4"))      # a system end, not an inner staff
+        self.assertFalse(mapping.split_is_exact({"systems": [e]}, "p2:2"))
+        self.assertFalse(mapping.split_is_exact({"systems": [{**e, "clefs": ["G2"] * 3}]}, "p1:2"))
 
     def test_halves_with_the_same_parts_keep_the_names_and_are_asked(self):
         data = pt.load_item(self.item)
