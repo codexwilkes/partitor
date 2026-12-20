@@ -751,6 +751,161 @@ def word_starts(stats: np.ndarray, lab_owner: np.ndarray, staves: list[Staff],
     return out
 
 
+def _footer_discards(owner: np.ndarray, staves: list, sp: float) -> None:
+    """_footer_discards: ink below the last staff that does not reach up to it is a page footer (owner D_FOOTER)."""
+    h = owner.shape[0]
+    last = len(staves) - 1
+    yb = int(staves[last].bottom + PAGE_FOOTER_SP * sp)
+    if yb < h:
+        sub = owner[yb:] == last
+        if sub.any():
+            nl, lb, sts, _ = cv2.connectedComponentsWithStats(sub.astype(np.uint8), 8)
+            touch = set(np.unique(lb[0][lb[0] > 0]).tolist())   # reaches up: keep
+            for c in range(1, nl):
+                if c not in touch:
+                    owner[yb:][lb == c] = D_FOOTER
+
+
+def _barline_ends(res: PageResult, ink: np.ndarray, staves: list, sp: float, thick: float) -> None:
+    """_barline_ends: the barline ends of each system: before a warning sign, a last wide bar, a final barline after a narrow bar (res.barlines, res.courtesy, res.maybe, res.weak)."""
+    # the barline before a warning sign at the system end: it ends the last
+    # bar; what follows is no bar (an "end" found at or after it is dropped)
+    for g in sorted({st.system for st in staves}):
+        grp = [st for st in staves if st.system == g]
+        cx = courtesy_barline(ink, grp, sp, res.maybe.get(g, []), res.barlines.get(g, []))
+        if cx is not None:
+            res.barlines[g] = [b for b in res.barlines.get(g, []) if b < cx - 1.5 * sp] + [cx]
+            res.courtesy.add(g)
+
+    # a system end without its barline (page curl, score B p6.s1): a
+    # last segment as wide as a bar is a bar, not a bar cut by the line
+    # break (that bar lost its number before)
+    for g in sorted({st.system for st in staves}):
+        grp = [st for st in staves if st.system == g]
+        bls = res.barlines.get(g) or []
+        xend = min(st.x1 for st in grp)
+        xs = min(st.x0 for st in grp) + 4 * sp          # after clef and key
+        if not bls or bls[-1] >= xend - 3 * sp:
+            continue
+        widths = np.diff([xs] + list(bls))
+        if len(widths) and xend - bls[-1] >= 0.75 * float(np.median(widths)):
+            res.barlines[g] = list(bls) + [int(xend)]
+
+    # a final barline after a narrow last bar (the rule above needs a wide
+    # one); then drop the possible barlines that a rule did count
+    for g in sorted({st.system for st in staves}):
+        grp = [st for st in staves if st.system == g]
+        bls = list(res.barlines.get(g) or [])
+        fx = final_barline(ink, grp, sp)
+        if fx is not None and bls and fx - bls[-1] >= 4 * sp:
+            res.barlines[g] = bls = bls + [fx]
+        left = [x for x in res.maybe.get(g, []) if all(abs(x - b) > 1.5 * sp for b in bls)]
+        # a barline with a time or mensuration sign close beside it is counted
+        signed = [x for x in left if sign_barline(ink, grp, sp, thick, x)]
+        if signed:
+            res.barlines[g] = sorted(bls + signed)
+            res.weak[g] = sorted(res.weak.get(g, []) + signed)   # no stroke through the gaps
+        res.maybe[g] = [x for x in left if x not in signed]
+
+
+def _movement_starts(res: PageResult, page, dpi: int, ink: np.ndarray, owner: np.ndarray, labels: np.ndarray, stats: np.ndarray, lab_owner: np.ndarray, groups: list, staves: list, sp: float, vector_text: bool, ocr: bool) -> None:
+    """_movement_starts: a movement starts at a page title or a large header text at a system start (res.restart); a voice cue is no movement."""
+    # movement start: page title, or a large header text at a system start
+    for members in groups:
+        own = int(lab_owner[members[0]])
+        if own < OWN_HEADER_BASE:
+            continue
+        gx0 = int(min(stats[c][0] for c in members))
+        gx1 = int(max(stats[c][0] + stats[c][2] for c in members))
+        gy0 = int(min(stats[c][1] for c in members))
+        gy1 = int(max(stats[c][1] + stats[c][3] for c in members))
+        gsys = own - OWN_HEADER_BASE
+        first = next(st for st in staves if st.system == gsys)
+        # the header stands over the first bar, after clef, key and time: up to 10 sp after
+        # the staff start (0.59.2: 6.4-7.8 sp in a score with a long key and time signature
+        # was missed; 6 sp before)
+        if gy1 - gy0 >= 1.3 * sp and gx1 - gx0 >= 4 * sp and gx0 <= first.x0 + HEADER_START_SP * sp:
+            # not a movement: a bar number with a voice cue, "35 (Alto I)"
+            # (score B p6: the numbering restarted at 1)
+            txt = read_text(page, (gx0, gy0, gx1, gy1), dpi,
+                            ink[gy0:gy1, gx0:gx1], vector_text) if ocr else ""
+            if not is_cue_text(txt):
+                res.restart.add(gsys)
+                continue
+            # a voice cue is not copied into the parts (operator request 2026-10-25:
+            # "35 (Alto I)" stood above the Continuo, with the source bar
+            # number beside the part's own)
+            sub = owner[gy0:gy1, gx0:gx1]
+            sub[np.isin(labels[gy0:gy1, gx0:gx1], members)] = D_LABEL
+            if not first.label:
+                # the cue names the part of the top staff: a label for the
+                # choices (score B p6.s3 "(Alto I)" was suggested as
+                # Bass Trombone)
+                t2 = read_text(page, (gx0, gy0, gx1, gy1), dpi,
+                               ink[gy0:gy1, gx0:gx1], vector_text, scale_up=True)
+                mb = re.search(r"[\(\[{]\s*([A-Za-zÀ-ÿ]{3}[^\)\]}]*)", t2)
+                if mb:
+                    first.label = clean_label(mb.group(1))
+
+
+def _system_marks(res: PageResult, page, dpi: int, ink: np.ndarray, conn: np.ndarray, labels: np.ndarray, stats: np.ndarray, lab_owner: np.ndarray, groups: list, staves: list, systems: list, sp: float, vector_text: bool, ocr: bool) -> None:
+    """_system_marks: tempo marks above each system, final barlines and the rows above the first staff (res.tempo, res.tempo_own, res.ends, res.head_rows)."""
+    # tempo marks above each system, final barlines, the rows above the first staff
+    words_px = None
+    if vector_text:
+        words_px = [(*(v * dpi / 72.0 for v in w_[:4]), w_[4]) for w_ in page.get_text("words")]
+    for k, grp in enumerate(systems):
+        g = staves[0].system + k
+        got = tempo_marks(page, dpi, words_px, labels, stats, lab_owner, staves, g, grp, sp, ocr)
+        if got:
+            res.tempo[g] = got
+            res.tempo_own[g] = own_marks(page, dpi, words_px, labels, stats, lab_owner,
+                                         staves, g, grp, sp, ocr, got)
+        ends = end_barlines(ink | conn, grp, sp, res.barlines.get(g, []), res.repeats.get(g, []))
+        if ends:
+            res.ends[g] = ends
+    res.head_rows = head_rows(page, dpi, ink, groups, stats, labels, staves[0], sp,
+                              vector_text, ocr)
+
+
+def _staff_steps(res: PageResult, owner: np.ndarray, line_px: np.ndarray, staves: list, systems: list, sp: float, thick: float) -> None:
+    """_staff_steps: the first bar of each system, then clef, notes, ledger health and the end-of-staff heads of each staff (set on the staves)."""
+    for k, grp in enumerate(systems):
+        drop_empty_first_bar(res, staves[0].system + k, grp, owner, line_px, sp, thick)
+    for i, st in enumerate(staves):
+        st.clef = clef_signature(owner, line_px, st, i, sp, thick)
+        # printed bar numbers and the barlines (with repeat dots and line
+        # stubs: score C p10 a double barline gave E5 and a low note)
+        bl_boxes = [(int(x - 1.2 * sp), int(st.top - 6 * sp), int(x + 1.2 * sp),
+                     int(st.bottom + 6 * sp)) for x in res.barlines.get(st.system, [])]
+        bl_boxes.append((int(st.x1 - 1.5 * sp), int(st.top - 6 * sp), int(st.x1 + sp),
+                         int(st.bottom + 6 * sp)))
+        heads_: list = []
+        r_ = note_steps(owner, line_px, st, i, sp, thick,
+                        blank=res.num_boxes.get(st.system, []) + bl_boxes,
+                        barxs=res.barlines.get(st.system, []), heads_out=heads_)
+        inner_ = [b for b in res.barlines.get(st.system, []) if b < st.x1 - 2 * sp]
+        st.ending = any(h[0] > max(inner_, default=st.x0) for h in heads_)
+        # the heads without the ledger-line rule, on every staff: the ledger health of the
+        # piece (clef.ledger_health, AMB-PICK) and the stemless notes of an empty staff
+        loose_: list = []
+        r2_ = note_steps(owner, line_px, st, i, sp, thick,
+                         blank=res.num_boxes.get(st.system, []) + bl_boxes,
+                         barxs=res.barlines.get(st.system, []), ledgers=False, heads_out=loose_)
+        st.ledger = ledger_counts(heads_, loose_)
+        st.ext = staff_ext(heads_, res.barlines.get(st.system, []))
+        if r_:
+            bls_ = res.barlines.get(st.system, [])
+            bix = lambda xx: sum(1 for b in bls_ if b < xx)      # bar index in the system
+            st.steps = (r_[0], r_[1], r_[3], r_[4], bix(r_[3]), bix(r_[4]))
+        else:
+            st.steps = None
+            # no head read: stemless notes far outside the staff with no
+            # ledger line printed (score D p32 Bassus) are not rests
+            # (build.staff_is_empty checks this count)
+            st.loose_heads = r2_[2] if r2_ else 0
+
+
 def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
                  ocr: bool = True, joins: tuple[int, ...] = (),
                  blank: "tuple | list" = ()) -> PageResult:
@@ -1595,146 +1750,17 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
     # ink of the last staff wholly below PAGE_FOOTER_SP: page-edge lines and
     # curl shadows (score B p6, p8: lines 14-21 sp down made the strip
     # tall, a large gap in the part)
-    last = len(staves) - 1
-    yb = int(staves[last].bottom + PAGE_FOOTER_SP * sp)
-    if yb < h:
-        sub = owner[yb:] == last
-        if sub.any():
-            nl, lb, sts, _ = cv2.connectedComponentsWithStats(sub.astype(np.uint8), 8)
-            touch = set(np.unique(lb[0][lb[0] > 0]).tolist())   # reaches up: keep
-            for c in range(1, nl):
-                if c not in touch:
-                    owner[yb:][lb == c] = D_FOOTER
+    _footer_discards(owner, staves, sp)
 
-    # the barline before a warning sign at the system end: it ends the last
-    # bar; what follows is no bar (an "end" found at or after it is dropped)
-    for g in sorted({st.system for st in staves}):
-        grp = [st for st in staves if st.system == g]
-        cx = courtesy_barline(ink, grp, sp, res.maybe.get(g, []), res.barlines.get(g, []))
-        if cx is not None:
-            res.barlines[g] = [b for b in res.barlines.get(g, []) if b < cx - 1.5 * sp] + [cx]
-            res.courtesy.add(g)
+    _barline_ends(res, ink, staves, sp, thick)
 
-    # a system end without its barline (page curl, score B p6.s1): a
-    # last segment as wide as a bar is a bar, not a bar cut by the line
-    # break (that bar lost its number before)
-    for g in sorted({st.system for st in staves}):
-        grp = [st for st in staves if st.system == g]
-        bls = res.barlines.get(g) or []
-        xend = min(st.x1 for st in grp)
-        xs = min(st.x0 for st in grp) + 4 * sp          # after clef and key
-        if not bls or bls[-1] >= xend - 3 * sp:
-            continue
-        widths = np.diff([xs] + list(bls))
-        if len(widths) and xend - bls[-1] >= 0.75 * float(np.median(widths)):
-            res.barlines[g] = list(bls) + [int(xend)]
-
-    # a final barline after a narrow last bar (the rule above needs a wide
-    # one); then drop the possible barlines that a rule did count
-    for g in sorted({st.system for st in staves}):
-        grp = [st for st in staves if st.system == g]
-        bls = list(res.barlines.get(g) or [])
-        fx = final_barline(ink, grp, sp)
-        if fx is not None and bls and fx - bls[-1] >= 4 * sp:
-            res.barlines[g] = bls = bls + [fx]
-        left = [x for x in res.maybe.get(g, []) if all(abs(x - b) > 1.5 * sp for b in bls)]
-        # a barline with a time or mensuration sign close beside it is counted
-        signed = [x for x in left if sign_barline(ink, grp, sp, thick, x)]
-        if signed:
-            res.barlines[g] = sorted(bls + signed)
-            res.weak[g] = sorted(res.weak.get(g, []) + signed)   # no stroke through the gaps
-        res.maybe[g] = [x for x in left if x not in signed]
-
-    # movement start: page title, or a large header text at a system start
-    for members in groups:
-        own = int(lab_owner[members[0]])
-        if own < OWN_HEADER_BASE:
-            continue
-        gx0 = int(min(stats[c][0] for c in members))
-        gx1 = int(max(stats[c][0] + stats[c][2] for c in members))
-        gy0 = int(min(stats[c][1] for c in members))
-        gy1 = int(max(stats[c][1] + stats[c][3] for c in members))
-        gsys = own - OWN_HEADER_BASE
-        first = next(st for st in staves if st.system == gsys)
-        # the header stands over the first bar, after clef, key and time: up to 10 sp after
-        # the staff start (0.59.2: 6.4-7.8 sp in a score with a long key and time signature
-        # was missed; 6 sp before)
-        if gy1 - gy0 >= 1.3 * sp and gx1 - gx0 >= 4 * sp and gx0 <= first.x0 + HEADER_START_SP * sp:
-            # not a movement: a bar number with a voice cue, "35 (Alto I)"
-            # (score B p6: the numbering restarted at 1)
-            txt = read_text(page, (gx0, gy0, gx1, gy1), dpi,
-                            ink[gy0:gy1, gx0:gx1], vector_text) if ocr else ""
-            if not is_cue_text(txt):
-                res.restart.add(gsys)
-                continue
-            # a voice cue is not copied into the parts (operator request 2026-10-25:
-            # "35 (Alto I)" stood above the Continuo, with the source bar
-            # number beside the part's own)
-            sub = owner[gy0:gy1, gx0:gx1]
-            sub[np.isin(labels[gy0:gy1, gx0:gx1], members)] = D_LABEL
-            if not first.label:
-                # the cue names the part of the top staff: a label for the
-                # choices (score B p6.s3 "(Alto I)" was suggested as
-                # Bass Trombone)
-                t2 = read_text(page, (gx0, gy0, gx1, gy1), dpi,
-                               ink[gy0:gy1, gx0:gx1], vector_text, scale_up=True)
-                mb = re.search(r"[\(\[{]\s*([A-Za-zÀ-ÿ]{3}[^\)\]}]*)", t2)
-                if mb:
-                    first.label = clean_label(mb.group(1))
+    _movement_starts(res, page, dpi, ink, owner, labels, stats, lab_owner, groups, staves, sp, vector_text, ocr)
     if res.title and systems and not running_head(res.title, pno, at_margin):
         res.restart.add(staves[0].system)
 
-    # tempo marks above each system, final barlines, the rows above the first staff
-    words_px = None
-    if vector_text:
-        words_px = [(*(v * dpi / 72.0 for v in w_[:4]), w_[4]) for w_ in page.get_text("words")]
-    for k, grp in enumerate(systems):
-        g = staves[0].system + k
-        got = tempo_marks(page, dpi, words_px, labels, stats, lab_owner, staves, g, grp, sp, ocr)
-        if got:
-            res.tempo[g] = got
-            res.tempo_own[g] = own_marks(page, dpi, words_px, labels, stats, lab_owner,
-                                         staves, g, grp, sp, ocr, got)
-        ends = end_barlines(ink | conn, grp, sp, res.barlines.get(g, []), res.repeats.get(g, []))
-        if ends:
-            res.ends[g] = ends
-    res.head_rows = head_rows(page, dpi, ink, groups, stats, labels, staves[0], sp,
-                              vector_text, ocr)
+    _system_marks(res, page, dpi, ink, conn, labels, stats, lab_owner, groups, staves, systems, sp, vector_text, ocr)
 
-    for k, grp in enumerate(systems):
-        drop_empty_first_bar(res, staves[0].system + k, grp, owner, line_px, sp, thick)
-    for i, st in enumerate(staves):
-        st.clef = clef_signature(owner, line_px, st, i, sp, thick)
-        # printed bar numbers and the barlines (with repeat dots and line
-        # stubs: score C p10 a double barline gave E5 and a low note)
-        bl_boxes = [(int(x - 1.2 * sp), int(st.top - 6 * sp), int(x + 1.2 * sp),
-                     int(st.bottom + 6 * sp)) for x in res.barlines.get(st.system, [])]
-        bl_boxes.append((int(st.x1 - 1.5 * sp), int(st.top - 6 * sp), int(st.x1 + sp),
-                         int(st.bottom + 6 * sp)))
-        heads_: list = []
-        r_ = note_steps(owner, line_px, st, i, sp, thick,
-                        blank=res.num_boxes.get(st.system, []) + bl_boxes,
-                        barxs=res.barlines.get(st.system, []), heads_out=heads_)
-        inner_ = [b for b in res.barlines.get(st.system, []) if b < st.x1 - 2 * sp]
-        st.ending = any(h[0] > max(inner_, default=st.x0) for h in heads_)
-        # the heads without the ledger-line rule, on every staff: the ledger health of the
-        # piece (clef.ledger_health, AMB-PICK) and the stemless notes of an empty staff
-        loose_: list = []
-        r2_ = note_steps(owner, line_px, st, i, sp, thick,
-                         blank=res.num_boxes.get(st.system, []) + bl_boxes,
-                         barxs=res.barlines.get(st.system, []), ledgers=False, heads_out=loose_)
-        st.ledger = ledger_counts(heads_, loose_)
-        st.ext = staff_ext(heads_, res.barlines.get(st.system, []))
-        if r_:
-            bls_ = res.barlines.get(st.system, [])
-            bix = lambda xx: sum(1 for b in bls_ if b < xx)      # bar index in the system
-            st.steps = (r_[0], r_[1], r_[3], r_[4], bix(r_[3]), bix(r_[4]))
-        else:
-            st.steps = None
-            # no head read: stemless notes far outside the staff with no
-            # ledger line printed (score D p32 Bassus) are not rests
-            # (build.staff_is_empty checks this count)
-            st.loose_heads = r2_[2] if r2_ else 0
+    _staff_steps(res, owner, line_px, staves, systems, sp, thick)
 
     _gate_discards(res, ink, thick, sp)
     _finish_discard(res)

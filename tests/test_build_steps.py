@@ -145,5 +145,29 @@ class BarsMenuSteps(unittest.TestCase):
         self.assertEqual(len(r["bar_edits"]), 2)
 
 
+class PagePasses(unittest.TestCase):
+    """Passes taken out of ownership.analyse_page (T5): a record in, the same record changed."""
+
+    def test_footer_discards_drops_ink_that_does_not_reach_the_staff(self):
+        import numpy as np
+        from partitor import ownership as ow
+        owner = np.full((200, 100), ow.OWN_NONE, np.int32)
+        owner[150:160, 10:20] = 0          # a blob owned by staff 0, far under it
+        owner[110:130, 40:42] = 0          # a stroke that starts right under the staff: kept
+        st = type("S", (), {"bottom": 100.0})()
+        ow._footer_discards(owner, [st], 5.0)
+        self.assertTrue((owner[150:160, 10:20] == ow.D_FOOTER).all())
+        self.assertTrue((owner[110:130, 40:42] == 0).all())
+
+    def test_the_passes_exist_and_analyse_page_calls_them(self):
+        import inspect
+        from partitor import ownership as ow
+        src = inspect.getsource(ow.analyse_page)
+        for name in ("_footer_discards", "_barline_ends", "_movement_starts",
+                     "_system_marks", "_staff_steps"):
+            self.assertTrue(callable(getattr(ow, name)), name)
+            self.assertIn(name + "(", src)
+
+
 if __name__ == "__main__":
     unittest.main()
