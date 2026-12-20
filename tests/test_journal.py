@@ -313,9 +313,13 @@ class TerminalTest(_Wizard):
         if pid == 0:
             os.execv(sys.executable, [sys.executable, os.path.join(LIB, "partitor-engine"), *args])
         out, done, limit = b"", 0, time.monotonic() + 240
+        last = time.monotonic()        # when the output last grew
         try:
             while time.monotonic() < limit:
-                if script and script[0][0].encode() in out[done:]:
+                # keys go out when the prompt text is there and the program has stopped writing (it waits
+                # for input): under load the text can come before the program reads, and a Ctrl-C then
+                # would interrupt the step before the answer is kept
+                if script and script[0][0].encode() in out[done:] and time.monotonic() - last >= 0.5:
                     done = len(out)
                     os.write(fd, script.pop(0)[1])
                 if select.select([fd], [], [], 0.2)[0]:
@@ -326,6 +330,7 @@ class TerminalTest(_Wizard):
                     if not chunk:
                         break
                     out += chunk
+                    last = time.monotonic()
         finally:
             with contextlib.suppress(ProcessLookupError):
                 if time.monotonic() >= limit:
