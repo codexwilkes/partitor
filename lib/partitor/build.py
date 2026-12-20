@@ -1007,8 +1007,9 @@ def cmd_build(a: argparse.Namespace) -> int:
             steps.append(("skip", f"part:  {part}  (not extracted)"))
         elif not any(isinstance(x, Strip) for x in strips):
             mapped = any(part in (sr.get("map") or []) for sr in lay["systems"])
-            tac = None if mapped else whole_piece_tacet(part, part_strips, own_opts(part))
-            if tac is not None:        # a named part that the source never prints: one page "Tacet"
+            idle_all = mapped and any(isinstance(x, RestRun) for x in strips)   # a staff in the source, idle in every system
+            tac = None if mapped and not idle_all else whole_piece_tacet(part, part_strips, own_opts(part))
+            if tac is not None:        # a part that plays nowhere (no staff, or idle in every system): one page "Tacet"
                 steps.append(("emit", part, tac, num, {"ambitus": ambitus_for(amb_data, part)}, False))
             else:
                 steps.append(("warn", f"part:  {part}  ({why_no_part(strips)})"))

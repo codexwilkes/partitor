@@ -141,5 +141,47 @@ class TestTacet(unittest.TestCase):
                          ("Canto:tacet=off", "item.set"))
 
 
+class TestIdleEverywhere(unittest.TestCase):
+    """A part with a staff in every system, idle in all of them, gets a part file with the page "Tacet"."""
+
+    def setUp(self):
+        import contextlib, io, argparse, tempfile
+        from pathlib import Path
+        from support import make_score_pdf
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.share = Path(self.tmp.name)
+        for d in ("inbox", "library"):
+            (self.share / d).mkdir()
+        make_score_pdf(str(self.share / "inbox" / "idle.pdf"), systems=2, quiet={(0, 1), (1, 1)})
+        env = mock.patch.dict(os.environ, {"PARTITOR_LIBRARY": str(self.share), "PARTITOR_JOBS": "1"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.out = io.StringIO()
+        with mock.patch("builtins.input", lambda *_: ""), contextlib.redirect_stdout(self.out), \
+                contextlib.redirect_stderr(self.out):
+            pt._engine_step(pt.cmd_new, argparse.Namespace(n="1", jobs=None))
+        self.item = next((self.share / "library").iterdir())
+
+    def test_the_idle_part_has_a_file_with_the_word_tacet(self):
+        data = pt.load_item(self.item)
+        rec = {r["part"]: r for r in data["built"]["parts"]}
+        self.assertEqual(rec["Tenor"].get("tacet"), [1], self.out.getvalue())
+        self.assertNotIn("tacet", rec["Alto"])
+        self.assertTrue(list((self.item / "parts").glob("*tenor*.pdf")))
+        self.assertNotIn("only rests on these pages", self.out.getvalue())
+
+    def test_with_tacet_off_the_idle_part_has_no_file(self):
+        import contextlib, io, argparse
+        data = pt.load_item(self.item)
+        data["layout"]["tacet"] = "off"
+        pt.save_item(self.item, data)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            pt._engine_step(pt.cmd_rebuild, argparse.Namespace(id=data["id"], parts=None, all=False, yes=True, jobs=None))
+        self.assertIn("only rests on these pages: no part file", out.getvalue())
+        self.assertFalse(list((self.item / "parts").glob("*tenor*.pdf")))
+
+
 if __name__ == "__main__":
     unittest.main()
