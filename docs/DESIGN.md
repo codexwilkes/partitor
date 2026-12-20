@@ -274,7 +274,8 @@ notehead, slur or word goes whole to one owner.
    - Rest line after a double or final barline: the source staff of the part is read right of the barline
      (`markcopy.timesig_ink`): the glyph group that is 0.5 to 4 staff spaces wide and 1.2 to 4.6 high, centred on the
      middle line, with no more ink within 3 staff spaces, is the time signature. It is stamped after the clef and
-     key of the rest line and the H-bar starts after it. No such group: no copy.
+     key of the rest line and the H-bar starts after it. No such group: no copy. A part with no staff in that
+     system reads the staves of the system, top down, until one shows the group.
    - Letters after a repeat go to the first bar that is not the second half of a split bar: a repeat-sign
      stub and an upbeat that stand together give one letter.
    - Incipit (0.8.59): a first bar that shows the original notation of the

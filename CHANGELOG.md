@@ -8,6 +8,15 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.0.4 — 2026-12-20
+
+Fixes only (PATCH): no new key, file or command. The analysis code did not change.
+
+### Fixed
+
+- A rest line that starts a new section shows the time signature of the source also when the part has no staff in that
+  system. Before, only a part with an idle staff there showed it. The part now reads the other staves of the system, top down.
+
 ## 1.0.3 — 2026-12-19
 
 Browser version only (PATCH): a faster start. No change to the engine or the public surface.
