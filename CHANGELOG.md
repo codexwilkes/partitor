@@ -8,20 +8,20 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
-### Added
-- `tools/bench-web.sh [--node PATH] [--runs N] SCAN.pdf`: wall time of `detect` of the web engine in Node (Pyodide, one core), in the output shape of `bench-detect.sh`, with the start-up time of each run in a `# run` line. It uses `node` 20 or later, or downloads the official Node 20 for x86-64 Linux and checks its sha256 (`BENCH_WEB_NO_DOWNLOAD=1` forbids it). `tools/bench-web-bundle.sh OUT.tgz` packs the built web files, the Node runner and the script for a computer without a clone of the repository. Developer tools: they are not commands of partitor.
-- `tools/test-parallel.py --record-weights FILE` writes the seconds of each test class of the run in the format of `tools/test-weights.txt`.
-- Tests: `tests/test_bench_web.py` (17 tests) and 5 in `tests/test_parallel_runner.py`; `MIN_TESTS` 2391 to 2413.
+## 1.2.3 — 2026-12-21
 
-### Changed
-- `tools/test-weights.txt` made new with `--record-weights` (211 classes; 2413 tests in 23 minutes on 4 processes). With the old weights the four processes took 966 to 1374 s; the new weights split the work evenly (about 1230 s each by the recorded seconds). The weights only balance the load, they change no test.
+A help entry on the speed of the web app, and developer tools for speed figures. No change of output (PATCH: no new key, file or command of partitor).
 
 ### Added
 - FAQ: "Why is the web app slower than partitor on Linux?" (`general.web-speed`): the two causes (one core, no SIMD in the image library and the kernels of 1.2.0), and the times of one 12-page scan on a small server (web about 3 minutes; Linux about 2¼ minutes with 1 job and about 1 minute with 4 jobs). `lib/partitor/help.json` rebuilt (46 entries).
+- `tools/bench-web.sh [--node PATH] [--runs N] SCAN.pdf`: wall time of `detect` of the web engine in Node (Pyodide, one core), in the output shape of `bench-detect.sh`, with the start-up time of each run in a `# run` line. It uses `node` 20 or later, or downloads the official Node 20 for x86-64 Linux and checks its sha256 (`BENCH_WEB_NO_DOWNLOAD=1` forbids it). `tools/bench-web-bundle.sh OUT.tgz` packs the built web files, the Node runner and the script for a computer without a clone of the repository. Developer tools: they are not commands of partitor.
+- `tools/test-parallel.py --record-weights FILE` writes the seconds of each test class of the run in the format of `tools/test-weights.txt`.
+- Tests: `tests/test_bench_web.py` (17 tests) and 5 in `tests/test_parallel_runner.py`; `MIN_TESTS` 2391 to 2413.
 - `tools/bench-detect.sh [--jobs N] [--runs N] SCAN.pdf`: wall time of `detect` on one scan, for speed figures that name the version, the CPU and the scan. One job by default (the web app runs one), an empty cache, a header with version, CPU, cores, load and the hash of the scan, one tab-separated row per run, and the median. It refuses to run as root (the engine does); on a server use `runuser -u partitor -- bash tools/bench-detect.sh SCAN.pdf`. `PARTITOR_ROOT` names the install folder when the script runs from a copy. Developer tool: it is not a command of partitor.
 - Tests: `tests/test_bench_detect.py` (11 tests); `MIN_TESTS` 2380 to 2391. CI and CONTRIBUTING run shellcheck on the new script.
 
 ### Changed
+- `tools/test-weights.txt` made new with `--record-weights` (211 classes; 2413 tests in 23 minutes on 4 processes). With the old weights the four processes took 966 to 1374 s; the new weights split the work evenly (about 1230 s each by the recorded seconds). The weights only balance the load, they change no test.
 - Docs: `docs/BROWSER-INTERNALS.md` no longer uses the 12-page native time of 0.45.5 (167 s). Native Linux, one job, 1.2.1: 255 and 276 s on the same laptop. As the runs were not alternated with the web runs, no ratio is given for the 12-page scan. The page now says that public figures come from one version where possible, and lists figures from a server (i3-N300, 12-page scan): native 1.2.1 137 to 139 s with 1 job and 67 s with 4 jobs, the web engine 1.2.2 in Node about 175 s (web 1.2 to 1.3 times slower than 1 job, about 2.5 times slower than 4 jobs). The speed text of `platforms/browser/README.md` and row B07 of `docs/CLI-WEB-PARITY.md` follow.
 
 ## 1.2.2 — 2026-12-21
