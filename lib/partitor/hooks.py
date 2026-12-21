@@ -16,7 +16,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-API = 6                          # 2: setup_hint; 3: ocr_runner, ocr_id; 4: ask_handler, event_handler; 5: can_fork; 6: ocr_langs
+API = 7                          # 2: setup_hint; 3: ocr_runner, ocr_id; 4: ask_handler, event_handler; 5: can_fork; 6: ocr_langs; 7: morph, rotate, warp_y, clef_screen
 PACK = None                      # the installed pack (a module or object); None on Linux
 
 _GIB = 1 << 30
@@ -104,8 +104,45 @@ def event_handler():
     return None
 
 
+def morph():
+    """morph -> a function (src, mode, kernel) -> array or None that does cv2.morphologyEx for the platform,
+    or None. Linux: None, which keeps cv2. src is a 2-D uint8 array, mode one of cv2.MORPH_ERODE, DILATE, OPEN,
+    CLOSE (0 to 3), kernel the structuring element (2-D uint8, anchor at its centre, every row one run of
+    ones). The function gives the array that cv2.morphologyEx gives (the same bytes, OpenCV's default border),
+    or None for an input it does not take; the core then calls cv2. Used by vision._hwindow and by the ellipse
+    kernels (accel.morph_ex)."""
+    return None
+
+
+def rotate():
+    """rotate -> a function (grey, a, b) -> array or None, or None. Linux: None, which keeps the numpy code of
+    vision.rotate. grey is a 2-D uint8 array, a and b the integers round(cos * 2**30) and round(sin * 2**30) of
+    the angle. The function gives the rotated image with the integer bilinear sampler of vision._sample (the same
+    bytes), or None for an input it does not take."""
+    return None
+
+
+def warp_y():
+    """warp_y -> a function (grey, mapy) -> array or None, or None. Linux: None, which keeps the numpy code of
+    vision.dewarp. grey is a 2-D uint8 array, mapy a float32 array of its shape (the source row of each pixel).
+    The function gives the resampled image, with the sampler of vision._sample and the row rounded to 1/1024
+    px as np.rint does (the same bytes), or None for an input it does not take."""
+    return None
+
+
+def clef_screen():
+    """clef_screen -> a function (a, lines, colmask, m, taps, templates, cand) -> float64 array or None, or None.
+    Linux: None, which keeps the loop over all candidates in clef._clef_once. The arrays a, lines, colmask are
+    2-D 0/1 images of one staff start, m the shift margin in columns, taps the float32 Gaussian taps, templates a
+    list of (ty, glyph) with a 2-D bool glyph, cand a list of (template index, tx). The function gives an
+    approximate score of each candidate (normalised cross-correlation, error far below clef.CLEF_SCREEN_EPS), or
+    None. The core computes the exact score with cv2 for every candidate that can win, and checks the error."""
+    return None
+
+
 HOOKS = ("available_memory", "console_init", "tesseract_path", "ocr_runner", "ocr_id", "ocr_langs",
-         "default_library", "locked_hint", "setup_hint", "ask_handler", "event_handler", "can_fork")
+         "default_library", "locked_hint", "setup_hint", "ask_handler", "event_handler", "can_fork",
+         "morph", "rotate", "warp_y", "clef_screen")
 _LINUX = {name: globals()[name] for name in HOOKS}
 
 

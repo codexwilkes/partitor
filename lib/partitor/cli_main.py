@@ -508,10 +508,10 @@ def apply_pack() -> None:
     """apply_pack: a platform pack is installed (hooks.install, DESIGN.md §12.6): prepare its
     console and put its values into the core. On Linux no pack is installed and this does not run.
     Values go into module data (vision._TESS: path, runner, id; library.LIBRARY_DEFAULT; console._UI:
-    the question and event handlers), so the
+    the question and event handlers; accel.ACCEL: the kernel functions), so the
     modules of the stage-cache hash never import hooks. vision is imported here, not at the top: it loads the
     image packages, which a light command (--version, list) must not load."""
-    from . import vision
+    from . import accel, vision
     hooks.console_init()
     tess = hooks.tesseract_path()
     if tess:
@@ -525,6 +525,7 @@ def apply_pack() -> None:
         library.LIBRARY_DEFAULT = lib
     console._UI["ask"] = hooks.ask_handler()
     console._UI["event"] = hooks.event_handler()
+    accel.ACCEL.update({name: getattr(hooks, name)() for name in accel.ACCEL})
 
 
 def build_parser() -> argparse.ArgumentParser:

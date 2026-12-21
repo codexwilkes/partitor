@@ -12,7 +12,7 @@ to input() as on Linux.
 API must equal partitor.hooks.API; HOOKS names the hooks this pack replaces."""
 from __future__ import annotations
 
-API = 6
+API = 7
 HOOKS = ("available_memory", "console_init", "ocr_runner", "ocr_id", "ocr_langs", "default_library", "setup_hint",
          "ask_handler", "event_handler", "can_fork")
 LIBRARY = "/partitor"            # the IndexedDB folder (IDBFS) that web/worker.js mounts

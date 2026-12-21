@@ -1733,6 +1733,7 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | 0 | `helptext` | The help entries, read from `help.json` (§12.8) |
 | 0 | `record` | The item record across versions: stamp, migrations, the known keys (§12.10) |
 | 0 | `hooks` | The platform seam: Linux defaults that a platform pack may replace (§12.6) |
+| 0 | `accel` | The kernel functions of a platform pack (`ACCEL`), and `morph_ex` (§12.6, 1.2.0) |
 | 0 | `outfile` | Writes of output files with one clear error when permission is denied (§12.6) |
 | 0 | `typography` | Fonts and text measure; cut and fold guides; fold-out assembly text |
 | 0 | `hbars` | The H-bar of a multi-bar rest: its look (`rest_bar`), its drawing, the merged measure |
@@ -2035,9 +2036,10 @@ Policy of the maintainer (keep it):
   `default_library`, `locked_hint`, `setup_hint` (the hint when the library folder lacks `inbox/`
   or `library/`; Linux: `partitor-init`), `ask_handler` and `event_handler` (the question
   protocol, below; Linux: `None`), `can_fork` (worker processes may be forked; Linux: `os.fork`
-  exists; the browser: no) (`hooks.HOOKS`). `hooks.API` is the version of this list
+  exists; the browser: no), and the kernel hooks `morph`, `rotate`, `warp_y` and `clef_screen` (a function that does one heavy
+  pixel operation for the platform, or `None`; Linux: `None`; see "Kernels of the browser" below) (`hooks.HOOKS`). `hooks.API` is the version of this list
   (2 since `setup_hint`, 3 since `ocr_runner` and `ocr_id`, 4 since `ask_handler` and
-  `event_handler`, 5 since `can_fork`, 6 since `ocr_langs`); a new hook raises it. `hooks` imports
+  `event_handler`, 5 since `can_fork`, 6 since `ocr_langs`, 7 since the kernel hooks); a new hook raises it. `hooks` imports
   nothing from the package. Callers use `hooks.NAME` (rule R1: `install` rebinds the names).
 - **Platform packs.** A pack is a package in `platforms/<os>/` (Windows: `partitor_windows`;
   the web browser: `partitor_browser` in `platforms/browser/`, experimental). It
@@ -2046,7 +2048,8 @@ Policy of the maintainer (keep it):
   Linux no pack is installed (`hooks.PACK is None`) and no hook code runs at start.
 - **Values into the core.** When a pack is installed, `cli_main.apply_pack` calls its
   `console_init` and puts its values into module data: `vision._TESS["path"]`,
-  `vision._TESS["runner"]` and `["id"]`, `library.LIBRARY_DEFAULT`. A data hook that returns
+  `vision._TESS["runner"]` and `["id"]`, `library.LIBRARY_DEFAULT`, and the functions of the kernel hooks
+  into `accel.ACCEL` (a light level 0 module that the analysis modules ask; they may not import `hooks`). A data hook that returns
   `None` keeps the core value.
 - **OCR runner.** `vision.ocr_line` pads the crop and makes the gray image (ink 0, paper 255) on
   every system. Without a runner it sends the image as PNG to the tesseract program (`--psm 7`;

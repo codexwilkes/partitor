@@ -24,7 +24,7 @@ from support import LIB, config, console, library, needs_deps, parallel, stageca
 
 if LIB not in sys.path:
     sys.path.insert(0, LIB)
-from partitor import hooks, outfile  # noqa: E402
+from partitor import accel, hooks, outfile  # noqa: E402
 
 PKG = Path(LIB) / "partitor"
 
@@ -115,10 +115,15 @@ class InstallTests(unittest.TestCase):
         self.assertIn(f"needs API {hooks.API}", str(cm.exception))
         self.assertIsNone(hooks.PACK)
 
-    def test_api_6_names_the_ocr_question_and_fork_hooks(self):
-        self.assertEqual(hooks.API, 6)
-        for name in ("ocr_runner", "ocr_id", "ocr_langs", "ask_handler", "event_handler", "can_fork"):
+    def test_api_7_names_the_ocr_question_fork_and_kernel_hooks(self):
+        self.assertEqual(hooks.API, 7)
+        for name in ("ocr_runner", "ocr_id", "ocr_langs", "ask_handler", "event_handler", "can_fork",
+                     "morph", "rotate", "warp_y", "clef_screen"):
             self.assertIn(name, hooks.HOOKS)
+
+    def test_kernel_hooks_are_none_on_linux(self):
+        for name in ("morph", "rotate", "warp_y", "clef_screen"):
+            self.assertIsNone(getattr(hooks, name)(), name)
 
     def test_can_fork_on_linux_is_the_fork_check(self):
         self.assertIsNone(hooks.PACK)
@@ -129,7 +134,7 @@ class InstallTests(unittest.TestCase):
         pack.API = 2
         with self.assertRaises(hooks.PackError) as cm:
             hooks.install(pack)
-        self.assertIn("has API 2; this partitor needs API 6", str(cm.exception))
+        self.assertIn("has API 2; this partitor needs API 7", str(cm.exception))
         self.assertIsNone(hooks.PACK)
 
     def test_unknown_hook_name_is_refused(self):
@@ -293,6 +298,7 @@ class ApplyPackTests(unittest.TestCase):
         self.tess = dict(vision._TESS)
         self.lib = library.LIBRARY_DEFAULT
         self.ui = dict(console._UI)
+        self.accel = dict(accel.ACCEL)
 
     def tearDown(self):
         hooks.uninstall()
@@ -300,6 +306,7 @@ class ApplyPackTests(unittest.TestCase):
         vision._TESS.clear()
         vision._TESS.update(self.tess)
         library.LIBRARY_DEFAULT = self.lib
+        accel.ACCEL.update(self.accel)
 
     def test_pack_values_reach_the_core(self):
         calls = []
@@ -349,6 +356,20 @@ class ApplyPackTests(unittest.TestCase):
         hooks.install(fake_pack())
         self.cli_main.apply_pack()
         self.assertEqual(console._UI, {"ask": None, "event": None})    # a pack without them: input()
+
+    def test_pack_kernel_functions_reach_accel(self):
+        def morph(src, mode, kernel):
+            return None
+        hooks.install(fake_pack(morph=lambda: morph, clef_screen=lambda: None))
+        self.cli_main.apply_pack()
+        self.assertIs(accel.ACCEL["morph"], morph)
+        self.assertIsNone(accel.ACCEL["rotate"])           # a hook the pack does not replace: the Linux default
+        self.assertIsNone(accel.ACCEL["warp_y"])
+        self.assertIsNone(accel.ACCEL["clef_screen"])
+        hooks.uninstall()
+        hooks.install(fake_pack())
+        self.cli_main.apply_pack()
+        self.assertEqual(set(accel.ACCEL.values()), {None})
 
     def test_main_applies_the_pack_only_when_one_is_installed(self):
         with mock.patch.object(self.cli_main, "apply_pack") as ap, \
@@ -465,6 +486,12 @@ class BoundaryTests(unittest.TestCase):
         for name in hashed:
             code = (PKG / f"{name}.py").read_text(encoding="utf-8")
             self.assertNotRegex(code, r"from \. import [^\n]*\bhooks\b|from \.hooks import", name)
+
+    def test_accel_loads_no_image_package_and_names_the_hooks(self):
+        code = (PKG / "accel.py").read_text(encoding="utf-8")
+        self.assertNotRegex(code, r"(?m)^(import|from)\s+(cv2|numpy|pymupdf)")
+        self.assertEqual(sorted(accel.ACCEL), sorted(["morph", "rotate", "warp_y", "clef_screen"]))
+        self.assertTrue(set(accel.ACCEL) <= set(hooks.HOOKS))      # one function per hook, same name
 
     def test_hooks_imports_nothing_from_the_package(self):
         code = (PKG / "hooks.py").read_text(encoding="utf-8")

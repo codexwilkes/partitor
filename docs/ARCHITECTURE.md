@@ -165,6 +165,7 @@ flowchart TB
     answers["answers"]
     model["model"]
     hooks["hooks"]
+    accel["accel"]
     helptext["helptext"]
     record["record"]
     outfile["outfile"]
