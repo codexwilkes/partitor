@@ -21,6 +21,7 @@ Rust kernels for the web analysis, no change of output (MINOR: a new hook API, a
 
 ### Changed
 - Web speed, `detect` in Node on a laptop (Pyodide 0.29.5, one core; wall time, kernels off and on): 3-page scan 99 to 102 s off, 40 to 60 s on; 12-page scan 535 s with 1.1.2, 287 s on. The spread of the 3-page runs comes from other load on the laptop. Native Linux, one job: 32 s with 1.1.2, 25 to 26 s now (the faster clef templates of 1.1.3). Not measured: Safari, phones.
+- Tests: `test_header_sp` restores `TUNE` (it left `page_header_sp` set, and a later test in the same process failed).
 - Docs: `docs/DESIGN.md` §12.6 (kernels), `docs/ARCHITECTURE.md`, `docs/RELEASING.md`, `platforms/browser/README.md`, `kernels/README.md`.
 
 ## 1.1.3 — 2026-12-20

@@ -240,7 +240,7 @@ def build_kernels(root: Path, dest: Path, work: Path) -> None:
     env = {**os.environ, "RUSTFLAGS": flags, "CARGO_TARGET_DIR": str(work),
            "PATH": f"{Path(cargo).parent}{os.pathsep}{os.environ.get('PATH', '')}"}
     r = subprocess.run([cargo, "build", "--release", "--target", "wasm32-unknown-unknown", "--locked",
-                        "--manifest-path", str(crate / "Cargo.toml")], capture_output=True, text=True, env=env, timeout=1200)
+                        "--manifest-path", str(crate / "Cargo.toml")], capture_output=True, text=True, env=env, timeout=1200, cwd=crate)   # cwd: rustup reads rust-toolchain.toml here
     if r.returncode != 0:
         raise BuildError(f"cargo build of kernels/ failed (is the target wasm32-unknown-unknown installed?):\n{r.stderr[-1500:]}")
     shutil.copyfile(work / "wasm32-unknown-unknown" / "release" / "kernels.wasm", dest)

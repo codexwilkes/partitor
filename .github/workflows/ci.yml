@@ -89,13 +89,16 @@ jobs:
             kernels/target
           key: cargo-${{ hashFiles('kernels/rust-toolchain.toml', 'kernels/Cargo.lock') }}
       - name: cargo test
-        run: cargo test --release --manifest-path kernels/Cargo.toml
+        working-directory: kernels      # rustup reads kernels/rust-toolchain.toml from here
+        run: cargo test --release
       - name: cargo clippy (warnings are errors)
-        run: cargo clippy --release --all-targets --manifest-path kernels/Cargo.toml -- -D warnings
+        working-directory: kernels
+        run: cargo clippy --release --all-targets -- -D warnings
       - name: WebAssembly build with simd128 (the file of the browser version)
+        working-directory: kernels
         run: |
-          RUSTFLAGS="-C target-feature=+simd128" cargo build --release --target wasm32-unknown-unknown --locked --manifest-path kernels/Cargo.toml
-          ls -l kernels/target/wasm32-unknown-unknown/release/kernels.wasm
+          RUSTFLAGS="-C target-feature=+simd128" cargo build --release --target wasm32-unknown-unknown --locked
+          ls -l target/wasm32-unknown-unknown/release/kernels.wasm
 
   test-macos:
     name: tests (macOS, best effort)

@@ -40,7 +40,7 @@ def build() -> Path:
     cargo = _cargo()
     env = {**os.environ, "PATH": f"{Path(cargo).parent}{os.pathsep}{os.environ.get('PATH', '')}"}
     r = subprocess.run([cargo, "build", "--release", "--manifest-path", str(CRATE / "Cargo.toml")], capture_output=True,
-                       text=True, env=env, timeout=1200)
+                       text=True, env=env, timeout=1200, cwd=CRATE)       # cwd: rustup reads rust-toolchain.toml here
     if r.returncode != 0:
         raise KernelsUnavailable(f"cargo build of kernels/ failed:\n{r.stderr[-2000:]}")
     for name in ("libkernels.so", "libkernels.dylib", "kernels.dll"):

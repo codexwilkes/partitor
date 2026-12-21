@@ -35,8 +35,11 @@ class HeaderDistanceTest(unittest.TestCase):
         make_score_pdf(str(self.share / "inbox" / "head.pdf"), title="", extra=near_header)
         self.env = mock.patch.dict(os.environ, {"PARTITOR_LIBRARY": str(self.share), "PARTITOR_JOBS": "1"})
         self.env.start()
+        self.tune = dict(pt.TUNE)
 
     def tearDown(self):
+        pt.TUNE.clear()                  # an analysis sets TUNE["page_header_sp"]; the next test class must not see it
+        pt.TUNE.update(self.tune)
         self.env.stop()
         self.tmp.cleanup()
 
