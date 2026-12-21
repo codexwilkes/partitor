@@ -15,27 +15,23 @@ upload: your scores never leave your computer. The engine is the same as on Linu
   The first visit downloads about 56 MiB; the browser keeps it.
 - Safari must be 16.4 or later. An older browser shows "This browser is too old for partitor" and
   does not start.
-- Click **New score from a PDF**, answer the questions (the proof shows beside them), then
+- Choose **New score from a PDF**, answer the questions (the proof shows beside them), then
   **Build parts** and **Download parts**.
 
 ## Limits
 
-- **Slow.** The analysis uses one processor core. On a laptop (measured in Node, not in a browser),
-  a 12-page scan took about 3½ to 5 minutes, and a 3-page scan about 1 minute. Linux with one job is
-  about 1.2 to 2.3 times faster, and Linux with 4 jobs (usual on a server) about 2.5 times faster. A browser without
-  WebAssembly SIMD (most current browsers have it) takes about twice as long. Safari and phones are
-  not measured. Keep the tab open while partitor works. **Stop** ends the current step and keeps what
-  was saved before.
+- **Slow.** The analysis uses one processor core. A 12-page scan takes about 3 to 5 minutes,
+  depending on the computer. Linux is about 1.25 times as fast with one job, and about 2.5 times as
+  fast with 4 jobs. Keep the tab open while partitor works. **Stop** ends the current step and keeps
+  what is done.
 - **Check the staff names.** The text recognition (OCR) can read a name differently from the Linux
-  version. Correct it in the questions. On 10 real test pages, 8 gave the same output as Linux and 2
-  had other staff labels. Vector scores gave the same output.
+  version. Correct it in the questions.
 - **Save a copy.** The browser keeps your pieces, but clearing site data removes them, and a
   private window keeps nothing. Use **Save zip** for each piece you want to keep, and **Open a
   saved zip** to bring it back.
 - **One tab.** partitor runs in one tab at a time. A second tab waits; **Use this tab anyway** moves
   partitor to it.
-- **Phones and iPads.** Not a target. A phone opened the page and asked its first questions; a whole
-  piece on a phone is not tested. An iPad that cannot update past iPadOS 15 cannot run partitor.
+- **Phones and iPads.** Not supported and not tested. An iPad that cannot update past iPadOS 15 cannot run partitor.
 
 Details and measurements: `docs/BROWSER-INTERNALS.md`.
 

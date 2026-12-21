@@ -10,6 +10,8 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ### Changed
 - README: shorter text for the website review. No status line. "For clarity" is now "What partitor does not do". "What you need" names the web app as supported. The Features list names no terminal command and says once that scores stay on the computer. Quick start links the Terminal guide on partitor.ca (not `docs/operator-flow.html`) and holds the Ubuntu 24.04 note; Platforms points to it.
+- Web version limits (`platforms/browser/README.md`, shown on the Download page): the speed line gives one set of figures, the same as the FAQ (a 12-page scan in about 3 to 5 minutes; Linux about 1.25 times as fast with one job, about 2.5 times with 4 jobs). Before, "1.2 to 2.3 times" mixed a 3-page and a 12-page test. Shorter OCR and phone items; "Choose", not "Click".
+- Windows limits (`platforms/windows/README.md`): shorter "One job", "OCR can differ" and "Not signed" items, without developer words. The note on the Tesseract of a source build moves to "Run from the source tree".
 
 ## 1.2.3 — 2026-12-21
 

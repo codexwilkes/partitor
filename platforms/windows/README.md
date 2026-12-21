@@ -16,24 +16,21 @@ loads them). The program itself has had a short smoke test.
 
 ## Limits
 
-- **One job.** No fork on Windows. `--jobs` has no effect; `--jobs` above 1 gives one `jobs:` warning.
-  Detect and build are slower than on Linux.
+- **One job.** Windows analyses one page at a time (`--jobs` has no effect). The analysis and the
+  build are slower than on Linux.
 - **No sandbox.** The program runs with your rights. Do not use it on PDFs you do not trust
   (`SANDBOX.md`).
 - **No item lock.** Do not run two partitor commands on the same item.
 - **Not signed.** Windows SmartScreen may show "Windows protected your PC" for the installer and
-  for `partitor.exe` (a file you built yourself usually does not). Click "More info", then "Run anyway". Code signing waits until the project
+  for `partitor.exe`. Click "More info", then "Run anyway". Code signing waits until the project
   has donations to pay for it.
-- **OCR can differ from Linux.** The installer bundles Tesseract 5.4.0. Linux (Ubuntu 24.04) has
-  5.3.4. The language data is the same file. On 2 of 10 real scan pages the two versions read a
-  staff label differently (`[I]` against `[II]`, and `fay` against a staff number). Every
-  Windows installation has the same OCR, but Windows and Linux may not. Check the staff names in
-  `partitor show` after a scan. The program that you build from source uses an installed Tesseract
-  (`PATH`, or `C:\Program Files\Tesseract-OCR`), and then the version is yours.
+- **OCR can differ from Linux.** The installer bundles Tesseract 5.4.0; Ubuntu 24.04 has 5.3.4. On
+  2 of 10 real scan pages the two read a staff label differently. Check the staff names in
+  `partitor show` after a scan.
 - **Open files.** If a viewer holds a part PDF open, a build stops with one error that names the
   file (or the folder, when the part set moves). Close the file and run the command again.
 - **Library.** The default folder is `Documents\partitor`. Set `PARTITOR_LIBRARY` to change it.
-- No GUI, no Windows CI.
+- No graphical interface. The tests do not run on Windows.
 
 ## Install (users)
 
@@ -104,7 +101,9 @@ and every data file beside them (`help.json`); a test checks the list. Check it 
 
 ## Run from the source tree
 
-In PowerShell, from the root of the repository (Python 3.12 and `requirements.txt` installed):
+In PowerShell, from the root of the repository (Python 3.12 and `requirements.txt` installed). This
+program uses an installed Tesseract (`PATH`, or `C:\Program Files\Tesseract-OCR`), so the OCR
+version is yours:
 
 ```
 $env:PYTHONPATH = "lib;platforms\windows"
