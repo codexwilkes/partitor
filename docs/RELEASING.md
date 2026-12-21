@@ -156,7 +156,7 @@ CI runs the full test suite on every push. The local gate depends on what the ch
 
 | Change | Local gate | Tag |
 |---|---|---|
-| Only `README.md`, `CHANGELOG.md`, `VERSION`, `docs/` and the version line of `lib/partitor/__init__.py` | `tools/doc-gate.sh` (about 1 minute): the tests that read docs, and `tools/check-repo.sh` | After green CI on the commit |
+| Only `README.md`, `CHANGELOG.md`, `VERSION`, `docs/`, the README of a platform pack (`platforms/<os>/README.md`) and the version line of `lib/partitor/__init__.py` | `tools/doc-gate.sh` (about 1 minute): the tests that read docs, and `tools/check-repo.sh` | After green CI on the commit |
 | Only the files of the row above and the web page: `platforms/browser/web/` and `platforms/browser/tests/` (no file of `lib/`) | `tools/doc-gate.sh --page` (about 8 minutes): the doc tests, all tests of `platforms/browser/tests/` and `tools/check-repo.sh`. No engine suite and no G0: the engine output cannot move | After green CI on the commit |
 | Anything under `lib/`, `tests/` or `tools/`, or a change to the help text (it changes `docs/cli.json` and `docs/COMMANDS.md`) | The full gate below | After green CI on the commit |
 

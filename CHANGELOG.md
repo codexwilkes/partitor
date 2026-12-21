@@ -8,6 +8,15 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+### Changed
+- Tesseract versions: the Windows limits, `docs/BROWSER-INTERNALS.md`, and `docs/CLI-WEB-PARITY.md` name Ubuntu 26.04 (Tesseract 5.5.0) next to Ubuntu 24.04 (5.3.4), and say that the OCR test pages compared against 5.3.4.
+- Web speed (`platforms/browser/README.md`, help `general.web-speed`): the laptop time is gone; it came from the web app of 1.2.0, another version than the other figures. The 12-page server time stays.
+- README Quick start: the Terminal guide is a named link, not a bare address.
+- `tools/doc-gate.sh` takes a change of `platforms/<os>/README.md` (the website shows these files) and runs the two pack tests that read them (`test_build_browser.py`, `test_windows_installer.py`). Before, the gate refused them and no row of "Gates by kind of change" covered them. `tests/test_ci.py` finds a pack test that reads a README; one new test. `MIN_TESTS` 2413 to 2417.
+
+### Fixed
+- `deploy-browser.sh`: when the `node` on `PATH` is older than 22.12, it uses the oldest Node of nvm that is new enough (`NVM_DIR`, default `~/.nvm`) and says so; without one, the message says how to install it. The dry run checks Node too: before, a dry run passed and the deploy then stopped at the Node check. Three new tests.
+
 ## 1.2.4 — 2026-12-21
 
 Text review of the website, the guides, and the help: shorter text, no repeats, one word for one thing. No change of output (PATCH: no new key, file, or command of partitor).

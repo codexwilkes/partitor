@@ -3,8 +3,9 @@
 # Copyright (C) 2026 Nathan Wilkes
 #
 # Gate for a change that touches only docs (docs/RELEASING.md, "Gates by kind of change").
-# It refuses a change outside README.md, CHANGELOG.md, VERSION, docs/ and the version line of
-# lib/partitor/__init__.py. It runs the tests that read docs and tools/check-repo.sh (about 1 minute).
+# It refuses a change outside README.md, CHANGELOG.md, VERSION, docs/, the README.md of a platform pack
+# (platforms/<os>/README.md) and the version line of lib/partitor/__init__.py. It runs the tests that
+# read docs and tools/check-repo.sh (about 1 minute).
 # CI runs the full suite on every push; a docs-only tag waits for green CI on its commit.
 #
 # With --page the gate also accepts a change under platforms/browser/web/ and platforms/browser/tests/
@@ -24,11 +25,11 @@ esac
 
 # Every test module that reads docs/ is here. tests/test_ci.py checks this list.
 DOC_TESTS=(test_ci test_docs test_cli_doc test_operator_doc test_operator_prose test_architecture test_choices test_hooks test_helptext test_help_export test_question_help test_record)
-# The same for the tests of a platform pack (platforms/<os>/tests/), by path.
-PACK_DOC_TESTS=(platforms/browser/tests/test_browser_parity.py platforms/browser/tests/test_cli_web_parity.py)
+# The same for the tests of a platform pack (platforms/<os>/tests/) that read docs/ or a README, by path.
+PACK_DOC_TESTS=(platforms/browser/tests/test_browser_parity.py platforms/browser/tests/test_cli_web_parity.py platforms/browser/tests/test_build_browser.py platforms/windows/tests/test_windows_installer.py)
 
 changed=$({ git diff --name-only HEAD; git ls-files --others --exclude-standard; } | sort -u)
-ALLOWED='README\.md|CHANGELOG\.md|VERSION|docs/.*|lib/partitor/__init__\.py'
+ALLOWED='README\.md|CHANGELOG\.md|VERSION|docs/.*|platforms/[a-z]+/README\.md|lib/partitor/__init__\.py'
 if [ "$PAGE" = 1 ]; then
     ALLOWED="$ALLOWED|platforms/browser/(web|tests)/.*"
 fi

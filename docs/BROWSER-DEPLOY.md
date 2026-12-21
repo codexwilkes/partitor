@@ -12,7 +12,8 @@ same static `dist/`: Cloudflare only sends the files, and the engine still runs 
 behind Cloudflare Access **before** the first upload, so that only you can open it. The public site
 (`partitor-app`, <https://app.partitor.ca/>) is open: see "Public project".
 
-`deploy-browser.sh` needs Node 22.12 or later (Wrangler 4; for example `nvm use 22`) and these
+`deploy-browser.sh` needs Node 22.12 or later (Wrangler 4). When the `node` on `PATH` is older, it uses the oldest
+Node of nvm that is new enough (`NVM_DIR`, default `~/.nvm`) and says so; the dry run checks this too. It also needs these
 settings, in the environment or in `.local/browser-deploy.env` (git-ignored, mode 0600):
 
 ```

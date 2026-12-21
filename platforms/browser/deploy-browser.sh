@@ -17,7 +17,8 @@
 # a job with "best effort" in its name is not required, as in release.yml). It needs no GitHub release.
 # Wrangler: WRANGLER (a wrangler program), else the locked copy: npm ci of deploy/package-lock.json
 # once into ~/.cache/partitor-deploy (PARTITOR_DEPLOY_CACHE), checked for the version below. Node
-# 22.12 or later. --dry-run checks the settings and prints the commands; it builds and uploads nothing.
+# 22.12 or later: the node on PATH, else the oldest such Node of nvm (NVM_DIR, default ~/.nvm).
+# --dry-run checks the settings and Node, and prints the commands; it builds and uploads nothing.
 # Exit codes: 0 ok; 1 a check or a step failed; 2 bad option.
 set -euo pipefail
 
@@ -165,6 +166,34 @@ fi
 build=("${PYTHON:-python3}" "$src/build-browser.py")
 deploy=("${wrangler[@]}" pages deploy "$src/dist" --project-name "$CF_BROWSER_PROJECT" --branch main
         --commit-hash "$commit" --commit-dirty="$dirty")
+# Node: the node on PATH, else the oldest Node of nvm that is 22.12 or later (NVM_DIR, default ~/.nvm).
+# Checked before the dry run, so that a dry run that passes is not followed by a deploy that stops here.
+node_ok() {
+  [[ "$1" =~ ^v([0-9]+)\.([0-9]+) ]] &&
+    (( BASH_REMATCH[1] > 22 || (BASH_REMATCH[1] == 22 && BASH_REMATCH[2] >= 12) ))
+}
+node_ver="$(node --version 2>/dev/null || true)"
+if ! node_ok "$node_ver"; then
+  nvm_node=""
+  nvm_ver=""
+  for n in "${NVM_DIR:-$HOME/.nvm}"/versions/node/v*/bin/node; do
+    [[ -x "$n" ]] || continue
+    v="$("$n" --version 2>/dev/null || true)"
+    node_ok "$v" || continue
+    if [[ -z "$nvm_ver" || "$(printf '%s\n%s\n' "$nvm_ver" "$v" | sort -V | head -n 1)" == "$v" ]]; then
+      nvm_node="$n"
+      nvm_ver="$v"
+    fi
+  done
+  if [[ -z "$nvm_node" ]]; then
+    echo "deploy-browser: Wrangler needs Node 22.12 or later; node gives: ${node_ver:-nothing}. Install one, for example with nvm install 22." >&2
+    exit 1
+  fi
+  echo "deploy-browser: node gives ${node_ver:-nothing}; using Node $nvm_ver of nvm."
+  PATH="$(dirname "$nvm_node"):$PATH"
+  export PATH
+fi
+
 if ((dry)); then
   echo "deploy-browser: dry run. Would run:"
   [[ -z "$ref" ]] || echo "  git worktree add --detach ${src%/platforms/browser} $ref"
@@ -172,13 +201,6 @@ if ((dry)); then
   echo "  ${build[*]}"
   echo "  ${deploy[*]}"
   exit 0
-fi
-
-node_ver="$(node --version 2>/dev/null || true)"
-if [[ ! "$node_ver" =~ ^v([0-9]+)\.([0-9]+) ]] ||
-   (( BASH_REMATCH[1] < 22 || (BASH_REMATCH[1] == 22 && BASH_REMATCH[2] < 12) )); then
-  echo "deploy-browser: Wrangler needs Node 22.12 or later; node gives: ${node_ver:-nothing}." >&2
-  exit 1
 fi
 
 if [[ -n "$install" && ! -x "${wrangler[0]}" ]]; then

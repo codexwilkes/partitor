@@ -26,7 +26,7 @@ WF = os.path.join(ROOT, ".github", "workflows", "ci.yml")
 # tests; never lower it (CONTRIBUTING.md: the number of tests must not fall). The one exception
 # is a feature that is removed with the operator's word: 0.39.0 removed re-flow and its 36 tests
 # (1725 -> 1692, 3 new tests of the removal).
-MIN_TESTS = 2413
+MIN_TESTS = 2417
 
 
 def text(*parts):
@@ -190,7 +190,7 @@ class TestDocGate(unittest.TestCase):
         self.assertIsNotNone(m, "PACK_DOC_TESTS list not found in tools/doc-gate.sh")
         listed = set(m.group(1).split())
         reading = {p.relative_to(root).as_posix() for p in root.glob("platforms/*/tests/test_*.py")
-                   if '"docs"' in p.read_text(encoding="utf-8")}
+                   if '"docs"' in (t := p.read_text(encoding="utf-8")) or '"README.md"' in t}
         self.assertEqual(sorted(reading - listed), [], "add these to PACK_DOC_TESTS in tools/doc-gate.sh")
         for name in listed:
             self.assertTrue((root / name).is_file(), f"{name}: no such test file")
@@ -205,6 +205,14 @@ class TestDocGate(unittest.TestCase):
         script = (root / "tools" / "doc-gate.sh").read_text(encoding="utf-8")
         self.assertIn("platforms/browser/(web|tests)/", script)
         self.assertIn("tools/doc-gate.sh --page", (root / "docs" / "RELEASING.md").read_text(encoding="utf-8"))
+
+    def test_doc_gate_takes_the_readme_of_a_platform_pack(self):
+        # 2026-12-21: platforms/browser/README.md and platforms/windows/README.md are docs (the website
+        # shows them), but the gate refused them and no row of RELEASING.md covered them.
+        root = Path(HERE).parent
+        script = (root / "tools" / "doc-gate.sh").read_text(encoding="utf-8")
+        self.assertIn("platforms/[a-z]+/README\\.md", script)
+        self.assertIn("`platforms/<os>/README.md`", (root / "docs" / "RELEASING.md").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

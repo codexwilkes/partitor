@@ -43,7 +43,7 @@ Test on a small server (Intel i3-N300), 12-page scan:
 | Linux, 1 job | about 2¼ minutes |
 | Linux, 4 jobs | about 1 minute |
 
-So the web app takes 1.2 to 1.3 times as long as Linux with one job, and about 2.5 times as long as Linux with 4 jobs. On a laptop the same scan took 3½ to 5 minutes in the web app. Safari and phones are not measured. Keep the tab open while partitor works. <b>Stop</b> ends the current step and keeps what is done. For many long scans, use Linux. [How it works in the browser](https://partitor.ca/architecture/browser/) has the other limits.
+So the web app takes 1.2 to 1.3 times as long as Linux with one job, and about 2.5 times as long as Linux with 4 jobs. Safari and phones are not measured. Keep the tab open while partitor works. <b>Stop</b> ends the current step and keeps what is done. For many long scans, use Linux. [How it works in the browser](https://partitor.ca/architecture/browser/) has the other limits.
 
 ## What do the steps at the top of a piece mean? {#web.steps}
 

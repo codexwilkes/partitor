@@ -212,6 +212,30 @@ class DeployBrowserTests(unittest.TestCase):
     def test_newer_node_is_accepted(self):
         self.assertEqual(self.run_script(extra={"NODE_VERSION": "v26.1.0"}).returncode, 0)
 
+    def nvm_node(self, version: str) -> None:
+        d = self.d / ".nvm" / "versions" / "node" / version / "bin"
+        d.mkdir(parents=True)
+        (d / "node").write_text(f'#!/bin/sh\necho "{version}"\n', encoding="utf-8")
+        (d / "node").chmod(0o755)
+
+    def test_old_node_uses_the_oldest_nvm_node_that_is_new_enough(self):
+        # 2026-12-21: the default node was 20; the deploy stopped although nvm had 22 and later.
+        for v in ("v20.20.2", "v22.11.0", "v22.23.5", "v24.22.3"):
+            self.nvm_node(v)
+        r = self.run_script(extra={"NODE_VERSION": "v20.20.2"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("using Node v22.23.5 of nvm", r.stdout)
+
+    def test_old_node_without_nvm_says_how_to_get_one(self):
+        r = self.run_script(extra={"NODE_VERSION": "v20.20.2"})
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("nvm install 22", r.stderr)
+
+    def test_dry_run_checks_node(self):
+        r = self.run_script("--dry-run", extra={"NODE_VERSION": "v20.20.2"})
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("Node 22.12 or later", r.stderr)
+
     def test_missing_build_output_stops_before_the_upload(self):
         self.stub("fakepython", f'echo "build $*" >> "{self.calls}"')
         r = self.run_script()
