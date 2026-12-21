@@ -7,7 +7,7 @@ Make instrument parts from a score PDF.
 Give partitor a PDF of a score, vector or scanned. It finds the staves and
 systems, asks which staff is which part, and then makes one PDF per part.
 
-Status: early public release. Read `docs/KNOWN-LIMITS.md` before you rely on it.
+Read `docs/KNOWN-LIMITS.md` before you rely on it.
 
 ## Features
 
@@ -16,23 +16,20 @@ Status: early public release. Read `docs/KNOWN-LIMITS.md` before you rely on it.
 - One part can use two staves (a keyboard), or optionally a group prints
   several parts as one small score (three trombones for example). You can join
   or split parts as you like.
-- A second, larger copy (11 x 17 in, or A3) is made next to the normal one, in
-  case you want a larger print size.
+- Each part also gets a large-print copy (11 x 17 in, or A3).
 - Bar numbers at the start of every system, and optionally the rehearsal marks
   of the score.
-- The lowest and highest note of the part (the ambitus) is printed on the first
-  system, so you can see at once if the part fits your instrument or your
-  voice.
+- The ambitus (lowest and highest note) of the part is printed on the first
+  system.
 - Multi-bar rests are joined, so systems are shorter and the part has fewer
   pages.
 - Optional cues: a small staff of another part, or a word such as "Canto",
-  above a long rest (`partitor cues`).
+  above a long rest.
 
 **Page turns**
-- Pages end where you can rest, not in the middle of a passage. You turn at a
-  rest.
-- `partitor plan` shows what each paper size (Letter, A4, ledger) and staff size does to
-  the page count and the turns, so you can choose before you print.
+- Page turns fall in rests, not in the middle of a passage.
+- partitor shows what each paper size (Letter, A4, Ledger) and staff size does
+  to the page count and the turns, before you print.
 - When no good turn exists, partitor can make a fold-out: a flap that gives you
   three pages with no turn. It writes a short list of steps to cut, fold and
   tape it.
@@ -58,21 +55,20 @@ Status: early public release. Read `docs/KNOWN-LIMITS.md` before you rely on it.
   Your corrections stay when you analyse again.
 - You can rebuild one part, change its paper or staff size, and print again,
   without a new analysis of the whole score.
-- Your scores stay on your own computer or your own NAS. The engine makes no
-  network connection and nothing is sent anywhere. In the web browser version
-  the host sends only the page files, and the scores stay in the browser.
+- Your scores stay on your own computer or NAS. Nothing is sent anywhere, also
+  in the web app.
 
-## For clarity
+## What partitor does not do
 
 partitor makes parts from PDF scores. It does not publish, sync, run a web
 server, keep accounts, store in the cloud, or export notation (MusicXML,
-MIDI). The web version runs the engine inside your web browser, from a
-static page: no server program, and scores never leave your computer.
+MIDI).
 
 ## What you need
 
-- Ubuntu 26.04 LTS with systemd (the tested platform).
-- Best-effort Windows and macOS.
+- Ubuntu 26.04 LTS with systemd, or a recent web browser on a desktop
+  computer. Both are supported.
+- Windows and macOS: best effort.
 - A score PDF that you have the right to copy.
 
 ## Quick start (Ubuntu)
@@ -89,8 +85,11 @@ sudo bin/partitor-quick-install
 
 Then log out and log in again. Copy a score PDF into
 `/var/lib/partitor/library/inbox/` and run `sudo partitor`. Choose "new from
-inbox"; partitor asks which staff is which part. `docs/operator-flow.html`
-walks through a piece from start to build.
+inbox"; partitor asks which staff is which part. The Terminal guide walks
+through a piece: <https://partitor.ca/guide/terminal/>.
+
+Ubuntu 24.04: the pinned packages install and the tests pass (CPython 3.12.3).
+The installer is not tested there yet.
 
 A NAS as library, other folders, upgrade and removal: `docs/INSTALL.md`.
 
@@ -113,9 +112,7 @@ Developers and people who build on partitor: see `CONTRIBUTING.md`.
 ## Platforms
 
 - **Ubuntu LTS with systemd:** supported as far as the author can test it
-  (26.04). Ubuntu 24.04: the pinned packages install as binary wheels on
-  Python 3.12 and the tests pass there (checked on CPython 3.12.3; the
-  installer itself is not run on 24.04 yet).
+  (26.04). Ubuntu 24.04: see Quick start.
 - **Windows:** best effort. A console build with an installer,
   not supported: `platforms/windows/README.md`. The start command for PowerShell
   is in the operator guide (`docs/operator/guide.md`).

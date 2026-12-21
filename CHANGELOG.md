@@ -8,6 +8,9 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+### Changed
+- README: shorter text for the website review. No status line. "For clarity" is now "What partitor does not do". "What you need" names the web app as supported. The Features list names no terminal command and says once that scores stay on the computer. Quick start links the Terminal guide on partitor.ca (not `docs/operator-flow.html`) and holds the Ubuntu 24.04 note; Platforms points to it.
+
 ## 1.2.3 — 2026-12-21
 
 A help entry on the speed of the web app, and developer tools for speed figures. No change of output (PATCH: no new key, file or command of partitor).
