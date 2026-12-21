@@ -8,7 +8,7 @@ Contributors: the diagrams follow the contract at the end of this page.
 
 ## The parts of a run
 
-partitor runs in two ways: as a command-line program on Linux (the supported system), or in a web
+partitor runs in two ways: as a command-line program on Linux, or in a web
 browser. Both run the same engine. Neither has a server program
 that handles your scores.
 
