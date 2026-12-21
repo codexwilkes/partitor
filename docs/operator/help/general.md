@@ -26,6 +26,25 @@ asked: web version; online; without installing; browser app; app.partitor.ca; us
 
 Yes, at [app.partitor.ca](https://app.partitor.ca/). It runs partitor inside the browser: no install, no account, and the score stays on your computer. A desktop computer works best. The [Download page](https://partitor.ca/download/#web) shows the limits.
 
+## Why is the web app slower than partitor on Linux? {#general.web-speed}
+
+asked: web slow; browser slower than Linux; why so slow; how long does it take; speed; more cores; phone; Stop
+
+The web app runs the same partitor as Linux, inside your browser. A browser limits what a program can do, and that costs time in two ways.
+
+- **One core.** A web page cannot start extra analysis jobs. The web app analyses the pages one after another on one processor core, and extra cores do not help. Linux can run several jobs at once (4 is usual on a server).
+- **No SIMD in the image library.** The engine runs as WebAssembly, and the image library in it handles one value at a time, not many pixels at once. SIMD code of partitor itself does the four heaviest image steps, with the same pixels. A browser without WebAssembly SIMD runs the older code, which takes up to twice as long.
+
+Test on a small server (Intel i3-N300), 12-page scan:
+
+| Where | Time |
+|---|---|
+| Web app, one core | about 3 minutes |
+| Linux, 1 job | about 2¼ minutes |
+| Linux, 4 jobs | about 1 minute |
+
+So the web app takes 1.2 to 1.3 times as long as Linux with one job, and about 2.5 times as long as Linux with 4 jobs. On a laptop the same scan took 3½ to 5 minutes in the web app. Safari and phones are not measured. Keep the tab open while partitor works. <b>Stop</b> ends the current step and keeps what is done. For many long scans, use Linux. [How it works in the browser](https://partitor.ca/architecture/browser/) has the other limits.
+
 ## What do the steps at the top of a piece mean? {#web.steps}
 
 asked: steps at the top; step bar; bars 2 open

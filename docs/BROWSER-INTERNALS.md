@@ -52,10 +52,18 @@ upload, the browser cannot keep using an old worker with a new page.
   | Input | 1.1.2 | 1.1.3 | 1.2.0, kernels off | 1.2.0, kernels on | Native Linux, one job |
   |---|---|---|---|---|---|
   | 3-page scan | 101 to 109 s | 100 to 106 s | 92 to 102 s | 50 to 77 s | 35 to 39 s (1.1.2), 34 s (1.2.0) |
-  | 12-page scan | 535 s | not measured | not measured | 204 to 287 s | 167 s (0.45.5) |
+  | 12-page scan | 535 s | not measured | not measured | 204 to 287 s | 255 to 276 s (1.2.1, 2 runs) |
 
-  So the browser is about 1.5 to 2.3 times slower than native on the 3-page scan and about 1.2 to 1.7 times on the 12-page scan
-  (the 12-page native time is from 0.45.5). The spread comes from other load on the laptop. Without WebAssembly SIMD the older
+  So the browser is about 1.5 to 2.3 times slower than native on the 3-page scan. On the 12-page scan the native runs (1.2.1,
+  engine equal to 1.2.0, load about 2.4) were not alternated with the web runs, and the two ranges overlap, so this page gives
+  no ratio for it. The spread comes from other load on the laptop. Figures in public text come from one partitor version where
+  possible; measure native with `tools/bench-detect.sh`, with the same scan and the same jobs.
+  The same 12-page scan on a server (Intel i3-N300, 3 runs each, one run after the other, load below 1): native Linux 1.2.1
+  (`tools/bench-detect.sh`) 136.9 to 138.6 s with 1 job and 66.9 to 67.5 s with 4 jobs (the usual setting of the server);
+  the web engine 1.2.2 in Node 20.20.2, kernels on, 174.5 to 175.9 s for the whole process, of which 4.3 to 5.3 s are
+  start-up (Pyodide, packages, OCR), so about 170 s for `detect`. The engine of 1.2.1 and 1.2.2 is the same code, so the
+  web is about 1.2 to 1.3 times slower than native with 1 job and about 2.5 times slower than native with 4 jobs. The laptop
+  above needed 255 to 276 s native with 1 job, so it is the slower machine of the two. Without WebAssembly SIMD the older
   code runs, at about the speed of 1.1.3. Not measured: Safari and phones. Earlier figures (0.23.2): about 5 minutes for 12 pages
   on an iPhone 14 Pro Max and 12 to 15 minutes on that laptop; one vector page about 46 s.
 - **Memory.** The engine used 600 to 930 MB of WebAssembly memory. WebAssembly (wasm32) can use at

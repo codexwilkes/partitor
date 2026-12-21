@@ -21,8 +21,8 @@ upload: your scores never leave your computer. The engine is the same as on Linu
 ## Limits
 
 - **Slow.** The analysis uses one processor core. On a laptop (measured in Node, not in a browser),
-  a 12-page scan took about 3½ to 5 minutes, and a 3-page scan about 1 minute. Linux is about 1.2 to
-  2.3 times faster. A browser without
+  a 12-page scan took about 3½ to 5 minutes, and a 3-page scan about 1 minute. Linux with one job is
+  about 1.2 to 2.3 times faster, and Linux with 4 jobs (usual on a server) about 2.5 times faster. A browser without
   WebAssembly SIMD (most current browsers have it) takes about twice as long. Safari and phones are
   not measured. Keep the tab open while partitor works. **Stop** ends the current step and keeps what
   was saved before.

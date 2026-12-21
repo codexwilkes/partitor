@@ -8,6 +8,14 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+### Added
+- FAQ: "Why is the web app slower than partitor on Linux?" (`general.web-speed`): the two causes (one core, no SIMD in the image library and the kernels of 1.2.0), and the times of one 12-page scan on a small server (web about 3 minutes; Linux about 2¼ minutes with 1 job and about 1 minute with 4 jobs). `lib/partitor/help.json` rebuilt (46 entries).
+- `tools/bench-detect.sh [--jobs N] [--runs N] SCAN.pdf`: wall time of `detect` on one scan, for speed figures that name the version, the CPU and the scan. One job by default (the web app runs one), an empty cache, a header with version, CPU, cores, load and the hash of the scan, one tab-separated row per run, and the median. It refuses to run as root (the engine does); on a server use `runuser -u partitor -- bash tools/bench-detect.sh SCAN.pdf`. `PARTITOR_ROOT` names the install folder when the script runs from a copy. Developer tool: it is not a command of partitor.
+- Tests: `tests/test_bench_detect.py` (11 tests); `MIN_TESTS` 2380 to 2391. CI and CONTRIBUTING run shellcheck on the new script.
+
+### Changed
+- Docs: `docs/BROWSER-INTERNALS.md` no longer uses the 12-page native time of 0.45.5 (167 s). Native Linux, one job, 1.2.1: 255 and 276 s on the same laptop. As the runs were not alternated with the web runs, no ratio is given for the 12-page scan. The page now says that public figures come from one version where possible, and lists figures from a server (i3-N300, 12-page scan): native 1.2.1 137 to 139 s with 1 job and 67 s with 4 jobs, the web engine 1.2.2 in Node about 175 s (web 1.2 to 1.3 times slower than 1 job, about 2.5 times slower than 4 jobs). The speed text of `platforms/browser/README.md` and row B07 of `docs/CLI-WEB-PARITY.md` follow.
+
 ## 1.2.2 — 2026-12-21
 
 Fix for the website build (PATCH: no new key, file or command).
