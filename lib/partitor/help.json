@@ -107,7 +107,7 @@
     "use it on a Mac"
    ],
    "screens": [],
-   "answer": "Yes, as an experimental public beta at [app.partitor.ca](https://app.partitor.ca/). It runs partitor inside the browser: no install, no account, and the score stays on your computer. A desktop computer works best. The [Download page](https://partitor.ca/download/#web) shows the limits."
+   "answer": "Yes, at [app.partitor.ca](https://app.partitor.ca/). It runs partitor inside the browser: no install, no account, and the score stays on your computer. A desktop computer works best. The [Download page](https://partitor.ca/download/#web) shows the limits."
   },
   "web.steps": {
    "section": "general",

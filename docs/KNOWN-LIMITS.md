@@ -167,7 +167,7 @@ per-system consistency.
 - macOS, WSL2 without systemd: the wrapper needs `systemd-run`, so it does not run there. On macOS
   you can run the engine directly, without the sandbox (steps in the operator guide; best effort,
   not supported; the CI tests run on macOS and a failure there does not block a release).
-- Web browser: experimental, a public beta (<https://app.partitor.ca/>). It is slower
+- Web browser (<https://app.partitor.ca/>): supported. It is slower
   than native, on one processor core (its speed depends on the processor; a browser without WebAssembly SIMD runs the older code of before 1.2.0, about twice as slow), its OCR and some library versions differ from Linux, and the browser can clear
   its library (`platforms/browser/README.md`).
 - Web browser, **See the parts**: a part with no saved marks (built on Linux, or before 1.0.0-rc.5) is drawn again from

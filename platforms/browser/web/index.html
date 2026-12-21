@@ -4,7 +4,7 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>partitor: parts from a score</title>
 <style>
-  /* The page for musicians (platforms/browser/README.md, "The musician page"). The type of
+  /* The page for musicians (docs/BROWSER-PAGE.md). The type of
      partitor.ca (EB Garamond, Atkinson Hyperlegible, JetBrains Mono; bundled, OFL-1.1) on three
      sizes; the colours are the website tokens, with two more for the app (--warn, --field-line).
      The engine's questions come as data (the question protocol) and show as forms. The developer
@@ -54,9 +54,6 @@
     text-transform: lowercase; letter-spacing: 0.08em; margin: var(--sp-3) 0 var(--sp-2); }
   summary { cursor: pointer; padding: var(--sp-1) 0; color: var(--accent); }   /* a fold is a control: text face, accent */
   summary::marker { color: var(--accent); }
-  .beta { font: 600 var(--fs-text)/1 var(--display); font-variant-caps: all-small-caps; text-transform: lowercase;
-          letter-spacing: 0.08em; color: var(--accent); border: var(--bw) solid currentColor; border-radius: var(--r-pill);
-          padding: 0.15em 0.6em 0.25em; }
   /* controls: one height from the type and the padding (38.9 px), not a fixed 44 px */
   button, .btn, input[type=text], input[type=number], input[type=search], select {
     font: 400 var(--fs-text)/var(--lh-dense) var(--body); color: var(--ink); box-sizing: border-box;
@@ -255,7 +252,7 @@
 <body>
 <div class="cols">
 <main id="left">
-<header><h1>partitor</h1><span class="beta">Beta</span></header>
+<header><h1>partitor</h1></header>
 <div id="status" role="status"><span id="spin" aria-hidden="true" hidden></span><p id="s">Loading partitor…</p>
   <span id="el"></span><progress id="pg" hidden aria-label="Pages analysed"></progress>
   <button type="button" id="halt" hidden title="Stop what partitor does now. What it saved before stays; the parts stay as they were.">Stop</button></div>

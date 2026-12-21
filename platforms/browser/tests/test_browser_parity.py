@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Nathan Wilkes
 """Parity of the CLI and the musician page (0.48.0, the guard for the next missed function): every
 question key, menu key, fix target and answer form of the engine has its path on the page
-(web/index.html), and the table "What the page shows for each question" of the browser README
+(web/index.html), and the table "What the page shows for each question" of docs/BROWSER-PAGE.md
 says it. Source tests: no browser runs."""
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT / "lib"))
 from partitor import answers  # noqa: E402
 
 HTML = (HERE.parent / "web" / "index.html").read_text(encoding="utf-8")
-README = (HERE.parent / "README.md").read_text(encoding="utf-8")
+README = (HERE.parents[2] / "docs" / "BROWSER-PAGE.md").read_text(encoding="utf-8")
 SHOWS = ("form", "buttons", "yes/no", "text", "auto")
 
 # Forms that the page sends by its generic controls, not by a named call: "choice" is a button of
@@ -54,7 +54,7 @@ def question_calls():
 
 def table() -> dict[str, list[str]]:
     """-> {question key: the cells of its row} of the README table."""
-    at = README.index("### What the page shows for each question")
+    at = README.index("## What the page shows for each question")
     rows = {}
     for line in README[at:].splitlines()[1:]:
         if line.startswith("## "):

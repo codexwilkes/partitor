@@ -17,7 +17,7 @@ legend: >-
   Dashed: the stages that take time. You can go back from Review to Edit as
   often as you like. Nothing is built until you build.
 footer: >-
-  partitor {version}, web app (public beta). The browser, its limits and the speed: `platforms/browser/README.md`.
+  partitor {version}, web app. The browser, its limits and the speed: `platforms/browser/README.md`.
   Less common features: [Advanced](advanced-web.md).
 ---
 
@@ -26,7 +26,7 @@ footer: >-
 - A score PDF: vector (from notation software) or a scan. Scans at 300 dpi greyscale work best.
 - A desktop computer with a recent Chrome, Edge, Firefox or Safari. No install and no account. The first visit downloads the app once. Requirements and limits: `platforms/browser/README.md`.
 
-The web app is a public beta. Linux is the supported system: see the Terminal guide.
+The web app is supported, with limits: it is slower than Linux, and its text recognition can differ. Linux is the primary system: see the Terminal guide.
 
 Your scores stay on your computer. partitor runs in the browser and uploads nothing. The browser keeps your pieces, but it can clear them: **Save zip** keeps a copy of a piece, and **Open a saved zip** brings it back.
 

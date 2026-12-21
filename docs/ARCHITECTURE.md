@@ -9,7 +9,7 @@ Contributors: the diagrams follow the contract at the end of this page.
 ## The parts of a run
 
 partitor runs in two ways: as a command-line program on Linux (the supported system), or in a web
-browser (a public beta, `platforms/browser/`). Both run the same engine. Neither has a server program
+browser (`platforms/browser/`). Both run the same engine. Neither has a server program
 that handles your scores.
 
 **In the browser.** The page is static files. The host only sends them. The engine runs inside the

@@ -1477,7 +1477,7 @@ class EngineDataPageTests(unittest.TestCase):
 
 
 class StartUpTests(unittest.TestCase):
-    """The start-up order of the musician page (README.md, "Start-up"): the library list needs neither
+    """The start-up order of the musician page (docs/BROWSER-INTERNALS.md, "Limits in detail", Start-up): the library list needs neither
     OpenCV nor PyMuPDF, so the worker loads them after it says ready, and the page shows the list of the
     last visit at once."""
 

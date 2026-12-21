@@ -67,7 +67,7 @@ Status: early public release. Read `docs/KNOWN-LIMITS.md` before you rely on it.
 
 partitor makes parts from PDF scores. It does not publish, sync, run a web
 server, keep accounts, store in the cloud, or export notation (MusicXML,
-MIDI). An experimental browser version runs the engine inside the web browser,
+MIDI). A browser version runs the engine inside the web browser,
 from a static page: no server program, and scores never leave the computer
 (`platforms/browser/README.md`).
 
@@ -124,7 +124,7 @@ Developers and people who build on partitor: see `CONTRIBUTING.md`.
 - **macOS:** best effort. No installer and no sandbox: you run the engine from
   the source in Terminal. The steps are in `docs/operator/advanced.md`. The tests run on
   macOS in CI, and a failure there does not block a release.
-- **Web browser:** experimental, not supported; a public beta at
+- **Web browser:** supported, with the limits in `docs/KNOWN-LIMITS.md`, at
   <https://app.partitor.ca/>. A static page runs the engine in the browser (WebAssembly), with a
   first musician page and a developer test page: `platforms/browser/README.md`.
 

@@ -17,7 +17,7 @@ security bugs, and a score PDF often comes from the internet. So:
 - The engine does not make network connections. The only network use is the
   installer (apt, PyPI) and, in SMB mode, the host's mount of the share.
 - Without systemd (for example by hand on macOS) there is no sandbox.
-- The experimental browser version (`platforms/browser/README.md`) runs the
+- The browser version (`platforms/browser/README.md`) runs the
   engine as WebAssembly inside the web browser's sandbox, not under systemd.
   It is a static page with no server program: the PDF is read from the
   computer and stays there, and the page loads files only from its own site.

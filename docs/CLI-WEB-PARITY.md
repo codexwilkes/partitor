@@ -25,7 +25,7 @@ Each row comes from one of these sources in the code:
 | Linux tools | `bin/partitor`, `bin/partitor-init`, `bin/partitor-install`, `bin/partitor-quick-install` |
 
 The view by question is another table: "What the page shows for each question" in
-`platforms/browser/README.md`. It gives each question key, the control of the page and the
+`docs/BROWSER-PAGE.md`. It gives each question key, the control of the page and the
 browser run that reached it, and `platforms/browser/tests/test_browser_parity.py` checks it.
 This document gives the view by function.
 
@@ -385,13 +385,13 @@ layout key as a list (a choice), a number field with its range, or a text field 
 
 | ID | Function | CLI | Status | Web app (musician page) |
 |---|---|---|---|---|
-| B01 | Proof, parts, large-print copies, title page, fold-outs, multi-bar rests, cues | the engine | Yes | The same code. At the same library versions the output is equal (`platforms/browser/README.md`, "What works"). |
-| B02 | The same output as Linux on scans | the engine | Partial | The OCR (Tesseract 5.1.0 in tesseract.js-core, Linux 5.3.4) and the numpy and OpenCV versions differ. The browser stays experimental until its output equals Linux on the real-page set (`platforms/browser/README.md`, "Limits"). Work for the core and the pins, not for this table. |
+| B01 | Proof, parts, large-print copies, title page, fold-outs, multi-bar rests, cues | the engine | Yes | The same code. At the same library versions the output is equal (`platforms/browser/README.md`, "Limits"). |
+| B02 | The same output as Linux on scans | the engine | Partial | The OCR (Tesseract 5.1.0 in tesseract.js-core, Linux 5.3.4) and the numpy and OpenCV versions differ. The output can still differ on scans (staff labels); the known differences are listed in (`docs/BROWSER-INTERNALS.md`, "Limits in detail"). Work for the core and the pins, not for this table. |
 | B03 | Stop a command while it runs | Ctrl-C (exit 130; a build that stops leaves `parts/` as it was) | Yes | **Stop** at the end of the status line while the engine works (Pyodide's interrupt buffer; the engine stops as at Ctrl-C, exit 130); at a question, the form's own **Stop**. A call into a library ends first: the page says "Stopping…". G2. |
 | B04 | One command at a time on an item (item lock) | `fcntl` lock of the item | Yes | One tab of the browser runs partitor (the Web Lock `partitor-library`, `web/onetab.js`): a second tab waits, and **Use this tab anyway** moves partitor to it (the first tab stops as at a close). Without Web Locks the page starts as before. G3. |
 | B05 | The time of an analysis before it starts; progress a page | the text before a step; the progress text | Yes | The time before a step, on the card ("Build parts: …"), and "Analysing page n of N" with a bar. |
 | B06 | The page cache (pages analysed before) | `cache/` of the item | Yes | The same cache, at most 150 MiB; **Save zip** leaves it out. |
-| B07 | Speed | parallel workers | Partial | About 2.4 times slower than native on one core; one job. |
+| B07 | Speed | parallel workers | Partial | About 1.2 to 2.3 times slower than native on one core (1.2.0, `docs/BROWSER-INTERNALS.md`); one job. |
 | B08 | Copy an item folder; open it on another computer | copy the folder | Yes | **Save zip** and **Open a saved zip**; **Open a folder…** opens an item folder (also one of a Linux library). G17. **Save zip** leaves out the list of changes (`<id>-history.jsonl`, 0.58.0). |
 | B09 | Open an item that a newer partitor saved | a warning; unknown settings stay in the file | Yes | The page shows the warning of the engine when it opens the zip. |
 | B10 | Say that a new analysis finds more on a piece | a note before the item menu (`record.analyse_note`) | Yes | Above the problems of the item menu (`item.menu` data `notes`, with the warning that a newer partitor saved the piece). No version gives the note today (`record.DERIVED_SINCE` is empty). G18. |

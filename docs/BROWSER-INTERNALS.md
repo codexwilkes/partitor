@@ -1,0 +1,177 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Nathan Wilkes -->
+# Browser internals
+
+For developers. How the browser version works, its limits with the measurements behind them, and the
+developer test page. The short guide is `platforms/browser/README.md`; the musician page is in
+`docs/BROWSER-PAGE.md`; deploying is in `docs/BROWSER-DEPLOY.md`. The design rules are in
+`docs/DESIGN.md` §12.6.
+
+## How it works
+
+One core, no fork (`docs/DESIGN.md` §12.6). The browser runs the same `lib/partitor/` as Linux,
+from `engine.zip`. This pack only sets the hooks and makes the page. Linux is primary: a core
+change for the browser keeps the Linux output equal, and core code does not assume a 64-bit
+native integer (WebAssembly has 32 bits).
+
+| File | Job |
+|---|---|
+| `partitor_browser/pack.py` | The hooks: OCR through `js.partitorOcr`, `ocr_id` from `js.partitorOcrVersion`, library `/partitor`, a fixed memory value (2 GiB; the page cannot read free memory, and the value only caps the job count), no console set-up, the setup hint; the question protocol: `ask_handler` sends each question as JSON to `js.partitorAsk`, `event_handler` sends each event to `js.partitorEvent` (`BEFORE_ASK` and `ON_EVENT`: the entry's proof column). |
+| `partitor_browser/entry.py` | `run(*args)`: sets `PARTITOR_JOBS=1`, calls `hooks.install(pack)`, runs one command, returns the exit code. |
+| `web/worker.js` | The Web Worker: loads Pyodide, PyYAML and `engine.zip`, says ready, then loads numpy, OpenCV, PyMuPDF (with their `.pyc` from `site-pyc.zip`) and the OCR (English) in the background (see "Start-up"); mounts the library at `/partitor` (IDBFS; not `/lib`, which hides the packages of Pyodide); waits for the page's answer (`SharedArrayBuffer` and `Atomics.wait`) to a question as data (`partitorAsk`), or to `input()` without it; passes the engine's events to the page (`partitorEvent`); gives the page's stop byte to Pyodide (`setInterruptBuffer`). |
+| `web/ocr-bridge.js` | Loads the WebAssembly Tesseract and gives `partitorOcr(bytes, width, height, digits)`: one line (page segmentation mode 7), digits 0-9 for bar numbers, as `tesseract --psm 7` on Linux. English is loaded at start; another language comes through `opts.loadLang(lang)` (synchronous) on first use. |
+| `mkpyc.mjs` | Run by `build-browser.py` in Node: compiles the `.pyc` files of the engine and of the packages with Pyodide (`engine-pyc.zip`, `site-pyc.zip`, `pyc-info.json`). |
+| `partitor_browser/page.py` | For the test page: the proof to show (drawn as PNG pages with PyMuPDF, before each question, only when the file changed), an item folder into the library (folder or zip) and out (zip), the command line. |
+| `web/onetab.js` | `partitorOneTab`: one tab of the browser runs partitor (the Web Lock `partitor-library`); a second tab waits or takes it (see "Limits"). |
+| `web/ask.js` | `askContext`: the paragraph before a question of the engine (the suggestion, the staves), which the page shows with the question. |
+| `web/index.html` | The musician page (see "The musician page"): pieces, questions as forms, proof, parts. |
+| `web/vendor/` | Third-party files, unchanged (`web/vendor/README.md`): MiniSearch, and the 5 font files of the musician page with their licence texts. |
+| `web/dev.html` | The developer test page: two columns, the engine on the left (buttons, output, question, command line) and the proof on the right (see below). |
+| `manifest.json` | URL, version, sha256 and licence of each download. |
+| `web/kernels.js`, `kernels.wasm` (built from `kernels/`) | The Rust kernels (1.2.0) for the four kernel hooks `morph`, `rotate`, `warp_y` and `clef_screen`. The worker loads them after the packages, only when the browser runs WebAssembly SIMD; without SIMD, or on any error, the hooks give `None` and the old code runs. The output is byte-equal. |
+| `build-browser.py` | Assembles `dist/` (see below). |
+| `serve.py` | A local test server on 127.0.0.1 with the same headers. |
+| `deploy-browser.sh` | Builds `dist/` (of the working tree, or of a tag with `--ref`) and uploads it to Cloudflare Pages (see below). |
+
+The page needs cross-origin isolation for `SharedArrayBuffer`: every answer has the headers
+`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. The
+build writes them to `dist/_headers` (the format of Cloudflare Pages); `serve.py` sends the same.
+All files come from the same origin. The site root (`/`) serves `index.html`; `dist/_redirects`
+sends `/dev` to `dev.html`. The pages have `Cache-Control: no-cache`, and they load `worker.js`, `ocr-bridge.js`, `build.json`
+and `engine.zip` with `?v=<build token>` (a hash of these files, in `build.json`): after an
+upload, the browser cannot keep using an old worker with a new page.
+
+
+## Limits in detail
+
+- **Slow.** The analysis uses one processor core, so its time depends on the speed of one core. The cause: OpenCV in Pyodide has
+  no SIMD and runs one thread. Since 0.45.5 the line openings use numpy with the same pixels. Since 1.2.0 partitor's own kernels
+  (`kernels.wasm`, SIMD) do the heaviest steps (`docs/DESIGN.md` §12.6). Wall time of `detect` in Node on a laptop with an Intel
+  i7-10610U, Pyodide 0.29.5, one core, runs alternated, equal output in all:
+
+  | Input | 1.1.2 | 1.1.3 | 1.2.0, kernels off | 1.2.0, kernels on | Native Linux, one job |
+  |---|---|---|---|---|---|
+  | 3-page scan | 101 to 109 s | 100 to 106 s | 92 to 102 s | 50 to 77 s | 35 to 39 s (1.1.2), 34 s (1.2.0) |
+  | 12-page scan | 535 s | not measured | not measured | 204 to 287 s | 167 s (0.45.5) |
+
+  So the browser is about 1.5 to 2.3 times slower than native on the 3-page scan and about 1.2 to 1.7 times on the 12-page scan
+  (the 12-page native time is from 0.45.5). The spread comes from other load on the laptop. Without WebAssembly SIMD the older
+  code runs, at about the speed of 1.1.3. Not measured: Safari and phones. Earlier figures (0.23.2): about 5 minutes for 12 pages
+  on an iPhone 14 Pro Max and 12 to 15 minutes on that laptop; one vector page about 46 s.
+- **Memory.** The engine used 600 to 930 MB of WebAssembly memory. WebAssembly (wasm32) can use at
+  most 4 GiB; a browser may give a tab less.
+- **One job.** WebAssembly cannot fork. The pack's hook `can_fork` says no, and the entry point sets
+  `PARTITOR_JOBS=1`. `--jobs` above 1 runs one job and gives one `jobs:` warning.
+- **OCR can differ from Linux.** tesseract.js-core 6.1.2 contains Tesseract 5.1.0; Ubuntu 24.04 has
+  5.3.4. The language data is the same file. On a 12-page scan the two read 3 things differently:
+  two staff labels and one printed bar number. Check the staff names in the wizard.
+- **Library versions differ from Linux.** The browser has numpy 2.2.5, OpenCV 4.11.0.86 and PyYAML
+  6.0.2 (the Pyodide 0.29.5 builds); Linux pins newer versions (`requirements.txt`). PyMuPDF is
+  1.28.2 on both. On scans this can change a result: on one 12-page scan, one system had 2 bars
+  against 3. Vector scores gave the same output. The cause is the deskew of a scan
+  (`cv2.warpAffine`, bilinear): OpenCV 4.11 and 5.0 give up to 5 grey levels different on about
+  6% of the pixels. Render, flatten and binarize are equal; after the rotation, edge pixels and
+  staff positions move by 1 px. On the 10 real test pages (B1, repeated 2026-12-20 with partitor 1.1.0, `detect` in Node against native: 8 equal, 2 with other staff labels: `[I]` against `[II]`, and `fay` against `Staff 3`/`Staff 4`; both are OCR, Tesseract 5.1.0 against 5.3.4, and the only differences); earlier (B1, 2026-12-03): 4 equal, 4 with 1 px or
+  bar-number differences, one clef read as F4 against C4, and one page with other staff labels (OCR).
+  Since partitor 0.23.0 the deskew and the dewarp use partitor's own resampling, with the same
+  pixels on Linux and in the browser (`docs/DESIGN.md` §12.6); OCR remains a difference.
+- **Browser storage can be cleared.** The library lives in the browser's site storage (IndexedDB).
+  Clearing site data, a private window, or the browser itself under low disk space removes it.
+  Save each item as a zip (Save zip, on either page) and keep the zip elsewhere.
+- **Page cache.** The stage cache is on, as on Linux (`docs/DESIGN.md` §12.4): a second analysis and
+  the build read the pages that are analysed already (2 scanned pages, headless Chromium, i7-10610U:
+  build 126 s without the cache, 11 s with it). About 0.6 MB a page. All caches together stay
+  under 150 MiB: after each command the cache of the item analysed longest ago goes first. **Save zip**
+  leaves the cache out, and an opened zip brings none.
+- **Load time on a phone, emulated (2026-12-20, partitor 1.1.0; emulated, not a phone).** Headless Chromium, a 390 x 844 mobile
+  viewport, a new browser context for each run (empty cache and storage), the page served from localhost (no network time),
+  CPU throttling 4x (DevTools `Emulation.setCPUThrottlingRate`): the page said ready after 7.8, 6.9 and 7.4 s (5.8 s without
+  throttling). A real phone has a slower network and other limits; the figure only shows the trend.
+- **Start-up.** The worker says ready after Pyodide, PyYAML, `engine.zip`, the library sync and the engine import (about 5.7 s in
+  headless Chromium from localhost, partitor 1.0.2, no network time). It loads numpy, OpenCV, PyMuPDF and the English OCR data in the
+  background (about 9 s in all). Every command except the library list waits for that load (`heavyReady`). The library list (list,
+  delete, Save zip, Show proof) needs none of it. The page keeps the list of the last visit in `localStorage` (`partitor-app-list`, a
+  copy; the library stays in IndexedDB) and shows it, with the buttons off, until the worker says ready; a list of another build is
+  not shown. The big files start to download at once, at low priority. Since 1.1.3 the build compiles `.pyc` files with Pyodide
+  itself (`mkpyc.mjs`, in Node): `engine.zip` holds the `.pyc` of the engine and of the pack, and `site-pyc.zip` those of numpy,
+  OpenCV, PyYAML and PyMuPDF. The worker unpacks them only when its Python equals the one that compiled them (`build.json`: `python`,
+  `pyc_tag`); otherwise it skips the archive and says so in the console. Two builds give the same bytes. The OCR reads only
+  `eng.traineddata` before "ocr ready"; `deu`, `lat`, `ita` and `fra` are fetched afterwards, to warm the HTTP cache, and read on
+  first use by a synchronous request (`loadLang` in `web/ocr-bridge.js`). Numbers for each release: `CHANGELOG.md`.
+  Tried and left out (2026-12-19): a Pyodide memory snapshot restored in 0.3 s, but it is private and experimental in Pyodide 0.29.5
+  (no in-memory files, `loadPackage` cannot run before it, and a restored `import numpy` raised a fatal error). Try again with a later Pyodide.
+- **Download.** About 56 MiB at the first visit, and about 64 MiB once the four other OCR languages have loaded in the background
+  (`dist/` of 1.2.0, without compression); the browser caches it. The largest file is the PyMuPDF wheel (17.5 MiB). The build checks
+  that no file is above 25 MiB (a limit of Cloudflare Pages).
+- **Minimum browser.** Pyodide 0.29.5 uses class static blocks, a JavaScript syntax that Safari
+  reads from 16.4 (Chrome 94, Firefox 93, Edge 94). An older Safari stops at
+  `SyntaxError: Unexpected token '{'` in `pyodide.asm.js`. Before the engine starts, both pages run a
+  one-line script with that syntax; when it does not run, the page says the browser is too old.
+- **One tab, not an item lock.** WebAssembly has no `fcntl`. Instead, both pages (`index.html` and
+  `dev.html`) hold one Web Lock, `partitor-library` (`web/onetab.js`), while they are open: a second tab of
+  the same browser does not start the worker and offers **Use this tab anyway**, which takes the lock
+  (`steal`); the first tab then ends its worker (`terminate`), as a close of the tab does, and a command
+  that ran there is put back from the journal in the new tab (**Continue where you stopped?**). It fails
+  open: without `navigator.locks`, or when a request fails for another reason, the page starts as before
+  and writes the reason to the **Log**. Safari has Web Locks from 15.4. Two browsers (or a private
+  window) have two libraries, so they need no lock.
+- **Stop while the engine works.** The page gives the worker one byte of shared memory (`{sab, intr}`),
+  and the worker gives it to Pyodide (`setInterruptBuffer`). **Stop** writes 2 there; Python raises
+  `KeyboardInterrupt` at its next check, and the engine stops as at Ctrl-C (`stopped (Ctrl-C)`, exit
+  code 130). A call into a library (OpenCV, PyMuPDF, Tesseract) ends first, so the page says
+  "Stopping…" until then. A stopped command ends as any command: the worker syncs IndexedDB and clears
+  the journal, so no **Continue where you stopped?** follows. What a stop leaves (checked in Node on a
+  3-page score, 0.52.0): during the analysis of `new` or `analyse`, the pages analysed before and an
+  unchanged `score.yaml`; during a build, `parts/` as it was (the build writes `parts.new/`). The
+  stage cache and `score.yaml` are written to a temporary name and renamed, so a stop leaves no half
+  written file. At a question the worker waits in `Atomics.wait`; there the form's own **Stop** (the
+  answer `q`) stops.
+
+
+## The developer test page
+
+`/dev` (or `/dev.html`). The page is not linked from the musician page.
+
+The left column works like a terminal: one row of buttons at the top, then the engine output,
+the question (a blue box) directly under it, and the command line at the bottom. The output
+keeps its newest lines in view (scroll up in it to read older lines). The right column shows
+the proof. "Help" on the page repeats this in short.
+
+While the engine works, a spinner turns beside the status line, with the seconds since the
+start. It stops when a question waits for an answer. The text is large and dark on white, for
+reading at a distance; **A−** and **A+** (top row) change the size of the engine output and the
+question (12 to 28 px). The browser keeps the size for the next visit.
+
+The engine sends each question as data (the question protocol, `docs/DESIGN.md` §12.6). During
+the analysis, a bar shows the page (for example "page 4 of 12"). A question with known answers
+(yes or no, the parts, the PDFs of the inbox, the paper) has a button for each; the default has a
+blue frame. A small line under the question names its key, its kind and its item, for
+developers. When the item menu opens an item, the proof column shows that item.
+
+- **New from PDF…**: choose a score PDF. It goes to the inbox, and the wizard `new` starts.
+  Answer each question in the blue box. The box shows the question with the lines just before
+  it (for example the staves and the suggestion); while the question waits, the output above
+  leaves those lines out, so no line shows twice (with nothing left, the output box hides until
+  the answer). Enter with an empty field takes the default in
+  brackets, `q` stops. The right column shows the score until the analysis has drawn the proof,
+  then the proof.
+- **Command line** (bottom): any partitor command, as in a terminal: `menu` (the item menu: edit
+  names, bar numbers, page turns, then build), `rebuild 2026-12-0001` (build the parts of an
+  item; `build` is the command without the library and takes a PDF), `show 0001`, `--help`.
+  **List** runs `list`. A command that names an item shows its proof. The proof changes in the
+  column when the engine draws it again (for example `v` in the bar numbers menu), before the
+  next question.
+- **Item list, Show proof, Save zip**: choose an item. "Show proof" puts its proof in the column.
+  "Save zip" downloads the whole item folder (score, `<id>-score.yaml`, proof, `parts/`; not
+  `cache/` and, since 0.58.0, not the list of changes `<id>-history.jsonl`): this is
+  the copy to keep, because the browser can clear its storage. Click a proof page to open the
+  proof PDF.
+- **Open folder… / Open zip…**: an item folder, or the zip that "Save zip" made. The item comes
+  into the library of this browser. If the library has an item with the same id, the page asks
+  before it replaces it. This also takes an item folder of a Linux library (copy it to this
+  computer first): the browser cannot open a network share. An item that a newer partitor saved
+  gives the engine's warning in the output ("record: … was saved by partitor …"); the piece
+  opens, and the settings this version does not know stay in the file (`docs/SCORE-YAML.md`).
+
+The work cycle, then: new item, answers, build, save the zip. Later: open the zip, change
+(`menu`), build, save the zip again. The part PDFs are in `parts/` of the zip.

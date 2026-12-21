@@ -131,7 +131,7 @@ A serious fault in the released version: release the tested fix soon.
 
 ## Browser build
 
-The browser version is experimental (`platforms/browser/README.md`). In the beta it needs no release: a tag
+The browser version is described in `platforms/browser/README.md`. It needs no release: a tag
 on a commit that passed CI goes to both sites.
 
 - The browser build compiles `kernels/` (Rust) to `kernels.wasm`. It needs `cargo` and the `wasm32-unknown-unknown` target of `kernels/rust-toolchain.toml` (`rustup` installs both on the first `cargo` call). CI has a `kernels` job (`cargo test`, clippy, the wasm build). `deploy-browser.sh` builds in a worktree, so the deploy host needs the toolchain too.

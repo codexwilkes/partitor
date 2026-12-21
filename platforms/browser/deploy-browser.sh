@@ -4,7 +4,7 @@
 #
 # deploy-browser.sh [--dry-run] [--allow-dirty] [--ref TAG]: build platforms/browser/dist/ and
 # upload it to a Cloudflare Pages project (Direct Upload with Wrangler). Put the project behind
-# Cloudflare Access before the first upload (platforms/browser/README.md).
+# Cloudflare Access before the first upload (docs/BROWSER-DEPLOY.md).
 #
 # Needs CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and CF_BROWSER_PROJECT. Each comes from the
 # environment, or from .local/browser-deploy.env (git-ignored, mode 0600; BROWSER_ENV_FILE names
@@ -77,7 +77,7 @@ for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CF_BROWSER_PROJECT; do
 done
 if ((${#missing[@]})); then
   echo "deploy-browser: missing required variable(s): ${missing[*]}" >&2
-  echo "deploy-browser: set them in the environment or in $env_file (platforms/browser/README.md)." >&2
+  echo "deploy-browser: set them in the environment or in $env_file (docs/BROWSER-DEPLOY.md)." >&2
   exit 1
 fi
 if [[ ! "$CF_BROWSER_PROJECT" =~ ^[a-z0-9][a-z0-9-]{0,57}$ ]]; then

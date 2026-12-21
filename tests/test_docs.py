@@ -49,6 +49,7 @@ def engine_sources():
 ENGINE = "\n".join(engine_sources())
 WRAPPER = read("bin", "partitor")
 INSTALLER = read("bin", "partitor-install")
+DEPLOYER = read("platforms", "browser", "deploy-browser.sh")
 DESIGN = read("docs", "DESIGN.md")
 
 
@@ -298,7 +299,7 @@ class TestSettingsDocs(unittest.TestCase):
                 self.assertTrue(key in install, key)
 
     def test_documented_keys_exist_in_code(self):
-        code = ENGINE + WRAPPER + INSTALLER + tests_source()
+        code = ENGINE + WRAPPER + INSTALLER + DEPLOYER + tests_source()
         for p in doc_files():
             with open(p, encoding="utf-8") as fh:
                 keys = set(re.findall(r"\bPARTITOR_[A-Z_]+\b", fh.read()))

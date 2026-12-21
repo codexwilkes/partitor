@@ -44,7 +44,7 @@ PDF copied to <library>/inbox/
 
 There is no web application, no upload handler and no network service. The
 host is an SMB client (SMB mode) and an SSH server (so the operator can log
-in). The engine has no network access at all (§8). The experimental browser version
+in). The engine has no network access at all (§8). The browser version
 (`platforms/browser/`, §12.6) is a static page: the engine runs inside the browser, with no
 server program and no upload.
 
@@ -1974,7 +1974,7 @@ A diagnostic record of one CLI run, for the operator who wants to hand over what
 ### 12.6 Platform seam (`hooks`) and platform packs
 
 Linux is the product. Windows and macOS are best effort; the web browser
-(`platforms/browser/`) is experimental. Work for them must not change, slow or block Linux, and
+(`platforms/browser/`) is supported, on one core. Work for them must not change, slow or block Linux, and
 people who improve them must not need to change the core.
 
 Policy of the maintainer (keep it):
@@ -2005,7 +2005,7 @@ Policy of the maintainer (keep it):
     `vision.rows_with_run`): the same pixels as OpenCV (unit tests compare them, natively and in
     Pyodide). The gate is faster on Linux too (it erodes only the rows with enough ink); the
     openings of `line_mask` and `detect_staves` cost Linux a few tenths of a second a page.
-  - The browser stays experimental until its output equals Linux on the real-page set. Its
+  - The browser output does not yet equal Linux on every real page. Its
     library versions (Pyodide) differ from the Linux pins, so one codebase does not yet give the
     same output. `platforms/browser/tests/node-unittest.mjs` runs core unit tests inside Pyodide.
   - Web start-up (1.1.3, output unchanged): the build compiles the `.pyc` files of the engine (in `engine.zip`) and of the
@@ -2013,7 +2013,7 @@ Policy of the maintainer (keep it):
     the package archive only when its Python equals the one that compiled it (`build.json`). English OCR data
     is read at start, the other languages on first use (`ocr-bridge.js`, `loadLang`; the list `partitorOcrLangs()` is
     unchanged). The clef templates are drawn with a `TextWriter` and one `Font` object (`clef._clef_template`): the same
-    pixels as `insert_text`, a test pins them. Details: `platforms/browser/README.md`, "Start-up".
+    pixels as `insert_text`, a test pins them. Details: `docs/BROWSER-INTERNALS.md`, "Limits in detail".
   - Kernels of the browser (1.2.0, output unchanged). OpenCV in Pyodide has no SIMD, so a few heavy pixel steps took most of the
     analysis time (two ellipse morphologies of the clef window, the resampling of deskew and dewarp, the horizontal windows of
     the line mask, and 19,000 Gaussian blurs of the clef search). `kernels/` holds our own Rust code for them, built to one
@@ -2069,7 +2069,7 @@ Policy of the maintainer (keep it):
   `event_handler`, 5 since `can_fork`, 6 since `ocr_langs`, 7 since the kernel hooks); a new hook raises it. `hooks` imports
   nothing from the package. Callers use `hooks.NAME` (rule R1: `install` rebinds the names).
 - **Platform packs.** A pack is a package in `platforms/<os>/` (Windows: `partitor_windows`;
-  the web browser: `partitor_browser` in `platforms/browser/`, experimental). It
+  the web browser: `partitor_browser` in `platforms/browser/`). It
   depends on the core; the core never imports it. Its own entry point calls `hooks.install(pack)`,
   then `cli_main.main()`. `install` refuses a pack with another `API` or an unknown hook name. On
   Linux no pack is installed (`hooks.PACK is None`) and no hook code runs at start.
@@ -2209,7 +2209,7 @@ Policy of the maintainer (keep it):
 - **Checks.** `tests/test_hooks.py` checks these rules on the source. The pack tests
   (`platforms/<os>/tests/`) run on Linux with mocks; `tests/test_packs.py` loads them, so they
   count in `MIN_TESTS`. A pack's own docs and build script live in its folder
-  (`platforms/windows/README.md`, `platforms/browser/README.md`).
+  (`platforms/windows/README.md`, `platforms/browser/README.md`, `docs/BROWSER-INTERNALS.md`).
 
 ---
 

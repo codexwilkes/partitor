@@ -453,9 +453,8 @@ class WebFileTests(unittest.TestCase):
         self.assertIn('$("qt").textContent = menu ? "Choose what to do next:"', html)  # not the bare ">"
         self.assertIn('$("ok").hidden = !!(yn || menu || only);', html)          # 0.50.0: a choice question has no box
         self.assertIn('${it.composer ? esc(it.composer) + " · " : ""}', html)
-        self.assertIn('<span class="beta">Beta</span>', html)                 # the app is open: no "invited testers"
         self.assertNotIn("invited", html)
-        self.assertIn('<header><h1>partitor</h1><span class="beta">Beta</span></header>', html)  # no A-, A+ or ?
+        self.assertIn('<header><h1>partitor</h1></header>', html)  # no A-, A+ or ?
         for gone in ('id="smaller"', 'id="bigger"', 'class="fsz"', 'class="btn help"'):
             self.assertNotIn(gone, html)
         self.assertIn('localStorage.removeItem("partitor-app-font-px")', html)    # a size kept from before goes

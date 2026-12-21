@@ -47,7 +47,7 @@ from @fontsource 5.3.0, in platforms/browser/web/vendor/):
                                  Copyright 2020 The JetBrains Mono Project Authors)
   The musician page of the browser version (index.html) uses them.
 
-Browser version (experimental, platforms/browser/): not in this repository.
+Browser version (platforms/browser/): not in this repository.
 platforms/browser/build-browser.py downloads these files (versions and sha256
 in platforms/browser/manifest.json) and puts them, unmodified, in the built
 folder dist/ with a THIRD-PARTY.txt list:

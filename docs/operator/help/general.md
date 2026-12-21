@@ -24,7 +24,7 @@ Yes, as a console build with an installer, best effort. It is not supported. The
 
 asked: web version; online; without installing; browser app; app.partitor.ca; use it on a Mac
 
-Yes, as an experimental public beta at [app.partitor.ca](https://app.partitor.ca/). It runs partitor inside the browser: no install, no account, and the score stays on your computer. A desktop computer works best. The [Download page](https://partitor.ca/download/#web) shows the limits.
+Yes, at [app.partitor.ca](https://app.partitor.ca/). It runs partitor inside the browser: no install, no account, and the score stays on your computer. A desktop computer works best. The [Download page](https://partitor.ca/download/#web) shows the limits.
 
 ## What do the steps at the top of a piece mean? {#web.steps}
 

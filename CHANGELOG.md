@@ -8,6 +8,12 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+### Changed
+- The web version is supported: the "Beta" tag of the musician page, and the words "experimental", "not supported" and "public beta" in the README, the guide, the help, `docs/` and `NOTICE`, are gone. Linux stays the primary system. The limits (speed, OCR, library versions, browser storage) stay listed in `platforms/browser/README.md` and `docs/KNOWN-LIMITS.md`.
+
+### Changed
+- Docs: `platforms/browser/README.md` is a short guide (what it is, how to try it, limits, build, licences). The reference moved to `docs/BROWSER-PAGE.md` (the musician page and the table of questions), `docs/BROWSER-INTERNALS.md` (the pack, the worker, limits with measurements, the test page) and `docs/BROWSER-DEPLOY.md` (Cloudflare Pages). The first-visit download is now stated as about 56 MiB (64 MiB with all OCR languages), not 52 MiB. The parity test reads the table from `docs/BROWSER-PAGE.md`. The speed figures of 1.2.0 are in one table in `docs/BROWSER-INTERNALS.md`; the browser is about 1.2 to 2.3 times slower than native (the old text said 2.4).
+
 ## 1.2.0 — 2026-12-20
 
 Rust kernels for the web analysis, no change of output (MINOR: a new hook API, a new build step). Every piece analyses its pages again once, at its next build (the analysis code changed).
