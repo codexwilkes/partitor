@@ -13,7 +13,7 @@
 0 answers     test_answers.py,test_library.py,test_cli.py,test_typed_forms.py
 0 model       *
 0 hooks       test_hooks.py
-0 accel       test_hooks.py
+0 accel       test_kernels.py,test_hooks.py
 0 helptext    test_helptext.py,test_checks.py
 0 record      test_record.py,test_library.py
 0 outfile     test_hooks.py,test_record.py,test_render.py

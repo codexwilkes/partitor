@@ -192,7 +192,8 @@ function onWorker({data: d}) {
   }
 }
 function startWorker() {
-  w = new Worker("worker.js?v=__BUILD__");       // build-browser.py puts its build token here
+  const workerQuery = /[?&]kernels=0(&|$)/.test(location.search) ? "&kernels=0" : "";   // ?kernels=0: no kernels.wasm (timing)
+  w = new Worker("worker.js?v=__BUILD__" + workerQuery);       // build-browser.py puts its build token here
   w.onmessage = onWorker; w.postMessage({sab});
 }
 // One tab only (G3): the same lock as the musician page (onetab.js); they share the library.

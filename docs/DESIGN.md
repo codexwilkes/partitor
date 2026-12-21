@@ -1733,7 +1733,7 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | 0 | `helptext` | The help entries, read from `help.json` (§12.8) |
 | 0 | `record` | The item record across versions: stamp, migrations, the known keys (§12.10) |
 | 0 | `hooks` | The platform seam: Linux defaults that a platform pack may replace (§12.6) |
-| 0 | `accel` | The kernel functions of a platform pack (`ACCEL`), and `morph_ex` (§12.6, 1.2.0) |
+| 0 | `accel` | The kernel functions of a platform pack (`ACCEL`), and `morph_ex` and the shortlist of the clef search (§12.6, 1.2.0) |
 | 0 | `outfile` | Writes of output files with one clear error when permission is denied (§12.6) |
 | 0 | `typography` | Fonts and text measure; cut and fold guides; fold-out assembly text |
 | 0 | `hbars` | The H-bar of a multi-bar rest: its look (`rest_bar`), its drawing, the merged measure |
@@ -2014,6 +2014,33 @@ Policy of the maintainer (keep it):
     is read at start, the other languages on first use (`ocr-bridge.js`, `loadLang`; the list `partitorOcrLangs()` is
     unchanged). The clef templates are drawn with a `TextWriter` and one `Font` object (`clef._clef_template`): the same
     pixels as `insert_text`, a test pins them. Details: `platforms/browser/README.md`, "Start-up".
+  - Kernels of the browser (1.2.0, output unchanged). OpenCV in Pyodide has no SIMD, so a few heavy pixel steps took most of the
+    analysis time (two ellipse morphologies of the clef window, the resampling of deskew and dewarp, the horizontal windows of
+    the line mask, and 19,000 Gaussian blurs of the clef search). `kernels/` holds our own Rust code for them, built to one
+    WebAssembly file with simd128 (`kernels.wasm`, about 30 KB; C ABI, no state, no threads). The engine reaches it through four
+    hooks (API 7): `morph`, `rotate`, `warp_y` and `clef_screen`. Each hook gives a function or `None` (Linux: `None`); the
+    function may answer `None` for an input it does not take. `cli_main.apply_pack` puts the functions into `accel.ACCEL`
+    (the modules of the stage-cache hash may not import `hooks`), and `vision._hwindow`, `vision.rotate`, `vision.dewarp`,
+    `accel.morph_ex` (the ellipse kernels of `clef` and `vision.flatten`) and `clef._clef_once` (through `accel._scored`) ask `ACCEL` first and run the
+    code of Linux when it has no answer. Rectangle kernels stay in cv2 or numpy (under 1 s a page).
+    - Exact kernels (`morph`, `rotate`, `warp_y`): integer arithmetic only, the same bytes as cv2 and as the numpy code.
+      Tests compare them on random and edge arrays, natively (ctypes) and in Pyodide (the real `kernels.wasm`).
+    - The clef search (`clef._clef_once`) scores 10 clefs x 3 scales x about 15 shifts, 150 to 300 candidates, each with a
+      Gaussian blur. `clef_screen` gives an approximate score of every candidate (float32 blur as cv2, float64 sums; error
+      3e-7 at most on 699 real calls). The engine takes, for each label (kind and staff line), every candidate whose approximate
+      score is within `CLEF_SCREEN_EPS` (1e-3) of the label's approximate maximum, and every candidate whose score is
+      not finite or below 1e-9, and computes the exact score of those with cv2, as before; `per`, `best` and `label` are then
+      chosen in the order of the search. The result equals the full search whenever the approximation error is below
+      EPS / 2: a candidate of the exact maximum can only be left out when some other candidate's approximate score is
+      more than EPS above its own, and then its exact score would be lower than that other's by EPS minus two errors. The
+      safety net: when the exact score of a shortlisted candidate differs from its approximate score by more than EPS / 4,
+      the call runs the full search (`accel.CLEF_SCREEN["fallbacks"]` counts them). About 5 % of the candidates need cv2.
+    - The cv2 float calls (`GaussianBlur`, `boxFilter`, `sauvola`, `resize`) are not ported: the two cv2 builds already differ in
+      the last bits, and a port would be a third variant.
+    - The worker loads `kernels.wasm` after the packages, only when the browser runs WebAssembly SIMD
+      (`WebAssembly.validate` of a small module); without it, and on any load error, the hooks give `None` and the old code
+      runs. A kernel that raises turns all kernels off for the run (one log line); the analysis never fails because of one.
+      `?kernels=0` in the page address turns them off (for timing).
 - **A platform fix stays in its pack** (`platforms/<os>/`). It goes into the core only when it
   is better for every system, Linux included, on its own merits: for example LF line endings
   or a clear error for a file that cannot be written. Such a change is a core change: it has its

@@ -134,6 +134,7 @@ A serious fault in the released version: release the tested fix soon.
 The browser version is experimental (`platforms/browser/README.md`). In the beta it needs no release: a tag
 on a commit that passed CI goes to both sites.
 
+- The browser build compiles `kernels/` (Rust) to `kernels.wasm`. It needs `cargo` and the `wasm32-unknown-unknown` target of `kernels/rust-toolchain.toml` (`rustup` installs both on the first `cargo` call). CI has a `kernels` job (`cargo test`, clippy, the wasm build). `deploy-browser.sh` builds in a worktree, so the deploy host needs the toolchain too.
 - Two Cloudflare Pages projects. `partitor-test` (test site, <https://test.partitor.ca/>, behind Cloudflare
   Access) takes any commit or tag. The public project (`partitor-app`, <https://app.partitor.ca/>, open to
   everyone) takes only a tag whose commit passed CI.

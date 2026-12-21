@@ -13,7 +13,9 @@ and MiniSearch and the fonts of the page from web/vendor/), and write
 _headers (the cross-origin isolation headers), _redirects (/dev opens dev.html), build.json,
 SOURCE.txt and THIRD-PARTY.txt.
 The .pyc files (engine.zip, site-pyc.zip) are compiled by Pyodide itself in Node (mkpyc.mjs), so the
-build needs `node` (20 or later); --no-pyc builds without them. Only the standard library is used in
+build needs `node` (20 or later); --no-pyc builds without them. kernels.wasm is built from kernels/ (Rust,
+simd128) with cargo and the toolchain of kernels/rust-toolchain.toml; --no-kernels builds without it (then
+build.json says "kernels": false and the worker sets no kernels). Only the standard library is used in
 this script. Exit codes: 0 ok; 1 a step failed."""
 from __future__ import annotations
 
@@ -37,7 +39,7 @@ MAX_FILE = 25 * 1024 * 1024                        # Cloudflare Pages: 25 MiB a 
 # SharedArrayBuffer (the engine's questions, worker.js) needs cross-origin isolation.
 HEADERS = {"Cross-Origin-Opener-Policy": "same-origin",
            "Cross-Origin-Embedder-Policy": "require-corp"}
-WEB_FILES = ("worker.js", "ocr-bridge.js", "ask.js", "journal.js", "help-search.js", "onetab.js", "index.html", "dev.html")
+WEB_FILES = ("worker.js", "ocr-bridge.js", "kernels.js", "ask.js", "journal.js", "help-search.js", "onetab.js", "index.html", "dev.html")
 # MiniSearch, unchanged in web/vendor/ (NOTICE): the help search of the page (help-search.js).
 VENDOR_FILES = ("minisearch.js", "LICENSE-minisearch.txt")
 # The type of partitor.ca, unchanged in web/vendor/ (NOTICE): 5 woff2 files of @fontsource 5.3.0
@@ -52,7 +54,8 @@ BUILD_MARK = "__BUILD__"              # in the pages: replaced by build_token (t
 ENGINE_TREES = ("lib", "share", "platforms/browser/partitor_browser")
 ENGINE_FILES = ("VERSION", "LICENSE", "NOTICE")
 SITE_PYC = "site-pyc.zip"             # the .pyc of the packages (B2), unpacked by the worker into site-packages
-TOKEN_FILES = (*WEB_FILES, "engine.zip", SITE_PYC)
+KERNELS_WASM = "kernels.wasm"         # the Rust kernels (kernels/), built with simd128
+TOKEN_FILES = (*WEB_FILES, "engine.zip", SITE_PYC, KERNELS_WASM)
 _SHA = re.compile(r"[0-9a-f]{64}")
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 _ZIP_TIME = (1980, 1, 1, 0, 0, 0)                  # fixed: the same tree gives the same zip
@@ -213,6 +216,36 @@ def compile_pyc(out: Path, engine_zip: Path, pymupdf: str, work: Path) -> dict:
     return json.loads((work / "pyc-info.json").read_text(encoding="utf-8"))
 
 
+def cargo_path() -> str | None:
+    """cargo_path -> the cargo program (PATH, else ~/.cargo/bin), or None."""
+    found = shutil.which("cargo")
+    if found:
+        return found
+    own = Path.home() / ".cargo" / "bin" / "cargo"
+    return str(own) if own.is_file() else None
+
+
+def build_kernels(root: Path, dest: Path, work: Path) -> None:
+    """build_kernels: build kernels/ to WebAssembly with simd128 and copy kernels.wasm to dest. The build is
+    reproducible: the paths of the source tree and of the toolchain are remapped, and Cargo.lock is locked."""
+    cargo = cargo_path()
+    if cargo is None:
+        raise BuildError("cargo is not installed: kernels.wasm needs the Rust toolchain of kernels/rust-toolchain.toml "
+                         "(rustup, minimal profile, target wasm32-unknown-unknown; https://rustup.rs), "
+                         "or build with --no-kernels (then the browser runs without the kernels, slower)")
+    crate = root / "kernels"
+    home = Path.home()
+    flags = (f"-C target-feature=+simd128 --remap-path-prefix={crate}=. --remap-path-prefix={home}/.cargo=/cargo "
+             f"--remap-path-prefix={home}/.rustup=/rustup")
+    env = {**os.environ, "RUSTFLAGS": flags, "CARGO_TARGET_DIR": str(work),
+           "PATH": f"{Path(cargo).parent}{os.pathsep}{os.environ.get('PATH', '')}"}
+    r = subprocess.run([cargo, "build", "--release", "--target", "wasm32-unknown-unknown", "--locked",
+                        "--manifest-path", str(crate / "Cargo.toml")], capture_output=True, text=True, env=env, timeout=1200)
+    if r.returncode != 0:
+        raise BuildError(f"cargo build of kernels/ failed (is the target wasm32-unknown-unknown installed?):\n{r.stderr[-1500:]}")
+    shutil.copyfile(work / "wasm32-unknown-unknown" / "release" / "kernels.wasm", dest)
+
+
 def headers_text() -> str:
     """headers_text -> the _headers file (Cloudflare Pages format; serve.py reads the /* rule).
     Every file: the cross-origin isolation headers. The page: no-cache, so that a new upload
@@ -283,9 +316,9 @@ def check_sizes(out: Path) -> None:
         raise BuildError(f"files above {MAX_FILE >> 20} MiB: {', '.join(big)}")
 
 
-def build(root: Path, cache: Path, out: Path, manifest: Path, pyc: bool = True) -> list[str]:
+def build(root: Path, cache: Path, out: Path, manifest: Path, pyc: bool = True, kernels: bool = True) -> list[str]:
     """build -> the names in out. out is made new. pyc False: no .pyc files (engine.zip holds sources only,
-    no site-pyc.zip; build.json has no "python")."""
+    no site-pyc.zip; build.json has no "python"). kernels False: no kernels.wasm (build.json: "kernels": false)."""
     items = load_manifest(manifest)
     cached = [(it, obtain(it, cache)) for it in items]          # every check before dist changes
     if out.exists():
@@ -317,6 +350,14 @@ def build(root: Path, cache: Path, out: Path, manifest: Path, pyc: bool = True) 
         finally:
             shutil.rmtree(work, ignore_errors=True)
     print(f"engine.zip: {n} files")
+    if kernels:
+        work = out.parent / (out.name + ".kernels-work")
+        try:
+            build_kernels(root, out / KERNELS_WASM, work)
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        names.append(KERNELS_WASM)
+        print(f"{KERNELS_WASM}: {(out / KERNELS_WASM).stat().st_size} bytes")
     token = build_token(out)
     for name in PAGES:
         page = out / name
@@ -327,7 +368,8 @@ def build(root: Path, cache: Path, out: Path, manifest: Path, pyc: bool = True) 
     commit, dirty = git_commit(root)
     version = (root / "VERSION").read_text(encoding="utf-8").strip()
     info = {"version": version, "commit": commit, "dirty": dirty, "pymupdf": pymupdf,
-            "heavy": [it["file"] for it in items if it["id"] in ("numpy", "opencv-python", "pymupdf")]}
+            "heavy": [it["file"] for it in items if it["id"] in ("numpy", "opencv-python", "pymupdf")],
+            "kernels": kernels}
     if pyc_info:                  # the Python the .pyc files were compiled with: the worker unpacks site-pyc.zip only for it
         info.update({"python": pyc_info["python"], "pyc_tag": pyc_info["cache_tag"]})
     (out / "build.json").write_text(json.dumps({**info, "token": token}, indent=1) + "\n",
@@ -351,11 +393,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", default=str(HERE / "dist"), help="output folder (default: platforms/browser/dist)")
     ap.add_argument("--no-pyc", action="store_true",
                     help="no .pyc files in engine.zip and no site-pyc.zip (the build then does not need node)")
+    ap.add_argument("--no-kernels", action="store_true",
+                    help="no kernels.wasm (the build then does not need cargo; the browser runs without the kernels)")
     ap.add_argument("--manifest", default=str(HERE / "manifest.json"), help=argparse.SUPPRESS)
     a = ap.parse_args(argv)
     out = Path(a.out).resolve()
     try:
-        names = build(ROOT, Path(a.cache).expanduser(), out, Path(a.manifest), pyc=not a.no_pyc)
+        names = build(ROOT, Path(a.cache).expanduser(), out, Path(a.manifest), pyc=not a.no_pyc, kernels=not a.no_kernels)
     except BuildError as e:
         print(f"build-browser: {e}", file=sys.stderr)
         return 1

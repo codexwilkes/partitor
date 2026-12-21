@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Nathan Wilkes
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["clippy"]
+targets = ["wasm32-unknown-unknown"]

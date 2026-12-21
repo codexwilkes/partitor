@@ -32,6 +32,15 @@ await setupOcr(req("./tesseract-core-simd.js"), { eng: new Uint8Array(fs.readFil
                  loadLang: l => new Uint8Array(fs.readFileSync(path.join(dist, `${l}.traineddata`))) });
 py.FS.mkdirTree("/work");
 py.FS.mount(py.FS.filesystems.NODEFS, { root: path.resolve(work) }, "/work");
+// kernels as web/worker.js loads them: PARTITOR_KERNELS "off" (none), "broken" (garbage bytes), else the file of dist/ if the build has it
+const kmode = process.env.PARTITOR_KERNELS || "";
+if (build.kernels === true && kmode !== "off") {
+  try {
+    const { setupKernels } = req("./kernels.js");
+    const bytes = kmode === "broken" ? new Uint8Array([1, 2, 3, 4]) : new Uint8Array(fs.readFileSync(path.join(dist, "kernels.wasm")));
+    console.log(`KERNELS ${await setupKernels(bytes)}`);
+  } catch (e) { console.log(`kernels not loaded: ${e}`); }
+}
 py.runPython(`import sys; sys.path[:0] = ["/engine/lib", "/engine/platforms/browser"]`);
 if (process.env.PARTITOR_ANSWERS) {
   const answers = JSON.parse(process.env.PARTITOR_ANSWERS);
@@ -62,5 +71,6 @@ if (process.env.PARTITOR_LIBRARY) {
   py.runPython(`import os; os.environ["PARTITOR_LIBRARY"] = LIB`);
 }
 const rc = py.pyimport("partitor_browser.entry").run(...args);
+if (process.env.PARTITOR_STATS) console.log(`CLEFSTATS ${py.runPython("import json; from partitor import accel; json.dumps(accel.CLEF_SCREEN)")}`);
 console.log(`OCR ${JSON.stringify(globalThis.partitorOcrStats())}`);
 console.log(`RC ${rc}`);

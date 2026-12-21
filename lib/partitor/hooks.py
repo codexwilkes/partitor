@@ -135,7 +135,7 @@ def clef_screen():
     Linux: None, which keeps the loop over all candidates in clef._clef_once. The arrays a, lines, colmask are
     2-D 0/1 images of one staff start, m the shift margin in columns, taps the float32 Gaussian taps, templates a
     list of (ty, glyph) with a 2-D bool glyph, cand a list of (template index, tx). The function gives an
-    approximate score of each candidate (normalised cross-correlation, error far below clef.CLEF_SCREEN_EPS), or
+    approximate score of each candidate (normalised cross-correlation, error far below accel.CLEF_SCREEN_EPS), or
     None. The core computes the exact score with cv2 for every candidate that can win, and checks the error."""
     return None
 

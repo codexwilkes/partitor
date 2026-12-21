@@ -22,7 +22,7 @@
 // piece (title, composer, status, parts) for the musician page (index.html).
 "use strict";
 const V = self.location.search;   // ?v=<build token> (dev.html): no old copy of the files of partitor
-importScripts("pyodide.js", "tesseract-core-simd.js", "ocr-bridge.js" + V, "ask.js" + V, "journal.js" + V);
+importScripts("pyodide.js", "tesseract-core-simd.js", "ocr-bridge.js" + V, "kernels.js" + V, "ask.js" + V, "journal.js" + V);
 const out = s => postMessage({out: s});
 let sab = null;            // Int32 [0] = flag, [1] = length; bytes from 8: the answer (UTF-8)
 let intr = null;           // Int8 [0]: the interrupt buffer of Pyodide (2 = stop); cleared before and after each command
@@ -102,10 +102,13 @@ self.partitorEvent = (kind, json) => {
   postMessage({event: {kind, data: JSON.parse(json)}});
 };
 
+// kernels.wasm (kernels/, kernels.js): on when the build has it and the page address has no kernels=0 (for timing).
+const NO_KERNELS = new URLSearchParams(self.location.search).get("kernels") === "0";
+const kernelsWanted = build => build.kernels === true && !NO_KERNELS;
 // The big files start to download at once, at low priority, so they come while Pyodide starts. The
 // HTTP cache keeps them for loadPackage and fetchBytes below. 
 const prefetch = build => {
-  for (const f of ["engine.zip" + V, "eng.traineddata", ...(build.python ? ["site-pyc.zip" + V] : []), ...(build.heavy || [build.pymupdf])])
+  for (const f of ["engine.zip" + V, "eng.traineddata", ...(build.python ? ["site-pyc.zip" + V] : []), ...(kernelsWanted(build) ? ["kernels.wasm" + V] : []), ...(build.heavy || [build.pymupdf])])
     fetch(f, {priority: "low"}).then(r => r.arrayBuffer(), () => {});
 };
 // The OCR languages (tesseract names; eng is read at start-up). The data of the others is read on first use:
@@ -135,6 +138,15 @@ async function unpackSitePyc(py, build) {
     py.unpackArchive(await fetchBytes("site-pyc.zip" + V), "zip", {extractDir: "/"});
   } catch (e) { console.debug(`[start-up] site .pyc not used: ${e}`); }
 }
+// kernels.wasm: the Rust kernels of the engine (hooks morph, rotate, warp_y, clef_screen). setupKernels sets
+// partitorKernels when the browser runs WebAssembly SIMD ("ok"); else the engine keeps OpenCV and numpy. Any
+// error is one line in the log and no kernels: the analysis never fails because of them.
+async function loadKernels(build) {
+  if (build.kernels !== true) return "not built";
+  if (NO_KERNELS) return "off";
+  try { return await setupKernels(await fetchBytes("kernels.wasm" + V)); }
+  catch (e) { out(`kernels not loaded: ${e}\n`); return "error"; }
+}
 // The heavy part: numpy, OpenCV, PyMuPDF and Tesseract. The page shows the library without them; every
 // command except the light ones (LIGHT) waits for this (heavyReady).
 let heavyReady = null;
@@ -145,6 +157,8 @@ function startHeavy(py, build, t0) {
     mark("packages loaded");
     await unpackSitePyc(py, build);
     mark("site .pyc unpacked");
+    const kernels = await loadKernels(build);
+    mark(`kernels ${kernels}`);
     let ocr = "off";
     try {
       const trained = {eng: await fetchBytes("eng.traineddata")};      // the other languages load on first use (loadLang)
@@ -152,7 +166,7 @@ function startHeavy(py, build, t0) {
       ocr = partitorOcrVersion();
     } catch (e) { out(`OCR not loaded: ${e}\n`); }
     mark("ocr ready");
-    postMessage({heavy: {ocr}});
+    postMessage({heavy: {ocr, kernels}});
     for (const l of OCR_LANGS.slice(1)) fetch(l + ".traineddata", {priority: "low"}).then(r => r.arrayBuffer(), () => {});   // warm the HTTP cache only; no byte is kept
     return ocr;
   })();

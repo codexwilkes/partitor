@@ -1,0 +1,314 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Nathan Wilkes
+"""Tests of the kernels (kernels/, DESIGN.md §12.6 "Kernels of the browser") and of the engine call sites that use them.
+
+The Rust crate is built for this computer (tests/kernels_lib.py, needs cargo: no skip) and called through the same
+functions that apply_pack puts into accel.ACCEL. Every exact kernel is compared with the code of Linux (cv2 and the
+numpy code of vision) on random and edge arrays; the clef screening is compared with the full search of
+clef._clef_once on synthetic staff starts (real Bravura templates), bit for bit."""
+from __future__ import annotations
+
+import math
+import unittest
+from unittest import mock
+
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+import cv2  # noqa: E402
+import numpy as np  # noqa: E402
+from support import LIB  # noqa: E402
+
+import kernels_lib  # noqa: E402
+
+if LIB not in sys.path:
+    sys.path.insert(0, LIB)
+from partitor import accel, clef, vision  # noqa: E402
+from partitor.model import Staff  # noqa: E402
+
+CV = {0: cv2.MORPH_ERODE, 1: cv2.MORPH_DILATE, 2: cv2.MORPH_OPEN, 3: cv2.MORPH_CLOSE}
+
+
+def lib():
+    return kernels_lib.load()
+
+
+class ForceAccel:
+    """with ForceAccel(**fns): accel.ACCEL has these functions; the others are None."""
+
+    def __init__(self, **fns):
+        self.fns = fns
+
+    def __enter__(self):
+        self.saved = dict(accel.ACCEL)
+        accel.ACCEL.update({k: None for k in accel.ACCEL})
+        accel.ACCEL.update(self.fns)
+
+    def __exit__(self, *a):
+        accel.ACCEL.update(self.saved)
+
+
+class TestMorph(unittest.TestCase):
+    def test_equals_cv2_on_the_grid(self):
+        rng = np.random.default_rng(1)
+        n = bad = 0
+        for h, w in ((1, 1), (1, 9), (9, 1), (7, 13), (23, 31), (40, 29)):
+            for kind in ("zeros", "ones", "bits", "bytes"):
+                src = {"zeros": np.zeros((h, w), np.uint8), "ones": np.ones((h, w), np.uint8),
+                       "bits": rng.integers(0, 2, (h, w), dtype=np.uint8),
+                       "bytes": rng.integers(0, 256, (h, w), dtype=np.uint8)}[kind]
+                for shape in (cv2.MORPH_ELLIPSE, cv2.MORPH_RECT):
+                    for kh, kw in ((1, 1), (2, 2), (3, 3), (4, 9), (9, 9), (15, 17), (21, 21), (30, 5), (5, 30)):
+                        k = cv2.getStructuringElement(shape, (kw, kh))
+                        for mode in range(4):
+                            want = cv2.morphologyEx(src, CV[mode], k)
+                            got = lib().morph(src, mode, kernels_lib.runs_of(k))
+                            n += 1
+                            if not np.array_equal(got, want):
+                                bad += 1
+                                self.fail(f"{h}x{w} {kind} shape {shape} kernel {kh}x{kw} mode {mode}")
+        self.assertGreater(n, 1500)
+        self.assertEqual(bad, 0)
+
+    def test_morph_ex_uses_the_function_and_falls_back(self):
+        src = (np.random.default_rng(2).random((30, 40)) > 0.6).astype(np.uint8)
+        k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
+        want = cv2.morphologyEx(src, cv2.MORPH_CLOSE, k)
+        calls = []
+
+        def fast(s, mode, kernel):
+            calls.append(mode)
+            return lib().morph(s, mode, kernels_lib.runs_of(kernel))
+        with ForceAccel(morph=fast):
+            self.assertTrue(np.array_equal(accel.morph_ex(src, cv2.MORPH_CLOSE, k), want))
+        self.assertEqual(calls, [cv2.MORPH_CLOSE])
+        with ForceAccel(morph=lambda s, m, kk: None):                     # a function that takes no input
+            self.assertTrue(np.array_equal(accel.morph_ex(src, cv2.MORPH_CLOSE, k), want))
+        self.assertTrue(np.array_equal(accel.morph_ex(src, cv2.MORPH_CLOSE, k), want))     # Linux: no function
+
+    def test_hwindow_equals_the_numpy_code(self):
+        rng = np.random.default_rng(3)
+        for h, w in ((1, 1), (3, 50), (17, 64), (5, 300)):
+            a = rng.random((h, w)) > 0.5
+            for length in (1, 2, 3, 4, 7, 8, 15, 16, 31, 40, 400):
+                for ink in (True, False):
+                    with ForceAccel():
+                        want = vision._hwindow(a, length, ink)
+                    with ForceAccel(**kernels_lib.adapter(lib())):
+                        got = vision._hwindow(a, length, ink)
+                    self.assertEqual(got.dtype, want.dtype)
+                    self.assertTrue(np.array_equal(got, want), (h, w, length, ink))
+
+    def test_hopen_hclose_and_line_mask_equal_the_numpy_code(self):
+        rng = np.random.default_rng(4)
+        ink = rng.random((60, 400)) > 0.45
+        ink[20:23, :] = True
+        for fn, arg in ((vision.hopen, 25), (vision.hclose, 9), (vision.line_mask, None)):
+            def call():
+                return fn(ink, 21.0, 40.0) if arg is None else fn(ink, arg)
+            with ForceAccel():
+                want = call()
+            with ForceAccel(**kernels_lib.adapter(lib())):
+                got = call()
+            self.assertTrue(np.array_equal(got, want), fn.__name__)
+
+
+class TestResample(unittest.TestCase):
+    def test_rotate_equals_the_numpy_code(self):
+        rng = np.random.default_rng(5)
+        for h, w in ((1, 1), (2, 9), (9, 2), (31, 47), (260, 130)):          # 260 rows: more than one strip
+            grey = rng.integers(0, 256, (h, w), dtype=np.uint8)
+            for deg in (0.04, 0.05, 0.3, -0.3, 1.7, -4.2, 12.0, 45.0, -89.0, 179.5):
+                with ForceAccel():
+                    want = vision.rotate(grey, deg)
+                with ForceAccel(**kernels_lib.adapter(lib())):
+                    got = vision.rotate(grey, deg)
+                self.assertTrue(np.array_equal(got, want), (h, w, deg))
+
+    def test_warp_y_equals_the_numpy_resampling(self):
+        rng = np.random.default_rng(6)
+        for h, w in ((1, 1), (3, 5), (50, 40), (300, 20)):
+            grey = rng.integers(0, 256, (h, w), dtype=np.uint8)
+            rows = np.arange(h, dtype=np.float32)[:, None]
+            maps = [rows + rng.uniform(-20, 20, (1, w)).astype(np.float32),
+                    rows + (rng.integers(-8, 8, (h, w)) + 0.5 / 1024).astype(np.float32),   # ties of the rounding
+                    rows + np.float32(0.5 / 1024) * rng.integers(-4000, 4000, (h, w)).astype(np.float32),
+                    rows + np.float32(-5 * h) + np.zeros((1, w), np.float32),              # far outside
+                    np.broadcast_to(rows, (h, w))]
+            for mapy in maps:
+                mapy = np.ascontiguousarray(np.broadcast_to(mapy, (h, w)), np.float32)
+                X = np.arange(w, dtype=np.int64)[None, :] << vision.SUB_BITS
+                Y = np.rint(mapy.astype(np.float64) * (1 << vision.SUB_BITS)).astype(np.int64)
+                want = vision._sample(grey, np.broadcast_to(X, Y.shape), Y)
+                self.assertTrue(np.array_equal(lib().warp_y(grey, mapy), want), (h, w))
+
+    def test_dewarp_equals_the_numpy_code(self):
+        rng = np.random.default_rng(7)
+        h, w = 400, 300
+        grey = rng.integers(0, 256, (h, w), dtype=np.uint8)
+        xs = np.arange(w)
+        tracks = []
+        for y0 in (60, 160, 260):
+            tracks.append([(int(x), float(y0 + 9 * math.sin(x / 40.0)), 0, 0, 0) for x in xs[::20]])
+        with mock.patch.object(vision, "track_fit", side_effect=lambda t, w_: np.array([c[1] for c in t][:1] * w_) + 6.0 * np.sin(np.arange(w_) / 35.0)):
+            with ForceAccel():
+                want, dmax = vision.dewarp(grey, tracks, w, h)
+            with ForceAccel(**kernels_lib.adapter(lib())):
+                got, dmax2 = vision.dewarp(grey, tracks, w, h)
+        self.assertGreater(dmax, vision.DEWARP_MIN_PX)
+        self.assertEqual(dmax, dmax2)
+        self.assertTrue(np.array_equal(got, want))
+
+    def test_a_function_that_gives_none_leaves_the_numpy_code(self):
+        grey = np.random.default_rng(8).integers(0, 256, (20, 20), dtype=np.uint8)
+        with ForceAccel():
+            want = vision.rotate(grey, 1.0)
+        with ForceAccel(rotate=lambda g, a, b: None):
+            self.assertTrue(np.array_equal(vision.rotate(grey, 1.0), want))
+
+
+def staff_start(rng, kind: str, line: int, sp: int):
+    """One synthetic staff start: five lines, a barline, the Bravura glyph of a clef at random shifts, and random specks."""
+    thick = max(2, int(round(sp / 7)))
+    x0 = 30
+    top = int(sp * 5)
+    h, w = int(sp * 14), int(sp * 9) + x0
+    owner = np.full((h, w), -1, np.int32)
+    line_px = np.zeros((h, w), bool)
+    st = Staff(0, 0, [top + sp * k for k in range(5)], x0, w - 4)
+    for y in st.lines:
+        owner[y:y + thick, x0:w - 4] = 0
+        line_px[y:y + thick, x0:w - 4] = True
+    tpl, base = clef._clef_template(kind, sp, float(rng.choice([0.9, 1.0, 1.1])))
+    th, tw = tpl.shape
+    cx = x0 + int(rng.integers(int(0.3 * sp), int(1.2 * sp)))
+    cy = int(top + (5 - line) * sp) - base + int(rng.integers(-int(0.3 * sp), int(0.3 * sp) + 1))
+    cy = max(0, min(h - th, cy))
+    owner[cy:cy + th, cx:cx + tw][tpl] = 0
+    for _ in range(int(rng.integers(0, 40))):                              # specks and a stray stroke
+        y, x = int(rng.integers(0, h - 3)), int(rng.integers(x0, w - 4))
+        owner[y:y + int(rng.integers(1, 4)), x:x + int(rng.integers(1, 4))] = 0
+    return owner, line_px, st, sp, thick
+
+
+def choose(plan, pairs):
+    """the choice of clef._clef_once on (plan index, score) pairs: per label, best, label"""
+    best, label, per = -1.0, "?", {}
+    for i, sc in pairs:
+        lab = f"{plan[i][0]}{plan[i][1]}"
+        per[lab] = max(per.get(lab, -1.0), sc)
+        if sc > best:
+            best, label = sc, lab
+    return per, best, label
+
+
+class TestClefShortlist(unittest.TestCase):
+    CASES = (("G", 2), ("F", 4), ("C", 3), ("C", 1), ("C", 4), ("G", 2), ("F", 4))
+
+    def setUp(self):
+        self.saved = dict(accel.CLEF_SCREEN)
+        for k in accel.CLEF_SCREEN:
+            accel.CLEF_SCREEN[k] = 0 if k != "max_error" else 0.0
+
+    def tearDown(self):
+        accel.CLEF_SCREEN.update(self.saved)
+
+    def calls(self, n, seed):
+        rng = np.random.default_rng(seed)
+        for i in range(n):
+            kind, line = self.CASES[i % len(self.CASES)]
+            yield staff_start(rng, kind, line, int(rng.integers(12, 41)))
+
+    def run_once(self, call, screen):
+        with ForceAccel(clef_screen=screen):
+            return clef._clef_once(*call[:3], 0, call[3], call[4])
+
+    def test_choice_equals_the_full_search_on_200_calls(self):
+        native = lib().clef_scores
+        seen = {"calls": 0, "plans": 0, "exact": 0}
+        real = accel._scored
+
+        def watch(plan, exact, args):
+            pairs = real(plan, exact, args)
+            if accel.ACCEL["clef_screen"] is None:                         # the run of Linux: all candidates
+                self.assertEqual(len(pairs), len(plan))
+                return pairs
+            full = [(i, exact(p_)) for i, p_ in enumerate(plan)]
+            self.assertEqual(choose(plan, pairs), choose(plan, full))     # per, best and label, bit for bit
+            seen["calls"] += 1
+            seen["plans"] += len(plan)
+            seen["exact"] += len(pairs)
+            return pairs
+        with mock.patch.object(accel, "_scored", watch):
+            for call in self.calls(200, 11):
+                got = self.run_once(call, native)
+                self.assertEqual(got, self.run_once(call, None))
+        self.assertEqual(seen["calls"], 200)
+        self.assertEqual(accel.CLEF_SCREEN["fallbacks"], 0)
+        self.assertLess(accel.CLEF_SCREEN["max_error"], accel.CLEF_SCREEN_EPS / 4)
+        self.assertLess(seen["exact"], 0.25 * seen["plans"])                     # the shortlist is a fraction
+
+    def test_the_shortlist_is_a_small_part_of_the_candidates(self):
+        native = lib().clef_scores
+        for call in self.calls(20, 12):
+            self.run_once(call, native)
+        c = accel.CLEF_SCREEN
+        self.assertGreater(c["candidates"], 0)
+        self.assertLess(c["exact"], 0.25 * c["candidates"])
+
+    def test_wrong_scores_start_the_safety_net_and_the_result_is_the_full_search(self):
+        native = lib().clef_scores
+
+        def biased(*a):
+            return native(*a) + 0.01
+        for call in self.calls(12, 13):
+            with ForceAccel():
+                want = self.run_once(call, None)
+            before = accel.CLEF_SCREEN["fallbacks"]
+            self.assertEqual(self.run_once(call, biased), want)
+            self.assertEqual(accel.CLEF_SCREEN["fallbacks"], before + 1)
+
+    def test_no_scores_leave_the_loop_of_linux(self):
+        for call in self.calls(6, 14):
+            want = self.run_once(call, None)
+            self.assertEqual(self.run_once(call, lambda *a: None), want)
+        self.assertEqual(accel.CLEF_SCREEN["calls"], 0)
+
+    def test_scores_that_are_not_finite_are_all_computed(self):
+        native = lib().clef_scores
+        for call in self.calls(6, 15):
+            want = self.run_once(call, None)
+            self.assertEqual(self.run_once(call, lambda *a: np.full(len(native(*a)), np.nan)), want)
+        self.assertEqual(accel.CLEF_SCREEN["exact"], accel.CLEF_SCREEN["candidates"])
+
+    def test_shortlist_rules(self):
+        plan = [("G", 2, 1.0, 0, 0, 0, 1, None)] * 4 + [("F", 4, 1.0, 0, 0, 0, 1, None)] * 3
+        approx = [0.90, 0.9 - 0.0005, 0.9 - 0.002, 1e-10, 0.5, float("nan"), 0.2]
+        # G2: top 0.9; kept: 0.90, 0.8995 (within 1e-3), the tiny score (below 1e-9 in absolute value, index 3: 1e-10)
+        # F4: top 0.5; kept: 0.5 and the nan; 0.2 is out
+        self.assertEqual(accel._shortlist(plan, approx), [0, 1, 3, 4, 5])
+        self.assertEqual(accel._shortlist([], []), [])
+
+    def test_the_screen_gets_the_plan_in_the_order_of_the_search(self):
+        got = {}
+
+        def spy(a, lines, colmask, m, taps, templates, cand):
+            got.update(a=a, m=m, taps=taps, templates=templates, cand=cand)
+            return None
+        call = next(self.calls(1, 16))
+        self.run_once(call, spy)
+        self.assertEqual(got["taps"].dtype, np.float32)
+        self.assertEqual(len(got["taps"]) % 2, 1)
+        self.assertEqual(len(got["templates"]) % 3, 0)                           # 3 scales of each clef
+        order = [c[1] for c in got["cand"]]
+        self.assertEqual(got["cand"][0][1], 0)                                   # tx starts at 0
+        self.assertTrue(all(0 <= t < len(got["templates"]) for t, _ in got["cand"]))
+        self.assertEqual(sorted(set(t for t, _ in got["cand"])), sorted(set(range(len(got["templates"])))))
+        self.assertTrue(order)
+
+
+if __name__ == "__main__":
+    unittest.main()

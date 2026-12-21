@@ -7,6 +7,8 @@ tests/test_packs.py loads them.
     venv/bin/python3 -m unittest -v tests/test_packs.py
 """
 import json
+import math
+import io
 import os
 import re
 import shutil
@@ -371,7 +373,7 @@ class WebFileTests(unittest.TestCase):
         for f in ('"ocr-bridge.js" + V', '"build.json" + V', '"engine.zip" + V'):   # no old copies
             self.assertIn(f, js)
         html = (self.WEB / "dev.html").read_text(encoding="utf-8")
-        self.assertIn('new Worker("worker.js?v=__BUILD__")', html)
+        self.assertIn('new Worker("worker.js?v=__BUILD__" + workerQuery)', html)
         self.assertNotRegex(js, r"https?://")                     # every file from the same origin
 
     @unittest.skipIf(shutil.which("node") is None, "needs node")
@@ -437,7 +439,7 @@ class WebFileTests(unittest.TestCase):
 
     def test_musician_page_uses_the_question_protocol(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
-        self.assertIn('new Worker("worker.js?v=__BUILD__")', html)
+        self.assertIn('new Worker("worker.js?v=__BUILD__" + workerQuery)', html)
         rest = html.replace('href="https://partitor.ca/faq/"', "")  # the help link loads nothing
         self.assertNotRegex(rest, r"https?://")                              # every file from the same origin
         self.assertNotIn("innerHTML = `<h3>${it", html)                       # titles go through esc()
@@ -895,3 +897,129 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---- the kernel hooks (1.2.0): pack.morph, rotate, warp_y, clef_screen on a fake partitorKernels made of the native crate
+sys.path.insert(0, str(ROOT / "tests"))
+import kernels_lib  # noqa: E402
+
+
+class _Buf(bytes):
+    @property
+    def buffer(self):
+        return self
+
+
+class _Out:
+    def __init__(self, data):
+        self.data = bytes(data)
+
+    def to_py(self):
+        return self.data
+
+
+def fake_kernel_js(calls=None, fail=False):
+    """fake_kernel_js -> sys.modules entries: js with partitorKernels over the native kernels, pyodide.ffi.to_js."""
+    lib = kernels_lib.load()
+    log = calls if calls is not None else []
+
+    def boom(*a):
+        raise RuntimeError("unreachable executed")
+
+    def morph(src, h, w, runs, mode):
+        log.append("morph")
+        r = np.frombuffer(runs, np.int32).tolist()
+        return _Out(lib.morph(np.frombuffer(src, np.uint8).reshape(h, w), mode, r).tobytes())
+
+    def rotate(src, h, w, a, b):
+        log.append("rotate")
+        return _Out(lib.rotate(np.frombuffer(src, np.uint8).reshape(h, w), a, b).tobytes())
+
+    def warp_y(src, h, w, mapy):
+        log.append("warpY")
+        return _Out(lib.warp_y(np.frombuffer(src, np.uint8).reshape(h, w), np.frombuffer(mapy, np.float32).reshape(h, w)).tobytes())
+
+    def clef_scores(a, lines, colmask, h, w, m, taps, meta, bits, cand):
+        log.append("clefScores")
+        meta = np.frombuffer(meta, np.int32).reshape(-1, 4)
+        raw = np.frombuffer(bits, np.uint8)
+        tpls = [(int(t[0]), raw[t[3]:t[3] + t[1] * t[2]].reshape(t[1], t[2])) for t in meta]
+        cd = np.frombuffer(cand, np.int32).reshape(-1, 2)
+        sh = (h, w)
+        return _Out(lib.clef_scores(np.frombuffer(a, np.uint8).reshape(sh), np.frombuffer(lines, np.uint8).reshape(sh),
+                                    np.frombuffer(colmask, np.uint8).reshape(sh), m, np.frombuffer(taps, np.float32),
+                                    tpls, cd.tolist()).tobytes())
+    js = types.ModuleType("js")
+    js.partitorKernels = types.SimpleNamespace(morph=boom if fail else morph, rotate=rotate, warpY=warp_y, clefScores=clef_scores)
+    js.Float32Array = types.SimpleNamespace(new=lambda b: _Buf(b))
+    js.Int32Array = types.SimpleNamespace(new=lambda b: _Buf(b))
+    ffi = types.ModuleType("pyodide.ffi")
+    ffi.to_js = lambda v: _Buf(bytes(v))
+    pyo = types.ModuleType("pyodide")
+    pyo.ffi = ffi
+    return mock.patch.dict(sys.modules, {"js": js, "pyodide": pyo, "pyodide.ffi": ffi})
+
+
+@unittest.skipIf(np is None, "numpy is missing")
+class KernelHookTests(unittest.TestCase):
+    def setUp(self):
+        pack._KERNEL_STATE["failed"] = False
+        self.addCleanup(pack._KERNEL_STATE.update, failed=False)
+
+    def test_the_pack_names_the_kernel_hooks_and_they_are_none_without_kernels(self):
+        for name in ("morph", "rotate", "warp_y", "clef_screen"):
+            self.assertIn(name, pack.HOOKS)
+            self.assertIsNone(getattr(pack, name)())                      # no module js
+            with fake_pyodide():                                           # js without partitorKernels
+                self.assertIsNone(getattr(pack, name)())
+
+    def test_morph_equals_cv2_and_refuses_what_it_cannot_take(self):
+        import cv2
+        src = (np.random.default_rng(1).random((40, 50)) > 0.5).astype(np.uint8)
+        k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 11))
+        calls = []
+        with fake_kernel_js(calls):
+            fn = pack.morph()
+            for mode in range(4):
+                self.assertTrue(np.array_equal(fn(src, mode, k), cv2.morphologyEx(src, mode, k)))
+            self.assertIsNone(fn(src.astype(bool), 0, k))                   # not uint8
+            self.assertIsNone(fn(src[:, ::2], 0, k))                        # not contiguous
+            self.assertIsNone(fn(src, 7, k))                                # unknown mode
+            self.assertIsNone(fn(src, 0, np.array([[1, 0, 1]], np.uint8)))  # a row of two runs
+            self.assertIsNone(fn(np.zeros((0, 4), np.uint8), 0, k))         # empty
+        self.assertEqual(calls, ["morph"] * 4)
+
+    def test_rotate_and_warp_y_equal_the_numpy_code(self):
+        from partitor import accel, vision
+        grey = np.random.default_rng(2).integers(0, 256, (37, 29), dtype=np.uint8)
+        mapy = (np.arange(37, dtype=np.float32)[:, None] + np.random.default_rng(3).uniform(-4, 4, (1, 29)).astype(np.float32))
+        mapy = np.ascontiguousarray(np.broadcast_to(mapy, (37, 29)), np.float32)
+        saved = dict(accel.ACCEL)
+        try:
+            accel.ACCEL.update({k: None for k in accel.ACCEL})
+            want_r = vision.rotate(grey, 1.3)
+            X = np.arange(29, dtype=np.int64)[None, :] << vision.SUB_BITS
+            Y = np.rint(mapy.astype(np.float64) * 1024).astype(np.int64)
+            want_w = vision._sample(grey, np.broadcast_to(X, Y.shape), Y)
+        finally:
+            accel.ACCEL.update(saved)
+        with fake_kernel_js():
+            self.assertTrue(np.array_equal(pack.rotate()(grey, round(math.cos(math.radians(1.3)) * (1 << 30)),
+                                                          round(math.sin(math.radians(1.3)) * (1 << 30))), want_r))
+            self.assertTrue(np.array_equal(pack.warp_y()(grey, mapy), want_w))
+            self.assertIsNone(pack.warp_y()(grey, mapy.astype(np.float64)))
+            self.assertIsNone(pack.warp_y()(grey, mapy[:5]))
+            self.assertIsNone(pack.rotate()(grey.astype(np.int16), 1, 0))
+
+    def test_a_kernel_that_raises_turns_the_kernels_off_with_one_line(self):
+        import cv2
+        src = np.ones((8, 8), np.uint8)
+        k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+        out = io.StringIO()
+        with fake_kernel_js(fail=True), mock.patch("sys.stdout", out):
+            fn = pack.morph()
+            self.assertIsNone(fn(src, 0, k))                                # the engine then calls cv2
+            self.assertIsNone(fn(src, 0, k))
+            self.assertIsNone(pack.rotate())                               # kernels are off for the rest of the run
+        self.assertEqual(out.getvalue().count("kernel morph failed"), 1)
+        self.assertIn("using OpenCV and numpy", out.getvalue())

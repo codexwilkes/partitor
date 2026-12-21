@@ -1227,8 +1227,8 @@ class OneTabTests(unittest.TestCase):
             with self.subTest(page=name):
                 self.assertIn('<script src="onetab.js?v=__BUILD__"></script>', html)
                 self.assertIn("partitorOneTab({start: startWorker,", html)
-                self.assertEqual(html.count('new Worker("worker.js?v=__BUILD__")'), 1)
-                self.assertIn('new Worker("worker.js?v=__BUILD__")', html[html.index("function startWorker"):])
+                self.assertEqual(html.count('new Worker("worker.js?v=__BUILD__" + workerQuery)'), 1)
+                self.assertIn('new Worker("worker.js?v=__BUILD__" + workerQuery)', html[html.index("function startWorker"):])
                 self.assertIn("Use this tab anyway", html)
                 self.assertIn("w.terminate();", html[html.index("lost: () =>"):])
 

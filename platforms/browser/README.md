@@ -88,6 +88,8 @@ opened the test site, analysed an 8-page score in about 5 minutes and asked its 
   minutes on an iPhone 14 Pro Max, 12 to 15 minutes on that laptop. One vector page: about 46 s (0.23.2).
   The cause: OpenCV in Pyodide has no SIMD and runs one thread. Since 0.45.5 the line openings,
   where this cost most, use numpy with the same pixels (`docs/DESIGN.md` §12.6).
+  Since 1.2.0 the kernels (`kernels.wasm`, SIMD) do the heaviest steps: the same 12-page scan took 535 s with 1.1.2 and 287 s with 1.2.0
+  (`detect` in Node, same laptop, byte-equal output). Without WebAssembly SIMD the old code runs, at the old speed.
 - **Memory.** The engine used 600 to 930 MB of WebAssembly memory. WebAssembly (wasm32) can use at
   most 4 GiB; a browser may give a tab less.
 - **One job.** WebAssembly cannot fork. The pack's hook `can_fork` says no, and the entry point sets
@@ -189,6 +191,7 @@ native integer (WebAssembly has 32 bits).
 | `web/vendor/` | Third-party files, unchanged (`web/vendor/README.md`): MiniSearch, and the 5 font files of the musician page with their licence texts. |
 | `web/dev.html` | The developer test page: two columns, the engine on the left (buttons, output, question, command line) and the proof on the right (see below). |
 | `manifest.json` | URL, version, sha256 and licence of each download. |
+| `web/kernels.js`, `kernels.wasm` (built from `kernels/`) | The Rust kernels (1.2.0) for the four kernel hooks `morph`, `rotate`, `warp_y` and `clef_screen`. The worker loads them after the packages, only when the browser runs WebAssembly SIMD; without SIMD, or on any error, the hooks give `None` and the old code runs. The output is byte-equal. |
 | `build-browser.py` | Assembles `dist/` (see below). |
 | `serve.py` | A local test server on 127.0.0.1 with the same headers. |
 | `deploy-browser.sh` | Builds `dist/` (of the working tree, or of a tag with `--ref`) and uploads it to Cloudflare Pages (see below). |
@@ -548,6 +551,8 @@ page and their licence texts), `_headers`, `_redirects`, `build.json`, `SOURCE.t
 (the commit) and `THIRD-PARTY.txt` (the licences). Run it again after a change of the engine. The `.pyc` files are compiled by Pyodide in Node
 (`mkpyc.mjs`; Node 20 or later on PATH; `--no-pyc` builds without them and without Node: `engine.zip` then holds sources only and `build.json` has no
 `python`). `build.json` records the Python version and cache tag of the files.
+
+`kernels.wasm` is built from `kernels/` (Rust, `cargo build --release --target wasm32-unknown-unknown` with `-C target-feature=+simd128`; `rust-toolchain.toml` pins the toolchain and the target; `cargo` must be on PATH, or in `~/.cargo/bin`). `--no-kernels` builds without it and without Rust: `build.json` then has `"kernels": false`, and the page runs the old code. The build is deterministic (same bytes twice). `kernels.js` (a file of `web/`) loads and tests it. The page address `?kernels=0` turns the kernels off, for timing.
 
 Tests: `venv/bin/python -m unittest -v tests/test_packs.py`. The Node test needs `dist/` and
 `node` (tested with Node 20).

@@ -16,3 +16,6 @@ __pycache__/
 
 # Browser build output (platforms/browser/build-browser.py)
 /platforms/browser/dist/
+
+# Kernels build output (kernels/, platforms/browser/build-browser.py)
+/kernels/target/

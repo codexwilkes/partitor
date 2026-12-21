@@ -8,6 +8,21 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.2.0 — 2026-12-20
+
+Rust kernels for the web analysis, no change of output (MINOR: a new hook API, a new build step). Every piece analyses its pages again once, at its next build (the analysis code changed).
+
+### Added
+- `kernels/`: our own Rust code, built to `kernels.wasm` (about 32 KB, WebAssembly simd128, no threads, no state, the same bytes in two builds). It does the heavy pixel steps that OpenCV in Pyodide runs without SIMD: the ellipse open and close of the clef window and of the flatten step (`morph`), the resampling of deskew (`rotate`) and dewarp (`warp_y`), the horizontal windows of the line masks, and the clef search (`clef_screen`). The integer kernels give the same bytes as OpenCV and numpy (tests on random and edge arrays, natively and in Pyodide).
+- Hooks `morph`, `rotate`, `warp_y` and `clef_screen` (`hooks.API` 7). Linux returns `None` for each, so Linux runs the code of before (G0: 0 differences). The core asks the new light module `accel`.
+- The clef search scores all candidates with a fast approximation, then computes the exact OpenCV score only for the candidates within 1e-3 of the best of their label (about 5 to 6 % of them). If an exact score differs from its approximation by more than 2.5e-4, the call runs the full search (`accel.CLEF_SCREEN["fallbacks"]` counts them). On 10 more real pages (8 scans, 2 vector) and 699 recorded calls: 0 differences, the largest error 3e-7, 0 fallbacks.
+- The web worker loads `kernels.wasm` only when the browser runs WebAssembly SIMD. Without SIMD, or on a load error, or when a kernel raises, the old code runs and the analysis does not fail. `?kernels=0` in the page address turns them off. `build.json` has `kernels`.
+- Build and CI: `build-browser.py` needs `cargo` (`--no-kernels` builds without); `rust-toolchain.toml`; a CI job `kernels` (cargo test, clippy, the wasm build).
+
+### Changed
+- Web speed, `detect` in Node on a laptop (Pyodide 0.29.5, one core; wall time, kernels off and on): 3-page scan 99 to 102 s off, 40 to 60 s on; 12-page scan 535 s with 1.1.2, 287 s on. The spread of the 3-page runs comes from other load on the laptop. Native Linux, one job: 32 s with 1.1.2, 25 to 26 s now (the faster clef templates of 1.1.3). Not measured: Safari, phones.
+- Docs: `docs/DESIGN.md` §12.6 (kernels), `docs/ARCHITECTURE.md`, `docs/RELEASING.md`, `platforms/browser/README.md`, `kernels/README.md`.
+
 ## 1.1.3 — 2026-12-20
 
 Faster web start-up and clef templates, no change of output (PATCH: no new key, file or command). Every piece analyses its pages again once, at its next build (the analysis code changed).

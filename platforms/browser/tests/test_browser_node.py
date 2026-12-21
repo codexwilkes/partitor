@@ -535,5 +535,72 @@ class NodePycTests(unittest.TestCase):
         self.assertEqual(self.cold(site, str(bad))["modules"], self.cold("-")["modules"])    # the packages still import
 
 
+def _kernels_reason() -> str | None:
+    if _skip_reason():
+        return _skip_reason()
+    if not (DIST / "kernels.wasm").is_file():
+        return "dist/ has no kernels.wasm (built with --no-kernels)"
+    return None
+
+
+@unittest.skipIf(_kernels_reason(), _kernels_reason())
+class NodeKernelTests(unittest.TestCase):
+    """1.2.0: the real kernels.wasm behind the pack's hooks, in Pyodide, against cv2 4.11 and the numpy code; and a whole
+    analysis with the kernels, without them and with a broken file gives the same output."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(ROOT / "tests"))
+        try:
+            import support
+        finally:
+            sys.path.remove(str(ROOT / "tests"))
+        spec = importlib.util.spec_from_file_location("partitor_build_browser_k", PACK / "build-browser.py")
+        bb = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(bb)
+        cls.work = Path(tempfile.mkdtemp(prefix="browser-kern-"))
+        support.make_score_pdf(str(cls.work / "score.pdf"), systems=2, staves=3)
+        support.rasterize(str(cls.work / "score.pdf"), str(cls.work / "scan.pdf"))
+        bb.write_engine_zip(ROOT, cls.work / "engine.zip")
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.work, ignore_errors=True)
+
+    def test_the_hooks_equal_cv2_and_numpy_in_pyodide(self):
+        r = subprocess.run([NODE, str(PACK / "tests" / "node-kernels.mjs"), str(DIST), str(self.work / "engine.zip"),
+                            str(PACK / "tests" / "pyodide-kernel-checks.py")], capture_output=True, text=True, timeout=900)
+        self.assertEqual(r.returncode, 0, r.stdout[-2000:] + r.stderr[-2000:])
+        lines = r.stdout.strip().splitlines()
+        self.assertEqual(lines[0], "KERNELS ok", r.stdout[-1500:])
+        got = json.loads(lines[-1])
+        self.assertTrue(all(n > 0 for n in got["checked"].values()), got)
+        self.assertEqual(sum(got["bad"].values()), 0, got)
+        self.assertEqual(got["clef_screen"]["fallbacks"], 0)
+
+    def run_detect(self, mode: str, name: str) -> tuple[str, str]:
+        out = f"{name}-{mode or 'on'}"
+        env = dict(os.environ, PARTITOR_CACHE="0", PARTITOR_JOBS="1", PARTITOR_KERNELS=mode, PARTITOR_STATS="1")
+        r = subprocess.run([NODE, str(PACK / "tests" / "node-run.mjs"), str(DIST), str(self.work / "engine.zip"),
+                            str(self.work), "detect", f"/work/{name}.pdf", "--out", f"/work/{out}", "--force"],
+                           capture_output=True, text=True, timeout=900, env=env)
+        self.assertEqual(r.returncode, 0, r.stdout[-2000:] + r.stderr[-2000:])
+        self.assertIn("RC 0", r.stdout.splitlines()[-1])
+        return (self.work / out / "layout.yaml").read_text(encoding="utf-8"), r.stdout
+
+    def test_a_whole_run_is_the_same_with_without_and_with_broken_kernels(self):
+        for name in ("scan", "score"):
+            on, out_on = self.run_detect("", name)
+            off, out_off = self.run_detect("off", name)
+            broken, out_broken = self.run_detect("broken", name)
+            self.assertIn("KERNELS ok", out_on)
+            self.assertNotIn("KERNELS", out_off)
+            self.assertIn("kernels not loaded", out_broken)           # one line, and the analysis went on
+            self.assertEqual(on, off, name)
+            self.assertEqual(on, broken, name)
+            for out in (out_on, out_off, out_broken):
+                self.assertIn('"fallbacks": 0', out)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1661,7 +1661,8 @@ $("viewer").onkeydown = e => {
 };
 function startWorker() {
   showSnapshot();
-  w = new Worker("worker.js?v=__BUILD__");       // build-browser.py puts its build token here
+  const workerQuery = /[?&]kernels=0(&|$)/.test(location.search) ? "&kernels=0" : "";   // ?kernels=0: no kernels.wasm (timing)
+  w = new Worker("worker.js?v=__BUILD__" + workerQuery);       // build-browser.py puts its build token here
   w.onmessage = onWorker; w.postMessage({sab, intr});
 }
 // One tab only (G3, onetab.js): a second tab does not start the engine; it offers to take the

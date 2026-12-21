@@ -54,6 +54,15 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install --only-binary=:all: -r requirements.txt
+      - name: Rust toolchain of kernels/ (rustup, minimal profile; the kernel tests build the crate and do not skip)
+        run: |
+          rustup toolchain install "$(sed -n 's/^channel = "\(.*\)"/\1/p' kernels/rust-toolchain.toml)" --profile minimal -c clippy -t wasm32-unknown-unknown
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            kernels/target
+          key: cargo-${{ hashFiles('kernels/rust-toolchain.toml', 'kernels/Cargo.lock') }}
       - name: packages of the operator guide builder (the tests run it with the system python3)
         run: sudo apt-get install -y --no-install-recommends python3-markdown-it python3-yaml
       - name: tests (one quarter of the test classes; the run fails when the count that ran differs from the count found)
@@ -64,6 +73,29 @@ jobs:
       - name: start-up time (information only, no gate)
         if: matrix.shard == 1
         run: time python lib/partitor-engine --version
+
+  kernels:
+    name: kernels (cargo test, clippy, WebAssembly build)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: toolchain (rustup, minimal profile, target wasm32-unknown-unknown)
+        run: |
+          rustup toolchain install "$(sed -n 's/^channel = "\(.*\)"/\1/p' kernels/rust-toolchain.toml)" --profile minimal -c clippy -t wasm32-unknown-unknown
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            kernels/target
+          key: cargo-${{ hashFiles('kernels/rust-toolchain.toml', 'kernels/Cargo.lock') }}
+      - name: cargo test
+        run: cargo test --release --manifest-path kernels/Cargo.toml
+      - name: cargo clippy (warnings are errors)
+        run: cargo clippy --release --all-targets --manifest-path kernels/Cargo.toml -- -D warnings
+      - name: WebAssembly build with simd128 (the file of the browser version)
+        run: |
+          RUSTFLAGS="-C target-feature=+simd128" cargo build --release --target wasm32-unknown-unknown --locked --manifest-path kernels/Cargo.toml
+          ls -l kernels/target/wasm32-unknown-unknown/release/kernels.wasm
 
   test-macos:
     name: tests (macOS, best effort)

@@ -95,7 +95,11 @@ class TestPtView(unittest.TestCase):
     @needs_deps
     def test_no_name_is_defined_in_two_modules(self):
         owners = object.__getattribute__(support.pt, "_owners")
-        self.assertEqual({k: v for k, v in owners.items() if len(v) > 1}, {})
+        # A hook of a platform pack may share the name of the engine function it replaces (hooks.rotate and
+        # vision.rotate, 1.2.0). `pt.rotate` is then ambiguous and a test uses `vision.rotate`.
+        hook = importlib.import_module("partitor.hooks")
+        dup = {k: [m for m in v if not (m is hook and k in hook.HOOKS)] for k, v in owners.items() if len(v) > 1}
+        self.assertEqual({k: v for k, v in dup.items() if len(v) > 1}, {})
 
 
 class TestMockAttr(unittest.TestCase):

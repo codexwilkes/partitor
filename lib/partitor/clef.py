@@ -4,8 +4,11 @@
 from __future__ import annotations
 
 import copy
+import math
 import re
 
+from . import accel
+from .accel import morph_ex
 from .config import OWN_NONE, SKIP_KEY
 from .ledgerlines import (
     NOTE_STEP_HI, NOTE_STEP_LO, _joined_head, _ledgers_there, _octave_eight_below, _two_strokes,
@@ -780,8 +783,7 @@ def note_steps(owner: np.ndarray, line_px: np.ndarray, st: "Staff", idx: int,
     # close the ring of a half or whole note broken by line removal (a
     # small round kernel; score C p10 Tenore II: most half notes missed)
     rk = max(3, int(round(0.4 * sp)) | 1)
-    m = cv2.morphologyEx(m, cv2.MORPH_CLOSE,
-                         cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (rk, rk)))
+    m = morph_ex(m, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (rk, rk)))
     # fill holes: half and whole noteheads become solid. The fill starts at the
     # top left corner of the window. Ink at that corner stopped the fill, and the
     # whole background became "inside a head" (P-167): then the fill starts in a
@@ -800,8 +802,7 @@ def note_steps(owner: np.ndarray, line_px: np.ndarray, st: "Staff", idx: int,
         ff = ff[1:-1, 1:-1]
     m = m | ff
     kw, kh = max(3, int(round(0.8 * sp))), max(3, int(round(0.7 * sp)))
-    m = cv2.morphologyEx(m, cv2.MORPH_OPEN,
-                         cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kw, kh)))
+    m = morph_ex(m, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kw, kh)))
     n, lab, stt, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
     top_y, bot_y = st.top - y0, st.bottom - y0
     lo = hi = None
@@ -1109,8 +1110,7 @@ def _clef_once(owner: np.ndarray, line_px: np.ndarray, st: Staff,
         lines[max(0, y - thick // 2):y + thick - thick // 2 + 1, :] = True
     lines &= colmask
     step = max(1, int(round(0.2 * sp)))
-    best, label = -1.0, "?"
-    per: dict[str, float] = {}
+    plan = []                                      # every candidate, in the order of the search
     for kind, line in cands:
         for scale in (0.85, 1.0, 1.15):
             tpl, base = _clef_template(kind, sp, scale)
@@ -1120,18 +1120,27 @@ def _clef_once(owner: np.ndarray, line_px: np.ndarray, st: Staff,
             if ys1 <= ys0:
                 continue
             for tx in range(0, 2 * m + 1, step):
-                T = lines.copy()
-                xs1 = min(w, tx + tw)
-                T[ys0:ys1, tx:xs1] |= tpl[ys0 - ty:ys1 - ty, :xs1 - tx]
-                T &= colmask
-                bT = cv2.GaussianBlur(T.astype(np.float32), (0, 0), sig)[:, m:w - m]
-                bT -= bT.mean()
-                den = float(np.sqrt((bT * bT).sum()) * nA)
-                sc = float((bA * bT).sum()) / den if den > 0 else 0.0
-                lab_ = f"{kind}{line}"
-                per[lab_] = max(per.get(lab_, -1.0), sc)
-                if sc > best:
-                    best, label = sc, lab_
+                plan.append((kind, line, scale, tx, ty, ys0, ys1, tpl))
+
+    def exact(cand: tuple) -> float:
+        """the score of one candidate: the template and the staff lines, blurred, against the blurred blob"""
+        _, _, _, tx, ty, ys0, ys1, tpl = cand
+        T = lines.copy()
+        xs1 = min(w, tx + tpl.shape[1])
+        T[ys0:ys1, tx:xs1] |= tpl[ys0 - ty:ys1 - ty, :xs1 - tx]
+        T &= colmask
+        bT = cv2.GaussianBlur(T.astype(np.float32), (0, 0), sig)[:, m:w - m]
+        bT -= bT.mean()
+        den = float(np.sqrt((bT * bT).sum()) * nA)
+        return float((bA * bT).sum()) / den if den > 0 else 0.0
+
+    best, label = -1.0, "?"
+    per: dict[str, float] = {}
+    for i, sc in accel._scored(plan, exact, (A, lines, colmask, m, sig)):
+        lab_ = f"{plan[i][0]}{plan[i][1]}"
+        per[lab_] = max(per.get(lab_, -1.0), sc)
+        if sc > best:
+            best, label = sc, lab_
     # F clef dots: two small pieces one above the other, 0.6-1.4 sp apart,
     # at the clef's right end (or both merged by line removal into one
     # piece 0.8-1.6 sp high); the F line runs between them

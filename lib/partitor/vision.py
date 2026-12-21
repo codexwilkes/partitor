@@ -12,6 +12,7 @@ import cv2
 import numpy as np
 import pymupdf
 
+from .accel import ACCEL, morph_ex
 from .config import DEWARP_MIN_PX, MAX_SKEW_DEG, PAPER_GUARD, TRACK_BANDS, TUNE
 from .mapping import _NUMERALS, fold_accents
 from .model import Staff
@@ -34,7 +35,7 @@ def flatten(grey: np.ndarray) -> np.ndarray:
     small = cv2.resize(grey, (max(1, w // 8), max(1, h // 8)),
                        interpolation=cv2.INTER_AREA)
     k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))
-    bg = cv2.morphologyEx(small, cv2.MORPH_CLOSE, k)
+    bg = morph_ex(small, cv2.MORPH_CLOSE, k)
     bg = cv2.GaussianBlur(bg, (0, 0), 3)
     bg = cv2.resize(bg, (w, h), interpolation=cv2.INTER_LINEAR).astype(np.float32)
     norm = grey.astype(np.float32) / np.maximum(bg, 1.0) * 255.0
@@ -119,6 +120,11 @@ def rotate(grey: np.ndarray, deg: float) -> np.ndarray:
     h, w = grey.shape
     a = round(math.cos(math.radians(deg)) * (1 << _COEF_BITS))
     b = round(math.sin(math.radians(deg)) * (1 << _COEF_BITS))
+    fast = ACCEL["rotate"]                          # a platform kernel: the same bytes (hooks.rotate)
+    if fast is not None:
+        got = fast(grey, a, b)
+        if got is not None:
+            return got
     # source of the target pixel (x, y), centre c = (w/2, h/2), in doubled
     # coordinates (2x - w) so that a half-pixel centre stays exact:
     # sx = a(x - cx) - b(y - cy) + cx,  sy = b(x - cx) + a(y - cy) + cy
@@ -172,6 +178,11 @@ def _hwindow(a: np.ndarray, length: int, ink: bool) -> np.ndarray:
     """_hwindow -> per pixel, the AND (ink=True: erosion) or the OR (ink=False: dilation) of the
     `length` pixels from x - length // 2 on; outside the page counts as `ink`. A window minimum
     or maximum by doubling: log2(length) steps."""
+    fast = ACCEL["morph"]                           # a platform kernel: the same bytes (hooks.morph)
+    if fast is not None:
+        got = fast(a.astype(np.uint8), 0 if ink else 1, np.ones((1, length), np.uint8))
+        if got is not None:
+            return got.astype(bool)
     op = np.logical_and if ink else np.logical_or
     cur = np.pad(a, ((0, 0), (length // 2, length - 1 - length // 2)), constant_values=ink)
     n = 1
@@ -303,6 +314,11 @@ def dewarp(grey: np.ndarray, tracks: list, w: int, h: int
     mapy = np.empty((h, w), np.float32)
     for x in range(w):
         mapy[:, x] = rows + np.interp(rows, Ya, Da[:, x])
+    fast = ACCEL["warp_y"]                          # a platform kernel: the same bytes (hooks.warp_y)
+    if fast is not None:
+        got = fast(grey, mapy)
+        if got is not None:
+            return got, dmax
     X = np.arange(w, dtype=np.int64)[None, :] << SUB_BITS
     out = np.empty_like(grey)
     for y0 in range(0, h, _STRIP):                  # mapy rounded to 1/1024 px (exact float64)

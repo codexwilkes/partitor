@@ -251,6 +251,9 @@ class OutputTests(unittest.TestCase):
         b = bb.build_token(d)
         (d / bb.SITE_PYC).write_bytes(b"site pyc")                # a changed archive of .pyc files is a new build
         self.assertNotEqual(bb.build_token(d), b)
+        c = bb.build_token(d)
+        (d / bb.KERNELS_WASM).write_bytes(b"\0asm")                # so is a changed kernels.wasm
+        self.assertNotEqual(bb.build_token(d), c)
 
     def test_the_site_root_is_the_musician_page_and_dev_the_test_page(self):
         self.assertEqual(bb.redirects_text(), "/dev  /dev.html  302\n")        # / serves index.html
@@ -353,7 +356,7 @@ class BuildTests(unittest.TestCase):
         out = self.d / "dist"
         with mock.patch.object(bb, "fetch", side_effect=self.fake_fetch), \
                 mock.patch("sys.stdout", new_callable=io.StringIO):
-            names = bb.build(ROOT, self.d / "cache", out, self.manifest, pyc=False)
+            names = bb.build(ROOT, self.d / "cache", out, self.manifest, pyc=False, kernels=False)
         self.assertEqual(sorted(names), sorted(p.name for p in out.iterdir()))
         for f in ("index.html", "dev.html", "worker.js", "ocr-bridge.js", "engine.zip", "_headers", "_redirects",
                   "build.json", "SOURCE.txt", "THIRD-PARTY.txt", "LICENSE", "NOTICE", "eng.traineddata", "help.json",
@@ -368,11 +371,50 @@ class BuildTests(unittest.TestCase):
         for name in bb.PAGES:
             page = (out / name).read_text(encoding="utf-8")
             self.assertNotIn(bb.BUILD_MARK, page, name)
-            self.assertIn(f'new Worker("worker.js?v={info["token"]}")', page)
+            self.assertIn(f'new Worker("worker.js?v={info["token"]}" + workerQuery)', page)
         self.assertRegex(info["token"], r"^[0-9a-f]{12}$")
         self.assertEqual(info["version"], (ROOT / "VERSION").read_text(encoding="utf-8").strip())
         self.assertIn("github.com/codexwilkes/partitor", (out / "SOURCE.txt").read_text(encoding="utf-8"))
         self.assertIn("tessdata 1: MIT", (out / "THIRD-PARTY.txt").read_text(encoding="utf-8"))
+
+    def test_build_without_kernels_says_so(self):
+        out = self.build_out()
+        self.assertFalse((out / bb.KERNELS_WASM).exists())
+        self.assertIs(json.loads((out / "build.json").read_text(encoding="utf-8"))["kernels"], False)
+        self.assertTrue((out / "kernels.js").is_file())              # the loader ships either way
+
+    def test_build_with_kernels_ships_the_wasm_and_the_token_follows_it(self):
+        tokens = []
+        for blob in (b"\0asm\1\0\0\0 one", b"\0asm\1\0\0\0 two"):
+            def fake_kernels(root, dest, work, blob=blob):
+                self.assertEqual(root, ROOT)
+                Path(dest).write_bytes(blob)
+            out = self.d / "dist"
+            with mock.patch.object(bb, "fetch", side_effect=self.fake_fetch), \
+                    mock.patch.object(bb, "build_kernels", side_effect=fake_kernels), \
+                    mock.patch("sys.stdout", new_callable=io.StringIO):
+                names = bb.build(ROOT, self.d / "cache", out, self.manifest, pyc=False)
+            self.assertIn(bb.KERNELS_WASM, names)
+            self.assertEqual(sorted(names), sorted(p.name for p in out.iterdir()))    # the work folder is gone
+            info = json.loads((out / "build.json").read_text(encoding="utf-8"))
+            self.assertIs(info["kernels"], True)
+            tokens.append(info["token"])
+        self.assertNotEqual(tokens[0], tokens[1])                   # a new kernels.wasm is a new build
+
+    def test_build_without_cargo_stops_with_a_clear_message(self):
+        with mock.patch.object(bb, "cargo_path", return_value=None):
+            with self.assertRaises(bb.BuildError) as cm:
+                bb.build_kernels(ROOT, self.d / "k.wasm", self.d / "work")
+        self.assertIn("cargo is not installed", str(cm.exception))
+        self.assertIn("--no-kernels", str(cm.exception))
+        self.assertIn("rust-toolchain.toml", str(cm.exception))
+
+    def test_main_knows_no_kernels(self):
+        with mock.patch.object(bb, "build", return_value=[]) as b, mock.patch("sys.stdout", new_callable=io.StringIO):
+            bb.main(["--out", tempfile.gettempdir() + "/x-dist", "--no-kernels"])
+            self.assertIs(b.call_args.kwargs["kernels"], False)
+            bb.main(["--out", tempfile.gettempdir() + "/x-dist"])
+            self.assertIs(b.call_args.kwargs["kernels"], True)
 
     def test_build_without_pyc_has_no_archive_and_no_python(self):
         out = self.build_out()
@@ -395,7 +437,7 @@ class BuildTests(unittest.TestCase):
         with mock.patch.object(bb, "fetch", side_effect=self.fake_fetch), \
                 mock.patch.object(bb, "compile_pyc", side_effect=fake_compile), \
                 mock.patch("sys.stdout", new_callable=io.StringIO):
-            names = bb.build(ROOT, self.d / "cache", out, self.manifest)
+            names = bb.build(ROOT, self.d / "cache", out, self.manifest, kernels=False)
         self.assertIn(bb.SITE_PYC, names)
         self.assertEqual(sorted(names), sorted(p.name for p in out.iterdir()))        # the work folder is gone
         info = json.loads((out / "build.json").read_text(encoding="utf-8"))
@@ -418,7 +460,7 @@ class BuildTests(unittest.TestCase):
         out = self.d / "dist"
         with mock.patch.object(bb, "fetch", side_effect=self.fake_fetch), \
                 mock.patch("sys.stdout", new_callable=io.StringIO):
-            bb.build(ROOT, self.d / "cache", out, self.manifest, pyc=False)
+            bb.build(ROOT, self.d / "cache", out, self.manifest, pyc=False, kernels=False)
         return out
 
     def test_the_fonts_of_the_page_are_in_dist_unchanged(self):
@@ -452,7 +494,7 @@ class BuildTests(unittest.TestCase):
         self.files["eng.traineddata"] = b"other"
         with mock.patch.object(bb, "fetch", side_effect=self.fake_fetch), \
                 mock.patch("sys.stdout", new_callable=io.StringIO), self.assertRaises(bb.BuildError):
-            bb.build(ROOT, self.d / "cache", out, self.manifest, pyc=False)
+            bb.build(ROOT, self.d / "cache", out, self.manifest, pyc=False, kernels=False)
         self.assertEqual([p.name for p in out.iterdir()], ["build.json"])
 
     def test_build_refuses_a_folder_it_did_not_make(self):
@@ -461,7 +503,7 @@ class BuildTests(unittest.TestCase):
         (out / "keep.txt").write_text("x", encoding="utf-8")
         with mock.patch.object(bb, "fetch", side_effect=self.fake_fetch), \
                 mock.patch("sys.stdout", new_callable=io.StringIO), self.assertRaises(bb.BuildError):
-            bb.build(ROOT, self.d / "cache", out, self.manifest, pyc=False)
+            bb.build(ROOT, self.d / "cache", out, self.manifest, pyc=False, kernels=False)
         self.assertTrue((out / "keep.txt").is_file())
 
     def test_main_exit_code_on_a_mismatch(self):
