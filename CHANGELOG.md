@@ -8,6 +8,10 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.2.5 — 2026-12-21
+
+The last items of the text review: Tesseract versions of Ubuntu 26.04, web speed figures of one version, a doc gate for the platform READMEs, and a deploy that finds an nvm Node 22. No change of output (PATCH).
+
 ### Changed
 - Tesseract versions: the Windows limits, `docs/BROWSER-INTERNALS.md`, and `docs/CLI-WEB-PARITY.md` name Ubuntu 26.04 (Tesseract 5.5.0) next to Ubuntu 24.04 (5.3.4), and say that the OCR test pages compared against 5.3.4.
 - Web speed (`platforms/browser/README.md`, help `general.web-speed`): the laptop time is gone; it came from the web app of 1.2.0, another version than the other figures. The 12-page server time stays.
