@@ -4,8 +4,9 @@
 page_title: partitor Operator Flow
 title: From score to parts
 lede: >-
-  Turn a score PDF into large-print parts. You work in a terminal. Make every
-  change first, review, then build once. Only the build takes long.
+  Turn a score PDF into one PDF per part. You work in a terminal. Make every
+  change first, review, then build once. The analysis and the build take
+  minutes.
 stages:
   - {id: drop, num: 1, name: Drop, what: PDF into the inbox, long: false}
   - {id: analyse, num: 2, name: Analyse, what: "proof of who plays what, 1–5 min", long: true}
@@ -35,7 +36,7 @@ Windows and macOS have no sandbox: open only PDFs you trust. Install once: `INST
 
 Linux library: `/var/lib/partitor/library`. Windows library: `Documents\partitor`.
 
-<p class="note"><b>One command.</b> Type <code>partitor</code> and press Enter. Everything else is a menu: answer with a number or a letter. <kbd>Enter</kbd> accepts the value in [brackets]. <kbd>q</kbd> stops and keeps what is done.</p>
+<p class="note"><b>One command.</b> Type the start command and press Enter. Everything else is a menu: answer with a number or a letter. <kbd>Enter</kbd> accepts the value in [brackets]. <kbd>q</kbd> stops and keeps what is done.</p>
 
 ## Drop the PDF in the inbox {#drop eyebrow="Stage 1"}
 
@@ -43,7 +44,7 @@ Linux library: `/var/lib/partitor/library`. Windows library: `Documents\partitor
 2. Run `partitor`. The menu lists the pieces, newest first, and `n  new from inbox (1 waiting)`.
 3. Press <kbd>n</kbd>, the number of the PDF, then the pages of the piece. <kbd>Enter</kbd> takes all pages. Type a range such as `8-9` when the PDF holds several pieces.
 
-The PDF moves into a new item folder in the library, named by its id: `2026-10-0001` (year, month, number).
+The PDF moves into a new folder of the piece in the library, named by its id: `2026-10-0001` (year, month, number).
 
 ## Analyse and check the proof {#analyse eyebrow="Stage 2 · takes 1–5 minutes"}
 
@@ -66,7 +67,7 @@ To analyse again, press <kbd>a</kbd> in the item menu, or run `partitor analyse 
 
 ## Edit: names, choices, layout {#edit eyebrow="Stage 3"}
 
-The wizard asks these in order. Each answer is saved at once. Nothing is built. Press <kbd>q</kbd> to stop and come back later. After <kbd>q</kbd>, Ctrl-C or a closed terminal, open the piece again: the questions go on where they stopped, and your answers are kept.
+partitor asks these in order. Each answer is saved at once. Nothing is built. Press <kbd>q</kbd> to stop and come back later. After <kbd>q</kbd>, Ctrl-C or a closed terminal, open the piece again: the questions go on where they stopped, and your answers are kept.
 
 ### Title and composer
 
@@ -84,11 +85,11 @@ The names come from the printed staff labels. Type one change at a time. Press <
 | `7+8` | joins part 7 into part 8: one part on two staves |
 | `7=-; 8=Continuo` | several changes in one entry |
 
-A list such as `Canto, Alto, Basso` replaces all names. With a different number of names, `new` asks before it analyses the pages again (default: no). A name must be new: not the name of another part or of a group, and not `?`.
+A list such as `Canto, Alto, Basso` replaces all names. With a different number of names, partitor asks before it analyses the pages again (default: no). A name must be new: not the name of another part or of a group, and not `?`.
 
 ### Choices for the red systems
 
-For each uncertain system the wizard shows its position, its clefs and labels, and the suggestion as part numbers. The suggestion first follows the parts that still have notes at the end of the system before. Type one part number per staff, top staff first.
+For each uncertain system partitor shows its position, its clefs and labels, and the suggestion as part numbers. The suggestion first follows the parts that still have notes at the end of the system before. Type one part number per staff, top staff first.
 
 <div class="screen">  [1/9] p8.s2: source page 8, system 2 of 4 from the top (proof page 8)
      3 staves, clefs top to bottom: F4 G2 F4
@@ -113,19 +114,19 @@ A corrected answer becomes the suggestion for the next systems with the same cle
 
 ### Bar numbers
 
-In the bar menu, <kbd>x</kbd> leaves without saving. The wizard asks only when it needs to. Where there are more barlines than the printed numbers allow, it offers to remove each doubtful one (orange “?” on the proof), the latest first, with the bar numbers of the proof. Then it may ask to keep the printed numbers.
+partitor asks only when it needs to. Where there are more barlines than the printed numbers allow, it offers to remove each doubtful one (orange “?” on the proof), the latest first, with the bar numbers of the proof. Then it may ask to keep the printed numbers.
 
-These two questions have a default (<kbd>Y</kbd>) only where the count proves it: as many doubtful barlines as bars too many, or no doubtful barline before the printed number. Otherwise the prompt ends `[y/n]`: <kbd>Enter</kbd> asks again and says why; type <kbd>y</kbd> or <kbd>n</kbd> after you look at the proof. After a short first bar: <kbd>p</kbd> pickup (<kbd>Enter</kbd>), <kbd>i</kbd> incipit, <kbd>n</kbd> neither. When a repeat splits a bar: <kbd>Y</kbd> or <kbd>n</kbd>. Check a few numbers against the proof. Corrections: [Advanced](advanced.md).
+These two questions have a default (<kbd>Y</kbd>) only where the count proves it: as many doubtful barlines as bars too many, or no doubtful barline before the printed number. Otherwise the prompt ends `[y/n]`: <kbd>Enter</kbd> asks again and says why; type <kbd>y</kbd> or <kbd>n</kbd> after you look at the proof. After a short first bar: <kbd>p</kbd> pickup (<kbd>Enter</kbd>), <kbd>i</kbd> incipit, <kbd>n</kbd> neither. When a repeat splits a bar: <kbd>Y</kbd> or <kbd>n</kbd>. Check a few numbers against the proof. In the bar menu, <kbd>x</kbd> leaves without saving. Corrections: [Advanced](advanced.md).
 
 ### The item menu
 
-Open it at any time: run `partitor`, then type the number of the item. The status line lists what changed since the last build.
+Open it at any time: run `partitor`, then type the number of the piece. The status line lists what changed since the last build.
 
 | Key | Edit (saved, not built) |
 |---|---|
 | <kbd>t</kbd> | title, subtitle, composer |
 | <kbd>p</kbd> | part names (`s p7.s1`: ask a system again), open systems |
-| <kbd>b</kbd> | bar numbers, rehearsal marks and tempo marks |
+| <kbd>b</kbd> | bar numbers, rehearsal letters, and tempo marks |
 | <kbd>g</kbd> | groups |
 | <kbd>k</kbd> | ambitus of a part |
 | <kbd>h</kbd> | short names of staves in a group score |
@@ -155,7 +156,7 @@ Details of these keys: [Advanced](advanced.md).
 
 ## Review everything {#review eyebrow="Stage 4"}
 
-Press <kbd>v</kbd> in the item menu, or run `partitor show ID`. The wizard shows this screen before “Build now?”.
+Press <kbd>v</kbd> in the item menu, or run `partitor show ID`. The questions end with this screen, before “Build now?”.
 
 ### The review screen
 
@@ -174,7 +175,7 @@ Press <kbd>v</kbd> in the item menu, or run `partitor show ID`. The wizard shows
   settings:  paper=letter
   problems:  harm 2, look 1  (partitor check 2026-10-0001)</div>
 
-Check the parts, the groups and the title. `problems` counts what partitor is not sure of: `partitor check ID` lists each one, worst first, with its place and the answers that fix it. If something is wrong, go back to stage 3. Nothing is built yet.
+Check the parts, the groups, and the title. `problems` counts what partitor is not sure of: `partitor check ID` lists each one, worst first, with its place and the answers that fix it. If something is wrong, go back to stage 3.
 
 **Ambitus.** The lowest and highest note of each part, printed before the first system. The proof rings them green; numbered rings are doubtful: in <kbd>k</kbd>, `x1` drops ring 1.
 
@@ -188,7 +189,7 @@ Check the parts, the groups and the title. `problems` counts what partitor is no
 
 ## Build and print {#build eyebrow="Stage 5 · takes minutes"}
 
-Press <kbd>r</kbd>. partitor writes one PDF per part, one per group, and a large-print copy of each. A long score takes several minutes. Other services on the host keep running.
+Press <kbd>r</kbd>. partitor writes one PDF per part, one per group, and a large-print copy of each. A long score takes several minutes.
 
 To build only some parts, type `r Trombones` or `r 2 4`. The other files stay.
 
@@ -203,6 +204,6 @@ The parts are in the `parts` folder of the item. The name starts with the part:
 ```
 
 - **Normal copy:** Letter (or A4), double-sided.
-- **Large-print copy** (`-11x17`): print on 11×17 in (ledger) paper at 100 %. Cut at the dotted line. A4 scores give an `-A3` copy instead, with no cut.
+- **Large-print copy** (`-11x17`): print on 11×17 in paper at 100 %. Cut at the dotted line. A4 scores give an `-A3` copy instead, with no cut.
 
 Other paper and print options: [Advanced](advanced.md).

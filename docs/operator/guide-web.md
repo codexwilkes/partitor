@@ -4,7 +4,7 @@
 page_title: partitor Operator Flow (web app)
 title: From score to parts
 lede: >-
-  Turn a score PDF into large-print parts. You work in the web app, in your
+  Turn a score PDF into one PDF per part. You work in the web app, in your
   browser. Make every change first, review, then build once. The analysis and
   the build take minutes.
 stages:
@@ -24,9 +24,7 @@ footer: >-
 ## What you need {#before eyebrow="Before you start"}
 
 - A score PDF: vector (from notation software) or a scan. Scans at 300 dpi greyscale work best.
-- A desktop computer with a recent Chrome, Edge, Firefox or Safari. No install and no account. The first visit downloads the app once. Limits: the Web browser tab of the Download page.
-
-The web app is supported, with limits: it is slower than Linux, and its text recognition can differ. Linux is the primary system: see the Terminal guide.
+- A desktop computer with a recent browser. No install and no account. Browsers, speed, and limits: the Web browser tab of the Download page.
 
 Your scores stay on your computer. partitor runs in the browser and uploads nothing. The browser keeps your pieces, but it can clear them: **Save zip** keeps a copy of a piece, and **Open a saved zip** brings it back.
 
@@ -42,7 +40,7 @@ The piece gets an id: `2026-10-0001` (year, month, number). It shows under **You
 
 ## Analyse and check the proof {#analyse eyebrow="Stage 2 · takes minutes"}
 
-partitor reads every page. It makes no parts yet. The status line shows what partitor does. Keep the page open. If it closes, partitor keeps the pages analysed and the answers given so far, and asks **Continue where you stopped?** when you open it again. The questions of a new score go on with the next one.
+partitor reads every page. It makes no parts yet. The status line shows what partitor does. Keep the page open. If it closes, partitor keeps the pages analysed and the answers given so far, and asks **Continue where you stopped?** when you open it again. The questions then go on where they stopped.
 
 When the analysis ends, the proof shows beside the questions. Click a page to open it larger.
 
@@ -151,9 +149,8 @@ At the end of the questions partitor asks “Build now?”. Above it, the page s
 - **Steps:** each step with its state: ✓ (done), the count of its open problems (“Bars: 2 open”), or “not yet” (**Build** before a build, and **Check the parts** until the parts are built).
 - **Problems:** one at a time, framed on the proof: how bad it is, **Why**, **Check**, and buttons that fix it. **Later** puts a problem aside. **Next problem** shows the next one. After a fix, **Undo** takes it back.
 - **History of changes:** the saved changes, newest first. **Take back** on each.
-- **Your parts**, after a build: **See the parts** shows each part page by page, with the page turns, the rests of several bars and the cues marked. A red mark is a page turn while the part plays; choose it, then **Show in the problems**.
 
-Check the parts, the groups and the title. If something is wrong, open its step (stage 3). Nothing is built yet.
+Check the parts, the groups, and the title. If something is wrong, open its step (stage 3).
 
 **Ambitus.** The lowest and highest note of each part, printed before the first system. The proof rings them in green, with the bar. Fix them with **Ambitus (lowest and highest note)** under **All commands**; **✕ Not a note** drops a false ring.
 
@@ -175,7 +172,7 @@ To build only some parts: **All commands**, then **Build some parts…**. Tick t
 
 ### The part files
 
-After the build the page says “Parts built” with the number. **Download parts** gives a zip of the part PDFs. **Your parts** lists each file with its pages and page turns. A part that turns while it plays has **Fix page turns**. The file name starts with the part:
+After the build the page says “Parts built” with the number. **Download parts** gives a zip of the part PDFs. **Your parts** lists each file with its pages and page turns. A part that turns while it plays has **Fix page turns**. **See the parts** shows each part page by page, with the page turns, the multi-bar rests, and the cues marked. A red mark is a page turn while the part plays; choose it, then **Show in the problems**. The file name starts with the part:
 
 ```
 06-bass-trombone-Bach-Example--2026-10-0001.pdf
@@ -184,6 +181,6 @@ After the build the page says “Parts built” with the number. **Download part
 ```
 
 - **Normal copy:** Letter (or A4), double-sided.
-- **Large-print copy** (`-11x17`): print on 11×17 in (ledger) paper at 100 %. Cut at the dotted line. A4 scores give an `-A3` copy instead, with no cut.
+- **Large-print copy** (`-11x17`): print on 11×17 in paper at 100 %. Cut at the dotted line. A4 scores give an `-A3` copy instead, with no cut.
 
-**Save zip** on the card keeps a copy of the whole piece. Other paper and print options: [Advanced](advanced-web.md).
+Other paper and print options: [Advanced](advanced-web.md).
