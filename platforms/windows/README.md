@@ -24,8 +24,8 @@ loads them). The program itself has had a short smoke test.
 - **Not signed.** Windows SmartScreen may show "Windows protected your PC" for the installer and
   for `partitor.exe`. Click "More info", then "Run anyway". Code signing waits until the project
   has donations to pay for it.
-- **OCR can differ from Linux.** The installer bundles Tesseract 5.4.0; Ubuntu 24.04 has 5.3.4. On
-  2 of 10 real scan pages the two read a staff label differently. Check the staff names in
+- **OCR can differ from Linux.** The installer bundles Tesseract 5.4.0. Ubuntu 26.04 has 5.5.0, and
+  Ubuntu 24.04 has 5.3.4. On 2 of 10 real scan pages, 5.4.0 and 5.3.4 read a staff label differently. Check the staff names in
   `partitor show` after a scan.
 - **Open files.** If a viewer holds a part PDF open, a build stops with one error that names the
   file (or the folder, when the part set moves). Close the file and run the command again.

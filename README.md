@@ -85,8 +85,8 @@ sudo bin/partitor-quick-install
 
 Then log out and log in again. Copy a score PDF into
 `/var/lib/partitor/library/inbox/` and run `sudo partitor`. Choose "new from
-inbox"; partitor asks which staff is which part. The Terminal guide walks
-through a piece: <https://partitor.ca/guide/terminal/>.
+inbox"; partitor asks which staff is which part. The
+[Terminal guide](https://partitor.ca/guide/terminal/) walks through a piece.
 
 Ubuntu 24.04: the pinned packages install and the tests pass (CPython 3.12.3).
 The installer is not tested there yet.

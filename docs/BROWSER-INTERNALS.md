@@ -71,7 +71,7 @@ upload, the browser cannot keep using an old worker with a new page.
 - **One job.** WebAssembly cannot fork. The pack's hook `can_fork` says no, and the entry point sets
   `PARTITOR_JOBS=1`. `--jobs` above 1 runs one job and gives one `jobs:` warning.
 - **OCR can differ from Linux.** tesseract.js-core 6.1.2 contains Tesseract 5.1.0; Ubuntu 24.04 has
-  5.3.4. The language data is the same file. On a 12-page scan the two read 3 things differently:
+  5.3.4 (Ubuntu 26.04 has 5.5.0, not compared yet). The language data is the same file. On a 12-page scan the two read 3 things differently:
   two staff labels and one printed bar number. Check the staff names in the wizard.
 - **Library versions differ from Linux.** The browser has numpy 2.2.5, OpenCV 4.11.0.86 and PyYAML
   6.0.2 (the Pyodide 0.29.5 builds); Linux pins newer versions (`requirements.txt`). PyMuPDF is
