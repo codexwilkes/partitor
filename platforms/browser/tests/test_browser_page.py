@@ -1533,6 +1533,28 @@ class StartUpTests(unittest.TestCase):
         w = (self.WEB / "worker.js").read_text(encoding="utf-8")
         self.assertLess(w.index("prefetch(build);"), w.index("await loadPyodide"))
 
+    def test_the_worker_reads_english_at_start_and_the_other_languages_on_first_use(self):
+        w = (self.WEB / "worker.js").read_text(encoding="utf-8")
+        start = w[w.index("function startHeavy"):w.index("const ready = ")]
+        self.assertEqual(start.count('fetchBytes("eng.traineddata")'), 1)
+        for lang in ("deu", "lat", "ita", "fra"):
+            self.assertNotIn(f'fetchBytes("{lang}', w)                          # no read of them at start-up
+        self.assertIn('const OCR_LANGS = ["eng", "deu", "lat", "ita", "fra"];', w)
+        self.assertIn("langs: OCR_LANGS, loadLang", start)
+        self.assertIn("x.open(\"GET\", lang + \".traineddata\", false);", w)    # a synchronous request on the warm cache
+        self.assertLess(start.index('mark("ocr ready")'), start.index('fetch(l + ".traineddata", {priority: "low"})'))
+        self.assertIn('"eng.traineddata"', w[w.index("const prefetch"):w.index("// The OCR languages")])   # B4
+
+    def test_the_worker_unpacks_the_package_pyc_only_for_the_python_that_made_them(self):
+        w = (self.WEB / "worker.js").read_text(encoding="utf-8")
+        start = w[w.index("function startHeavy"):w.index("const ready = ")]
+        self.assertLess(start.index('py.loadPackage(["numpy"'), start.index("await unpackSitePyc(py, build);"))
+        fn = w[w.index("async function unpackSitePyc"):w.index("// The heavy part")]
+        self.assertIn("build.python", fn)
+        self.assertIn("build.pyc_tag", fn)
+        self.assertIn('extractDir: "/"', fn)
+        self.assertIn('"site-pyc.zip" + V', w[w.index("const prefetch"):w.index("// The OCR languages")])
+
     def test_the_page_keeps_and_shows_the_list_of_the_last_visit(self):
         h = (self.WEB / "index.html").read_text(encoding="utf-8")
         self.assertIn("function showSnapshot()", h)

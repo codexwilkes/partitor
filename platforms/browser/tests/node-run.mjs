@@ -14,6 +14,7 @@
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
+import { unpackSitePyc } from "./site-pyc.mjs";
 
 const [dist, engine, work, ...args] = process.argv.slice(2);
 const req = createRequire(path.resolve(dist) + "/");
@@ -22,9 +23,13 @@ const build = JSON.parse(fs.readFileSync(path.join(dist, "build.json"), "utf8"))
 const py = await loadPyodide({ indexURL: path.resolve(dist) + "/" });
 await py.loadPackage(["numpy", "opencv-python", "pyyaml", path.resolve(dist, build.pymupdf)],
                      { messageCallback: () => {} });
+unpackSitePyc(py, dist);                    // the .pyc of the packages, as the worker does
 py.unpackArchive(new Uint8Array(fs.readFileSync(engine)), "zip", { extractDir: "/engine" });
 const { setupOcr } = req("./ocr-bridge.js");
-await setupOcr(req("./tesseract-core-simd.js"), new Uint8Array(fs.readFileSync(path.join(dist, "eng.traineddata"))));
+// as web/worker.js: eng at start, the other languages on first use
+await setupOcr(req("./tesseract-core-simd.js"), { eng: new Uint8Array(fs.readFileSync(path.join(dist, "eng.traineddata"))) },
+               { langs: ["eng", "deu", "lat", "ita", "fra"],
+                 loadLang: l => new Uint8Array(fs.readFileSync(path.join(dist, `${l}.traineddata`))) });
 py.FS.mkdirTree("/work");
 py.FS.mount(py.FS.filesystems.NODEFS, { root: path.resolve(work) }, "/work");
 py.runPython(`import sys; sys.path[:0] = ["/engine/lib", "/engine/platforms/browser"]`);

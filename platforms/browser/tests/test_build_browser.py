@@ -248,6 +248,9 @@ class OutputTests(unittest.TestCase):
         self.assertEqual(bb.build_token(d), a)
         (d / "engine.zip").write_bytes(b"other engine")
         self.assertNotEqual(bb.build_token(d), a)
+        b = bb.build_token(d)
+        (d / bb.SITE_PYC).write_bytes(b"site pyc")                # a changed archive of .pyc files is a new build
+        self.assertNotEqual(bb.build_token(d), b)
 
     def test_the_site_root_is_the_musician_page_and_dev_the_test_page(self):
         self.assertEqual(bb.redirects_text(), "/dev  /dev.html  302\n")        # / serves index.html
@@ -282,6 +285,36 @@ class OutputTests(unittest.TestCase):
         bb.write_engine_zip(ROOT, d / "a.zip")
         bb.write_engine_zip(ROOT, d / "b.zip")
         self.assertEqual((d / "a.zip").read_bytes(), (d / "b.zip").read_bytes())
+
+    def test_engine_zip_takes_the_pyc_files_in_sorted_order(self):
+        d = Path(tempfile.mkdtemp(prefix="ez-"))
+        self.addCleanup(shutil.rmtree, d)
+        with zipfile.ZipFile(d / "pyc.zip", "w") as z:
+            z.writestr("lib/partitor/__pycache__/zz.cpython-313.pyc", b"b")
+            z.writestr("lib/partitor/__pycache__/aa.cpython-313.pyc", b"a")
+        plain = bb.write_engine_zip(ROOT, d / "plain.zip")
+        n = bb.write_engine_zip(ROOT, d / "with.zip", d / "pyc.zip")
+        self.assertEqual(n, plain + 2)
+        with zipfile.ZipFile(d / "with.zip") as z:
+            names = z.namelist()
+            self.assertEqual(z.read("lib/partitor/__pycache__/aa.cpython-313.pyc"), b"a")
+        self.assertEqual(names, sorted(names))
+        bb.write_engine_zip(ROOT, d / "again.zip", d / "pyc.zip")
+        self.assertEqual((d / "with.zip").read_bytes(), (d / "again.zip").read_bytes())
+
+    def test_compile_pyc_without_node_stops_with_a_clear_message(self):
+        with mock.patch.object(bb.shutil, "which", return_value=None):
+            with self.assertRaises(bb.BuildError) as cm:
+                bb.compile_pyc(Path("x"), Path("y"), "z.whl", Path(tempfile.gettempdir()) / "pyc-none")
+        self.assertIn("node is not on PATH", str(cm.exception))
+        self.assertIn("--no-pyc", str(cm.exception))
+
+    def test_main_knows_no_pyc(self):
+        with mock.patch.object(bb, "build", return_value=[]) as b, mock.patch("sys.stdout", new_callable=io.StringIO):
+            bb.main(["--out", tempfile.gettempdir() + "/x-dist", "--no-pyc"])
+            self.assertIs(b.call_args.kwargs["pyc"], False)
+            bb.main(["--out", tempfile.gettempdir() + "/x-dist"])
+            self.assertIs(b.call_args.kwargs["pyc"], True)
 
     def test_file_size_limit(self):
         d = Path(tempfile.mkdtemp(prefix="sz-"))
@@ -320,7 +353,7 @@ class BuildTests(unittest.TestCase):
         out = self.d / "dist"
         with mock.patch.object(bb, "fetch", side_effect=self.fake_fetch), \
                 mock.patch("sys.stdout", new_callable=io.StringIO):
-            names = bb.build(ROOT, self.d / "cache", out, self.manifest)
+            names = bb.build(ROOT, self.d / "cache", out, self.manifest, pyc=False)
         self.assertEqual(sorted(names), sorted(p.name for p in out.iterdir()))
         for f in ("index.html", "dev.html", "worker.js", "ocr-bridge.js", "engine.zip", "_headers", "_redirects",
                   "build.json", "SOURCE.txt", "THIRD-PARTY.txt", "LICENSE", "NOTICE", "eng.traineddata", "help.json",
@@ -341,6 +374,37 @@ class BuildTests(unittest.TestCase):
         self.assertIn("github.com/codexwilkes/partitor", (out / "SOURCE.txt").read_text(encoding="utf-8"))
         self.assertIn("tessdata 1: MIT", (out / "THIRD-PARTY.txt").read_text(encoding="utf-8"))
 
+    def test_build_without_pyc_has_no_archive_and_no_python(self):
+        out = self.build_out()
+        self.assertFalse((out / bb.SITE_PYC).exists())
+        info = json.loads((out / "build.json").read_text(encoding="utf-8"))
+        self.assertNotIn("python", info)
+        with zipfile.ZipFile(out / "engine.zip") as z:
+            self.assertFalse([n for n in z.namelist() if n.endswith(".pyc")])
+
+    def test_build_with_pyc_ships_the_archives_and_the_python_that_made_them(self):
+        def fake_compile(out, engine_zip, pymupdf, work):
+            self.assertEqual(pymupdf, "pymupdf-1-wasm32.whl")
+            work.mkdir(parents=True, exist_ok=True)
+            with zipfile.ZipFile(work / "engine-pyc.zip", "w") as z:
+                z.writestr("lib/partitor/__pycache__/hooks.cpython-313.pyc", b"E")
+            with zipfile.ZipFile(work / "site-pyc.zip", "w") as z:
+                z.writestr("lib/python3.13/site-packages/yaml/__pycache__/x.cpython-313.pyc", b"S")
+            return {"python": "3.13.2", "cache_tag": "cpython-313"}
+        out = self.d / "dist"
+        with mock.patch.object(bb, "fetch", side_effect=self.fake_fetch), \
+                mock.patch.object(bb, "compile_pyc", side_effect=fake_compile), \
+                mock.patch("sys.stdout", new_callable=io.StringIO):
+            names = bb.build(ROOT, self.d / "cache", out, self.manifest)
+        self.assertIn(bb.SITE_PYC, names)
+        self.assertEqual(sorted(names), sorted(p.name for p in out.iterdir()))        # the work folder is gone
+        info = json.loads((out / "build.json").read_text(encoding="utf-8"))
+        self.assertEqual((info["python"], info["pyc_tag"]), ("3.13.2", "cpython-313"))
+        with zipfile.ZipFile(out / "engine.zip") as z:
+            self.assertEqual(z.read("lib/partitor/__pycache__/hooks.cpython-313.pyc"), b"E")
+        with zipfile.ZipFile(out / bb.SITE_PYC) as z:
+            self.assertEqual(z.read("lib/python3.13/site-packages/yaml/__pycache__/x.cpython-313.pyc"), b"S")
+
     # the fonts of the page (@fontsource 5.3.0, unchanged): VISUAL-CORRECTIONS V3
     FONT_SHA = {
         "eb-garamond-latin-600-normal.woff2": "6a195b7e4f518d53813581f415d7956e02049dd2762b4b9a3af80d56b4257e28",
@@ -354,7 +418,7 @@ class BuildTests(unittest.TestCase):
         out = self.d / "dist"
         with mock.patch.object(bb, "fetch", side_effect=self.fake_fetch), \
                 mock.patch("sys.stdout", new_callable=io.StringIO):
-            bb.build(ROOT, self.d / "cache", out, self.manifest)
+            bb.build(ROOT, self.d / "cache", out, self.manifest, pyc=False)
         return out
 
     def test_the_fonts_of_the_page_are_in_dist_unchanged(self):
@@ -388,7 +452,7 @@ class BuildTests(unittest.TestCase):
         self.files["eng.traineddata"] = b"other"
         with mock.patch.object(bb, "fetch", side_effect=self.fake_fetch), \
                 mock.patch("sys.stdout", new_callable=io.StringIO), self.assertRaises(bb.BuildError):
-            bb.build(ROOT, self.d / "cache", out, self.manifest)
+            bb.build(ROOT, self.d / "cache", out, self.manifest, pyc=False)
         self.assertEqual([p.name for p in out.iterdir()], ["build.json"])
 
     def test_build_refuses_a_folder_it_did_not_make(self):
@@ -397,7 +461,7 @@ class BuildTests(unittest.TestCase):
         (out / "keep.txt").write_text("x", encoding="utf-8")
         with mock.patch.object(bb, "fetch", side_effect=self.fake_fetch), \
                 mock.patch("sys.stdout", new_callable=io.StringIO), self.assertRaises(bb.BuildError):
-            bb.build(ROOT, self.d / "cache", out, self.manifest)
+            bb.build(ROOT, self.d / "cache", out, self.manifest, pyc=False)
         self.assertTrue((out / "keep.txt").is_file())
 
     def test_main_exit_code_on_a_mismatch(self):

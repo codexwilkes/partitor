@@ -2007,6 +2007,12 @@ Policy of the maintainer (keep it):
   - The browser stays experimental until its output equals Linux on the real-page set. Its
     library versions (Pyodide) differ from the Linux pins, so one codebase does not yet give the
     same output. `platforms/browser/tests/node-unittest.mjs` runs core unit tests inside Pyodide.
+  - Web start-up (1.1.3, output unchanged): the build compiles the `.pyc` files of the engine (in `engine.zip`) and of the
+    packages (`site-pyc.zip`) with Pyodide itself, so the web start does not compile sources; the worker unpacks
+    the package archive only when its Python equals the one that compiled it (`build.json`). English OCR data
+    is read at start, the other languages on first use (`ocr-bridge.js`, `loadLang`; the list `partitorOcrLangs()` is
+    unchanged). The clef templates are drawn with a `TextWriter` and one `Font` object (`clef._clef_template`): the same
+    pixels as `insert_text`, a test pins them. Details: `platforms/browser/README.md`, "Start-up".
 - **A platform fix stays in its pack** (`platforms/<os>/`). It goes into the core only when it
   is better for every system, Linux included, on its own merits: for example LF line endings
   or a clear error for a file that cannot be written. Such a change is a core change: it has its

@@ -567,7 +567,7 @@ class TextFileNewlineTests(unittest.TestCase):
     def test_every_write_text_sets_newline(self):
         for path in sorted(PKG.glob("*.py")):
             code = path.read_text(encoding="utf-8")
-            for m in re.finditer(r"\.write_text\(", code):
+            for m in re.finditer(r"(?<!\btw)\.write_text\(", code):      # not the TextWriter of pymupdf (clef._clef_template)
                 depth, i = 1, m.end()
                 while depth:
                     depth += {"(": 1, ")": -1}.get(code[i], 0)

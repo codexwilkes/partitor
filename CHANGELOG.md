@@ -8,6 +8,26 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.1.3 — 2026-12-20
+
+Faster web start-up and clef templates, no change of output (PATCH: no new key, file or command). Every piece analyses its pages again once, at its next build (the analysis code changed).
+
+### Changed
+- Web: the build compiles `.pyc` files with Pyodide itself. `engine.zip` holds the `.pyc` of the engine and of the pack, and the new
+  `site-pyc.zip` (3 MB) those of numpy, OpenCV, PyYAML and PyMuPDF; the worker unpacks it after the packages load and before the first
+  import, only when the running Python is the one that compiled the files (`build.json`: `python`, `pyc_tag`). Cold import of the
+  packages and the engine in Pyodide under Node: 4.2 s before, 1.3 s with the archives (3 runs each: 4.15 to 4.21 s and 1.25 to 1.38 s,
+  the unpack of 0.3 s included). Two builds give the same bytes. `build-browser.py` needs Node 20 or later for it (`--no-pyc` builds
+  without them).
+- Web: the OCR reads only the English data before "ocr ready" (4.1 MB, not 12.7 MB), and `eng.traineddata` joins the files that
+  download at once. German, Latin, Italian and French are fetched at low priority afterwards (to warm the HTTP cache) and
+  read on first use by a synchronous request; the engine still sees all five languages. A language that cannot be read gives the
+  error of before (`tesseract: no data for ...`). The effect on the network was not measured.
+- The clef templates are drawn with a `TextWriter` and one kept `Font` object (`clef._clef_template`): the same pixels as `insert_text`
+  (360 cases of 3 glyphs and 40 sizes native, 21 in Pyodide, 0 differences), 0.3 s to 0.02 s on Linux, about 1 s less in the browser.
+- The Node tests unpack `site-pyc.zip` and load languages as the worker does; new tests for the archives (same bytes twice, same modules
+  with and without them, an archive of another Python is skipped), the lazy OCR languages and the template pixels.
+
 ## 1.1.2 — 2026-12-20
 
 Refactor and speed, no change of output (PATCH: no new key, file or command). Every piece analyses its pages again once, at its next build (the analysis code changed).

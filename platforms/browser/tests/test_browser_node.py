@@ -22,6 +22,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -379,6 +380,8 @@ class NodeEngineTests(unittest.TestCase):
         "test_analysis.TestChainOwners.test_chain_runs_through_a_row_in_later_passes",
         "test_layout.TestHeaderTitles.test_a_centred_title_over_the_second_system_is_found",
         "test_layout.TestMixedStaffSizes.test_both_sizes_found_in_one_system",
+        # the clef template drawn with a TextWriter and one Font (1.1.3, B5): the pixels of insert_text(fontfile=)
+        "test_clef.TestClefModuleState.test_template_pixels_equal_the_insert_text_render",
     )
 
     def test_justify_tests_pass_in_32_bit_webassembly(self):
@@ -419,11 +422,117 @@ class NodeOcrLanguagesTests(unittest.TestCase):
         self.assertIn("deu", got["_langs"])
         self.assertNotIn("ä", got["eng"])
         self.assertIn("ä", got["eng+deu"])
+        self.assertEqual(got["_loads_start"], [])                                  # only eng is read at start-up
+        self.assertEqual(got["_loads_after"]["eng"], [])                          # English needs no other language
+        self.assertEqual(got["_loads_after"]["eng+deu"], ["deu"])                 # German loads on first use
+
+    def test_a_language_loads_once_and_a_failed_load_gives_the_old_error(self):
+        import pymupdf
+        with tempfile.TemporaryDirectory(prefix="browser-ocr-") as tmp:
+            doc = pymupdf.open()
+            page = doc.new_page(width=200, height=40)
+            page.insert_text((5, 28), "Flute", fontsize=22, fontname="tiro")
+            pm = page.get_pixmap(dpi=144, colorspace=pymupdf.csGRAY)
+            raw = Path(tmp, "line.raw")
+            raw.write_bytes(pm.samples)
+            r = subprocess.run([NODE, str(PACK / "tests" / "node-ocr-langs.mjs"), str(DIST), str(raw),
+                                str(pm.width), str(pm.height), "eng+deu", "eng+deu", "eng+lat", "eng+xxx"],
+                               capture_output=True, text=True, timeout=300, env={**os.environ, "LOAD_FAIL": "lat"})
+            self.assertEqual(r.returncode, 0, r.stdout[-1500:] + r.stderr[-1500:])
+            got = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertEqual(got["_loads_after"]["eng+deu"], ["deu"])                 # the second read of deu loads nothing
+        self.assertEqual(got["eng+lat"], "ERROR tesseract: no data for eng+lat")  # the text of today
+        self.assertEqual(got["_loads_after"]["eng+lat"], ["deu", "lat"])
+        self.assertEqual(got["eng+xxx"], "ERROR tesseract: no data for eng+xxx")  # a language nobody lists: no load call
+        self.assertEqual(got["_loads_after"]["eng+xxx"], ["deu", "lat"])
+
+    def test_eng_plus_deu_matches_the_tesseract_program(self):
+        import pymupdf
+        with tempfile.TemporaryDirectory(prefix="browser-ocr-") as tmp:
+            doc = pymupdf.open()
+            page = doc.new_page(width=310, height=40)
+            page.insert_text((5, 28), "Flöte Über Mädchen", fontsize=22, fontname="tiro")
+            pm = page.get_pixmap(dpi=144, colorspace=pymupdf.csGRAY)
+            raw = Path(tmp, "line.raw")
+            raw.write_bytes(pm.samples)
+            r = subprocess.run([NODE, str(PACK / "tests" / "node-ocr-langs.mjs"), str(DIST), str(raw),
+                                str(pm.width), str(pm.height), "eng+deu"], capture_output=True, text=True, timeout=300)
+            self.assertEqual(r.returncode, 0, r.stdout[-1500:] + r.stderr[-1500:])
+            got = json.loads(r.stdout.strip().splitlines()[-1])
         tess = shutil.which("tesseract")
         if tess and Path("/usr/share/tesseract-ocr/5/tessdata/deu.traineddata").is_file():
             nat = subprocess.run([tess, "stdin", "stdout", "--psm", "7", "-l", "eng+deu"],
                                  input=pm.tobytes("png"), capture_output=True, timeout=120)
             self.assertEqual(got["eng+deu"], " ".join(nat.stdout.decode("utf-8").split()))     # as on Linux
+
+
+@unittest.skipIf(_skip_reason(), _skip_reason())
+class NodePycTests(unittest.TestCase):
+    """B1, B2 (1.1.3): the .pyc files are compiled by Pyodide, are the same bytes on a second build, give the same
+    modules, and an archive of another Python is not unpacked."""
+
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location("partitor_build_browser_pyc", PACK / "build-browser.py")
+        cls.bb = bb = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(bb)
+        cls.work = Path(tempfile.mkdtemp(prefix="browser-pyc-"))
+        bb.write_engine_zip(ROOT, cls.work / "engine-src.zip")
+        build = json.loads((DIST / "build.json").read_text(encoding="utf-8"))
+        cls.info = bb.compile_pyc(DIST, cls.work / "engine-src.zip", build["pymupdf"], cls.work / "a")
+        bb.compile_pyc(DIST, cls.work / "engine-src.zip", build["pymupdf"], cls.work / "b")
+        bb.write_engine_zip(ROOT, cls.work / "engine.zip", cls.work / "a" / "engine-pyc.zip")
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.work, True)
+
+    def test_the_build_gives_the_same_bytes_twice(self):
+        for name in ("engine-pyc.zip", "site-pyc.zip", "pyc-info.json"):
+            self.assertEqual((self.work / "a" / name).read_bytes(), (self.work / "b" / name).read_bytes(), name)
+
+    def test_the_archives_hold_the_pyc_files_of_pyodide(self):
+        self.assertRegex(self.info["python"], r"^3\.13\.\d+$")
+        self.assertEqual(self.info["cache_tag"], "cpython-313")
+        with zipfile.ZipFile(self.work / "a" / "engine-pyc.zip") as z:
+            names = z.namelist()
+        self.assertIn("lib/partitor/__pycache__/hooks.cpython-313.pyc", names)
+        self.assertIn("platforms/browser/partitor_browser/__pycache__/pack.cpython-313.pyc", names)
+        with zipfile.ZipFile(self.work / "a" / "site-pyc.zip") as z:
+            names = z.namelist()
+            self.assertEqual(names, sorted(names))
+        for pkg in ("numpy", "cv2", "yaml", "pymupdf"):
+            self.assertTrue([n for n in names if n.startswith(f"lib/python3.13/site-packages/{pkg}/") and n.endswith(".cpython-313.pyc")], pkg)
+        self.assertFalse([n for n in names if not n.endswith(".pyc")])
+
+    def cold(self, site: str, *extra: str) -> dict:
+        r = subprocess.run([NODE, str(PACK / "tests" / "node-cold.mjs"), str(DIST), str(self.work / "engine.zip"), site, *extra],
+                           capture_output=True, text=True, timeout=600)
+        self.assertEqual(r.returncode, 0, r.stdout[-1500:] + r.stderr[-1500:])
+        return json.loads(r.stdout.strip().splitlines()[-1])
+
+    def test_a_cold_import_gives_the_same_modules_with_and_without_the_archives(self):
+        site = str(self.work / "a" / "site-pyc.zip")
+        build = json.loads((DIST / "build.json").read_text(encoding="utf-8"))
+        bj = self.work / "build-ok.json"
+        bj.write_text(json.dumps({**build, "python": self.info["python"], "pyc_tag": self.info["cache_tag"]}), encoding="utf-8")
+        without = self.cold("-")
+        with_ = self.cold(site, str(bj))
+        self.assertEqual(with_["unpack"], "unpacked")
+        self.assertEqual(with_["modules"], without["modules"])
+        print(f"\ncold import (s) without {without['seconds']}\n                with    {with_['seconds']}", file=sys.stderr)
+
+    def test_an_archive_of_another_python_is_not_unpacked(self):
+        site = str(self.work / "a" / "site-pyc.zip")
+        build = json.loads((DIST / "build.json").read_text(encoding="utf-8"))
+        bad = self.work / "build-old.json"
+        bad.write_text(json.dumps({**build, "python": "3.12.1", "pyc_tag": "cpython-312"}), encoding="utf-8")
+        got = self.cold(site, str(bad))
+        self.assertTrue(got["unpack"].startswith("skipped: compiled for 3.12.1 cpython-312, running 3.13"), got["unpack"])
+        none = self.work / "build-none.json"
+        none.write_text(json.dumps({k: v for k, v in build.items() if k not in ("python", "pyc_tag")}), encoding="utf-8")                      # a build without .pyc: no "python"
+        self.assertEqual(self.cold(site, str(none))["unpack"], "skipped: build.json names no Python")
+        self.assertEqual(self.cold(site, str(bad))["modules"], self.cold("-")["modules"])    # the packages still import
 
 
 if __name__ == "__main__":

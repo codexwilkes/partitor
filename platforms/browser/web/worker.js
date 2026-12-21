@@ -105,9 +105,36 @@ self.partitorEvent = (kind, json) => {
 // The big files start to download at once, at low priority, so they come while Pyodide starts. The
 // HTTP cache keeps them for loadPackage and fetchBytes below. 
 const prefetch = build => {
-  for (const f of ["engine.zip" + V, ...(build.heavy || [build.pymupdf])])
+  for (const f of ["engine.zip" + V, "eng.traineddata", ...(build.python ? ["site-pyc.zip" + V] : []), ...(build.heavy || [build.pymupdf])])
     fetch(f, {priority: "low"}).then(r => r.arrayBuffer(), () => {});
 };
+// The OCR languages (tesseract names; eng is read at start-up). The data of the others is read on first use:
+// loadLang is called by ocr-bridge.js (synchronous: a sync XHR is allowed in a Web Worker; the file
+// comes from the HTTP cache that the low-priority fetches in startHeavy fill).
+const OCR_LANGS = ["eng", "deu", "lat", "ita", "fra"];
+function loadLang(lang) {
+  const x = new XMLHttpRequest();
+  x.open("GET", lang + ".traineddata", false);
+  x.responseType = "arraybuffer";
+  x.send();
+  if (x.status !== 200) throw new Error(`${lang}.traineddata: HTTP ${x.status}`);
+  return new Uint8Array(x.response);
+}
+// site-pyc.zip: the .pyc files of numpy, OpenCV, PyYAML and PyMuPDF, compiled by Pyodide at build time (mkpyc.mjs). The
+// interpreter reads them instead of compiling the sources (about 2 s of the start-up). They go into site-packages
+// before the first import of these packages, and only when this Python is the one that compiled them (build.json:
+// python and pyc_tag); else the packages compile as before. A failure here never stops the start.
+async function unpackSitePyc(py, build) {
+  if (!build.python) return;
+  try {
+    const run = py.runPython("import sys; sys.version.split()[0] + ' ' + sys.implementation.cache_tag").split(" ");
+    if (run[0] !== build.python || run[1] !== build.pyc_tag) {
+      console.debug(`[start-up] site .pyc skipped: compiled for ${build.python} ${build.pyc_tag}, running ${run[0]} ${run[1]}`);
+      return;
+    }
+    py.unpackArchive(await fetchBytes("site-pyc.zip" + V), "zip", {extractDir: "/"});
+  } catch (e) { console.debug(`[start-up] site .pyc not used: ${e}`); }
+}
 // The heavy part: numpy, OpenCV, PyMuPDF and Tesseract. The page shows the library without them; every
 // command except the light ones (LIGHT) waits for this (heavyReady).
 let heavyReady = null;
@@ -116,16 +143,17 @@ function startHeavy(py, build, t0) {
   return heavyReady = (async () => {
     await py.loadPackage(["numpy", "opencv-python", "./" + build.pymupdf]);
     mark("packages loaded");
+    await unpackSitePyc(py, build);
+    mark("site .pyc unpacked");
     let ocr = "off";
     try {
-      const trained = {eng: await fetchBytes("eng.traineddata")};      // the other languages: P-029; one that fails to load is left out
-      await Promise.all(["deu", "lat", "ita", "fra"].map(async l => {
-        try { trained[l] = await fetchBytes(l + ".traineddata"); } catch (e) { out(`OCR language ${l} not loaded: ${e}\n`); } }));
-      await setupOcr(TesseractCore, trained, {locateFile: f => "./" + f});
+      const trained = {eng: await fetchBytes("eng.traineddata")};      // the other languages load on first use (loadLang)
+      await setupOcr(TesseractCore, trained, {locateFile: f => "./" + f, langs: OCR_LANGS, loadLang});
       ocr = partitorOcrVersion();
     } catch (e) { out(`OCR not loaded: ${e}\n`); }
     mark("ocr ready");
     postMessage({heavy: {ocr}});
+    for (const l of OCR_LANGS.slice(1)) fetch(l + ".traineddata", {priority: "low"}).then(r => r.arrayBuffer(), () => {});   // warm the HTTP cache only; no byte is kept
     return ocr;
   })();
   heavyReady.catch(e => out(`partitor could not load OpenCV or PyMuPDF: ${e}\n`));

@@ -966,8 +966,55 @@ class TestClefModuleState(unittest.TestCase):
             pymupdf.open = real
             clef._CLEF_TPL.clear()
         self.assertEqual(len(calls), 1)
-        self.assertEqual(len(clef._TPL_DOC), 1)
+        self.assertEqual(sorted(clef._TPL_DOC), ["doc", "font", "font_file"])
         self.assertEqual(clef._TPL_DOC["doc"].page_count, 0)
+
+    def test_templates_share_one_font_object(self):
+        import pymupdf
+        clef._CLEF_TPL.clear()
+        clef._TPL_DOC.clear()
+        calls = []
+        real = pymupdf.Font
+
+        def counting(*a, **k):
+            calls.append(1)
+            return real(*a, **k)
+
+        try:
+            pymupdf.Font = counting
+            for kind in "GCF":
+                for sp in (7.0, 8.0, 9.0):
+                    self.assertIsNotNone(clef._clef_template(kind, sp, 1.0))
+        finally:
+            pymupdf.Font = real
+            clef._CLEF_TPL.clear()
+        self.assertEqual(len(calls), 1)
+
+    def test_template_pixels_equal_the_insert_text_render(self):
+        """B5: the TextWriter render gives the grey values of insert_text(fontfile=) (the render before 1.1.3)."""
+        import numpy as np
+        import pymupdf
+        _, file, _ = clef._font("music")
+        if not file:
+            self.skipTest("no music font")
+        doc = pymupdf.open()
+        for kind in "GCF":
+            for sp in (8.0, 10.3, 14.7, 21.2, 33.0, 47.5, 60.0):
+                clef._CLEF_TPL.clear()
+                fs = 4.0 * sp
+                page = doc.new_page(width=fs * 2, height=fs * 3)
+                base = fs * 1.6
+                page.insert_text((fs * 0.2, base), chr(clef.CLEF_GLYPHS[kind]), fontsize=fs,
+                                 fontname="pt-music", fontfile=file)
+                pix = page.get_pixmap(dpi=72, colorspace=pymupdf.csGRAY)
+                doc.delete_page(page.number)
+                m = np.frombuffer(pix.samples, np.uint8).reshape(pix.h, pix.w) < 128
+                rows, cols = np.flatnonzero(m.any(axis=1)), np.flatnonzero(m.any(axis=0))
+                want = m[rows[0]:rows[-1] + 1, cols[0]:cols[-1] + 1]
+                got, ref = clef._clef_template(kind, sp, 1.0)
+                self.assertTrue(np.array_equal(got, want), (kind, sp))
+                self.assertEqual(ref, int(round(base)) - rows[0])
+        clef._CLEF_TPL.clear()
 
     def test_refresh_ambitus_has_no_cli_code(self):
         # It stays pure: the menu part (confirm_ambitus) is for cli_parts (step M7).

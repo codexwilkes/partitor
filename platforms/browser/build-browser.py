@@ -12,7 +12,9 @@ partitor_browser, copy web/ (worker.js, ocr-bridge.js, ask.js, journal.js, help-
 and MiniSearch and the fonts of the page from web/vendor/), and write
 _headers (the cross-origin isolation headers), _redirects (/dev opens dev.html), build.json,
 SOURCE.txt and THIRD-PARTY.txt.
-Only the standard library is used. Exit codes: 0 ok; 1 a step failed."""
+The .pyc files (engine.zip, site-pyc.zip) are compiled by Pyodide itself in Node (mkpyc.mjs), so the
+build needs `node` (20 or later); --no-pyc builds without them. Only the standard library is used in
+this script. Exit codes: 0 ok; 1 a step failed."""
 from __future__ import annotations
 
 import argparse
@@ -49,6 +51,8 @@ NO_CACHE = ("/", "/index.html", "/dev.html", "/dev")   # the pages: the browser 
 BUILD_MARK = "__BUILD__"              # in the pages: replaced by build_token (the worker's address)
 ENGINE_TREES = ("lib", "share", "platforms/browser/partitor_browser")
 ENGINE_FILES = ("VERSION", "LICENSE", "NOTICE")
+SITE_PYC = "site-pyc.zip"             # the .pyc of the packages (B2), unpacked by the worker into site-packages
+TOKEN_FILES = (*WEB_FILES, "engine.zip", SITE_PYC)
 _SHA = re.compile(r"[0-9a-f]{64}")
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 _ZIP_TIME = (1980, 1, 1, 0, 0, 0)                  # fixed: the same tree gives the same zip
@@ -175,17 +179,38 @@ def engine_files(root: Path) -> list[tuple[str, Path]]:
     return sorted(found)
 
 
-def write_engine_zip(root: Path, dest: Path) -> int:
+def write_engine_zip(root: Path, dest: Path, pyc: Path | None = None) -> int:
     """write_engine_zip -> number of files in engine.zip. The zip holds the paths of the repository
-    (lib/partitor/..., share/fonts/...), so the engine finds its fonts as in a checkout."""
-    files = engine_files(root)
+    (lib/partitor/..., share/fonts/...), so the engine finds its fonts as in a checkout. pyc: a zip made
+    by mkpyc.mjs (engine-pyc.zip); its files are added, so the names stay sorted (lib/partitor/__pycache__/...)."""
+    files = [(name, p.read_bytes()) for name, p in engine_files(root)]
+    if pyc is not None:
+        with zipfile.ZipFile(pyc) as z:
+            files += [(n, z.read(n)) for n in z.namelist()]
+    files.sort()
     with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
-        for name, p in files:
+        for name, data in files:
             info = zipfile.ZipInfo(name, _ZIP_TIME)
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
-            z.writestr(info, p.read_bytes())
+            z.writestr(info, data)
     return len(files)
+
+
+def compile_pyc(out: Path, engine_zip: Path, pymupdf: str, work: Path) -> dict:
+    """compile_pyc -> {python, cache_tag} of Pyodide; writes work/engine-pyc.zip and work/site-pyc.zip.
+    Runs mkpyc.mjs in Node with the Pyodide of out (the build machine's Python is another version)."""
+    node = shutil.which("node")
+    if node is None:
+        raise BuildError("node is not on PATH: the .pyc files are compiled by Pyodide in Node "
+                         "(install Node 20 or later, or build with --no-pyc)")
+    work.mkdir(parents=True, exist_ok=True)
+    r = subprocess.run([node, str(HERE / "mkpyc.mjs"), str(out), str(engine_zip), str(work), pymupdf],
+                       capture_output=True, text=True, timeout=900)
+    if r.returncode != 0:
+        raise BuildError(f"mkpyc.mjs failed: {(r.stderr or r.stdout)[-800:]}")
+    print((r.stdout.strip().splitlines() or ["mkpyc: ok"])[-1])
+    return json.loads((work / "pyc-info.json").read_text(encoding="utf-8"))
 
 
 def headers_text() -> str:
@@ -202,8 +227,9 @@ def build_token(out: Path) -> str:
     files and engine.zip of out, before the token goes into the pages). The downloads of the
     manifest have their version in their name."""
     h = hashlib.sha256()
-    for name in (*WEB_FILES, "engine.zip"):
-        h.update(name.encode() + b"\0" + (out / name).read_bytes())
+    for name in TOKEN_FILES:
+        if (out / name).is_file():
+            h.update(name.encode() + b"\0" + (out / name).read_bytes())
     return h.hexdigest()[:12]
 
 
@@ -257,8 +283,9 @@ def check_sizes(out: Path) -> None:
         raise BuildError(f"files above {MAX_FILE >> 20} MiB: {', '.join(big)}")
 
 
-def build(root: Path, cache: Path, out: Path, manifest: Path) -> list[str]:
-    """build -> the names in out. out is made new."""
+def build(root: Path, cache: Path, out: Path, manifest: Path, pyc: bool = True) -> list[str]:
+    """build -> the names in out. out is made new. pyc False: no .pyc files (engine.zip holds sources only,
+    no site-pyc.zip; build.json has no "python")."""
     items = load_manifest(manifest)
     cached = [(it, obtain(it, cache)) for it in items]          # every check before dist changes
     if out.exists():
@@ -277,7 +304,18 @@ def build(root: Path, cache: Path, out: Path, manifest: Path) -> list[str]:
     names += [*VENDOR_FILES, *FONT_FILES]
     shutil.copyfile(root / "lib" / "partitor" / "help.json", out / "help.json")   # the page reads the help by id
     names.append("help.json")
+    pymupdf = next(it["file"] for it in items if it["id"] == "pymupdf")
+    pyc_info: dict = {}
     n = write_engine_zip(root, out / "engine.zip")
+    if pyc:
+        work = out.parent / (out.name + ".pyc-work")
+        try:
+            pyc_info = compile_pyc(out, out / "engine.zip", pymupdf, work)
+            n = write_engine_zip(root, out / "engine.zip", work / "engine-pyc.zip")
+            shutil.copyfile(work / "site-pyc.zip", out / SITE_PYC)
+            names.append(SITE_PYC)
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
     print(f"engine.zip: {n} files")
     token = build_token(out)
     for name in PAGES:
@@ -288,11 +326,11 @@ def build(root: Path, cache: Path, out: Path, manifest: Path) -> list[str]:
     (out / "_redirects").write_text(redirects_text(), encoding="utf-8", newline="\n")
     commit, dirty = git_commit(root)
     version = (root / "VERSION").read_text(encoding="utf-8").strip()
-    pymupdf = next(it["file"] for it in items if it["id"] == "pymupdf")
-    (out / "build.json").write_text(json.dumps({"version": version, "commit": commit, "dirty": dirty,
-                                                "pymupdf": pymupdf,
-                                                "heavy": [it["file"] for it in items if it["id"] in ("numpy", "opencv-python", "pymupdf")],
-                                                "token": token}, indent=1) + "\n",
+    info = {"version": version, "commit": commit, "dirty": dirty, "pymupdf": pymupdf,
+            "heavy": [it["file"] for it in items if it["id"] in ("numpy", "opencv-python", "pymupdf")]}
+    if pyc_info:                  # the Python the .pyc files were compiled with: the worker unpacks site-pyc.zip only for it
+        info.update({"python": pyc_info["python"], "pyc_tag": pyc_info["cache_tag"]})
+    (out / "build.json").write_text(json.dumps({**info, "token": token}, indent=1) + "\n",
                                     encoding="utf-8", newline="\n")
     (out / "SOURCE.txt").write_text(
         f"partitor {version}, commit {commit}{' with local changes' if dirty else ''}.\n"
@@ -311,11 +349,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--cache", default=os.path.join(Path.home(), ".cache", "partitor-browser"),
                     help="folder for the downloads (default: ~/.cache/partitor-browser)")
     ap.add_argument("--out", default=str(HERE / "dist"), help="output folder (default: platforms/browser/dist)")
+    ap.add_argument("--no-pyc", action="store_true",
+                    help="no .pyc files in engine.zip and no site-pyc.zip (the build then does not need node)")
     ap.add_argument("--manifest", default=str(HERE / "manifest.json"), help=argparse.SUPPRESS)
     a = ap.parse_args(argv)
     out = Path(a.out).resolve()
     try:
-        names = build(ROOT, Path(a.cache).expanduser(), out, Path(a.manifest))
+        names = build(ROOT, Path(a.cache).expanduser(), out, Path(a.manifest), pyc=not a.no_pyc)
     except BuildError as e:
         print(f"build-browser: {e}", file=sys.stderr)
         return 1

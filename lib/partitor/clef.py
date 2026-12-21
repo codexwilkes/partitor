@@ -69,7 +69,7 @@ CLEF_CANDIDATES = [("G", 2), ("G", 1), ("C", 1), ("C", 2), ("C", 3), ("C", 4), (
                    ("F", 3), ("F", 4), ("F", 5)]
 CLEF_NAMES = frozenset({f"{k}{n}" for k, n in CLEF_CANDIDATES} | {"G8"})   # the clefs a staff can have
 _CLEF_TPL: dict = {}
-_TPL_DOC: dict = {}         # "doc" -> one kept PDF document: the music font is read once
+_TPL_DOC: dict = {}         # "doc" -> one kept PDF document, "font" -> its Font object: the music font is read once
 CLEF_MIN_NCC = 0.55         # score C (scan): right reads 0.66-0.98
 CLEF_COMMON = {"G2", "G8", "C1", "C3", "C4", "F4"}
 CLEF_RARE_LEAD = 0.05       # a rare clef (G1, C2, C5, F3, F5) must lead the best common one
@@ -91,16 +91,21 @@ def _clef_template(kind: str, sp: float, scale: float) -> tuple[np.ndarray, int]
         _CLEF_TPL[key] = None
         return None
     fs = 4.0 * sp * scale                      # px at 72 dpi = pt
-    # one document for all templates: a new document read the width of every
-    # character of the font again for each template (about 0.2 s each)
+    # one document and one Font object for all templates: insert_text(fontfile=) read the
+    # width of every character of the font again for each template (0.3 s native, 1 s in
+    # the browser for 12 templates); a TextWriter with a kept Font does not (same pixels)
     if "doc" not in _TPL_DOC:
         _TPL_DOC["doc"] = pymupdf.open()
+    if _TPL_DOC.get("font_file") != file:
+        _TPL_DOC["font"] = pymupdf.Font(fontfile=file)
+        _TPL_DOC["font_file"] = file
     doc = _TPL_DOC["doc"]
     page = doc.new_page(width=fs * 2, height=fs * 3)
     try:
         base = fs * 1.6
-        page.insert_text((fs * 0.2, base), chr(CLEF_GLYPHS[kind]), fontsize=fs,
-                         fontname="pt-music", fontfile=file)
+        tw = pymupdf.TextWriter(page.rect)
+        tw.append((fs * 0.2, base), chr(CLEF_GLYPHS[kind]), font=_TPL_DOC["font"], fontsize=fs)
+        tw.write_text(page)
         pix = page.get_pixmap(dpi=72, colorspace=pymupdf.csGRAY)
     finally:
         doc.delete_page(page.number)

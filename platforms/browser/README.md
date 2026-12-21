@@ -124,7 +124,19 @@ opened the test site, analysed an 8-page score in about 5 minutes and asked its 
   module with numpy, OpenCV and PyMuPDF blocked). Every other command waits for the background load (`heavyReady`), so it is never
   slower than before by more than about 0.6 s. The page also keeps the list of the last visit in `localStorage` (`partitor-app-list`,
   a copy; the library stays in IndexedDB) and shows it at once, with the buttons off, until the worker says ready; a list of
-  another build is not shown. The big files (engine, wheels) start to download at once, at low priority.
+  another build is not shown. The big files (engine, wheels, `eng.traineddata`) start to download at once, at low priority.
+  1.1.3 shortens the start further, with the same output: (1) the build compiles `.pyc` files with Pyodide itself (`mkpyc.mjs`, in
+  Node): `engine.zip` holds `__pycache__/*.cpython-313.pyc` of the engine and of the pack, and `site-pyc.zip` the `.pyc` of numpy,
+  OpenCV, PyYAML and PyMuPDF (`lib/python3.13/site-packages/...`, 3 MB). The worker unpacks it after `loadPackage` and before the
+  first import of these packages, only when the Python that is running equals the one that compiled the files (`build.json`: `python`,
+  `pyc_tag`); else it skips the archive and says so in the console. A `.pyc` of another Python would be ignored anyway. The mode is
+  unchecked-hash and the zip stamps are fixed, so two builds give the same bytes. Cold import of numpy, OpenCV, PyYAML, PyMuPDF and the
+  engine in Pyodide under Node: 3.5 s before, 1.05 s with the archives (the numbers of the 1.1.3 release are in the CHANGELOG).
+  (2) The OCR reads only `eng.traineddata` before "ocr ready" (4.1 MB, not 12.7 MB); after it the worker fetches `deu`, `lat`, `ita` and
+  `fra` at low priority, only to warm the HTTP cache. The first use of a language (`ocr_languages=eng,deu`) reads the file from the
+  cache with a synchronous request (`loadLang` in `web/ocr-bridge.js`) and writes it to the Tesseract file system. `partitorOcrLangs()`
+  still lists all five, so the engine accepts the setting at once. (3) The clef templates are drawn with a `TextWriter` and one kept
+  `Font` (the same pixels as `insert_text`; 1 s less in the browser, 0.3 s on Linux).
   Tried and left out (2026-12-19): the Pyodide start is 3.8 s of Python start-up, not wasm compile (0.06 s), and the cache headers
   (`immutable`) did not change it. A Pyodide memory snapshot (`_makeSnapshot`, with the engine imported) restored in 0.3 s, but it is
   private and experimental in Pyodide 0.29.5: it holds no files of the in-memory file system, `loadPackage` cannot run before it, and
@@ -167,8 +179,9 @@ native integer (WebAssembly has 32 bits).
 |---|---|
 | `partitor_browser/pack.py` | The hooks: OCR through `js.partitorOcr`, `ocr_id` from `js.partitorOcrVersion`, library `/partitor`, a fixed memory value (2 GiB; the page cannot read free memory, and the value only caps the job count), no console set-up, the setup hint; the question protocol: `ask_handler` sends each question as JSON to `js.partitorAsk`, `event_handler` sends each event to `js.partitorEvent` (`BEFORE_ASK` and `ON_EVENT`: the entry's proof column). |
 | `partitor_browser/entry.py` | `run(*args)`: sets `PARTITOR_JOBS=1`, calls `hooks.install(pack)`, runs one command, returns the exit code. |
-| `web/worker.js` | The Web Worker: loads Pyodide, PyYAML and `engine.zip`, says ready, then loads numpy, OpenCV, PyMuPDF and the OCR in the background (see "Start-up"); mounts the library at `/partitor` (IDBFS; not `/lib`, which hides the packages of Pyodide); waits for the page's answer (`SharedArrayBuffer` and `Atomics.wait`) to a question as data (`partitorAsk`), or to `input()` without it; passes the engine's events to the page (`partitorEvent`); gives the page's stop byte to Pyodide (`setInterruptBuffer`). |
-| `web/ocr-bridge.js` | Loads the WebAssembly Tesseract and gives `partitorOcr(bytes, width, height, digits)`: one line (page segmentation mode 7), digits 0-9 for bar numbers, as `tesseract --psm 7` on Linux. |
+| `web/worker.js` | The Web Worker: loads Pyodide, PyYAML and `engine.zip`, says ready, then loads numpy, OpenCV, PyMuPDF (with their `.pyc` from `site-pyc.zip`) and the OCR (English) in the background (see "Start-up"); mounts the library at `/partitor` (IDBFS; not `/lib`, which hides the packages of Pyodide); waits for the page's answer (`SharedArrayBuffer` and `Atomics.wait`) to a question as data (`partitorAsk`), or to `input()` without it; passes the engine's events to the page (`partitorEvent`); gives the page's stop byte to Pyodide (`setInterruptBuffer`). |
+| `web/ocr-bridge.js` | Loads the WebAssembly Tesseract and gives `partitorOcr(bytes, width, height, digits)`: one line (page segmentation mode 7), digits 0-9 for bar numbers, as `tesseract --psm 7` on Linux. English is loaded at start; another language comes through `opts.loadLang(lang)` (synchronous) on first use. |
+| `mkpyc.mjs` | Run by `build-browser.py` in Node: compiles the `.pyc` files of the engine and of the packages with Pyodide (`engine-pyc.zip`, `site-pyc.zip`, `pyc-info.json`). |
 | `partitor_browser/page.py` | For the test page: the proof to show (drawn as PNG pages with PyMuPDF, before each question, only when the file changed), an item folder into the library (folder or zip) and out (zip), the command line. |
 | `web/onetab.js` | `partitorOneTab`: one tab of the browser runs partitor (the Web Lock `partitor-library`); a second tab waits or takes it (see "Limits"). |
 | `web/ask.js` | `askContext`: the paragraph before a question of the engine (the suggestion, the staves), which the page shows with the question. |
@@ -530,9 +543,11 @@ python3 platforms/browser/serve.py                    # http://127.0.0.1:8765/ (
 `build-browser.py` fetches each file of `manifest.json` once into the cache (`--cache DIR`),
 checks its sha256 and stops on a mismatch, then writes `platforms/browser/dist/` (not in git):
 the downloads, `engine.zip` (`lib/`, `share/` and `partitor_browser/` of the working tree, with
-`VERSION`, `LICENSE` and `NOTICE`), the files of `web/` and of `web/vendor/` (MiniSearch, the fonts of the
+`VERSION`, `LICENSE` and `NOTICE`, and the `.pyc` files of these), `site-pyc.zip` (the `.pyc` files of the packages), the files of `web/` and of `web/vendor/` (MiniSearch, the fonts of the
 page and their licence texts), `_headers`, `_redirects`, `build.json`, `SOURCE.txt`
-(the commit) and `THIRD-PARTY.txt` (the licences). Run it again after a change of the engine.
+(the commit) and `THIRD-PARTY.txt` (the licences). Run it again after a change of the engine. The `.pyc` files are compiled by Pyodide in Node
+(`mkpyc.mjs`; Node 20 or later on PATH; `--no-pyc` builds without them and without Node: `engine.zip` then holds sources only and `build.json` has no
+`python`). `build.json` records the Python version and cache tag of the files.
 
 Tests: `venv/bin/python -m unittest -v tests/test_packs.py`. The Node test needs `dist/` and
 `node` (tested with Node 20).
@@ -656,8 +671,9 @@ The hashes are in `manifest.json`. The npm tarballs match the registry's sha512;
 wheels match `pyodide-lock.json` of the npm package; the PyMuPDF wheel matches PyPI.
 The five `*.traineddata` files (eng, deu, lat, ita, fra; 1.1 to 4.1 MiB, each far under the 25 MiB a file of Cloudflare Pages) are the files of tag 4.1.0 of tessdata_fast: each sha256 equals Ubuntu's
 `/usr/share/tesseract-ocr/5/tessdata/<lang>.traineddata` (packages tesseract-ocr-eng, -deu, -lat, -ita, -fra, source
-tessdata_fast), so the browser reads with the same language data as Linux. The worker loads all five at start; a language
-that fails to load is left out (the engine then warns, as on Linux with missing data). A piece reads other languages
+tessdata_fast), so the browser reads with the same language data as Linux. The worker reads `eng.traineddata` at start and the other four on first use (since 1.1.3; it fetches
+them at low priority after "ocr ready", only to warm the HTTP cache). A language whose file cannot be read stops that read with
+`tesseract: no data for ...` (the engine then warns, as on Linux with missing data). A piece reads other languages
 when its `ocr_languages` says so (`web/ocr-bridge.js`: one Tesseract per language set, loaded on first use). Tesseract itself is
 another build than the Ubuntu program, so a word can read differently there (as for English). The `tessdata` (best)
 file of the same tag is another file.

@@ -10,6 +10,7 @@
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
+import { unpackSitePyc } from "./site-pyc.mjs";
 
 const [dist, engine, tests, ...names] = process.argv.slice(2);
 const req = createRequire(path.resolve(dist) + "/");
@@ -18,6 +19,7 @@ const build = JSON.parse(fs.readFileSync(path.join(dist, "build.json"), "utf8"))
 const py = await loadPyodide({ indexURL: path.resolve(dist) + "/" });
 await py.loadPackage(["numpy", "opencv-python", "pyyaml", path.resolve(dist, build.pymupdf)],
                      { messageCallback: () => {} });
+unpackSitePyc(py, dist);                    // the .pyc of the packages, as the worker does
 py.unpackArchive(new Uint8Array(fs.readFileSync(engine)), "zip", { extractDir: "/engine" });
 py.FS.mkdirTree("/engine/tests");
 py.FS.mount(py.FS.filesystems.NODEFS, { root: path.resolve(tests) }, "/engine/tests");
