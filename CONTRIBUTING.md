@@ -88,7 +88,7 @@ cd /opt/partitor      # or your clone
 venv/bin/python3 -m unittest discover -s tests -v
 tools/check-repo.sh                           # also runs tools/check-modules.py --static and tools/build-operator-doc.py --check
 tools/release-notes.py "$(cat VERSION)" >/dev/null   # the CHANGELOG has a section for this version
-shellcheck -S warning bin/partitor bin/partitor-init bin/partitor-install bin/partitor-quick-install tools/check-repo.sh tools/bench-start.sh tools/bench-detect.sh tools/doc-gate.sh tools/test-live.sh platforms/browser/deploy-browser.sh   # if installed
+shellcheck -S warning bin/partitor bin/partitor-init bin/partitor-install bin/partitor-quick-install tools/check-repo.sh tools/bench-start.sh tools/bench-detect.sh tools/bench-web.sh tools/bench-web-bundle.sh tools/doc-gate.sh tools/test-live.sh platforms/browser/deploy-browser.sh   # if installed
 ```
 
 While you work, run only the tests of the files you touch, for example
@@ -102,7 +102,9 @@ using the seconds in `tools/test-weights.txt` (a class not listed counts 0.05 s 
 numbers only balance the load). It needs about 2 GB more memory than a serial run. More than 4
 processes was slower on 8 cores. CI runs the same tool as `--shard K/4` (one runner per
 shard and Python version, 4 shards each); each shard checks that the tests that ran equal
-the tests found for its classes.
+the tests found for its classes. When the split is uneven (one process runs much longer than the others:
+the run prints the seconds of each process), make new weights with
+`tools/test-parallel.py --record-weights tools/test-weights.txt` and commit the file; it changes no test.
 
 The operator guide `docs/operator-flow.html` is generated. Edit `docs/operator/guide.md`,
 `docs/operator/help/problems.md` or `docs/operator/operator.css` (rules: `docs/operator/README.md`), then run

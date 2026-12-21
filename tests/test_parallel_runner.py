@@ -43,6 +43,13 @@ import os, unittest
 class TestD(unittest.TestCase):
     def test_exit(self): os._exit(3)
 """
+SLOW = """
+import time, unittest
+class TestSlow(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls): time.sleep(0.3)
+    def test_slow(self): time.sleep(0.4)
+"""
 BROKEN = "import module_that_does_not_exist\n"
 # a loader like tests/test_packs.py: the module it loads has a name no import can find
 LOADER = """
@@ -70,10 +77,10 @@ def make_root(files, weights=None):
     return tmp, root
 
 
-def run_tool(root, jobs, shard=None):
+def run_tool(root, jobs, shard=None, record=None):
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
-        rc = tp.run(root, jobs, shard)
+        rc = tp.run(root, jobs, shard, record)
     return rc, buf.getvalue()
 
 
@@ -151,6 +158,55 @@ class TestDiscover(unittest.TestCase):
             counts, broken = tp.discover(root)
         self.assertEqual(len(broken), 1)
         self.assertIn("test_x", broken[0])
+
+
+class TestRecordWeights(unittest.TestCase):
+    def test_a_run_writes_the_seconds_of_the_slow_class_only(self):
+        tmp, root = make_root({"test_slow.py": SLOW, "test_a.py": PASSING})
+        with tmp:
+            out = root / "weights.txt"
+            rc, text = run_tool(root, 2, record=out)
+            self.assertEqual(rc, 0, text)
+            self.assertIn("weights: 1 class(es) written", text)
+            weights = tp.read_weights(out)
+            self.assertEqual(list(weights), ["test_slow.TestSlow"])
+            self.assertGreaterEqual(weights["test_slow.TestSlow"], 0.6)   # set-up and test, rounded
+            content = out.read_text(encoding="utf-8")
+            self.assertIn("--record-weights", content)
+            self.assertIn("# Format: MODULE.CLASS SECONDS", content)
+
+    def test_no_file_is_written_without_the_option(self):
+        tmp, root = make_root({"test_slow.py": SLOW})
+        with tmp:
+            rc, text = run_tool(root, 1)
+            self.assertEqual(rc, 0, text)
+            self.assertNotIn("weights:", text)
+            self.assertFalse((root / "weights.txt").exists())
+
+    def test_a_run_with_only_fast_classes_writes_nothing(self):
+        tmp, root = make_root({"test_a.py": PASSING})
+        with tmp:
+            out = root / "weights.txt"
+            rc, text = run_tool(root, 1, record=out)
+            self.assertEqual(rc, 0, text)
+            self.assertIn("nothing recorded", text)
+            self.assertFalse(out.exists())
+
+    def test_write_weights_sorts_slowest_first_and_rounds(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "w.txt"
+            n = tp.write_weights(out, {"b.B": 2.04, "a.A": 130.26, "c.C": 0.49, "d.D": 2.04}, "2026-12-21")
+            self.assertEqual(n, 3)
+            rows = [ln for ln in out.read_text(encoding="utf-8").splitlines() if not ln.startswith("#")]
+            self.assertEqual(rows, ["a.A 130.3", "b.B 2.0", "d.D 2.0"])
+            self.assertIn("(2026-12-21)", out.read_text(encoding="utf-8"))
+
+    def test_the_written_file_balances_the_next_split(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "w.txt"
+            tp.write_weights(out, {"a.A": 100.0, "b.B": 40.0, "c.C": 30.0}, "2026-12-21")
+            bins = tp.split({"a.A": 1, "b.B": 1, "c.C": 1}, tp.read_weights(out), 2)
+            self.assertEqual(sorted(bins, key=len), [["a.A"], ["b.B", "c.C"]])
 
 
 class TestRun(unittest.TestCase):

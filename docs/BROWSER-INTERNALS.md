@@ -57,7 +57,7 @@ upload, the browser cannot keep using an old worker with a new page.
   So the browser is about 1.5 to 2.3 times slower than native on the 3-page scan. On the 12-page scan the native runs (1.2.1,
   engine equal to 1.2.0, load about 2.4) were not alternated with the web runs, and the two ranges overlap, so this page gives
   no ratio for it. The spread comes from other load on the laptop. Figures in public text come from one partitor version where
-  possible; measure native with `tools/bench-detect.sh`, with the same scan and the same jobs.
+  possible; measure native with `tools/bench-detect.sh` and the web engine with `tools/bench-web.sh` (`tools/bench-web-bundle.sh` packs it for a server), with the same scan.
   The same 12-page scan on a server (Intel i3-N300, 3 runs each, one run after the other, load below 1): native Linux 1.2.1
   (`tools/bench-detect.sh`) 136.9 to 138.6 s with 1 job and 66.9 to 67.5 s with 4 jobs (the usual setting of the server);
   the web engine 1.2.2 in Node 20.20.2, kernels on, 174.5 to 175.9 s for the whole process, of which 4.3 to 5.3 s are

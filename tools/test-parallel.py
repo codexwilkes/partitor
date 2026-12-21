@@ -4,11 +4,18 @@
 """Run the unit tests in N processes (local gate only; CI stays serial).
 
 Usage:
-  tools/test-parallel.py [--jobs N] [--shard K/N] [--root DIR]   (run from anywhere; default N=4)
+  tools/test-parallel.py [--jobs N] [--shard K/N] [--root DIR] [--record-weights FILE]
+  (run from anywhere; default N=4)
 
 --shard K/N (K from 1 to N) runs only the K-th of N balanced groups of classes, for one CI
 runner of a matrix of N. The groups come from the same split, so every class is in exactly
 one group; the check "tests that ran = tests found" is made on the classes of the group.
+
+--record-weights FILE writes the seconds of each test class of this run to FILE, in the format of
+tools/test-weights.txt (a class under 0.5 s is left out). The time between two tests counts for
+the class of the test that ends it, so the class and module set-up are included. The seconds come
+from a parallel run: they are a little longer than in a serial run, and only their relation
+matters for the split. Copy the file to tools/test-weights.txt to balance the next runs.
 
 Same discovery as CI (`unittest discover -s tests`). The test CLASSES are split over N
 processes, the slowest first, by the seconds in tools/test-weights.txt (a class that is
@@ -101,8 +108,29 @@ def split(counts: dict[str, int], weights: dict[str, float], jobs: int,
     return bins if keep_empty else [b for b in bins if b]
 
 
-def child(root: Path, modules: list[str]) -> int:
-    """Run the test classes in this process. Print one result line for the parent."""
+class TimedResult(unittest.TextTestResult):
+    """TextTestResult that adds the time between two tests to the class of the test that ends it."""
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.seconds: dict[str, float] = {}
+        self._mark = time.perf_counter()
+
+    def startTestRun(self):
+        super().startTestRun()
+        self._mark = time.perf_counter()
+
+    def stopTest(self, test):
+        super().stopTest(test)
+        now = time.perf_counter()
+        key = class_key(test)
+        self.seconds[key] = self.seconds.get(key, 0.0) + now - self._mark
+        self._mark = now
+
+
+def child(root: Path, modules: list[str], record: Path | None = None) -> int:
+    """Run the test classes in this process. Print one result line for the parent. With `record`,
+    write the seconds of each class to that file as JSON."""
     tests = root / "tests"
     sys.path.insert(0, str(tests))
     # found by discovery, as in the parent: a class that a load_tests loader brings in
@@ -116,10 +144,31 @@ def child(root: Path, modules: list[str]) -> int:
         else:
             found.setdefault(class_key(t), []).append(t)
     suite = unittest.TestSuite(t for m in modules for t in found.get(m, []))
-    res = unittest.TextTestRunner(stream=sys.stderr, verbosity=0).run(suite)
+    res = unittest.TextTestRunner(stream=sys.stderr, verbosity=0, resultclass=TimedResult).run(suite)
+    if record:
+        record.write_text(json.dumps(res.seconds), encoding="utf-8")
     print(MARK + json.dumps({"ran": res.testsRun, "skipped": len(res.skipped),
                              "failures": len(res.failures), "errors": len(res.errors)}))
     return 0 if res.wasSuccessful() else 1
+
+
+def write_weights(path: Path, seconds: dict[str, float], today: str) -> int:
+    """write_weights -> number of classes written: `module.Class seconds` lines, the slowest first,
+    classes under 0.5 s left out, with a header that says how the numbers were made. No class
+    left: nothing is written."""
+    rows = sorted(((k, v) for k, v in seconds.items() if v >= 0.5), key=lambda kv: (-kv[1], kv[0]))
+    if not rows:
+        return 0
+    head = ["# SPDX-License-Identifier: AGPL-3.0-or-later",
+            "# Copyright (C) 2026 Nathan Wilkes",
+            "# Seconds per test class (its class and module set-up included) in a parallel run of",
+            f"# tools/test-parallel.py --record-weights ({today}), rounded to 0.1, classes under 0.5 s left out.",
+            "# tools/test-parallel.py uses them to balance its processes. A class that is not listed counts",
+            "# 0.05 s per test. Old numbers only make the split less even; they never change what runs.",
+            "# Make a new file: tools/test-parallel.py --record-weights tools/test-weights.txt",
+            "# Format: MODULE.CLASS SECONDS"]
+    path.write_text("\n".join(head + [f"{k} {v:.1f}" for k, v in rows]) + "\n", encoding="utf-8")
+    return len(rows)
 
 
 def mem_used_mb() -> float:
@@ -134,7 +183,7 @@ def mem_used_mb() -> float:
         return 0.0
 
 
-def run(root: Path, jobs: int, shard: tuple[int, int] | None = None) -> int:
+def run(root: Path, jobs: int, shard: tuple[int, int] | None = None, record: Path | None = None) -> int:
     counts, broken = discover(root)
     if broken:
         print("FAILED: a test file does not import: " + ", ".join(broken))
@@ -160,8 +209,9 @@ def run(root: Path, jobs: int, shard: tuple[int, int] | None = None) -> int:
         procs = []
         for i, mods in enumerate(bins):
             log = open(os.path.join(tmp, f"{i}.log"), "w+", encoding="utf-8")
+            extra = ["--record", os.path.join(tmp, f"{i}.json")] if record else []
             p = subprocess.Popen([sys.executable, os.path.abspath(__file__), "--root", str(root),
-                                  "--child", *mods], cwd=root, stdout=log, stderr=subprocess.STDOUT,
+                                  *extra, "--child", *mods], cwd=root, stdout=log, stderr=subprocess.STDOUT,
                                  text=True)
             procs.append((i, mods, p, log, time.perf_counter()))
         done: dict[int, float] = {}
@@ -180,6 +230,12 @@ def run(root: Path, jobs: int, shard: tuple[int, int] | None = None) -> int:
                 if line.startswith(MARK):
                     res = json.loads(line[len(MARK):])
             results.append((i, mods, p.returncode, done[i], res, text))
+        seconds: dict[str, float] = {}
+        if record:
+            for i in range(len(procs)):
+                part = os.path.join(tmp, f"{i}.json")
+                if os.path.isfile(part):
+                    seconds.update(json.loads(Path(part).read_text(encoding="utf-8")))
     stop.set()
     total = time.perf_counter() - t0
     ran = skipped = bad = 0
@@ -194,6 +250,9 @@ def run(root: Path, jobs: int, shard: tuple[int, int] | None = None) -> int:
         if rc != 0 or res["failures"] or res["errors"]:
             bad += res["failures"] + res["errors"] or 1
             print(text.replace(MARK + json.dumps(res), "").rstrip())
+    if record:
+        n = write_weights(record, seconds, time.strftime("%Y-%m-%d"))
+        print(f"weights: {n} class(es) written to {record}" if n else f"weights: nothing recorded, {record} not written")
     print(f"peak memory use: {max(peak[0] - base, 0.0) / 1024:.1f} GB above the start")
     print("-" * 70)
     print(f"Ran {ran} tests in {total:.3f}s")
@@ -213,11 +272,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--root", default=str(Path(__file__).resolve().parent.parent),
                     help="repo root (default: the folder above tools/)")
     ap.add_argument("--shard", metavar="K/N", help="run only group K of N (1-based), for a CI matrix")
+    ap.add_argument("--record-weights", metavar="FILE", help="write the seconds of each class to FILE")
+    ap.add_argument("--record", metavar="FILE", help=argparse.SUPPRESS)
     ap.add_argument("--child", nargs="+", metavar="MODULE.CLASS", help=argparse.SUPPRESS)
     a = ap.parse_args(argv)
     root = Path(a.root).resolve()
     if a.child:
-        return child(root, a.child)
+        return child(root, a.child, Path(a.record) if a.record else None)
     if a.jobs < 1:
         ap.error("--jobs must be 1 or more")
     shard = None
@@ -229,7 +290,7 @@ def main(argv: list[str] | None = None) -> int:
         if not 1 <= k <= n:
             ap.error("--shard K/N needs 1 <= K <= N")
         shard = (k, n)
-    return run(root, a.jobs, shard)
+    return run(root, a.jobs, shard, Path(a.record_weights) if a.record_weights else None)
 
 
 if __name__ == "__main__":
