@@ -12,13 +12,13 @@ kind: faq
 
 asked: which operating system; does it run on Linux; Ubuntu; macOS; what do I need to install
 
-Ubuntu LTS with systemd is the supported system. The [Download page](https://partitor.ca/download/#platforms) lists the state of each platform.
+Ubuntu LTS with systemd and the web app are supported. Windows and macOS: best effort. The [Download page](https://partitor.ca/download/#platforms) lists each platform.
 
 ## Is there a Windows version? {#general.windows}
 
 asked: Windows; run on my PC; installer for Windows; exe
 
-Yes, as a console build with an installer, best effort. It is not supported. The [Download page](https://partitor.ca/download/#windows) shows the exact state and the limits.
+Yes, as a console build with an installer, best effort, not supported. The [Download page](https://partitor.ca/download/#windows) lists its limits.
 
 ## Can I use partitor in a web browser? {#general.browser}
 
@@ -33,7 +33,7 @@ asked: web slow; browser slower than Linux; why so slow; how long does it take; 
 The web app runs the same partitor as Linux, inside your browser. A browser limits what a program can do, and that costs time in two ways.
 
 - **One core.** A web page cannot start extra analysis jobs. The web app analyses the pages one after another on one processor core, and extra cores do not help. Linux can run several jobs at once (4 is usual on a server).
-- **No SIMD in the image library.** The engine runs as WebAssembly, and the image library in it handles one value at a time, not many pixels at once. SIMD code of partitor itself does the four heaviest image steps, with the same pixels. A browser without WebAssembly SIMD runs the older code, which takes up to twice as long.
+- **No SIMD in the image library.** The image library of the web app handles one pixel at a time. partitor's own SIMD code does the four heaviest image steps. A browser without WebAssembly SIMD takes up to twice as long.
 
 Test on a small server (Intel i3-N300), 12-page scan:
 
@@ -57,7 +57,7 @@ A piece has seven steps: score, parts, systems, bars, layout, build, and check t
 asked: see the parts; part viewer; view the part pages; preview a part
 screens: item.menu
 
-In the web app, yes. After a build, **See the parts** under **Your parts** shows each part page by page, with the page turns, the rests of several bars and the cues marked. A red mark is a page turn while the part plays. In the terminal, open the PDF files in the `parts` folder of the piece.
+In the web app, yes. After a build, **See the parts** under **Your parts** shows each part page by page, with the page turns, the multi-bar rests, and the cues marked. A red mark is a page turn while the part plays. In the terminal, open the PDF files in the `parts` folder of the piece.
 
 ## What licence does partitor use? {#general.licence}
 
@@ -74,7 +74,7 @@ The programs and fonts that partitor uses have their own licences. `NOTICE` in t
 asked: scan; scanned PDF; phone photo; OCR; Tesseract; language of staff names; image PDF
 screens: new.pdf
 
-partitor works on vector PDFs and on scans. Clean scans work best. Scans need Tesseract. partitor uses it only to read staff names and bar numbers, and it uses the English data unless you say more: for German, Latin, Italian or French names and titles install the language package (`tesseract-ocr-deu`, `-lat`, `-ita`, `-fra`) and run `partitor set ocr_languages=eng,deu` (for every piece) or `partitor set ID ocr_languages=eng,deu` (one piece; its pages are analysed again). In the browser: **Settings**, `ocr_languages`. On Ubuntu the package `tesseract-ocr` is enough for English. The Windows installer bundles all five languages. A name can still be misread: correct it by hand in the item menu (`p`).
+partitor works on vector PDFs and on scans. Clean scans work best. partitor reads staff names and bar numbers with Tesseract, in English unless you add German, Latin, Italian, or French: see [A part name or a title is read wrongly](#set.ocr-languages). On Ubuntu the package `tesseract-ocr` is enough for English. The Windows installer and the web app hold all five languages. A name can still be misread: correct it in the part names (`p` in the item menu, **Part names** in the web app).
 <!-- Source: KNOWN-LIMITS.md (OCR) and INSTALL.md. -->
 
 ## What happens to my scores? Does this site collect data? {#general.privacy}

@@ -132,7 +132,7 @@ Where the score changes the clef of a part (a voice part of a choir section, for
 | The staff names of a group on the first system of each movement only | **Settings**, `group_labels` (`first`; `all`: every system; `none`: no names) |
 | A part with no rest to turn in | **Fix page turns**, then **Lay the pages side by side**, or **Settings**, `strip` (`on`) |
 | A part prints Tacet where it should print the rests | **Settings**, `tacet` (`off`), or **Keep the rests** on the problem |
-| A part name or a title is read wrongly in German, Latin, Italian or French | **Settings**, `ocr_languages` (tick the languages; the pages are analysed again) |
+| A part name or a title is read wrongly in German, Latin, Italian, or French | **Settings**, `ocr_languages` (tick the languages; the pages are analysed again) |
 | A page header prints in the parts, or a movement title is missing | **Settings**, `page_header_sp` (2-20 staff spaces above the top staff; else 6) |
 
 Ledger paper: 17×11 in, landscape, staff up to 8 mm (Letter: 3.6–3.8 mm on long systems). Systems are 2.2 times as wide, so there are about twice as many pages. There is no large-print copy. Print double-sided, flip on the short edge. Two-page spreads are wide: check your stand.

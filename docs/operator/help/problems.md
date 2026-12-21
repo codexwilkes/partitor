@@ -31,12 +31,12 @@ asked: saved by a newer partitor; version warning; opened in older version; web 
 
 A newer partitor saved this piece, for example the web app, which is always the latest release. This partitor keeps every setting it does not know and goes on, but the parts can differ. Update partitor (see `INSTALL.md`) for the same result.
 
-## The wizard stopped (<kbd>q</kbd>, lost connection) {#wizard.stopped}
+## The questions stopped (<kbd>q</kbd>, lost connection) {#wizard.stopped}
 
 asked: wizard quit; pressed q; connection lost; continue later; resume a piece
 screens: library.menu, item.menu
 
-The item is kept. Open it from the menu and continue; <kbd>r</kbd> asks what is still open.
+The piece is kept. Open it from the menu and continue; <kbd>r</kbd> asks what is still open.
 
 ## I gave a wrong answer to a question of a new score {#answers.back}
 
@@ -50,7 +50,7 @@ Type `<` as the answer: partitor takes the last answer back and asks that questi
 asked: Ctrl-C during the questions; closed the terminal; reloaded the page; answers lost; resume a new score
 screens: library.menu, item.menu
 
-The answers given are kept. Open the piece from the menu (or run `partitor rebuild ID`): partitor says “Resumed at question N” and asks the next one. In the browser: choose **Continue**, or open the piece. A change to the piece by a command ends this: then its menu opens as usual.
+The answers given are kept. Open the piece from the menu (or run `partitor rebuild ID`): partitor says “Resumed at question …” and asks the next one. In the browser: choose **Continue**, or open the piece. A change to the piece by a command ends this: then its menu opens as usual.
 
 ## A page header prints in the parts, or a movement title is missing {#set.page-header-sp}
 
@@ -59,7 +59,7 @@ screens: item.set
 
 partitor takes text more than 6 staff spaces above the top staff of a page as a page header. A header that sits closer, or a title that sits higher, needs another value for this piece: <kbd>s</kbd> in the item menu, or `partitor set ID page_header_sp=4` (2 to 20). Then build. In the browser: **Settings**, field `page_header_sp`. For every new piece of the library: `partitor set page_header_sp=4` (a piece with a value of its own keeps it; a piece takes the library value when it is analysed).
 
-## A part name or a title is read wrongly in German, Latin, Italian or French {#set.ocr-languages}
+## A part name or a title is read wrongly in German, Latin, Italian, or French {#set.ocr-languages}
 
 asked: umlaut misread; accent misread; part name in German; Latin title; language of the text
 screens: item.set
