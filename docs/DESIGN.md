@@ -1701,6 +1701,9 @@ lists what a run would change (exit 0).
   (one file, or a folder such as `lib/partitor`).
 - `tools/check-modules.py` checks the module structure of `lib/partitor` (§12.3).
   `tools/bench-start.sh` measures the start-up time of the engine.
+  `tools/bench-detect.sh [--jobs N] [--runs N] SCAN.pdf` measures the page analysis (`detect`) of one scan:
+  one job by default (the web app runs one), an empty cache, a header with version, CPU and scan hash, and one
+  tab-separated row per run. Compare figures of the same version, scan and jobs only.
 - `tests/test_ci.py` fails when the number of discovered tests falls below
   `MIN_TESTS`. Raise that number with every step that adds tests.
 - Layout defaults come from **printed** test pages, not from the screen.
