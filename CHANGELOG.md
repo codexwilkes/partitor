@@ -20,7 +20,7 @@ Rust kernels for the web analysis, no change of output (MINOR: a new hook API, a
 - Build and CI: `build-browser.py` needs `cargo` (`--no-kernels` builds without); `rust-toolchain.toml`; a CI job `kernels` (cargo test, clippy, the wasm build).
 
 ### Changed
-- Web speed, `detect` in Node on a laptop (Pyodide 0.29.5, one core; wall time, kernels off and on): 3-page scan 99 to 102 s off, 40 to 60 s on; 12-page scan 535 s with 1.1.2, 287 s on. The spread of the 3-page runs comes from other load on the laptop. Native Linux, one job: 32 s with 1.1.2, 25 to 26 s now (the faster clef templates of 1.1.3). Not measured: Safari, phones.
+- Web speed, `detect` in Node on a laptop (Pyodide 0.29.5, one core; wall time, runs alternated, equal output in all): 3-page scan 101 to 109 s with 1.1.2 (3 runs), 100 to 106 s with 1.1.3, 92 to 102 s with 1.2.0 and the kernels off, 50 to 77 s with the kernels on; 12-page scan 535 s with 1.1.2, 204 to 287 s with 1.2.0 (two runs; the spread comes from other load on the laptop). Native Linux, one job, 3-page scan, runs alternated: 35 to 39 s with 1.1.2, 34 s with 1.2.0 (not slower). Not measured: Safari, phones.
 - Tests: `test_header_sp` restores `TUNE` (it left `page_header_sp` set, and a later test in the same process failed).
 - Docs: `docs/DESIGN.md` §12.6 (kernels), `docs/ARCHITECTURE.md`, `docs/RELEASING.md`, `platforms/browser/README.md`, `kernels/README.md`.
 
