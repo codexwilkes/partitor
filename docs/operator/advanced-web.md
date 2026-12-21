@@ -5,12 +5,12 @@ page_title: partitor Advanced (web app)
 title: Advanced
 lede: >-
   Features you may need after the first parts, in the web app. The first-time flow is in the
-  [guide](guide-web.md). The terminal keys and commands are on the [Terminal page](advanced.md).
+  [guide](guide-web.md).
 ---
 
 ## Find a piece {#find eyebrow="Your pieces"}
 
-With two pieces or more, the field **Find a piece** shows above the cards. A piece shows when each word you type is in its id, folder name, composer, title, subtitle or a part. Empty the field to show all pieces. The card shows the status of the piece. **Continue** opens it.
+With two pieces or more, the field **Find a piece** shows above the cards. A piece shows when each word you type is in its id, folder name, composer, title, subtitle, or a part. Empty the field to show all pieces.
 
 ## Analysis {#analysis eyebrow="Systems"}
 
@@ -164,19 +164,7 @@ If a name would change (title, composer, part number), partitor builds all parts
 
 ## The problem list {#check eyebrow="Problems"}
 
-The open problems show at the top of the piece, one at a time, worst first: **Must be fixed** (the parts are wrong until you answer), **May make the parts wrong**, **Look at it once**. Each card says **Why** and **Check**, and has buttons that fix it. **Later** puts a problem aside. **Next problem** shows the next one. After a fix, **Undo** takes it back.
-
-| You see | Do |
-|---|---|
-| A staff of a system has no part. | **Give the part of each staff**. For a staff whose part is not in the list, choose **New part…**. |
-| The barlines give another bar number than the number printed in the score. | **Remove the barline** of the card, or **Find the false barline on the proof and remove it**. **Keep the printed numbers as they are** when the score is correct. |
-| The printed numbers were kept, but barlines before them may be false (or the parts print some bar numbers twice). | **Bar numbers**: tap a false barline to remove it. |
-| A barline has no stroke between the staves. | **Remove the barline**, or **It is a real barline**. |
-| A staff has another clef than the usual clef of its part. | If the score changes the clef there, choose **The clef is correct**. If not, check the range with **Ambitus (lowest and highest note)**. |
-| The lowest or the highest note of a part may be a misread note. | **Look at the notes**, then **✕ Not a note** under a picture that shows no note. |
-| The notes on ledger lines are not read in this piece: the lowest and highest notes may be wrong. | **Type the ranges**, **Use the ranges as read** or **Keep no ambitus**. |
-| A page turn of a part comes while the part plays. | **Fix page turns**, or **Move page turns**. Then **Build the parts**. |
-| A part has no name. | **Give the part a name**, then **Save names**. |
+The open problems show at the top of the piece, one at a time, worst first: **Must be fixed** (the parts are wrong until you answer), **May make the parts wrong**, **Look at it once**. Each card says **Why** and **Check**, and has buttons that fix it. **Later** puts a problem aside. **Next problem** shows the next one. After a fix, **Undo** takes it back. The FAQ lists each kind of problem, with its cause, what to check, and the steps.
 
 ## Help at a question {#ask-help eyebrow="Help"}
 
@@ -198,28 +186,16 @@ Every saved choice (names, groups, bar numbers, settings, the parts of a system)
 
 ## Steps and commands {#commands eyebrow="The piece"}
 
-After a build, **See the parts** (under **Your parts**) shows the part files one page at a time, with the page turns, the rests of several bars and the cues marked. The marks come from the build. A piece built on Linux (or saved without marks) is drawn again once when you open its parts, so that the marks show; this takes a few seconds.
+The marks of **See the parts** (page turns, multi-bar rests, and cues) come from the build. A piece built on Linux (or saved without marks) is drawn again once when you open its parts, so that the marks show; this takes a few seconds.
 
-The **Steps** at the top of the piece are **Score**, **Parts**, **Systems**, **Bars**, **Layout**, **Build** and **Check the parts**. A step with open problems shows the first of them. A step without one opens its form, and **Check the parts** opens the built parts. **All commands** holds the rest:
+The [guide](guide-web.md#edit) lists the **Steps** and most of **All commands**. **Check the parts** opens the built parts. **All commands** also holds:
 
 | Command | Does |
 |---|---|
-| **Title and composer** | title, subtitle, composer |
-| **Part names** | names, extract, joins; the systems again |
-| **Bar numbers** | bar numbers, rehearsal letters and tempo marks |
-| **Groups** | group scores |
-| **Ambitus (lowest and highest note)** | the range of each part |
-| **Short names of group staves** | short names of staves in a group score |
-| **Paper and pages** | paper, then number of pages |
-| **Larger staff**, **Smaller staff** | staff size |
-| **Settings** | every setting, for all parts or one part |
 | **Cues: another voice above a rest** | cues |
 | **Fit: paper, staff size, page turns** | compare paper and staff sizes |
 | **Move page turns** | the pages of a built part |
 | **Page turns where the part rests** | new page breaks |
-| **Analyse the score again** | analyses the PDF again |
-| **Review the settings** | status, parts, settings and what is not built |
-| **Take back the last change** | undoes the last change |
 | **Build some parts…** | builds the parts you tick |
 
 **Build the parts** and **Back to your pieces** stay in view.

@@ -66,7 +66,7 @@ The proof shows barline ticks, bar numbers (magenta), rehearsal letters (in a bo
 
 A tick is orange and its number has a `?` where the barline has no stroke through the gaps between the staves: a note stem, a time-signature digit or the edge of a clef that stands at one place on several staves looks the same. Most orange ticks are real barlines, but a false one is nearly always orange. When no barline of the score has such a stroke, none is orange.
 
-The header of each proof page says what the marks mean, for example `source page 7  ·  2 systems: choose the parts (red)  |  bar numbers in magenta (red: not as printed)  ·  orange ?: maybe no barline  ·  letter in a box: rehearsal letter`; for a score without such strokes, `no barline is marked: none has a stroke`. Page 1 lists the range of each part (`range: Canto C4-F5 (by hand)  ·  …`); it lists nothing when no part prints a range. `partitor proof 12` draws it again from the saved file.
+The header of each proof page says what the marks mean. Page 1 lists the range of each part (`range: Canto C4-F5 (by hand)  ·  …`), or nothing when no part prints a range. `partitor proof 12` draws it again from the saved file.
 
 ## Groups {#groups eyebrow="Menu key g"}
 
@@ -161,7 +161,7 @@ A page turn falls only beside a multi-bar rest. A turn while playing is a warnin
 | Need | Do |
 |---|---|
 | Best paper and staff size for a part | <kbd>f</kbd> `Trombones`. Read-only until you pick: `f Trombones 4`, then <kbd>r</kbd> |
-| Try a group the piece does not have | <kbd>f</kbd> `--group AltTen=2,3`, or `partitor plan ID --group AltTen=Alto,Tenor`. Nothing is saved. In the browser: **Try as a group** in the Groups form |
+| Try a group the piece does not have | <kbd>f</kbd> `--group AltTen=2,3`, or `partitor plan ID --group AltTen=Alto,Tenor`. Nothing is saved |
 | Pages of a built part, with the turn after each | <kbd>m</kbd> `Trombones`. The numbers are the page numbers printed on the part; a title page has none, so a PDF viewer shows each page one higher |
 | Move a system to the next page | `partitor pages ID Trombones --move 26=1`. Add `--dry-run` to save nothing |
 | Remove the manual breaks and pins of a part | `partitor pages ID Trombones --clear`, or `clear` at the move question of menu <kbd>m</kbd> |
@@ -180,7 +180,7 @@ If a name would change (title, composer, part number), partitor builds all parts
 
 ## The problem list {#check eyebrow="Menu key o"}
 
-Press <kbd>o</kbd> in the item menu, or run `partitor check ID`. partitor lists what it is not sure of, worst first: **blocks** (the parts are wrong until you answer), **harm** (the parts may be wrong), **look** (look at it once). Each problem names the system, the bar or the part, and the answers that fix it. `partitor help KIND` says why a problem comes and what to check.
+Press <kbd>o</kbd> in the item menu, or run `partitor check ID`. partitor lists what it is not sure of, worst first: **blocks** (the parts are wrong until you answer), **harm** (the parts may be wrong), **look** (look at it once). Each problem names the system, the bar, or the part, and the answers that fix it. `partitor help KIND` gives the cause, what to check, and the steps for one kind.
 
 | Kind | You see | Do |
 |---|---|---|
@@ -197,11 +197,11 @@ Press <kbd>o</kbd> in the item menu, or run `partitor check ID`. partitor lists 
 
 ## Help at a question {#ask-help eyebrow="Command line"}
 
-Type `?` as the answer to any question: partitor prints the help for that question, then asks it again. Type `?` and some words to search the help, for example `? page turn while playing`. The answer `?` is not saved. In the bar menu, `?` also prints the notes of the menu. The web version shows the same help under **Help for this screen**.
+Type `?` as the answer to any question: partitor prints the help for that question, then asks it again. Type `?` and some words to search the help, for example `? page turn while playing`. The answer `?` is not saved. In the bar menu, `?` also prints the notes of the menu.
 
 ## Take an answer back {#answers-back eyebrow="Command line"}
 
-While a new score asks its questions (title, composer, part names, and so on), type `<` as the answer to take the last answer back: partitor says so, puts the score back as it was before that answer, and asks the question again. The first question has nothing to take back. In the browser: **Back**, under the question. After a Ctrl-C or a reload the answers given are kept; Back works on them too.
+While a new score asks its questions (title, composer, part names, and so on), type `<` as the answer to take the last answer back: partitor says so, puts the score back as it was before that answer, and asks the question again. The first question has nothing to take back. After a Ctrl-C the answers given are kept; `<` works on them too.
 
 ## Take a choice back {#history eyebrow="Command line"}
 
