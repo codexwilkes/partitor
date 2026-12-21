@@ -4,9 +4,8 @@
 
 Make instrument parts from a score PDF.
 
-Give partitor a PDF of a score, vector or scanned. It attempts to identify and
-slice the staves and systems, asks which staff is which part, and then produces
-one PDF per part.
+Give partitor a PDF of a score, vector or scanned. It finds the staves and
+systems, asks which staff is which part, and then makes one PDF per part.
 
 Status: early public release. Read `docs/KNOWN-LIMITS.md` before you rely on it.
 
@@ -32,13 +31,13 @@ Status: early public release. Read `docs/KNOWN-LIMITS.md` before you rely on it.
 **Page turns**
 - Pages end where you can rest, not in the middle of a passage. You turn at a
   rest.
-- `plan` shows what each paper size (Letter, A4, ledger) and staff size does to
+- `partitor plan` shows what each paper size (Letter, A4, ledger) and staff size does to
   the page count and the turns, so you can choose before you print.
 - When no good turn exists, partitor can make a fold-out: a flap that gives you
   three pages with no turn. It writes a short list of steps to cut, fold and
   tape it.
 - You can move a system to the next or the previous page by hand, and the
-  choice persists.
+  choice stays.
 - Parts of three pages or more get extra margin at the spine, for a punched or
   bound part, printed double-sided.
 
@@ -56,7 +55,7 @@ Status: early public release. Read `docs/KNOWN-LIMITS.md` before you rely on it.
 - A proof PDF shows what partitor read: staves, bars, and the lowest and
   highest notes, so you can check before you print.
 - You can correct bar numbers, part names, groups, title and the note range.
-  Your corrections persist when you analyse again.
+  Your corrections stay when you analyse again.
 - You can rebuild one part, change its paper or staff size, and print again,
   without a new analysis of the whole score.
 - Your scores stay on your own computer or your own NAS. The engine makes no
@@ -67,9 +66,8 @@ Status: early public release. Read `docs/KNOWN-LIMITS.md` before you rely on it.
 
 partitor makes parts from PDF scores. It does not publish, sync, run a web
 server, keep accounts, store in the cloud, or export notation (MusicXML,
-MIDI). A browser version runs the engine inside the web browser,
-from a static page: no server program, and scores never leave the computer
-(`platforms/browser/README.md`).
+MIDI). The web version runs the engine inside your web browser, from a
+static page: no server program, and scores never leave your computer.
 
 ## What you need
 
@@ -85,7 +83,7 @@ for you. No questions.
 ```bash
 sudo apt install -y git
 sudo git clone https://github.com/codexwilkes/partitor /opt/partitor
-cd /opt/partitor && sudo git checkout --detach 1.2.0
+cd /opt/partitor && sudo git checkout --detach 1.2.1
 sudo bin/partitor-quick-install
 ```
 
@@ -125,8 +123,8 @@ Developers and people who build on partitor: see `CONTRIBUTING.md`.
   the source in Terminal. The steps are in `docs/operator/advanced.md`. The tests run on
   macOS in CI, and a failure there does not block a release.
 - **Web browser:** supported, with the limits in `docs/KNOWN-LIMITS.md`, at
-  <https://app.partitor.ca/>. A static page runs the engine in the browser (WebAssembly), with a
-  first musician page and a developer test page: `platforms/browser/README.md`.
+  <https://app.partitor.ca/>. Nothing to install: the engine runs in your browser, and your scores
+  stay on your computer. Use a desktop computer.
 
 ## Support
 

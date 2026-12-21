@@ -186,7 +186,7 @@
     "data"
    ],
    "screens": [],
-   "answer": "partitor runs on your own computer or your own NAS. It uses no network and sends nothing anywhere (see the overview). This site sets no cookie, runs no analytics, and loads nothing from other hosts."
+   "answer": "partitor runs on your own computer or your own NAS. It uses no network and sends nothing anywhere. In the web app, the host sends the page files only, and your scores stay in your browser. This site sets no cookie, runs no analytics, and loads nothing from other hosts."
   },
   "general.scores": {
    "section": "general",
@@ -604,8 +604,8 @@
     "ambitus.part",
     "ambitus.value"
    ],
-   "answer": "Press <kbd>k</kbd>, pick the part, and type its range (`F3-A4`), `auto` to read it again from the notes, or `off` for none. Then build with <kbd>r</kbd>. A new piece prints the ranges read from the notes. A piece made by 0.61.0 to 1.0.0-rc.2 keeps them off: type the range, or `on`, or set `ambitus=auto` for the piece with <kbd>s</kbd>. When the notes on ledger lines are not read in the piece (`partitor help ambitus.unread`), no range read from the notes is printed until you type the ranges or use them as read.",
-   "web": "Choose Ambitus (lowest and highest note), and give the range of the part, or choose \"from the notes\" or \"no ambitus\" in the list beside it. Then choose Build the parts. A new piece prints the ranges read from the notes. A piece made by 0.61.0 to 1.0.0-rc.2 keeps them off: type the range, or set ambitus to auto in Settings. When the notes on ledger lines are not read in the piece, the problem Notes on ledger lines asks first."
+   "answer": "Press <kbd>k</kbd>, pick the part, and type its range (`F3-A4`), `auto` to read it again from the notes, or `off` for none. Then build with <kbd>r</kbd>. A new piece prints the ranges read from the notes. When the notes on ledger lines are not read in the piece (`partitor help ambitus.unread`), no range read from the notes is printed until you type the ranges or use them as read.",
+   "web": "Choose Ambitus (lowest and highest note), and give the range of the part, or choose \"from the notes\" or \"no ambitus\" in the list beside it. Then choose Build the parts. A new piece prints the ranges read from the notes. When the notes on ledger lines are not read in the piece, the problem Notes on ledger lines asks first."
   },
   "part.not-built": {
    "section": "problems",

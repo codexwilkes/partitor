@@ -62,7 +62,7 @@ partitor works on vector PDFs and on scans. Clean scans work best. Scans need Te
 
 asked: privacy; upload; cookies; tracking; analytics; are my scores sent anywhere; data
 
-partitor runs on your own computer or your own NAS. It uses no network and sends nothing anywhere (see the overview). This site sets no cookie, runs no analytics, and loads nothing from other hosts.
+partitor runs on your own computer or your own NAS. It uses no network and sends nothing anywhere. In the web app, the host sends the page files only, and your scores stay in your browser. This site sets no cookie, runs no analytics, and loads nothing from other hosts.
 
 ## Which scores work best? {#general.scores}
 

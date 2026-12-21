@@ -116,7 +116,7 @@ Choose **All commands**, then **Ambitus (lowest and highest note)**. Each part h
 
 At the end of the analysis, partitor asks about a doubtful lowest or highest note. It shows each note in a picture of its bar. **✕ Not a note** drops a false one, and the next note takes its place. **Undo** takes that back.
 
-A new piece prints the ranges read from the notes. A piece made by 0.61.0 to 1.0.0-rc.2 keeps them off: choose **Settings** and set `ambitus` to `auto`. A range you type always prints.
+A new piece prints the ranges read from the notes. A range you type always prints.
 
 Where the score changes the clef of a part (a voice part of a choir section, for example), the problem list says so. **The clef is correct** takes that problem away for the part. Nothing is built again.
 
@@ -137,8 +137,6 @@ Where the score changes the clef of a part (a voice part of a choir section, for
 
 Ledger paper: 17×11 in, landscape, staff up to 8 mm (Letter: 3.6–3.8 mm on long systems). Systems are 2.2 times as wide, so there are about twice as many pages. There is no large-print copy. Print double-sided, flip on the short edge. Two-page spreads are wide: check your stand.
 
-Re-flow was removed in 0.39.0: the build ignores a `reflow=on` in an old zip and says so.
-
 ## Page turns {#turns eyebrow="Page turns"}
 
 A page turn falls only beside a multi-bar rest. A turn while playing is a warning, with page and bar.
@@ -151,7 +149,7 @@ A page turn falls only beside a multi-bar rest. A turn while playing is a warnin
 | Pages of a built part, with the turn after each | **All commands**, **Move page turns**, then the part. The form is **Pages of** the part. A title page has no printed number, so a PDF viewer shows each page one higher |
 | Move systems to another page | **Move the last systems to the next page**, or **Bring the first systems of the next page up** |
 | Remove the manual breaks and pins of a part | **Clear the manual page breaks** |
-| New page breaks, no new analysis | **Page turns where the part rests** (one part or all), or **Page turns where the part rests, some parts…** (needs one build with 0.39.0 or later) |
+| New page breaks, no new analysis | **Page turns where the part rests** (one part or all), or **Page turns where the part rests, some parts…** |
 | Break a page by hand | **Settings**, choose the part, set `breaks` (bar numbers, for example `45,60`), then **Page turns where the part rests** |
 
 ## Build some parts {#rebuild eyebrow="Build"}

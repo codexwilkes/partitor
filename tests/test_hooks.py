@@ -505,7 +505,11 @@ class BoundaryTests(unittest.TestCase):
         root = PKG.parent.parent
         name = re.compile(r"windows|win32|macos|darwin|osx|browser|wasm|pyodide", re.I)
         core_docs = [p for p in (root / "docs").rglob("*") if p.is_file()] + list(root.glob("*.md"))
+        # The three reference docs of the browser version live in docs/ on purpose (the README of the pack links them).
+        allowed = {"BROWSER-PAGE.md", "BROWSER-INTERNALS.md", "BROWSER-DEPLOY.md"}
         for p in core_docs:
+            if p.name in allowed:
+                continue
             self.assertIsNone(name.search(p.name), f"{p.name}: a platform doc belongs in platforms/<os>/")
 
     def test_every_pack_has_its_own_readme(self):

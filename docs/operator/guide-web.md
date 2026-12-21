@@ -6,7 +6,7 @@ title: From score to parts
 lede: >-
   Turn a score PDF into large-print parts. You work in the web app, in your
   browser. Make every change first, review, then build once. The analysis and
-  the build take long.
+  the build take minutes.
 stages:
   - {id: drop, num: 1, name: Open, what: the score PDF in the app, long: false}
   - {id: analyse, num: 2, name: Analyse, what: "proof of who plays what, minutes", long: true}
@@ -17,14 +17,14 @@ legend: >-
   Dashed: the stages that take time. You can go back from Review to Edit as
   often as you like. Nothing is built until you build.
 footer: >-
-  partitor {version}, web app. The browser, its limits and the speed: `platforms/browser/README.md`.
+  partitor {version}, web app. The browser, its limits and the speed: [the Download page](https://partitor.ca/download/#web).
   Less common features: [Advanced](advanced-web.md).
 ---
 
 ## What you need {#before eyebrow="Before you start"}
 
 - A score PDF: vector (from notation software) or a scan. Scans at 300 dpi greyscale work best.
-- A desktop computer with a recent Chrome, Edge, Firefox or Safari. No install and no account. The first visit downloads the app once. Requirements and limits: `platforms/browser/README.md`.
+- A desktop computer with a recent Chrome, Edge, Firefox or Safari. No install and no account. The first visit downloads the app once. Requirements and limits: [the Download page](https://partitor.ca/download/#web).
 
 The web app is supported, with limits: it is slower than Linux, and its text recognition can differ. Linux is the primary system: see the Terminal guide.
 

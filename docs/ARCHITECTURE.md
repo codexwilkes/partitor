@@ -9,11 +9,11 @@ Contributors: the diagrams follow the contract at the end of this page.
 ## The parts of a run
 
 partitor runs in two ways: as a command-line program on Linux (the supported system), or in a web
-browser (`platforms/browser/`). Both run the same engine. Neither has a server program
+browser. Both run the same engine. Neither has a server program
 that handles your scores.
 
-**In the browser.** The page is static files. The host only sends them. The engine runs inside the
-browser, in WebAssembly, in the browser's own sandbox. Your scores stay on your computer and nothing
+**In the browser.** The host only sends the page files. The engine runs inside your browser, in the
+browser's own sandbox. Your scores stay on your computer and nothing
 is uploaded. The library of your pieces is kept in the browser's storage, and the browser can clear it:
 **Save zip** keeps a copy of a piece. The browser cannot open a network share.
 
@@ -22,7 +22,7 @@ flowchart TB
   subgraph computer["Your computer"]
     subgraph browser["Web browser: its own sandbox"]
       page["Page: questions, proof and buttons"]
-      engine["Engine in WebAssembly, with OCR in WebAssembly"]
+      engine["partitor engine, with text recognition (OCR)"]
       store["Browser storage: your pieces"]
     end
     files["Your files: score PDFs, parts, saved zips"]
@@ -34,9 +34,9 @@ flowchart TB
   files <-->|"import PDFs and zips, download parts and zips"| page
 ```
 
-**On Linux (terminal).** You start the wrapper `bin/partitor` as root. The wrapper checks the paths
-and the library folder and never reads a PDF. It starts the engine as the system user `partitor`, in
-a sandbox (`docs/SANDBOX.md`) with no network. The engine reads score PDFs from the `inbox` folder of
+**On Linux (terminal).** You start `bin/partitor` as root. This small wrapper checks the library
+folder and never reads a PDF. It starts the engine as the system user `partitor`, in a sandbox
+(`docs/SANDBOX.md`) with no network. The engine reads score PDFs from the `inbox` folder of
 the library and writes proofs and parts into the `library` folder.
 
 ```mermaid
@@ -90,13 +90,13 @@ flowchart TB
   review --> build
 ```
 
-- **Analyse.** One raster pipeline reads vector and scanned pages alike: render, find staves and
-  systems, give every ink component one owner, read labels and bar numbers (`docs/DESIGN.md` §4).
-  Pages run in parallel workers, and a stage cache keeps the result of a page.
+- **Analyse.** Vector and scanned pages are read the same way: partitor draws each page, finds the
+  staves and systems, and reads the staff names and bar numbers (`docs/DESIGN.md` §4). It keeps the
+  result of each page, so a second analysis is faster.
 - **Edit and Review.** Your answers are saved in the settings of the piece and nothing is built.
-- **Build.** The saved lines are packed into pages. Page turns decide the page count
-  (`docs/DESIGN.md` §5). Cues that you set are drawn above the long rests (`docs/DESIGN.md` §13).
-  Each part also gets a large-print copy.
+- **Build.** The saved systems are fitted onto pages. Page turns decide the page count
+  (`docs/DESIGN.md` §5). Cues that you set are drawn above the long rests. Each part also gets a
+  large-print copy.
 
 ## The modules
 

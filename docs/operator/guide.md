@@ -17,7 +17,7 @@ legend: >-
   often as you like. Nothing is built until you build.
 footer: >-
   partitor {version}. Install: `INSTALL.md`; Windows: `platforms/windows/README.md`. Storage: `STORAGE-LOCAL.md`,
-  `STORAGE-SMB.md`. Every command: `COMMANDS.md`. Design: `DESIGN.md`. Less common features: [Advanced](advanced.md).
+  `STORAGE-SMB.md`. Every command: `COMMANDS.md`. Less common features: [Advanced](advanced.md).
 ---
 
 ## What you need {#before eyebrow="Before you start"}
@@ -31,7 +31,7 @@ footer: >-
 | Windows (PowerShell) | best effort | `partitor` |
 | macOS (Terminal) | best effort | see [Advanced](advanced.md) |
 
-Windows and macOS have no sandbox: open only PDFs you trust. Install once: `INSTALL.md` on Linux, the setup program on Windows (the Download page offers it when a build exists; if not, build it: `platforms/windows/README.md`). Where this guide says “run `partitor`”, use the start command of your system. On Windows, type `\` in paths.
+Windows and macOS have no sandbox: open only PDFs you trust. Install once: `INSTALL.md` on Linux, the setup program on Windows (on the Download page). Where this guide says “run `partitor`”, use the start command of your system. On Windows, type `\` in paths.
 
 Linux library: `/var/lib/partitor/library`. Windows library: `Documents\partitor`.
 

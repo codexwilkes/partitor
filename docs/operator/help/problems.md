@@ -153,9 +153,9 @@ do.web: Choose Cues: another voice above a rest and pick the part. The form show
 asked: wrong ambitus; wrong range; lowest note wrong; highest note wrong; no ambitus; remove the ambitus
 screens: ambitus.part, ambitus.value
 
-Press <kbd>k</kbd>, pick the part, and type its range (`F3-A4`), `auto` to read it again from the notes, or `off` for none. Then build with <kbd>r</kbd>. A new piece prints the ranges read from the notes. A piece made by 0.61.0 to 1.0.0-rc.2 keeps them off: type the range, or `on`, or set `ambitus=auto` for the piece with <kbd>s</kbd>. When the notes on ledger lines are not read in the piece (`partitor help ambitus.unread`), no range read from the notes is printed until you type the ranges or use them as read.
+Press <kbd>k</kbd>, pick the part, and type its range (`F3-A4`), `auto` to read it again from the notes, or `off` for none. Then build with <kbd>r</kbd>. A new piece prints the ranges read from the notes. When the notes on ledger lines are not read in the piece (`partitor help ambitus.unread`), no range read from the notes is printed until you type the ranges or use them as read.
 
-do.web: Choose Ambitus (lowest and highest note), and give the range of the part, or choose "from the notes" or "no ambitus" in the list beside it. Then choose Build the parts. A new piece prints the ranges read from the notes. A piece made by 0.61.0 to 1.0.0-rc.2 keeps them off: type the range, or set ambitus to auto in Settings. When the notes on ledger lines are not read in the piece, the problem Notes on ledger lines asks first.
+do.web: Choose Ambitus (lowest and highest note), and give the range of the part, or choose "from the notes" or "no ambitus" in the list beside it. Then choose Build the parts. A new piece prints the ranges read from the notes. When the notes on ledger lines are not read in the piece, the problem Notes on ledger lines asks first.
 
 ## A part file does not show my change {#part.not-built}
 

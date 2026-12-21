@@ -6,13 +6,13 @@
 
 The browser version runs the partitor engine inside the web browser, in WebAssembly (Pyodide:
 Python built for WebAssembly). The host only sends static files. There is no server program and no
-upload: your scores never leave your computer. It is the same engine as on Linux (`lib/partitor/`).
+upload: your scores never leave your computer. The engine is the same as on Linux.
 
 ## Try it
 
 - Address: <https://app.partitor.ca/>. No account and no log-in. Your scores stay on your computer.
 - Use a desktop computer with a recent Chrome, Edge, Firefox or Safari, and about 1 GB of free memory.
-  Windows and macOS are the targets. The first visit downloads about 56 MiB; the browser keeps it.
+  The first visit downloads about 56 MiB; the browser keeps it.
 - Safari must be 16.4 or later. An older browser shows "This browser is too old for partitor" and
   does not start.
 - Click **New score from a PDF**, answer the questions (the proof shows beside them), then
@@ -20,13 +20,15 @@ upload: your scores never leave your computer. It is the same engine as on Linux
 
 ## Limits
 
-- **Slow.** The analysis uses one processor core. In partitor 1.2.0 a 12-page scan took 204 to 287 s
-  on a laptop with an Intel i7-10610U (Node, not a browser), against 535 s in 1.1.2 and about 167 s
-  on native Linux with one job. A 3-page scan took 50 to 77 s. A browser without WebAssembly SIMD runs
-  the older code, about twice as slow. Safari and phones are not measured. Keep the tab open while
-  partitor works. **Stop** ends the current step and keeps what was saved before.
+- **Slow.** The analysis uses one processor core. On a laptop (measured in Node, not in a browser),
+  a 12-page scan took about 3½ to 5 minutes, and a 3-page scan about 1 minute. Linux is about 1.2 to
+  2.3 times faster. A browser without
+  WebAssembly SIMD (most current browsers have it) takes about twice as long. Safari and phones are
+  not measured. Keep the tab open while partitor works. **Stop** ends the current step and keeps what
+  was saved before.
 - **Check the staff names.** The text recognition (OCR) can read a name differently from the Linux
-  version. Correct it in the questions.
+  version. Correct it in the questions. On 10 real test pages, 8 gave the same output as Linux and 2
+  had other staff labels. Vector scores gave the same output.
 - **Save a copy.** The browser keeps your pieces, but clearing site data removes them, and a
   private window keeps nothing. Use **Save zip** for each piece you want to keep, and **Open a
   saved zip** to bring it back.
@@ -34,10 +36,6 @@ upload: your scores never leave your computer. It is the same engine as on Linux
   partitor to it.
 - **Phones and iPads.** Not a target. A phone opened the page and asked its first questions; a whole
   piece on a phone is not tested. An iPad that cannot update past iPadOS 15 cannot run partitor.
-- **Other differences from Linux.** The browser has other versions of numpy, OpenCV and PyYAML, and
-  an older Tesseract. On scans this can change a result, mostly staff labels read by OCR. On the 10
-  real test pages (partitor 1.1.0) 8 gave the same output as Linux and 2 had other staff labels.
-  Vector scores gave the same output.
 
 Details and measurements: `docs/BROWSER-INTERNALS.md`.
 
@@ -114,15 +112,6 @@ offer the corresponding source: `dist/SOURCE.txt` names the repository and the c
 `SOURCE.txt` and `THIRD-PARTY.txt` in `dist/`. `THIRD-PARTY.txt` also lists the fonts of the page
 (EB Garamond, Atkinson Hyperlegible, JetBrains Mono; SIL OFL 1.1), and their licence texts are
 the `LICENSE-*.txt` files beside them.
-
-## Source (AGPL)
-
-partitor is AGPL-3.0-or-later. A site that serves `dist/` gives its users the program, so it must
-offer the corresponding source: `dist/SOURCE.txt` names the repository and the commit, and
-`engine.zip` holds the engine source as it runs. PyMuPDF is AGPL too. Keep `LICENSE`, `NOTICE`,
-`SOURCE.txt` and `THIRD-PARTY.txt` in `dist/`. `THIRD-PARTY.txt` also lists the fonts of the page
-(EB Garamond, Atkinson Hyperlegible, JetBrains Mono; SIL OFL 1.1); their licence texts are the
-`LICENSE-*.txt` files beside them.
 
 ## Not done yet
 
