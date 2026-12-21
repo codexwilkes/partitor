@@ -17,14 +17,14 @@ legend: >-
   Dashed: the stages that take time. You can go back from Review to Edit as
   often as you like. Nothing is built until you build.
 footer: >-
-  partitor {version}, web app. The browser, its limits and the speed: [the Download page](https://partitor.ca/download/#web).
+  partitor {version}, web app. The browser, its limits and the speed: the Web browser tab of the Download page.
   Less common features: [Advanced](advanced-web.md).
 ---
 
 ## What you need {#before eyebrow="Before you start"}
 
 - A score PDF: vector (from notation software) or a scan. Scans at 300 dpi greyscale work best.
-- A desktop computer with a recent Chrome, Edge, Firefox or Safari. No install and no account. The first visit downloads the app once. Requirements and limits: [the Download page](https://partitor.ca/download/#web).
+- A desktop computer with a recent Chrome, Edge, Firefox or Safari. No install and no account. The first visit downloads the app once. Requirements and limits: the Web browser tab of the Download page.
 
 The web app is supported, with limits: it is slower than Linux, and its text recognition can differ. Linux is the primary system: see the Terminal guide.
 

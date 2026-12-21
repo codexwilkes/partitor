@@ -8,6 +8,13 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.2.2 — 2026-12-21
+
+Fix for the website build (PATCH: no new key, file or command).
+
+### Fixed
+- `docs/operator/guide-web.md` linked `https://partitor.ca/download/`, which the operator-guide contract forbids (an external host), so the website build of 1.2.1 stopped. The guide now names the Web browser tab of the Download page in words.
+
 ## 1.2.1 — 2026-12-21
 
 Text review for musicians, no change of output (PATCH: no new key, file or command).
