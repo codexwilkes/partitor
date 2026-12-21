@@ -24,7 +24,7 @@ footer: >-
 ## What you need {#before eyebrow="Before you start"}
 
 - A score PDF: vector (from notation software) or a scan. Scans at 300 dpi greyscale work best.
-- A desktop computer with a recent Chrome, Edge, Firefox or Safari. No install and no account. The first visit downloads the app once. Requirements and limits: the Web browser tab of the Download page.
+- A desktop computer with a recent Chrome, Edge, Firefox or Safari. No install and no account. The first visit downloads the app once. Limits: the Web browser tab of the Download page.
 
 The web app is supported, with limits: it is slower than Linux, and its text recognition can differ. Linux is the primary system: see the Terminal guide.
 
