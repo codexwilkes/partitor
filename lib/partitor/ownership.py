@@ -10,7 +10,7 @@ import numpy as np
 import pymupdf
 
 from . import config, tempo
-from .accel import label_mask
+from .accel import components, label_mask, morph_ex
 from .clef import clef_signature, ledger_counts, note_steps, staff_ext
 from .config import (
     BAND_MARGIN, BARNUM_ZONE_SP, BRACKET_MAX_SP, BRACKET_ZONE_SP, CHAIN_SP, CLOSE_SP,
@@ -1138,7 +1138,7 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
     #    tall items into pieces): despeckle (noise) and page-edge artefacts
     #    (tall line outside the staff x-range = spine or scan border; item
     #    touching the page border outside every staff band = corner/curl).
-    n0, lab0, st0, _ = cv2.connectedComponentsWithStats(ink.astype(np.uint8), connectivity=8)
+    n0, lab0, st0, _ = components(ink.astype(np.uint8), 8)
     sx0 = min(s.x0 for s in staves)
     sx1 = max(s.x1 for s in staves)
     em = max(3, int(0.004 * max(h, w)))
@@ -1206,8 +1206,7 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
     owner[conn] = D_CONNECTOR
 
     # 2. connected components of remaining ink
-    n, labels, stats, _ = cv2.connectedComponentsWithStats(
-        rest.astype(np.uint8), connectivity=8)
+    n, labels, stats, _ = components(rest.astype(np.uint8), 8)
     lab_owner = np.full(n, OWN_NONE, np.int64)
     bands = [(st.top - BAND_MARGIN * sp, st.bottom + BAND_MARGIN * sp)
              for st in staves]
@@ -1894,7 +1893,8 @@ def header_titles(res: PageResult) -> set[int]:
         return set()
     sp = res.sp
     k = cv2.getStructuringElement(cv2.MORPH_RECT, (max(3, int(2.5 * sp)), max(3, int(0.6 * sp))))
-    n, lab, st, _ = cv2.connectedComponentsWithStats(cv2.dilate(mask.astype(np.uint8), k))
+    # morph_ex with DILATE gives the bytes of a dilate with the default anchor, 1 iteration and border (test_kernels)
+    n, lab, st, _ = components(morph_ex(mask.astype(np.uint8), cv2.MORPH_DILATE, k), 8)
     first = res.systems[0][0].system
     top = {g[0].system: min(s.top for s in g) for g in res.systems}
     out: set[int] = set()

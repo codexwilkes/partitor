@@ -3,7 +3,8 @@
 """kernels_lib: the Rust kernels (kernels/) built for this computer and called through ctypes, for the tests.
 
     lib = kernels_lib.load()      # builds kernels/target/release/libkernels.so once per run (needs cargo)
-    lib.morph(src, mode, runs), lib.rotate(grey, a, b), lib.warp_y(grey, mapy), lib.clef_scores(...)
+    lib.morph(src, mode, runs), lib.rotate(grey, a, b), lib.warp_y(grey, mapy), lib.dewarp(grey, ya, da),
+    lib.components(src, connectivity), lib.clef_scores(...)
 
 The tests need `cargo` (CI has it). A computer without it fails the tests with a message: they do not skip, so a
 missing toolchain cannot hide a missing test. `adapter(lib)` gives the hook functions of the browser pack's
@@ -51,7 +52,7 @@ def build() -> Path:
 
 
 class Native:
-    """The four kernels as Python functions of numpy arrays (what pack.py does with partitorKernels)."""
+    """The kernels as Python functions of numpy arrays (what pack.py does with partitorKernels)."""
 
     def __init__(self, path: Path):
         self.lib = ctypes.CDLL(str(path))
@@ -60,8 +61,13 @@ class Native:
         self.lib.rotate.argtypes = [vp, vp, sz, sz, ctypes.c_int64, ctypes.c_int64]
         self.lib.warp_y.argtypes = [vp, vp, sz, sz, vp]
         self.lib.clef_scores.argtypes = [vp, vp, vp, sz, sz, sz, vp, sz, vp, vp, sz, vp, vp]
-        for f in (self.lib.morph, self.lib.rotate, self.lib.warp_y, self.lib.clef_scores):
+        self.lib.dewarp.argtypes = [vp, vp, sz, sz, vp, sz, vp]
+        for f in (self.lib.morph, self.lib.rotate, self.lib.warp_y, self.lib.dewarp, self.lib.clef_scores):
             f.restype = None
+        self.lib.components.argtypes = [vp, sz, sz, ctypes.c_uint32, vp]
+        self.lib.components.restype = vp
+        self.lib.dealloc.argtypes = [vp, sz]
+        self.lib.dealloc.restype = None
 
     def morph(self, src: np.ndarray, mode: int, runs: list[int]) -> np.ndarray:
         src = np.ascontiguousarray(src, np.uint8)
@@ -82,6 +88,27 @@ class Native:
         dst = np.zeros_like(grey)
         self.lib.warp_y(grey.ctypes.data, dst.ctypes.data, grey.shape[0], grey.shape[1], mapy.ctypes.data)
         return dst
+
+    def dewarp(self, grey: np.ndarray, ya, da) -> np.ndarray:
+        grey = np.ascontiguousarray(grey, np.uint8)
+        ya = np.ascontiguousarray(ya, np.float64).ravel()
+        da = np.ascontiguousarray(da, np.float64)
+        dst = np.zeros_like(grey)
+        self.lib.dewarp(grey.ctypes.data, dst.ctypes.data, grey.shape[0], grey.shape[1], ya.ctypes.data, len(ya),
+                        da.ctypes.data)
+        return dst
+
+    def components(self, src: np.ndarray, connectivity: int = 8) -> tuple:
+        src = np.ascontiguousarray(src, np.uint8)
+        h, w = src.shape
+        labels = np.zeros((h, w), np.int32)
+        p = self.lib.components(src.ctypes.data, h, w, connectivity, labels.ctypes.data)
+        n = ctypes.cast(p, ctypes.POINTER(ctypes.c_uint32))[0]
+        raw = ctypes.string_at(p, 8 + 36 * n)
+        self.lib.dealloc(p, 8 + 36 * n)
+        cents = np.frombuffer(raw[8:8 + 16 * n], np.float64).reshape(n, 2).copy()
+        stats = np.frombuffer(raw[8 + 16 * n:], np.int32).reshape(n, 5).copy()
+        return n, labels, stats, cents
 
     def clef_scores(self, a, lines, colmask, m, taps, templates, cand) -> np.ndarray:
         a, lines, colmask = (np.ascontiguousarray(x, np.uint8) for x in (a, lines, colmask))
@@ -130,4 +157,6 @@ def adapter(lib: Native) -> dict:
     return {"morph": morph,
             "rotate": lambda grey, a, b: lib.rotate(grey, a, b),
             "warp_y": lambda grey, mapy: lib.warp_y(grey, mapy),
+            "dewarp": lambda grey, ya, da: lib.dewarp(grey, ya, da),
+            "components": lambda src, connectivity: lib.components(src, connectivity),
             "clef_screen": lib.clef_scores}

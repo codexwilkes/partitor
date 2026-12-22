@@ -138,7 +138,7 @@ async function unpackSitePyc(py, build) {
     py.unpackArchive(await fetchBytes("site-pyc.zip" + V), "zip", {extractDir: "/"});
   } catch (e) { console.debug(`[start-up] site .pyc not used: ${e}`); }
 }
-// kernels.wasm: the Rust kernels of the engine (hooks morph, rotate, warp_y, clef_screen). setupKernels sets
+// kernels.wasm: the Rust kernels of the engine (hooks morph, rotate, warp_y, dewarp, components, clef_screen). setupKernels sets
 // partitorKernels when the browser runs WebAssembly SIMD ("ok"); else the engine keeps OpenCV and numpy. Any
 // error is one line in the log and no kernels: the analysis never fails because of them.
 async function loadKernels(build) {

@@ -14,10 +14,10 @@ from partitor_browser import pack
 from partitor.model import Staff
 
 hooks.install(pack)
-fast = {n: getattr(hooks, n)() for n in ("morph", "rotate", "warp_y", "clef_screen")}
+fast = {n: getattr(hooks, n)() for n in ("morph", "rotate", "warp_y", "dewarp", "components", "clef_screen")}
 assert all(f is not None for f in fast.values()), fast
 rng = np.random.default_rng(1234)
-checked = {"morph": 0, "rotate": 0, "warp_y": 0, "hwindow": 0, "clef_calls": 0}
+checked = {"morph": 0, "rect": 0, "rotate": 0, "warp_y": 0, "dewarp": 0, "components": 0, "hwindow": 0, "clef_calls": 0}
 bad = {k: 0 for k in checked}
 
 for h, w in ((1, 1), (5, 9), (47, 61), (120, 200)):
@@ -29,6 +29,23 @@ for h, w in ((1, 1), (5, 9), (47, 61), (120, 200)):
                 checked["morph"] += 1
                 if got is None or not np.array_equal(got, cv2.morphologyEx(src, mode, k)):
                     bad["morph"] += 1
+
+# 1.3.0: rectangles go through morph_ex to the kernel (clef.note_steps 1 x N close, clef._rest_bars 1 x N open,
+# ownership.header_titles dilate): even and odd sizes, 1 x N, N x 1, a kernel larger than the image; a dilate is morph_ex
+accel.ACCEL.update({k: None for k in accel.ACCEL})
+accel.ACCEL["morph"] = fast["morph"]
+for h, w in ((1, 1), (4, 7), (36, 90), (120, 61)):
+    for src in (rng.integers(0, 2, (h, w), dtype=np.uint8), rng.integers(0, 256, (h, w), dtype=np.uint8)):
+        for kh, kw in ((5, 1), (9, 1), (4, 1), (1, 6), (1, 7), (12, 52), (13, 51), (2, 2), (130, 3), (3, 130)):
+            k = cv2.getStructuringElement(cv2.MORPH_RECT, (kw, kh))
+            for mode in (cv2.MORPH_ERODE, cv2.MORPH_DILATE, cv2.MORPH_OPEN, cv2.MORPH_CLOSE):
+                checked["rect"] += 1
+                if accel.morph_ex(src, mode, k).tobytes() != cv2.morphologyEx(src, mode, k).tobytes():
+                    bad["rect"] += 1
+            checked["rect"] += 1
+            if accel.morph_ex(src, cv2.MORPH_DILATE, k).tobytes() != cv2.dilate(src, k).tobytes():
+                bad["rect"] += 1
+accel.ACCEL["morph"] = None
 
 for h, w in ((3, 5), (60, 40), (300, 70)):
     grey = rng.integers(0, 256, (h, w), dtype=np.uint8)
@@ -50,6 +67,52 @@ for h, w in ((3, 5), (60, 40), (300, 70)):
         got = fast["warp_y"](grey, mapy)
         if got is None or not np.array_equal(got, want):
             bad["warp_y"] += 1
+
+# 1.3.0: dewarp against the np.interp loop of vision.dewarp in this numpy (bit-equal): rows outside the tracks, a
+# track on a whole row, 1 and 2 tracks, large and tiny slopes, ties of the 1/1024 rounding
+def interp_loop(grey, ya, da):
+    h, w = grey.shape
+    rows = np.arange(h, dtype=np.float32)
+    mapy = np.empty((h, w), np.float32)
+    for x in range(w):
+        mapy[:, x] = rows + np.interp(rows, ya, da[:, x])
+    X = np.arange(w, dtype=np.int64)[None, :] << vision.SUB_BITS
+    Y = np.rint(mapy.astype(np.float64) * (1 << vision.SUB_BITS)).astype(np.int64)
+    return vision._sample(grey, np.broadcast_to(X, Y.shape), Y)
+
+
+for h, w in ((1, 1), (7, 1), (1, 9), (60, 33), (130, 17)):
+    grey = rng.integers(0, 256, (h, w), dtype=np.uint8)
+    for k in (1, 2, 3, 6):
+        for kind in range(6):
+            ya = np.sort(rng.uniform(-10, h + 10, k))
+            ya = np.round(ya) if kind == 1 else (np.arange(k, dtype=np.float64) * 3.0 + 2.0 if kind == 2 else ya)
+            ya = np.unique(ya)
+            da = {0: rng.uniform(-9, 9, (len(ya), w)), 1: rng.uniform(-30, 30, (len(ya), w)),
+                  2: rng.uniform(-1e-9, 1e-9, (len(ya), w)), 3: np.zeros((len(ya), w)),
+                  4: rng.integers(-5, 6, (len(ya), w)) / 1024.0 + 0.5 / 1024, 5: rng.uniform(-200, 200, (len(ya), w))}[kind]
+            got = fast["dewarp"](grey, ya, da)
+            checked["dewarp"] += 1
+            if got is None or got.tobytes() != interp_loop(grey, ya, da).tobytes():
+                bad["dewarp"] += 1
+
+# 1.3.0: components against cv2 4.11: labels (order), stats, centroids (bytes), 8 and 4, random masks and edge shapes
+def same_cc(got, want):
+    return got is not None and got[0] == want[0] and all(
+        g.dtype == x.dtype and g.shape == x.shape and g.tobytes() == x.tobytes() for g, x in zip(got[1:], want[1:]))
+
+
+shapes = [np.ones((9, 13), np.uint8), np.zeros((9, 13), np.uint8), np.ones((1, 1), np.uint8),
+          np.eye(17, dtype=np.uint8) | np.fliplr(np.eye(17, dtype=np.uint8)),
+          np.tile(np.array([[1, 0], [0, 1]], np.uint8), (12, 15))]
+for i in range(5000):
+    h, w = int(rng.integers(1, 64)), int(rng.integers(1, 64))
+    shapes.append((rng.random((h, w)) < rng.random()).astype(np.uint8) * np.uint8(rng.choice([1, 255])))
+for src in shapes:
+    for conn in (8, 4):
+        checked["components"] += 1
+        if not same_cc(fast["components"](src, conn), cv2.connectedComponentsWithStats(src, connectivity=conn)):
+            bad["components"] += 1
 
 for h, w in ((4, 70), (30, 257)):
     a = rng.random((h, w)) > 0.5

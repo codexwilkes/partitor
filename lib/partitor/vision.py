@@ -315,6 +315,11 @@ def dewarp(grey: np.ndarray, tracks: list, w: int, h: int
     dmax = float(np.abs(Da).max())
     if dmax < DEWARP_MIN_PX:
         return grey, 0.0
+    fast = ACCEL["dewarp"]                          # a platform kernel: the loop below and warp_y (hooks.dewarp)
+    if fast is not None:
+        got = fast(grey, Ya, Da)
+        if got is not None:
+            return got, dmax
     rows = np.arange(h, dtype=np.float32)
     mapy = np.empty((h, w), np.float32)
     for x in range(w):

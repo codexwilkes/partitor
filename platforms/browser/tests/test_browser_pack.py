@@ -898,15 +898,9 @@ if __name__ == "__main__":
     unittest.main()
 
 
-# ---- the kernel hooks (1.2.0): pack.morph, rotate, warp_y, clef_screen on a fake partitorKernels made of the native crate
+# ---- the kernel hooks (1.2.0; dewarp and components 1.3.0): the pack's kernel hooks on a fake partitorKernels made of the native crate
 sys.path.insert(0, str(ROOT / "tests"))
 import kernels_lib  # noqa: E402
-
-
-class _Buf(bytes):
-    @property
-    def buffer(self):
-        return self
 
 
 class _Out:
@@ -918,45 +912,60 @@ class _Out:
 
 
 def fake_kernel_js(calls=None, fail=False):
-    """fake_kernel_js -> sys.modules entries: js with partitorKernels over the native kernels, pyodide.ffi.to_js."""
+    """fake_kernel_js -> sys.modules entries: js with partitorKernels over the native kernels. As web/kernels.js (1.3.0)
+    it takes the numpy arrays themselves (C-contiguous only), and copies an image answer into `into`."""
     lib = kernels_lib.load()
     log = calls if calls is not None else []
 
     def boom(*a):
         raise RuntimeError("unreachable executed")
 
-    def morph(src, h, w, runs, mode):
+    def arr(a, dtype):
+        if not (isinstance(a, np.ndarray) and a.flags.c_contiguous and a.dtype == dtype):
+            raise TypeError(f"a kernel takes C-contiguous {dtype} arrays, got {type(a)} {getattr(a, 'dtype', None)}")
+        return a
+
+    def give(got, into):
+        if into is None:
+            return _Out(got.tobytes())
+        into[...] = got
+        return None
+
+    def morph(src, h, w, runs, mode, into=None):
         log.append("morph")
-        r = np.frombuffer(runs, np.int32).tolist()
-        return _Out(lib.morph(np.frombuffer(src, np.uint8).reshape(h, w), mode, r).tobytes())
+        return give(lib.morph(arr(src, np.uint8).reshape(h, w), mode, arr(runs, np.int32).tolist()), into)
 
-    def rotate(src, h, w, a, b):
+    def rotate(src, h, w, a, b, into=None):
         log.append("rotate")
-        return _Out(lib.rotate(np.frombuffer(src, np.uint8).reshape(h, w), a, b).tobytes())
+        return give(lib.rotate(arr(src, np.uint8).reshape(h, w), a, b), into)
 
-    def warp_y(src, h, w, mapy):
+    def warp_y(src, h, w, mapy, into=None):
         log.append("warpY")
-        return _Out(lib.warp_y(np.frombuffer(src, np.uint8).reshape(h, w), np.frombuffer(mapy, np.float32).reshape(h, w)).tobytes())
+        return give(lib.warp_y(arr(src, np.uint8).reshape(h, w), arr(mapy, np.float32).reshape(h, w)), into)
+
+    def dewarp(src, h, w, ya, da, into=None):
+        log.append("dewarp")
+        return give(lib.dewarp(arr(src, np.uint8).reshape(h, w), arr(ya, np.float64), arr(da, np.float64)), into)
+
+    def components(src, h, w, conn, labels):
+        log.append("components")
+        n, lab, stats, cents = lib.components(arr(src, np.uint8).reshape(h, w), conn)
+        arr(labels, np.int32)[...] = lab
+        return [n, _Out(stats.tobytes()), _Out(cents.tobytes())]
 
     def clef_scores(a, lines, colmask, h, w, m, taps, meta, bits, cand):
         log.append("clefScores")
-        meta = np.frombuffer(meta, np.int32).reshape(-1, 4)
-        raw = np.frombuffer(bits, np.uint8)
+        meta = arr(meta, np.int32).reshape(-1, 4)
+        raw = arr(bits, np.uint8)
         tpls = [(int(t[0]), raw[t[3]:t[3] + t[1] * t[2]].reshape(t[1], t[2])) for t in meta]
-        cd = np.frombuffer(cand, np.int32).reshape(-1, 2)
+        cd = arr(cand, np.int32).reshape(-1, 2)
         sh = (h, w)
-        return _Out(lib.clef_scores(np.frombuffer(a, np.uint8).reshape(sh), np.frombuffer(lines, np.uint8).reshape(sh),
-                                    np.frombuffer(colmask, np.uint8).reshape(sh), m, np.frombuffer(taps, np.float32),
-                                    tpls, cd.tolist()).tobytes())
+        return _Out(lib.clef_scores(arr(a, np.uint8).reshape(sh), arr(lines, np.uint8).reshape(sh),
+                                    arr(colmask, np.uint8).reshape(sh), m, arr(taps, np.float32), tpls, cd.tolist()).tobytes())
     js = types.ModuleType("js")
-    js.partitorKernels = types.SimpleNamespace(morph=boom if fail else morph, rotate=rotate, warpY=warp_y, clefScores=clef_scores)
-    js.Float32Array = types.SimpleNamespace(new=lambda b: _Buf(b))
-    js.Int32Array = types.SimpleNamespace(new=lambda b: _Buf(b))
-    ffi = types.ModuleType("pyodide.ffi")
-    ffi.to_js = lambda v: _Buf(bytes(v))
-    pyo = types.ModuleType("pyodide")
-    pyo.ffi = ffi
-    return mock.patch.dict(sys.modules, {"js": js, "pyodide": pyo, "pyodide.ffi": ffi})
+    js.partitorKernels = types.SimpleNamespace(morph=boom if fail else morph, rotate=rotate, warpY=warp_y, dewarp=dewarp,
+                                               components=components, clefScores=clef_scores)
+    return mock.patch.dict(sys.modules, {"js": js})
 
 
 @unittest.skipIf(np is None, "numpy is missing")
@@ -966,7 +975,7 @@ class KernelHookTests(unittest.TestCase):
         self.addCleanup(pack._KERNEL_STATE.update, failed=False)
 
     def test_the_pack_names_the_kernel_hooks_and_they_are_none_without_kernels(self):
-        for name in ("morph", "rotate", "warp_y", "clef_screen"):
+        for name in ("morph", "rotate", "warp_y", "dewarp", "components", "clef_screen"):
             self.assertIn(name, pack.HOOKS)
             self.assertIsNone(getattr(pack, name)())                      # no module js
             with fake_pyodide():                                           # js without partitorKernels
@@ -1009,6 +1018,57 @@ class KernelHookTests(unittest.TestCase):
             self.assertIsNone(pack.warp_y()(grey, mapy.astype(np.float64)))
             self.assertIsNone(pack.warp_y()(grey, mapy[:5]))
             self.assertIsNone(pack.rotate()(grey.astype(np.int16), 1, 0))
+
+    def test_dewarp_equals_the_numpy_code_and_declines_what_it_cannot_take(self):
+        # 1.3.0: hooks.dewarp through the pack, against vision.dewarp without kernels (np.interp loop and sampler)
+        from partitor import accel, vision
+        rng = np.random.default_rng(4)
+        grey = rng.integers(0, 256, (61, 23), dtype=np.uint8)
+        tracks = [[(0, 0.0)], [(0, 0.0)], [(0, 0.0)]]
+        fits = [10.0 + 3 * np.sin(np.arange(23) / 5.0), 30.25 + 0.0 * np.arange(23), 50.0 - 2 * np.cos(np.arange(23) / 7.0)]
+        saved = dict(accel.ACCEL)
+        try:
+            accel.ACCEL.update({k: None for k in accel.ACCEL})
+            order = iter(range(3))
+            with mock.patch.object(vision, "track_fit", side_effect=lambda t, w: fits[next(order)]):
+                want, dmax = vision.dewarp(grey, tracks, 23, 61)
+            calls = []
+            with fake_kernel_js(calls):
+                accel.ACCEL["dewarp"] = pack.dewarp()
+                order = iter(range(3))
+                with mock.patch.object(vision, "track_fit", side_effect=lambda t, w: fits[next(order)]):
+                    got, dmax2 = vision.dewarp(grey, tracks, 23, 61)
+                fn = pack.dewarp()
+                ya, da = np.array([1.0, 5.0]), rng.uniform(-3, 3, (2, 23))
+                self.assertIsNotNone(fn(grey, ya, da))
+                self.assertIsNone(fn(grey, np.array([5.0, 1.0]), da))                 # not increasing
+                self.assertIsNone(fn(grey, np.array([1.0, 1.0]), da))                 # a repeated row
+                self.assertIsNone(fn(grey, np.array([1.0, np.nan]), da))              # not finite
+                self.assertIsNone(fn(grey, ya, np.where(da > 2, np.inf, da)))
+                self.assertIsNone(fn(grey, ya, da[:, :5]))                           # wrong width
+                self.assertIsNone(fn(grey, np.array([]), da[:0]))                     # no track
+                self.assertIsNone(fn(grey.astype(np.int16), ya, da))
+        finally:
+            accel.ACCEL.update(saved)
+        self.assertGreater(dmax, vision.DEWARP_MIN_PX)
+        self.assertEqual((got.tobytes(), dmax2), (want.tobytes(), dmax))
+        self.assertEqual(calls, ["dewarp", "dewarp"])
+
+    def test_components_equal_cv2_and_decline_what_they_cannot_take(self):
+        import cv2
+        rng = np.random.default_rng(5)
+        src = (rng.random((45, 70)) > 0.6).astype(np.uint8)
+        with fake_kernel_js():
+            fn = pack.components()
+            for conn in (8, 4):
+                got = fn(src, conn)
+                want = cv2.connectedComponentsWithStats(src, connectivity=conn)
+                self.assertEqual(got[0], want[0])
+                for g, w in zip(got[1:], want[1:]):
+                    self.assertEqual((g.dtype, g.shape, g.tobytes()), (w.dtype, w.shape, w.tobytes()))
+            self.assertIsNone(fn(src, 6))
+            self.assertIsNone(fn(src.astype(bool), 8))
+            self.assertIsNone(fn(src[:, ::2], 8))
 
     def test_a_kernel_that_raises_turns_the_kernels_off_with_one_line(self):
         import cv2

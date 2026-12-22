@@ -7,15 +7,15 @@ module `js` of Pyodide (the worker's global scope): `partitorOcr` and `partitorO
 web/ocr-bridge.js sets when the WebAssembly Tesseract is loaded, and `partitorAsk` and
 `partitorEvent`, which web/worker.js sets for the question protocol (DESIGN.md §12.6), and
 `partitorKernels`, which web/kernels.js sets when kernels.wasm is loaded (the hooks morph, rotate,
-warp_y and clef_screen). Outside Pyodide (the Linux tests) there is no `js` module: the OCR and
+warp_y, dewarp, components and clef_screen). Outside Pyodide (the Linux tests) there is no `js` module: the OCR and
 kernel hooks give None, and the questions go to input() as on Linux.
 
 API must equal partitor.hooks.API; HOOKS names the hooks this pack replaces."""
 from __future__ import annotations
 
-API = 7
+API = 8
 HOOKS = ("available_memory", "console_init", "ocr_runner", "ocr_id", "ocr_langs", "default_library", "setup_hint",
-         "ask_handler", "event_handler", "can_fork", "morph", "rotate", "warp_y", "clef_screen")
+         "ask_handler", "event_handler", "can_fork", "morph", "rotate", "warp_y", "dewarp", "components", "clef_screen")
 LIBRARY = "/partitor"            # the IndexedDB folder (IDBFS) that web/worker.js mounts
 _GIB = 1 << 30
 BEFORE_ASK: list = []            # functions (question) that run before each question (entry: the proof)
@@ -137,7 +137,9 @@ def event_handler():
     return event
 
 
-# ---- the kernels (kernels/, web/kernels.js): morph, rotate, warp_y, clef_screen ----
+# ---- the kernels (kernels/, web/kernels.js): morph, rotate, warp_y, dewarp, components, clef_screen ----
+# The numpy arrays go to JavaScript as they are (web/kernels.js reads their bytes through getBuffer, 1.3.0), and an
+# image answer is copied into a numpy array made here: one copy each way.
 KERNEL_LIMIT = 1 << 28           # bytes of one array that goes to the module: 256 MiB (wasm32 has 4 GiB at most)
 _KERNEL_STATE = {"failed": False}    # a kernel that raised: all kernels stay off for this run (one log line)
 
@@ -165,14 +167,10 @@ def _kernel_failed(name: str, e: Exception) -> None:
         print(f"(kernel {name} failed: {type(e).__name__}: {str(e)[:120]}; using OpenCV and numpy)")
 
 
-def _to_js_bytes(a):
-    from pyodide.ffi import to_js  # type: ignore[import-not-found]
-    return to_js(memoryview(a.tobytes()))
-
-
-def _from_js(out, dtype, shape):
+def _c(a, dtype):
+    """_c -> a C-contiguous numpy array of dtype (a itself when it is one)."""
     import numpy as np
-    return np.frombuffer(out.to_py(), dtype).reshape(shape).copy()
+    return np.ascontiguousarray(a, dtype)
 
 
 def _runs(kernel):
@@ -208,10 +206,10 @@ def morph():
         runs = _runs(np.asarray(kernel))
         if runs is None:
             return None
-        h, w = src.shape
+        out = np.empty_like(src)
         try:
-            r = k.morph(_to_js_bytes(src), h, w, _i32_js(runs), int(mode))
-            return _from_js(r, np.uint8, (h, w))
+            k.morph(src, src.shape[0], src.shape[1], np.array(runs, np.int32), int(mode), out)
+            return out
         except Exception as e:             # noqa: BLE001 - never fail the analysis because of a kernel
             _kernel_failed("morph", e)
             return None
@@ -229,9 +227,10 @@ def rotate():
         if k is None or not _u8_2d(grey):
             return None
         import numpy as np
-        h, w = grey.shape
+        out = np.empty_like(grey)
         try:
-            return _from_js(k.rotate(_to_js_bytes(grey), h, w, int(a), int(b)), np.uint8, (h, w))
+            k.rotate(grey, grey.shape[0], grey.shape[1], int(a), int(b), out)
+            return out
         except Exception as e:             # noqa: BLE001
             _kernel_failed("rotate", e)
             return None
@@ -251,21 +250,68 @@ def warp_y():
         if (k is None or not _u8_2d(grey) or not isinstance(mapy, np.ndarray) or mapy.dtype != np.float32
                 or mapy.shape != grey.shape or not mapy.flags.c_contiguous):
             return None
-        h, w = grey.shape
+        out = np.empty_like(grey)
         try:
-            return _from_js(k.warpY(_to_js_bytes(grey), h, w, _f32_js(mapy)),
-                            np.uint8, (h, w))
+            k.warpY(grey, grey.shape[0], grey.shape[1], mapy, out)
+            return out
         except Exception as e:             # noqa: BLE001
             _kernel_failed("warp_y", e)
             return None
     return run
 
 
-def _f32_js(a):
-    """_f32_js -> a Float32Array of the float32 numpy array a (a copy)."""
-    from pyodide.ffi import to_js  # type: ignore[import-not-found]
-    import js  # type: ignore[import-not-found]
-    return js.Float32Array.new(to_js(memoryview(a.tobytes())).buffer)
+def dewarp():
+    """dewarp -> a function (grey, ya, da) -> uint8 array or None, using partitorKernels.dewarp (1.3.0); None
+    without the kernels. The function gives None unless grey is a 2-D uint8 C-contiguous array, ya holds one or
+    more finite, strictly increasing values and da is a finite (len(ya), width) array: then the core runs the
+    np.interp loop and warp_y."""
+    if _kernels() is None:
+        return None
+
+    def run(grey, ya, da):
+        k = _kernels()
+        if k is None or not _u8_2d(grey):
+            return None
+        import numpy as np
+        ya, da = _c(ya, np.float64).ravel(), _c(da, np.float64)
+        if (not len(ya) or da.shape != (len(ya), grey.shape[1]) or not np.isfinite(ya).all()
+                or not np.isfinite(da).all() or (len(ya) > 1 and not (np.diff(ya) > 0).all())
+                or da.nbytes > KERNEL_LIMIT):
+            return None
+        out = np.empty_like(grey)
+        try:
+            k.dewarp(grey, grey.shape[0], grey.shape[1], ya, da, out)
+            return out
+        except Exception as e:             # noqa: BLE001
+            _kernel_failed("dewarp", e)
+            return None
+    return run
+
+
+def components():
+    """components -> a function (src, connectivity) -> (n, labels, stats, centroids) or None, using
+    partitorKernels.components (1.3.0); None without the kernels. The function gives None unless src is a 2-D uint8
+    C-contiguous array whose labels fit KERNEL_LIMIT and connectivity is 8 or 4; then the core calls cv2."""
+    if _kernels() is None:
+        return None
+
+    def run(src, connectivity):
+        k = _kernels()
+        if k is None or not _u8_2d(src, KERNEL_LIMIT // 4) or connectivity not in (8, 4):
+            return None
+        import numpy as np
+        h, w = src.shape
+        labels = np.empty((h, w), np.int32)
+        try:
+            r = k.components(src, h, w, int(connectivity), labels)
+            n = int(r[0])
+            stats = np.frombuffer(r[1].to_py(), np.int32).reshape(n, 5).copy()
+            cents = np.frombuffer(r[2].to_py(), np.float64).reshape(n, 2).copy()
+            return n, labels, stats, cents
+        except Exception as e:             # noqa: BLE001
+            _kernel_failed("components", e)
+            return None
+    return run
 
 
 def clef_screen():
@@ -289,19 +335,11 @@ def clef_screen():
                 meta += [int(ty), th, tw, off]
                 bits.append(np.ascontiguousarray(tpl, np.uint8).ravel())
                 off += th * tw
-            u8 = lambda x: _to_js_bytes(np.ascontiguousarray(x, np.uint8))     # noqa: E731
-            res = k.clefScores(u8(a), u8(lines), u8(colmask), h, w, int(m), _f32_js(np.asarray(taps, np.float32)),
-                               _i32_js(meta), u8(np.concatenate(bits)), _i32_js(np.array(cand, np.int32).ravel()))
+            u8 = lambda x: _c(x, np.uint8)     # noqa: E731
+            res = k.clefScores(u8(a), u8(lines), u8(colmask), h, w, int(m), _c(taps, np.float32),
+                               np.array(meta, np.int32), np.concatenate(bits), np.array(cand, np.int32).ravel())
             return np.frombuffer(res.to_py(), np.float64).copy()
         except Exception as e:             # noqa: BLE001
             _kernel_failed("clef_screen", e)
             return None
     return run
-
-
-def _i32_js(values):
-    """_i32_js -> an Int32Array of the integers in values (a copy)."""
-    import numpy as np
-    import js  # type: ignore[import-not-found]
-    from pyodide.ffi import to_js  # type: ignore[import-not-found]
-    return js.Int32Array.new(to_js(memoryview(np.asarray(values, np.int32).tobytes())).buffer)

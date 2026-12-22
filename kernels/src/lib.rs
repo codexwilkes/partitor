@@ -7,7 +7,8 @@
 //! `dealloc`. Every pointer must be valid for the sizes given: there is no check (a wrong size traps in
 //! WebAssembly, `panic = "abort"`). The Python side checks dtype, shape and size before it calls.
 //!
-//! Exact kernels (the same bytes as the Python code they replace): `morph`, `rotate`, `warp_y`.
+//! Exact kernels (the same bytes as the Python code or the cv2 call they replace): `morph`, `rotate`, `warp_y`,
+//! `dewarp` and `components` (1.3.0).
 //! Approximate kernel: `clef_scores` (the engine computes the exact score with cv2 for every candidate that can win).
 
 #[inline(always)]
@@ -194,6 +195,64 @@ pub unsafe extern "C" fn warp_y(src: *const u8, dst: *mut u8, h: usize, w: usize
     }
 }
 
+/// The whole of `vision.dewarp` after the track fit (1.3.0): the source row of pixel `(y, x)` is
+/// `mapy = f32(y + interp(y, ya, da[.., x]))`, with `interp` as `np.interp` gives it for an increasing `ya` (left of
+/// `ya[0]` the first value, from `ya[n - 1]` on the last, at a point of `ya` its value, else
+/// `slope * (y - ya[j]) + da[j][x]` with `slope = (da[j + 1][x] - da[j][x]) / (ya[j + 1] - ya[j])`), and pixel `(y, x)`
+/// of `dst` is the sample of `warp_y` at that row. f64 arithmetic, no fused operations (Rust does not fuse, and
+/// WebAssembly has no FMA): the bits of numpy's interp.
+///
+/// `ya` holds `n` (at least 1) strictly increasing finite f64, `da` the `n` rows of `w` finite f64 (row `j` the
+/// displacement of the track at `ya[j]`). The caller checks both.
+///
+/// # Safety
+/// `src` and `dst` point to `h * w` bytes (not the same buffer), `ya` to `n` f64, `da` to `n * w` f64.
+#[no_mangle]
+pub unsafe extern "C" fn dewarp(src: *const u8, dst: *mut u8, h: usize, w: usize, ya: *const f64, n: usize,
+                                da: *const f64) {
+    let src = std::slice::from_raw_parts(src, h * w);
+    let dst = std::slice::from_raw_parts_mut(dst, h * w);
+    let ya = std::slice::from_raw_parts(ya, n);
+    let da = std::slice::from_raw_parts(da, n * w);
+    if n == 0 { return; }
+    let mut slopes = vec![0f64; (n - 1) * w];
+    for j in 0..n - 1 {
+        let dx = ya[j + 1] - ya[j];
+        for x in 0..w { slopes[j * w + x] = (da[(j + 1) * w + x] - da[j * w + x]) / dx; }
+    }
+    let (hi, wi) = (h as i64, w as i64);
+    let mut d = vec![0f64; w];
+    for y in 0..h {
+        let yv = y as f64;
+        let j = ya.partition_point(|&v| v <= yv);  // ya[j - 1] <= y < ya[j]
+        if j == 0 {
+            d.copy_from_slice(&da[..w]);
+        } else if j >= n {
+            d.copy_from_slice(&da[(n - 1) * w..]);
+        } else if ya[j - 1] == yv {
+            d.copy_from_slice(&da[(j - 1) * w..j * w]);
+        } else {
+            let (j0, x0) = (j - 1, yv - ya[j - 1]);
+            let (fp0, fp1, sl) = (&da[j0 * w..j * w], &da[j * w..(j + 1) * w], &slopes[j0 * w..j * w]);
+            let x1 = yv - ya[j];
+            for x in 0..w {
+                let mut v = sl[x] * x0 + fp0[x];
+                if v.is_nan() {
+                    v = sl[x] * x1 + fp1[x];
+                    if v.is_nan() && fp0[x] == fp1[x] { v = fp0[x]; }
+                }
+                d[x] = v;
+            }
+        }
+        let row = &mut dst[y * w..(y + 1) * w];
+        for (x, o) in row.iter_mut().enumerate() {
+            let m = (yv + d[x]) as f32;
+            let yq = ((m as f64) * 1024.0).round_ties_even() as i64;
+            *o = samp(src, hi, wi, (x as i64) << SB, yq);
+        }
+    }
+}
+
 // ---- clef shortlist: approximate normalised cross-correlation scores of all template candidates ----
 // Approximation of clef._clef_once (GaussianBlur float32, reflect101): bT = blur(lines) + blur(P), P = the glyph part
 // that is not already a line pixel. Only blur(P) is computed per candidate, on its support (glyph box + kernel radius).
@@ -241,6 +300,11 @@ fn blur_full(src: &[f32], h: usize, w: usize, k: &[f32]) -> Vec<f32> {
 /// 0/1 bytes at its offset. `cand` has `ncand` pairs `(template index, tx)`. A candidate without a window
 /// (empty rows or columns), and a call with `w < 2 * m` or no pixels, give 0.0.
 ///
+/// Per candidate only the glyph part `P` (template pixels that are in `colmask` and not a line pixel) is blurred, on
+/// its support. Its horizontal pass works on the runs of `P` in each row (a binary row: each output is a difference
+/// of two prefix sums of the taps, 1.3.0), the vertical pass on the rows of the glyph, and the four sums of the score
+/// run in four f64 lanes.
+///
 /// # Safety
 /// All pointers are valid for the sizes given; template indexes and offsets are inside the arrays.
 #[no_mangle]
@@ -285,9 +349,16 @@ pub unsafe extern "C" fn clef_scores(a: *const u8, lines: *const u8, colmask: *c
         }
     }
     let na = na2.sqrt();
-    let mut ext = vec![0f32; w + 2 * r];
+    // per call: the pixels a glyph may own (in colmask, not a line pixel), the reflected column of every extended index,
+    // and the prefix sums of the taps (f64)
+    let own: Vec<u8> = lines.iter().zip(colmask).map(|(&l, &c)| (c != 0 && l == 0) as u8).collect();
+    let colmap: Vec<usize> = (-(r as isize)..(w + r) as isize).map(|i| refl(i, w as isize)).collect();
+    let mut kp = vec![0f64; ksize + 1];
+    for t in 0..ksize { kp[t + 1] = kp[t] + k[t] as f64; }
+    let mut ext: Vec<u8> = Vec::new();
     let mut hz: Vec<f32> = Vec::new();
     let mut acc: Vec<f32> = Vec::new();
+    let mut nz: Vec<bool> = Vec::new();
     for ci in 0..ncand {
         let (ti, tx) = (cand[2 * ci] as usize, cand[2 * ci + 1] as usize);
         let (ty, th, tw, off) = tm(ti);
@@ -303,39 +374,75 @@ pub unsafe extern "C" fn clef_scores(a: *const u8, lines: *const u8, colmask: *c
         if ys1 <= ys0 || rx1 <= rx0 { out[ci] = 0.0; continue; }
         let nc = rx1 - rx0;
         let nr = ys1 - ys0;
+        let ne = nc + 2 * r;
         hz.clear(); hz.resize(nr * nc, 0.0);
-        // horizontal pass of the glyph rows (P = glyph & colmask & !lines)
+        ext.clear(); ext.resize(ne, 0);
+        nz.clear(); nz.resize(nr, false);
+        // horizontal pass of the glyph rows (P = glyph & colmask & !lines), by runs of P
         for j in ys0..ys1 {
-            let base = rx0 as isize - r as isize;
-            for (e, idx) in ext[..nc + 2 * r].iter_mut().zip(base..base + (nc + 2 * r) as isize) {
-                let c = refl(idx, w as isize);
-                *e = if c >= tx && c < xs1 {
-                    let g = bits[(j as isize - ty as isize) as usize * tw + (c - tx)];
-                    (g != 0 && colmask[j * w + c] != 0 && lines[j * w + c] == 0) as u8 as f32
-                } else { 0.0 };
+            let gr = &bits[(j as isize - ty as isize) as usize * tw..(j as isize - ty as isize + 1) as usize * tw];
+            let orow = &own[j * w..(j + 1) * w];
+            let mut any = false;
+            for (e, &c) in ext.iter_mut().zip(&colmap[rx0..rx0 + ne]) {
+                let v = if c >= tx && c < xs1 { gr[c - tx] & orow[c] } else { 0 };
+                *e = v;
+                any |= v != 0;
             }
+            if !any { continue; }
+            nz[j - ys0] = true;
             let row = &mut hz[(j - ys0) * nc..(j - ys0 + 1) * nc];
-            for (t, kt) in k.iter().enumerate() {
-                for (o, e) in row.iter_mut().zip(&ext[t..t + nc]) { *o += kt * e; }
+            let mut s = 0usize;
+            while s < ne {
+                if ext[s] == 0 { s += 1; continue; }
+                let mut e = s;
+                while e < ne && ext[e] != 0 { e += 1; }
+                // the run [s, e) of the extended row gives output o (0..nc) the taps t with o + t in [s, e)
+                let o0 = (s + 1).saturating_sub(ksize);
+                let o1 = e.min(nc);
+                for (o, v) in row.iter_mut().enumerate().take(o1).skip(o0) {
+                    let lo = s.saturating_sub(o);
+                    let hi = (e - o).min(ksize);
+                    *v += (kp[hi] - kp[lo]) as f32;
+                }
+                s = e;
             }
         }
-        // vertical pass and sums
-        let (mut sq, mut slq, mut sqq, mut saq) = (0f64, 0f64, 0f64, 0f64);
+        // vertical pass and sums (four f64 lanes)
+        let mut sq = [0f64; 4];
+        let mut slq = [0f64; 4];
+        let mut sqq = [0f64; 4];
+        let mut saq = [0f64; 4];
         acc.clear(); acc.resize(nc, 0.0);
         for y in ry0..ry1 {
             acc.fill(0.0);
-            for (t, kt) in k.iter().enumerate() {
-                let j = refl(y as isize + t as isize - r as isize, h as isize);
-                if j >= ys0 && j < ys1 {
-                    for (o, e) in acc.iter_mut().zip(&hz[(j - ys0) * nc..(j - ys0 + 1) * nc]) { *o += kt * e; }
+            if y >= r && y + r < h {
+                // no reflection: the taps t with ys0 <= y + t - r < ys1 only
+                let t0 = (ys0 + r).saturating_sub(y);
+                let t1 = (ys1 + r - y).min(ksize);
+                for (t, &kt) in k.iter().enumerate().take(t1).skip(t0) {
+                    let jj = y + t - r - ys0;
+                    if !nz[jj] { continue; }
+                    for (o, e) in acc.iter_mut().zip(&hz[jj * nc..(jj + 1) * nc]) { *o += kt * e; }
+                }
+            } else {
+                for (t, kt) in k.iter().enumerate() {
+                    let j = refl(y as isize + t as isize - r as isize, h as isize);
+                    if j >= ys0 && j < ys1 && nz[j - ys0] {
+                        for (o, e) in acc.iter_mut().zip(&hz[(j - ys0) * nc..(j - ys0 + 1) * nc]) { *o += kt * e; }
+                    }
                 }
             }
             let (lrow, arow) = (&lc[y * w + rx0..y * w + rx1], &bap[y * w + rx0..y * w + rx1]);
-            for ((q, l), a_) in acc.iter().zip(lrow).zip(arow) {
-                let q = *q as f64;
-                sq += q; slq += q * (*l as f64); sqq += q * q; saq += q * (*a_ as f64);
+            let mut i = 0;
+            while i < nc {
+                let lane = i & 3;
+                let q = acc[i] as f64;
+                sq[lane] += q; slq[lane] += q * (lrow[i] as f64); sqq[lane] += q * q; saq[lane] += q * (arow[i] as f64);
+                i += 1;
             }
         }
+        let fold = |v: [f64; 4]| (v[0] + v[1]) + (v[2] + v[3]);
+        let (sq, slq, sqq, saq) = (fold(sq), fold(slq), fold(sqq), fold(saq));
         let s1 = sl + sq;
         let s2 = sl2 + 2.0 * slq + sqq;
         let s3 = sla + saq;
@@ -343,6 +450,178 @@ pub unsafe extern "C" fn clef_scores(a: *const u8, lines: *const u8, colmask: *c
         let den = if var > 0.0 { var.sqrt() * na } else { 0.0 };
         out[ci] = if den > 1e-300 { s3 / den } else { 0.0 };
     }
+}
+
+// ---- connected components (1.3.0): the same n, labels, stats and centroids as cv2.connectedComponentsWithStats of
+// OpenCV 4.11 in Pyodide (8- and 4-connectivity, CV_32S labels). The label order was found by tests
+// (tests/test_kernels.py, platforms/browser/tests/pyodide-kernel-checks.py): with 8-connectivity a component's
+// number follows the first 2 x 2 block (rows 2r and 2r + 1, columns 2c and 2c + 1) that holds one of its pixels, in
+// raster order of the blocks; with 4-connectivity its first pixel in raster order. A centroid is the sum of x (or y)
+// divided by the area, in f64; a label without pixels (only the background can be one) has the stats
+// (-1, i32::MAX, 0, 0, 0) and the centroid (NaN, NaN), as cv2 gives them. The kernel works on the runs of each row.
+
+fn root(p: &mut [u32], mut i: u32) -> u32 {
+    while p[i as usize] != i {
+        let g = p[p[i as usize] as usize];
+        p[i as usize] = g;
+        i = g;
+    }
+    i
+}
+
+/// Connected components of the non-zero pixels of `src` (`h * w` bytes), as `cv2.connectedComponentsWithStats(src,
+/// connectivity=conn)` gives them (`conn` 8 or 4; another value counts as 8): `labels` gets `h * w` i32 (0 the
+/// background), and the function returns a pointer to a block of `8 + 36 * n` bytes made with `alloc`: `n` as u32 (then
+/// 4 bytes of padding), the `n` centroids (x, y: f64), the `n` rows of stats (left, top, width, height, area: i32),
+/// row 0 the background. The caller copies the block and frees it with `dealloc(p, 8 + 36 * n)`.
+///
+/// # Safety
+/// `src` points to `h * w` bytes, `labels` to `h * w` i32 (not the same memory).
+#[no_mangle]
+pub unsafe extern "C" fn components(src: *const u8, h: usize, w: usize, conn: u32, labels: *mut i32) -> *mut u8 {
+    let src = std::slice::from_raw_parts(src, h * w);
+    let lab = std::slice::from_raw_parts_mut(labels, h * w);
+    let eight = conn != 4;
+    let reach = usize::from(eight);              // a run touches the runs of the row above that reach this far past it
+    let bw = w.div_ceil(2) as u64;
+    // the runs of all rows: (start, end, provisional label); row r has the runs rs[r]..rs[r + 1]
+    let mut runs: Vec<(u32, u32, u32)> = Vec::new();
+    let mut rs: Vec<usize> = Vec::with_capacity(h + 1);
+    // per provisional label: parent, bounds, area, sums, order key
+    let mut p: Vec<u32> = vec![0];
+    let mut x0: Vec<u32> = vec![0];
+    let mut x1: Vec<u32> = vec![0];
+    let mut y0: Vec<u32> = vec![0];
+    let mut y1: Vec<u32> = vec![0];
+    let mut cnt: Vec<u64> = vec![0];
+    let mut sx: Vec<u64> = vec![0];
+    let mut sy: Vec<u64> = vec![0];
+    let mut key: Vec<u64> = vec![0];
+    for y in 0..h {
+        rs.push(runs.len());
+        let row = &src[y * w..(y + 1) * w];
+        let (prev0, prev1) = if y > 0 { (rs[y - 1], rs[y]) } else { (0, 0) };
+        let mut j = prev0;
+        let mut x = 0usize;
+        while x < w {
+            if row[x] == 0 { x += 1; continue; }
+            let s = x;
+            while x < w && row[x] != 0 { x += 1; }
+            let e = x;                                // the run [s, e)
+            // runs of the row above that touch [s - reach, e + reach)
+            while j < prev1 && (runs[j].1 as usize) + reach <= s { j += 1; }
+            let mut l: u32 = 0;
+            let mut k = j;
+            while k < prev1 && (runs[k].0 as usize) < e + reach {
+                let q = root(&mut p, runs[k].2);
+                if l == 0 {
+                    l = q;
+                } else if q != l {
+                    let (a, b) = if q < l { (q, l) } else { (l, q) };
+                    p[b as usize] = a;
+                    l = a;
+                }
+                k += 1;
+            }
+            let (su, eu, yu) = (s as u32, (e - 1) as u32, y as u32);
+            let n = (e - s) as u64;
+            let rsx = (s as u64 + e as u64 - 1) * n / 2;
+            let kk = if eight { (y as u64 / 2) * bw + s as u64 / 2 } else { (y * w + s) as u64 };
+            if l == 0 {
+                l = p.len() as u32;
+                p.push(l);
+                x0.push(su); x1.push(eu); y0.push(yu); y1.push(yu);
+                cnt.push(n); sx.push(rsx); sy.push(n * y as u64); key.push(kk);
+            } else {
+                let li = l as usize;
+                if su < x0[li] { x0[li] = su; }
+                if eu > x1[li] { x1[li] = eu; }
+                y1[li] = yu;
+                cnt[li] += n; sx[li] += rsx; sy[li] += n * y as u64;
+                if kk < key[li] { key[li] = kk; }
+            }
+            runs.push((su, e as u32, l));
+        }
+    }
+    rs.push(runs.len());
+    // fold each provisional label into its root (a label's root is smaller, so it is final when the loop gets there)
+    let np = p.len();
+    for i in 1..np {
+        let r = root(&mut p, i as u32) as usize;
+        p[i] = r as u32;
+        if r != i {
+            if x0[i] < x0[r] { x0[r] = x0[i]; }
+            if x1[i] > x1[r] { x1[r] = x1[i]; }
+            if y0[i] < y0[r] { y0[r] = y0[i]; }
+            if y1[i] > y1[r] { y1[r] = y1[i]; }
+            cnt[r] += cnt[i]; sx[r] += sx[i]; sy[r] += sy[i];
+            if key[i] < key[r] { key[r] = key[i]; }
+        }
+    }
+    let mut roots: Vec<usize> = (1..np).filter(|&r| p[r] as usize == r).collect();
+    roots.sort_unstable_by_key(|&r| key[r]);
+    let mut fin = vec![0i32; np];
+    for (j, &r) in roots.iter().enumerate() { fin[r] = j as i32 + 1; }
+    // the labels, and the background (the pixels of no run) by rows
+    lab.fill(0);
+    let (mut bx0, mut bx1, mut by0, mut by1, mut bsx, mut bsy, mut bg) = (u32::MAX, 0u32, u32::MAX, 0u32, 0u64, 0u64, 0u64);
+    let full = (w as u64) * (w as u64 - u64::from(w > 0)) / 2;       // 0 + 1 + ... + (w - 1)
+    for y in 0..h {
+        let (a, b) = (rs[y], rs[y + 1]);
+        let mut fsum = 0u64;
+        let mut fcnt = 0u64;
+        for &(s, e, l) in &runs[a..b] {
+            let v = fin[p[l as usize] as usize];
+            lab[y * w + s as usize..y * w + e as usize].fill(v);
+            let n = (e - s) as u64;
+            fcnt += n;
+            fsum += (s as u64 + e as u64 - 1) * n / 2;
+        }
+        let c = w as u64 - fcnt;
+        if c == 0 { continue; }
+        // the first and the last background pixel of the row
+        let first = if a == b || runs[a].0 > 0 { 0 } else {
+            let mut f = runs[a].1;
+            for r in &runs[a + 1..b] { if r.0 == f { f = r.1; } else { break; } }
+            f
+        };
+        let last = if a == b || (runs[b - 1].1 as usize) < w { w as u32 - 1 } else {
+            let mut f = runs[b - 1].0;
+            for r in runs[a..b - 1].iter().rev() { if r.1 == f { f = r.0; } else { break; } }
+            f - 1
+        };
+        if first < bx0 { bx0 = first; }
+        if last > bx1 { bx1 = last; }
+        if (y as u32) < by0 { by0 = y as u32; }
+        by1 = y as u32;
+        bg += c;
+        bsx += full - fsum;
+        bsy += c * y as u64;
+    }
+    let n = roots.len() + 1;
+    let size = 8 + 36 * n;
+    let out = alloc(size);
+    *(out as *mut u32) = n as u32;
+    let ce = std::slice::from_raw_parts_mut(out.add(8) as *mut f64, 2 * n);
+    let st = std::slice::from_raw_parts_mut(out.add(8 + 16 * n) as *mut i32, 5 * n);
+    if bg == 0 {
+        // OpenCV gives the quiet NaN (0x7ff8...), not the NaN of a division (its sign bit depends on the machine)
+        st[..5].copy_from_slice(&[-1, i32::MAX, 0, 0, 0]);
+        ce[0] = f64::NAN;
+        ce[1] = f64::NAN;
+    } else {
+        st[..5].copy_from_slice(&[bx0 as i32, by0 as i32, (bx1 - bx0 + 1) as i32, (by1 - by0 + 1) as i32, bg as i32]);
+        ce[0] = bsx as f64 / bg as f64;
+        ce[1] = bsy as f64 / bg as f64;
+    }
+    for (j, &r) in roots.iter().enumerate() {
+        let l = j + 1;
+        st[5 * l..5 * l + 5].copy_from_slice(&[x0[r] as i32, y0[r] as i32, (x1[r] - x0[r] + 1) as i32,
+                                               (y1[r] - y0[r] + 1) as i32, cnt[r] as i32]);
+        ce[2 * l] = sx[r] as f64 / cnt[r] as f64;
+        ce[2 * l + 1] = sy[r] as f64 / cnt[r] as f64;
+    }
+    out
 }
 
 #[cfg(test)]
@@ -522,6 +801,136 @@ mod tests {
         }
     }
 
+    // ---- dewarp: the interpolation written out per pixel, then the sampler of warp_y
+    fn naive_interp(v: f64, xp: &[f64], fp: &[f64]) -> f64 {
+        let n = xp.len();
+        if v < xp[0] { return fp[0]; }
+        if v >= xp[n - 1] { return fp[n - 1]; }
+        let mut j = 0;
+        while xp[j + 1] <= v { j += 1; }
+        if xp[j] == v { return fp[j]; }
+        (fp[j + 1] - fp[j]) / (xp[j + 1] - xp[j]) * (v - xp[j]) + fp[j]
+    }
+
+    #[test]
+    fn dewarp_equals_the_naive_reference() {
+        let mut rng = Rng(31);
+        for &(h, w, n) in &[(1usize, 1usize, 1usize), (9, 1, 2), (1, 7, 3), (40, 23, 1), (60, 33, 2), (75, 17, 5), (50, 40, 7)] {
+            let src = rng.bytes(h * w, 3);
+            // increasing rows, some on a whole row (y == ya[j]), some outside the image
+            let mut ya: Vec<f64> = Vec::new();
+            let mut y = -5.0 + rng.below(8) as f64;
+            for _ in 0..n {
+                ya.push(if rng.below(3) == 0 { y.round() } else { y });
+                y = ya[ya.len() - 1] + 1.0 + rng.below(25) as f64 + rng.below(1000) as f64 / 997.0;
+            }
+            let da: Vec<f64> = (0..n * w).map(|_| match rng.below(4) {
+                0 => 0.0,
+                1 => (rng.below(2001) as f64 - 1000.0) / 77.0,
+                2 => (rng.below(9) as f64 - 4.0) * 1e-9,
+                _ => (rng.below(41) as f64 - 20.0) / 8.0,
+            }).collect();
+            let mut dst = vec![0u8; h * w];
+            unsafe { dewarp(src.as_ptr(), dst.as_mut_ptr(), h, w, ya.as_ptr(), n, da.as_ptr()) };
+            for yy in 0..h {
+                for x in 0..w {
+                    let fp: Vec<f64> = (0..n).map(|j| da[j * w + x]).collect();
+                    let m = (yy as f64 + naive_interp(yy as f64, &ya, &fp)) as f32;
+                    let yq = (m as f64 * 1024.0).round_ties_even() as i64;
+                    assert_eq!(dst[yy * w + x], naive_sample(&src, h as i64, w as i64, (x as i64) << 10, yq),
+                               "{h}x{w} n {n} at {yy},{x}");
+                }
+            }
+        }
+    }
+
+    // ---- components: a flood fill, numbered by the order rule, with the stats and centroids written out
+    fn naive_components(src: &[u8], h: usize, w: usize, eight: bool) -> (usize, Vec<i32>, Vec<i32>, Vec<f64>) {
+        let mut comp = vec![usize::MAX; h * w];
+        let mut groups: Vec<Vec<usize>> = Vec::new();
+        for start in 0..h * w {
+            if src[start] == 0 || comp[start] != usize::MAX { continue; }
+            let g = groups.len();
+            let mut stack = vec![start];
+            comp[start] = g;
+            let mut px = Vec::new();
+            while let Some(i) = stack.pop() {
+                px.push(i);
+                let (y, x) = ((i / w) as isize, (i % w) as isize);
+                for dy in -1isize..=1 {
+                    for dx in -1isize..=1 {
+                        if (dy == 0 && dx == 0) || (!eight && dy != 0 && dx != 0) { continue; }
+                        let (yy, xx) = (y + dy, x + dx);
+                        if yy < 0 || xx < 0 || yy >= h as isize || xx >= w as isize { continue; }
+                        let j = yy as usize * w + xx as usize;
+                        if src[j] != 0 && comp[j] == usize::MAX { comp[j] = g; stack.push(j); }
+                    }
+                }
+            }
+            groups.push(px);
+        }
+        let bw = w.div_ceil(2);
+        let keyof = |i: usize| if eight { (i / w / 2) * bw + (i % w) / 2 } else { i };
+        let mut order: Vec<usize> = (0..groups.len()).collect();
+        order.sort_by_key(|&g| groups[g].iter().map(|&i| keyof(i)).min().unwrap());
+        let mut num = vec![0usize; groups.len()];
+        for (k, &g) in order.iter().enumerate() { num[g] = k + 1; }
+        let labels: Vec<i32> = comp.iter().map(|&c| if c == usize::MAX { 0 } else { num[c] as i32 }).collect();
+        let n = groups.len() + 1;
+        let (mut st, mut ce) = (vec![0i32; 5 * n], vec![0f64; 2 * n]);
+        for l in 0..n {
+            let px: Vec<usize> = (0..h * w).filter(|&i| labels[i] as usize == l).collect();
+            if px.is_empty() {
+                st[5 * l..5 * l + 5].copy_from_slice(&[-1, i32::MAX, 0, 0, 0]);
+                ce[2 * l] = f64::NAN;
+                ce[2 * l + 1] = f64::NAN;
+                continue;
+            }
+            let xs: Vec<usize> = px.iter().map(|&i| i % w).collect();
+            let ys: Vec<usize> = px.iter().map(|&i| i / w).collect();
+            let (x0, x1) = (*xs.iter().min().unwrap(), *xs.iter().max().unwrap());
+            let (y0, y1) = (*ys.iter().min().unwrap(), *ys.iter().max().unwrap());
+            st[5 * l..5 * l + 5].copy_from_slice(&[x0 as i32, y0 as i32, (x1 - x0 + 1) as i32, (y1 - y0 + 1) as i32, px.len() as i32]);
+            ce[2 * l] = xs.iter().sum::<usize>() as f64 / px.len() as f64;
+            ce[2 * l + 1] = ys.iter().sum::<usize>() as f64 / px.len() as f64;
+        }
+        (n, labels, st, ce)
+    }
+
+    fn run_components(src: &[u8], h: usize, w: usize, conn: u32) -> (usize, Vec<i32>, Vec<i32>, Vec<f64>) {
+        let mut lab = vec![-7i32; h * w];
+        unsafe {
+            let p = components(src.as_ptr(), h, w, conn, lab.as_mut_ptr());
+            let n = *(p as *const u32) as usize;
+            let ce = std::slice::from_raw_parts(p.add(8) as *const f64, 2 * n).to_vec();
+            let st = std::slice::from_raw_parts(p.add(8 + 16 * n) as *const i32, 5 * n).to_vec();
+            dealloc(p, 8 + 36 * n);
+            (n, lab, st, ce)
+        }
+    }
+
+    #[test]
+    fn components_equal_a_flood_fill_numbered_by_the_order_rule() {
+        let mut rng = Rng(4242);
+        let mut cases = 0;
+        for &(h, w) in &[(1usize, 1usize), (1, 9), (9, 1), (2, 2), (3, 8), (13, 31), (31, 13), (24, 24), (40, 57)] {
+            for density in [0u64, 2, 4, 5, 7, 10] {
+                for _ in 0..4 {
+                    let src: Vec<u8> = (0..h * w).map(|_| if rng.below(10) < density { 1 + rng.below(255) as u8 } else { 0 }).collect();
+                    for conn in [8u32, 4] {
+                        let got = run_components(&src, h, w, conn);
+                        let want = naive_components(&src, h, w, conn == 8);
+                        assert_eq!((got.0, &got.1, &got.2), (want.0, &want.1, &want.2), "{h}x{w} density {density} conn {conn}");
+                        let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<u64>>();
+                        assert_eq!(bits(&got.3), bits(&want.3), "{h}x{w} density {density} conn {conn}: centroids");
+                        cases += 1;
+                    }
+                }
+            }
+        }
+        assert!(cases > 400);
+    }
+
     // ---- clef_scores: the score of every candidate with an f64 blur written out
     fn gauss(sig: f64) -> Vec<f32> {
         let ks = ((sig * 8.0 + 1.0).round() as usize) | 1;
@@ -552,8 +961,15 @@ mod tests {
 
     #[test]
     fn clef_scores_equal_a_float64_reference() {
-        let mut rng = Rng(2024);
-        let (h, cols, m) = (34usize, 30usize, 3usize);
+        // 1.3.0: several seeds and sizes; candidates at both edges, so that runs of the glyph part meet the reflected
+        // columns, and templates above the top and below the bottom
+        for (seed, h, cols, m) in [(2024u64, 34usize, 30usize, 3usize), (7, 40, 25, 5), (99, 31, 44, 2), (5, 52, 30, 8)] {
+            clef_scores_case(seed, h, cols, m);
+        }
+    }
+
+    fn clef_scores_case(seed: u64, h: usize, cols: usize, m: usize) {
+        let mut rng = Rng(seed);
         let w = cols + 2 * m;
         let a: Vec<u8> = (0..h * w).map(|i| if (i % w) >= m && (i % w) < w - m && rng.below(5) == 0 { 1 } else { 0 }).collect();
         let colmask: Vec<u8> = (0..h * w).map(|i| ((i % w) >= m && (i % w) < w - m) as u8).collect();
@@ -573,7 +989,9 @@ mod tests {
             meta.extend([*ty, *th as i32, *tw as i32, bits.len() as i32]);
             bits.extend_from_slice(b);
         }
-        let cand: Vec<i32> = vec![0, 0, 0, 2, 0, 4, 1, 0, 1, 3, 1, 6, 1, 25];
+        let last0 = (w - 9) as i32;
+        let last1 = (w - 6) as i32;
+        let cand: Vec<i32> = vec![0, 0, 0, 1, 0, 2, 0, 4, 0, last0, 1, 0, 1, 3, 1, 6, 1, 25.min(last1), 1, last1];
         let ncand = cand.len() / 2;
         let mut out = vec![9f64; ncand];
         unsafe {
@@ -604,7 +1022,7 @@ mod tests {
             bt.iter_mut().for_each(|v| *v -= mt);
             let den = bt.iter().map(|v| v * v).sum::<f64>().sqrt() * na;
             let want = if den > 0.0 { ba.iter().zip(&bt).map(|(x, y)| x * y).sum::<f64>() / den } else { 0.0 };
-            assert!((out[ci] - want).abs() < 1e-4, "candidate {ci}: kernel {} reference {want}", out[ci]);
+            assert!((out[ci] - want).abs() < 1e-5, "seed {seed} candidate {ci}: kernel {} reference {want}", out[ci]);
         }
     }
 

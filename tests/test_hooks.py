@@ -115,14 +115,14 @@ class InstallTests(unittest.TestCase):
         self.assertIn(f"needs API {hooks.API}", str(cm.exception))
         self.assertIsNone(hooks.PACK)
 
-    def test_api_7_names_the_ocr_question_fork_and_kernel_hooks(self):
-        self.assertEqual(hooks.API, 7)
+    def test_api_8_names_the_ocr_question_fork_and_kernel_hooks(self):
+        self.assertEqual(hooks.API, 8)
         for name in ("ocr_runner", "ocr_id", "ocr_langs", "ask_handler", "event_handler", "can_fork",
-                     "morph", "rotate", "warp_y", "clef_screen"):
+                     "morph", "rotate", "warp_y", "dewarp", "components", "clef_screen"):
             self.assertIn(name, hooks.HOOKS)
 
     def test_kernel_hooks_are_none_on_linux(self):
-        for name in ("morph", "rotate", "warp_y", "clef_screen"):
+        for name in ("morph", "rotate", "warp_y", "dewarp", "components", "clef_screen"):
             self.assertIsNone(getattr(hooks, name)(), name)
 
     def test_can_fork_on_linux_is_the_fork_check(self):
@@ -134,7 +134,7 @@ class InstallTests(unittest.TestCase):
         pack.API = 2
         with self.assertRaises(hooks.PackError) as cm:
             hooks.install(pack)
-        self.assertIn("has API 2; this partitor needs API 7", str(cm.exception))
+        self.assertIn("has API 2; this partitor needs API 8", str(cm.exception))
         self.assertIsNone(hooks.PACK)
 
     def test_unknown_hook_name_is_refused(self):
@@ -490,7 +490,7 @@ class BoundaryTests(unittest.TestCase):
     def test_accel_loads_no_image_package_and_names_the_hooks(self):
         code = (PKG / "accel.py").read_text(encoding="utf-8")
         self.assertNotRegex(code, r"(?m)^(import|from)\s+(cv2|numpy|pymupdf)")
-        self.assertEqual(sorted(accel.ACCEL), sorted(["morph", "rotate", "warp_y", "clef_screen"]))
+        self.assertEqual(sorted(accel.ACCEL), sorted(["morph", "rotate", "warp_y", "dewarp", "components", "clef_screen"]))
         self.assertTrue(set(accel.ACCEL) <= set(hooks.HOOKS))      # one function per hook, same name
 
     def test_hooks_imports_nothing_from_the_package(self):

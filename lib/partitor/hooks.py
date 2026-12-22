@@ -16,7 +16,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-API = 7                          # 2: setup_hint; 3: ocr_runner, ocr_id; 4: ask_handler, event_handler; 5: can_fork; 6: ocr_langs; 7: morph, rotate, warp_y, clef_screen
+API = 8                          # 2: setup_hint; 3: ocr_runner, ocr_id; 4: ask_handler, event_handler; 5: can_fork; 6: ocr_langs; 7: morph, rotate, warp_y, clef_screen; 8: dewarp, components
 PACK = None                      # the installed pack (a module or object); None on Linux
 
 _GIB = 1 << 30
@@ -132,6 +132,24 @@ def warp_y():
     return None
 
 
+def dewarp():
+    """dewarp -> a function (grey, ya, da) -> array or None, or None (1.3.0). Linux: None, which keeps the np.interp
+    loop and the resampling of vision.dewarp. grey is a 2-D uint8 array, ya the float64 rows of the tracks in
+    increasing order, da a float64 array (len(ya), width): the displacement of each track per column. The function
+    gives the image that vision.dewarp makes from them (source row y + np.interp(y, ya, da[:, x]) as float32, then
+    the sampler of warp_y: the same bytes), or None for an input it does not take."""
+    return None
+
+
+def components():
+    """components -> a function (src, connectivity) -> (n, labels, stats, centroids) or None, or None (1.3.0).
+    Linux: None, which keeps cv2.connectedComponentsWithStats. src is a 2-D uint8 array (non-zero is ink),
+    connectivity 8 or 4. The function gives what cv2.connectedComponentsWithStats(src, connectivity=connectivity)
+    gives in the OpenCV of the platform (int32 labels and stats, float64 centroids: the same bytes, the same order of
+    the labels), or None for an input it does not take; the core then calls cv2. Used through accel.components."""
+    return None
+
+
 def clef_screen():
     """clef_screen -> a function (a, lines, colmask, m, taps, templates, cand) -> float64 array or None, or None.
     Linux: None, which keeps the loop over all candidates in clef._clef_once. The arrays a, lines, colmask are
@@ -144,7 +162,7 @@ def clef_screen():
 
 HOOKS = ("available_memory", "console_init", "tesseract_path", "ocr_runner", "ocr_id", "ocr_langs",
          "default_library", "locked_hint", "setup_hint", "ask_handler", "event_handler", "can_fork",
-         "morph", "rotate", "warp_y", "clef_screen")
+         "morph", "rotate", "warp_y", "dewarp", "components", "clef_screen")
 _LINUX = {name: globals()[name] for name in HOOKS}
 
 

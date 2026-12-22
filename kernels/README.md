@@ -3,15 +3,26 @@
 # kernels
 
 Our own Rust code for the browser version of partitor (`platforms/browser/`). It is compiled to one
-WebAssembly file, `kernels.wasm` (about 30 KB, simd128), that the worker loads after the packages.
-Every kernel gives the same bytes as the code of `lib/partitor` that it replaces (integer arithmetic;
-cv2 and numpy stay the reference), except `clef_scores`, whose approximate scores only choose which
+WebAssembly file, `kernels.wasm` (about 57 KB, simd128), that the worker loads after the packages.
+Every kernel gives the same bytes as the code of `lib/partitor` or the cv2 call that it replaces (integer arithmetic,
+or float64 with the same operations; cv2 and numpy stay the reference), except `clef_scores`, whose approximate scores only choose which
 candidates cv2 computes exactly (`docs/DESIGN.md`, "Kernels of the browser").
 
 - `morph`: erode, dilate, open, close with a kernel given as horizontal runs.
 - `rotate`, `warp_y`: the integer bilinear sampler of `vision._sample` (deskew, dewarp).
+- `dewarp` (1.3.0): the `np.interp` column loop of `vision.dewarp` and the sampler of `warp_y` in one call.
+- `components` (1.3.0): `cv2.connectedComponentsWithStats` of OpenCV 4.11 (labels in its order, stats, centroids).
 - `clef_scores`: approximate scores of all clef template candidates of `clef._clef_once`.
 - `alloc`, `dealloc`: buffers in the WebAssembly memory (the caller copies in and out).
+
+ABI of the functions of 1.3.0 (all pointers come from `alloc`; sizes in elements):
+
+- `dewarp(src: *const u8, dst: *mut u8, h, w, ya: *const f64, n, da: *const f64)`: `src` and `dst` `h * w` bytes,
+  `ya` `n` strictly increasing finite rows (at least 1), `da` `n * w` finite displacements (row `j` for track `j`).
+- `components(src: *const u8, h, w, conn: u32, labels: *mut i32) -> *mut u8`: `conn` 8 or 4 (another value counts as
+  8); `labels` gets `h * w` i32. The answer is a block of `8 + 36 * n` bytes: `n` (u32, then 4 bytes of padding), the
+  `n` centroids (x, y as f64), the `n` stats rows (left, top, width, height, area as i32). The caller frees it with
+  `dealloc(p, 8 + 36 * n)`.
 
 C ABI, no wasm-bindgen, no state, no threads. Build (needs the toolchain of `rust-toolchain.toml`, installed by
 `rustup`): `platforms/browser/build-browser.py` runs

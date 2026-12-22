@@ -116,6 +116,30 @@ class TestMorph(unittest.TestCase):
                         out = k.morph(src, mode, runs)
                         self.assertLessEqual(int(out.max()), 1, (h, w, kh, kw, shape, mode))
 
+    def test_dilate_equals_morph_ex_dilate(self):
+        # 1.3.0: ownership.header_titles calls morph_ex(DILATE) where it called cv2.dilate (default anchor, 1 iteration,
+        # default border): the same bytes on Linux (no function) and through the kernel
+        rng = np.random.default_rng(9)
+        for h, w in ((1, 1), (3, 70), (40, 9), (61, 87)):
+            for src in ((rng.random((h, w)) > 0.7).astype(np.uint8), rng.integers(0, 256, (h, w), dtype=np.uint8)):
+                for kh, kw in ((1, 1), (3, 3), (12, 52), (13, 51), (2, 64), (80, 1)):
+                    k = cv2.getStructuringElement(cv2.MORPH_RECT, (kw, kh))
+                    want = cv2.dilate(src, k)
+                    with ForceAccel():
+                        self.assertEqual(accel.morph_ex(src, cv2.MORPH_DILATE, k).tobytes(), want.tobytes())
+                    with ForceAccel(**kernels_lib.adapter(lib())):
+                        self.assertEqual(accel.morph_ex(src, cv2.MORPH_DILATE, k).tobytes(), want.tobytes())
+
+    def test_the_rectangle_sites_use_morph_ex(self):
+        # 1.3.0: the rectangles of clef.note_steps, clef._rest_bars and ownership.header_titles go to the platform kernel
+        import inspect
+        from partitor import clef, ownership
+        for fn, n in ((clef.note_steps, 3), (clef._rest_bars, 1), (ownership.header_titles, 1)):
+            src = inspect.getsource(fn)
+            self.assertNotIn("cv2.morphologyEx", src, fn.__name__)
+            self.assertNotIn("cv2.dilate", src, fn.__name__)
+            self.assertEqual(src.count("morph_ex("), n, fn.__name__)
+
     def test_hopen_hclose_and_line_mask_equal_the_numpy_code(self):
         rng = np.random.default_rng(4)
         ink = rng.random((60, 400)) > 0.45
@@ -176,12 +200,100 @@ class TestResample(unittest.TestCase):
         self.assertEqual(dmax, dmax2)
         self.assertTrue(np.array_equal(got, want))
 
+    def test_dewarp_kernel_equals_the_interp_loop_on_edge_input(self):
+        # 1.3.0 (hooks.dewarp): the column loop of vision.dewarp (np.interp, float32 map) and the sampler, bit-equal:
+        # rows outside the tracks, a track on a whole row, 1 and 2 tracks, large and tiny slopes
+        def ref(grey, ya, da):
+            h, w = grey.shape
+            rows = np.arange(h, dtype=np.float32)
+            mapy = np.empty((h, w), np.float32)
+            for x in range(w):
+                mapy[:, x] = rows + np.interp(rows, ya, da[:, x])
+            X = np.arange(w, dtype=np.int64)[None, :] << vision.SUB_BITS
+            Y = np.rint(mapy.astype(np.float64) * (1 << vision.SUB_BITS)).astype(np.int64)
+            return vision._sample(grey, np.broadcast_to(X, Y.shape), Y)
+        rng = np.random.default_rng(17)
+        n_cases = 0
+        for h, w in ((1, 1), (7, 1), (1, 9), (60, 33), (130, 17)):
+            grey = rng.integers(0, 256, (h, w), dtype=np.uint8)
+            for k in (1, 2, 3, 6):
+                for kind in range(6):
+                    ya = np.sort(rng.uniform(-10, h + 10, k))
+                    if kind == 1:
+                        ya = np.round(ya)                                  # a track on a whole row
+                    if kind == 2:
+                        ya = np.arange(k, dtype=np.float64) * 3.0 + 2.0     # close tracks, whole rows
+                    ya = np.unique(ya)
+                    da = {0: rng.uniform(-9, 9, (len(ya), w)), 1: rng.uniform(-30, 30, (len(ya), w)),
+                          2: rng.uniform(-1e-9, 1e-9, (len(ya), w)), 3: np.zeros((len(ya), w)),
+                          4: rng.integers(-5, 6, (len(ya), w)) / 1024.0 + 0.5 / 1024,
+                          5: rng.uniform(-200, 200, (len(ya), w))}[kind]
+                    want = ref(grey, ya, da)
+                    got = lib().dewarp(grey, ya, da)
+                    self.assertEqual(got.tobytes(), want.tobytes(), (h, w, k, kind))
+                    n_cases += 1
+        self.assertGreater(n_cases, 100)
+
     def test_a_function_that_gives_none_leaves_the_numpy_code(self):
         grey = np.random.default_rng(8).integers(0, 256, (20, 20), dtype=np.uint8)
         with ForceAccel():
             want = vision.rotate(grey, 1.0)
         with ForceAccel(rotate=lambda g, a, b: None):
             self.assertTrue(np.array_equal(vision.rotate(grey, 1.0), want))
+
+
+class TestComponents(unittest.TestCase):
+    """1.3.0 (hooks.components): the kernel gives the bytes of cv2.connectedComponentsWithStats: labels in the order of
+    the first 2 x 2 block (8) or the first pixel (4), stats, centroids (sum / area), the empty background row."""
+
+    def same(self, got, want, msg):
+        self.assertEqual(got[0], want[0], msg)
+        for g, w in zip(got[1:], want[1:]):
+            self.assertEqual((g.dtype, g.shape), (w.dtype, w.shape), msg)
+            self.assertEqual(g.tobytes(), w.tobytes(), msg)
+
+    def test_equals_cv2_on_random_masks(self):
+        rng = np.random.default_rng(11)
+        n = 0
+        for _ in range(1500):
+            h, w = int(rng.integers(1, 70)), int(rng.integers(1, 70))
+            src = (rng.random((h, w)) < rng.random()).astype(np.uint8) * np.uint8(rng.choice([1, 255]))
+            for conn in (8, 4):
+                self.same(lib().components(src, conn), cv2.connectedComponentsWithStats(src, connectivity=conn), (h, w, conn))
+                n += 1
+        self.assertEqual(n, 3000)
+
+    def test_equals_cv2_on_shapes_that_merge_late(self):
+        # a U, a spiral, diagonal chains (8 joins them, 4 does not), all ink, no ink, one pixel
+        u = np.zeros((20, 30), np.uint8)
+        u[2:18, 3] = u[2:18, 26] = u[17, 3:27] = 1
+        spiral = np.zeros((25, 25), np.uint8)
+        for k in range(0, 12, 2):
+            spiral[k, k:25 - k] = spiral[k:25 - k, 24 - k] = spiral[24 - k, k + 2:25 - k] = spiral[k + 2:25 - k, k] = 1
+        diag = np.eye(17, dtype=np.uint8) | np.fliplr(np.eye(17, dtype=np.uint8))
+        for src in (u, spiral, diag, np.ones((9, 13), np.uint8), np.zeros((9, 13), np.uint8), np.ones((1, 1), np.uint8),
+                    np.tile(np.array([[1, 0], [0, 1]], np.uint8), (12, 15))):
+            for conn in (8, 4):
+                self.same(lib().components(src, conn), cv2.connectedComponentsWithStats(src, connectivity=conn),
+                          (src.shape, conn))
+
+    def test_components_uses_the_function_and_falls_back(self):
+        src = (np.random.default_rng(12).random((30, 40)) > 0.6).astype(np.uint8)
+        want = cv2.connectedComponentsWithStats(src, connectivity=8)
+        with ForceAccel(**kernels_lib.adapter(lib())):
+            self.same(accel.components(src, 8), want, "kernel")
+        with ForceAccel(components=lambda s, c: None):
+            self.same(accel.components(src, 8), want, "declined")
+        with ForceAccel():
+            self.same(accel.components(src, 8), want, "Linux")
+
+    def test_the_heavy_sites_use_accel_components(self):
+        import inspect
+        from partitor import clef, ownership
+        for fn, n in ((clef.note_steps, 1), (clef._rest_bars, 1), (ownership.header_titles, 1), (ownership.analyse_page, 2)):
+            src = inspect.getsource(fn)
+            self.assertNotIn("connectedComponentsWithStats", src, fn.__name__)
+            self.assertEqual(src.count(" components("), n, fn.__name__)
 
 
 def staff_start(rng, kind: str, line: int, sp: int):

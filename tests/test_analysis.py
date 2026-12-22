@@ -249,7 +249,7 @@ class TestStaffTracking(unittest.TestCase):
         img, th, sp = self.synthetic(14)
         grey = np.where(img, 0, 255).astype(np.uint8)
         tracks = pt.staff_tracks(img, th, sp)
-        out, dmax = pt.dewarp(grey, tracks, img.shape[1], img.shape[0])
+        out, dmax = vision.dewarp(grey, tracks, img.shape[1], img.shape[0])   # hooks.dewarp shares the name (1.3.0)
         self.assertGreater(dmax, 2)
         ink = out < 128
         rows = [int(np.flatnonzero(ink[250:400, x])[0]) for x in (200, 600, 1000, 1400, 1800)]
@@ -260,7 +260,7 @@ class TestStaffTracking(unittest.TestCase):
     def test_straight_page_not_warped(self):
         img, th, sp = self.synthetic(0)
         grey = np.where(img, 0, 255).astype(np.uint8)
-        out, dmax = pt.dewarp(grey, pt.staff_tracks(img, th, sp), img.shape[1], img.shape[0])
+        out, dmax = vision.dewarp(grey, pt.staff_tracks(img, th, sp), img.shape[1], img.shape[0])
         self.assertEqual(dmax, 0.0)
         self.assertIs(out, grey)
 

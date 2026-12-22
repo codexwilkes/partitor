@@ -59,7 +59,8 @@ the downloads, `engine.zip` (the engine of the working tree), `site-pyc.zip`, th
 the headers file `_headers`, `build.json`, `SOURCE.txt` (the commit) and `THIRD-PARTY.txt`. Run it
 again after each change of the engine. `--no-pyc` builds without Node and without `.pyc` files;
 `--no-kernels` builds without Rust and `kernels.wasm` (the page then runs the slower Python code,
-with the same output). `serve.py` sends the headers that the page needs (cross-origin isolation, for
+with the same output). The kernels serve six hooks of the pack (`morph`, `rotate`, `warp_y`, `dewarp`, `components`,
+`clef_screen`; `kernels/README.md`). `serve.py` sends the headers that the page needs (cross-origin isolation, for
 `SharedArrayBuffer`). Run the tests with `venv/bin/python -m unittest -v tests/test_packs.py`.
 
 ## More

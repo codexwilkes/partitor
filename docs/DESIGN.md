@@ -1864,7 +1864,7 @@ This map comes from function names and headings. Check it when a module exists.
 - **`global`.** `global NAME` is allowed only for a name that the same module assigns
   or defines at top level. For a name of another module write `owner.NAME = value`.
 - **Size.** At most 1 100 definition lines per module. One module is exempt
-  (`ownership`: `analyse_page` is one function of 763 lines; its last passes are the functions `_footer_discards`, `_barline_ends`, `_movement_starts`, `_system_marks` and `_staff_steps`).
+  (`ownership`: `analyse_page` is one function of 762 lines; its last passes are the functions `_footer_discards`, `_barline_ends`, `_movement_starts`, `_system_marks` and `_staff_steps`).
 - **Pickles.** Saved `.lines` files hold class paths. Files of 0.4.2 say `__main__.Strip`;
   files written since 0.5.0-dev.2 say `partitor.model.Strip`. The reader (`_LinesUnpickler`, in `lines`)
   accepts `__main__`, `partitor`, `pt` and every `partitor.*` path for `Strip` and `RestRun`
@@ -2033,17 +2033,37 @@ Policy of the maintainer (keep it):
   - Kernels of the browser (1.2.0, output unchanged). OpenCV in Pyodide has no SIMD, so a few heavy pixel steps took most of the
     analysis time (two ellipse morphologies of the clef window, the resampling of deskew and dewarp, the horizontal windows of
     the line mask, and 19,000 Gaussian blurs of the clef search). `kernels/` holds our own Rust code for them, built to one
-    WebAssembly file with simd128 (`kernels.wasm`, about 30 KB; C ABI, no state, no threads). The engine reaches it through four
-    hooks (API 7): `morph`, `rotate`, `warp_y` and `clef_screen`. Each hook gives a function or `None` (Linux: `None`); the
+    WebAssembly file with simd128 (`kernels.wasm`, about 57 KB; C ABI, no state, no threads). The engine reaches it through six
+    hooks (API 8): `morph`, `rotate`, `warp_y`, `clef_screen`, and since 1.3.0 `dewarp` and `components`. Each hook gives a
+    function or `None` (Linux: `None`); the
     function may answer `None` for an input it does not take. `cli_main.apply_pack` puts the functions into `accel.ACCEL`
     (the modules of the stage-cache hash may not import `hooks`), and `vision._hwindow`, `vision.rotate`, `vision.dewarp`,
-    `accel.morph_ex` (the ellipse kernels of `clef` and `vision.flatten`) and `clef._clef_once` (through `accel._scored`) ask `ACCEL` first and run the
-    code of Linux when it has no answer. Rectangle kernels stay in cv2 or numpy (under 1 s a page).
-    - Exact kernels (`morph`, `rotate`, `warp_y`): integer arithmetic only, the same bytes as cv2 and as the numpy code.
-      Tests compare them on random and edge arrays, natively (ctypes) and in Pyodide (the real `kernels.wasm`).
+    `accel.morph_ex`, `accel.components` and `clef._clef_once` (through `accel._scored`) ask `ACCEL` first and run the
+    code of Linux when it has no answer. `accel.morph_ex` takes the ellipse kernels of `clef` and `vision.flatten`, and
+    since 1.3.0 the rectangles of `clef.note_steps`, `clef._rest_bars` and `ownership.header_titles` (the kernel was 2 to
+    10 times as fast as cv2 in Pyodide there; on Linux it is the same cv2 call, and `morphologyEx(MORPH_DILATE)` gives the
+    bytes of `cv2.dilate`). `accel.components` takes the connected components of `analyse_page`, `note_steps`,
+    `_rest_bars` and `header_titles`; the light calls of small windows stay in cv2.
+    - Exact kernels (`morph`, `rotate`, `warp_y`, `dewarp`, `components`): integer arithmetic, or float64 with the
+      operations of the code they replace, the same bytes as cv2 and as the numpy code. Tests compare them on random and
+      edge arrays, natively (ctypes) and in Pyodide (the real `kernels.wasm`, against cv2 4.11 and numpy 2.2.5).
+    - `dewarp` (1.3.0) does the column loop of `vision.dewarp` and the resampling in one call. For row y the interval of
+      the track rows is the same in every column, so the kernel finds it once a row; the value is
+      `float32(y + slope * (y - ya[j]) + da[j][x])`, the formula of `np.interp` (left of the first track its value, from the
+      last track on its value, at a track row its value), in float64 without fused operations (Rust does not fuse, and
+      WebAssembly has no FMA), so the bits are those of numpy. The pack gives `None` for track rows that are not finite
+      or not strictly increasing.
+    - `components` (1.3.0) gives what `cv2.connectedComponentsWithStats` gives in OpenCV 4.11 (int32 labels and stats,
+      float64 centroids). The label order was found by tests on random masks, not from OpenCV's source: with
+      8-connectivity a component's number follows the first 2 x 2 block (rows 2r, 2r + 1, columns 2c, 2c + 1) that holds
+      one of its pixels, in raster order of the blocks; with 4-connectivity its first pixel. A centroid is the sum of x
+      (or y) divided by the area; a background without pixels has the stats (-1, 2147483647, 0, 0, 0) and the centroid
+      (NaN, NaN), the quiet NaN. The kernel labels the runs of each row (union-find, the smaller label wins).
     - The clef search (`clef._clef_once`) scores 10 clefs x 3 scales x about 15 shifts, 150 to 300 candidates, each with a
       Gaussian blur. `clef_screen` gives an approximate score of every candidate (float32 blur as cv2, float64 sums; error
-      3e-7 at most on 699 real calls). The engine takes, for each label (kind and staff line), every candidate whose approximate
+      3e-7 at most on 699 real calls). Since 1.3.0 the horizontal blur of a candidate's glyph part works on the runs of each
+      row (a run of ones gives each output pixel a difference of two prefix sums of the taps), and the vertical blur takes
+      only the taps that meet a glyph row with ink. The engine takes, for each label (kind and staff line), every candidate whose approximate
       score is within `CLEF_SCREEN_EPS` (1e-3) of the label's approximate maximum, and every candidate whose score is
       not finite or below 1e-9, and computes the exact score of those with cv2, as before; `per`, `best` and `label` are then
       chosen in the order of the search. The result equals the full search whenever the approximation error is below
@@ -2056,6 +2076,8 @@ Policy of the maintainer (keep it):
     - The worker loads `kernels.wasm` after the packages, only when the browser runs WebAssembly SIMD
       (`WebAssembly.validate` of a small module); without it, and on any load error, the hooks give `None` and the old code
       runs. A kernel that raises turns all kernels off for the run (one log line); the analysis never fails because of one.
+      Since 1.3.0 the pack passes the numpy arrays to JavaScript as they are (`web/kernels.js` reads their bytes through
+      `getBuffer`) and an image answer is copied into a numpy array that the pack made: one copy each way.
       `?kernels=0` in the page address turns them off (for timing).
 - **A platform fix stays in its pack** (`platforms/<os>/`). It goes into the core only when it
   is better for every system, Linux included, on its own merits: for example LF line endings
@@ -2079,10 +2101,10 @@ Policy of the maintainer (keep it):
   `default_library`, `locked_hint`, `setup_hint` (the hint when the library folder lacks `inbox/`
   or `library/`; Linux: `partitor-init`), `ask_handler` and `event_handler` (the question
   protocol, below; Linux: `None`), `can_fork` (worker processes may be forked; Linux: `os.fork`
-  exists; the browser: no), and the kernel hooks `morph`, `rotate`, `warp_y` and `clef_screen` (a function that does one heavy
+  exists; the browser: no), and the kernel hooks `morph`, `rotate`, `warp_y`, `dewarp`, `components` and `clef_screen` (a function that does one heavy
   pixel operation for the platform, or `None`; Linux: `None`; see "Kernels of the browser" below) (`hooks.HOOKS`). `hooks.API` is the version of this list
   (2 since `setup_hint`, 3 since `ocr_runner` and `ocr_id`, 4 since `ask_handler` and
-  `event_handler`, 5 since `can_fork`, 6 since `ocr_langs`, 7 since the kernel hooks); a new hook raises it. `hooks` imports
+  `event_handler`, 5 since `can_fork`, 6 since `ocr_langs`, 7 since the kernel hooks, 8 since `dewarp` and `components`); a new hook raises it. `hooks` imports
   nothing from the package. Callers use `hooks.NAME` (rule R1: `install` rebinds the names).
 - **Platform packs.** A pack is a package in `platforms/<os>/` (Windows: `partitor_windows`;
   the web browser: `partitor_browser` in `platforms/browser/`). It

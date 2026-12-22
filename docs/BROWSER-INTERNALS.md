@@ -28,7 +28,7 @@ native integer (WebAssembly has 32 bits).
 | `web/vendor/` | Third-party files, unchanged (`web/vendor/README.md`): MiniSearch, and the 5 font files of the musician page with their licence texts. |
 | `web/dev.html` | The developer test page: two columns, the engine on the left (buttons, output, question, command line) and the proof on the right (see below). |
 | `manifest.json` | URL, version, sha256 and licence of each download. |
-| `web/kernels.js`, `kernels.wasm` (built from `kernels/`) | The Rust kernels (1.2.0) for the four kernel hooks `morph`, `rotate`, `warp_y` and `clef_screen`. The worker loads them after the packages, only when the browser runs WebAssembly SIMD; without SIMD, or on any error, the hooks give `None` and the old code runs. The output is byte-equal. |
+| `web/kernels.js`, `kernels.wasm` (built from `kernels/`) | The Rust kernels (1.2.0; `dewarp` and `components` 1.3.0) for the six kernel hooks `morph`, `rotate`, `warp_y`, `dewarp`, `components` and `clef_screen`. The pack passes the numpy arrays to `kernels.js` as they are (it reads them through `getBuffer`). The worker loads them after the packages, only when the browser runs WebAssembly SIMD; without SIMD, or on any error, the hooks give `None` and the old code runs. The output is byte-equal. |
 | `build-browser.py` | Assembles `dist/` (see below). |
 | `serve.py` | A local test server on 127.0.0.1 with the same headers. |
 | `deploy-browser.sh` | Builds `dist/` (of the working tree, or of a tag with `--ref`) and uploads it to Cloudflare Pages (see below). |
@@ -54,7 +54,9 @@ upload, the browser cannot keep using an old worker with a new page.
   | 3-page scan | 101 to 109 s | 100 to 106 s | 92 to 102 s | 50 to 77 s | 35 to 39 s (1.1.2), 34 s (1.2.0) |
   | 12-page scan | 535 s | not measured | not measured | 204 to 287 s | 255 to 276 s (1.2.1, 2 runs) |
 
-  So the browser is about 1.5 to 2.3 times slower than native on the 3-page scan. On the 12-page scan the native runs (1.2.1,
+  Later versions on the same laptop (Node, kernels on, equal output): a 2-page scan 55 s with 1.2.5 and 39 s with 1.3.0;
+  the 12-page scan 290 s with 1.2.5 and 178 s with 1.3.0 (one run each); native Linux, one job, about 37 s and 35 s for
+  the 2-page scan. So the browser is about 1.5 to 2.3 times slower than native on the 3-page scan with 1.2.0. On the 12-page scan the native runs (1.2.1,
   engine equal to 1.2.0, load about 2.4) were not alternated with the web runs, and the two ranges overlap, so this page gives
   no ratio for it. The spread comes from other load on the laptop. Figures in public text come from one partitor version where
   possible; measure native with `tools/bench-detect.sh` and the web engine with `tools/bench-web.sh` (`tools/bench-web-bundle.sh` packs it for a server), with the same scan.

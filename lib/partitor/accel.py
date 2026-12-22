@@ -5,25 +5,27 @@ pack may give for a few heavy pixel operations. On Linux every entry is None and
 analysis runs as it always did (cv2, numpy).
 
 The modules of the stage-cache hash may not import `hooks`, so `cli_main.apply_pack` copies the
-functions of the hooks `morph`, `rotate`, `warp_y` and `clef_screen` into ACCEL, as it does for
-vision._TESS. A function returns the array (or scores) or None for an input it does not take (the
+functions of the hooks `morph`, `rotate`, `warp_y`, `dewarp`, `components` and `clef_screen` into ACCEL, as it
+does for vision._TESS. A function returns the array (or scores) or None for an input it does not take (the
 caller then uses the code below). A function that gives an answer gives the same bytes as the code it
-replaces (morph, rotate, warp_y); the scores of clef_screen are approximate and only choose which
-candidates cv2 computes exactly (clef._clef_once).
+replaces (morph, rotate, warp_y, dewarp, components); the scores of clef_screen are approximate and only choose
+which candidates cv2 computes exactly (clef._clef_once).
 
 This module imports no image package at the top: a light command does not load them."""
 from __future__ import annotations
 
 import math
 
-ACCEL: dict = {"morph": None, "rotate": None, "warp_y": None, "clef_screen": None}
+ACCEL: dict = {"morph": None, "rotate": None, "warp_y": None, "dewarp": None, "components": None, "clef_screen": None}
 
 
 def morph_ex(src, mode: int, kernel):
     """morph_ex <uint8 image> <cv2.MORPH_ERODE|DILATE|OPEN|CLOSE> <structuring element> -> the image after
     cv2.morphologyEx(src, mode, kernel) (anchor at the centre of the kernel, OpenCV's default border). With a
-    pack's morph function that takes the input: the same bytes from that function. Only for a kernel that
-    is not a full rectangle (a rectangle is cheap in cv2)."""
+    pack's morph function that takes the input: the same bytes from that function. A full rectangle goes here too
+    since 1.3.0: the web kernel was 2 to 10 times as fast as cv2 4.11 in Pyodide on the rectangles of clef.note_steps
+    (9 x 1 close, 336 x 1938 image), clef._rest_bars (5 x 1 open) and ownership.header_titles (12 x 52 dilate, a
+    whole page), and on Linux it is the same cv2 call."""
     fn = ACCEL["morph"]
     if fn is not None:
         out = fn(src, int(mode), kernel)
@@ -31,6 +33,19 @@ def morph_ex(src, mode: int, kernel):
             return out
     import cv2
     return cv2.morphologyEx(src, mode, kernel)
+
+
+def components(src, connectivity: int = 8):
+    """components <uint8 image> [8|4] -> (n, labels, stats, centroids) of cv2.connectedComponentsWithStats(src,
+    connectivity=connectivity). With a pack's components function that takes the input (hooks.components, 1.3.0): the
+    same bytes from that function, else cv2."""
+    fn = ACCEL["components"]
+    if fn is not None:
+        out = fn(src, int(connectivity))
+        if out is not None:
+            return out
+    import cv2
+    return cv2.connectedComponentsWithStats(src, connectivity=connectivity)
 
 
 def label_mask(lab, ids):

@@ -8,6 +8,22 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.3.0 — 2026-12-21
+
+A faster web app: two new kernel hooks (`dewarp`, `components`; `hooks.API` 8), rectangle morphology in the kernel, a faster clef screen, and fewer copies between Python and the kernels. No change of output: every output file is the same bytes as with 1.2.6, in the web app and on Linux. Linux runs the same code as before (the hooks give `None`).
+
+### Added
+- Hook and kernel `dewarp`: the `np.interp` column loop of `vision.dewarp` and the resampling in one call. For each row the kernel finds the interval of the track rows once and uses the formula of `np.interp` in float64 without fused operations, so the bits are those of numpy (tests in Pyodide against numpy 2.2.5: rows outside the tracks, tracks on whole rows, 1 and 2 tracks, large and tiny slopes). Pyodide, the 2 pages of a scan: 0.79 s and 0.74 s to 0.23 s each.
+- Hook and kernel `components`: `cv2.connectedComponentsWithStats` with the bytes of OpenCV 4.11 (labels, stats, centroids). The label order was found by tests: with 8-connectivity the first 2 x 2 block of a component in raster order, with 4-connectivity its first pixel. The kernel labels the runs of each row. Used by `analyse_page`, `clef.note_steps`, `clef._rest_bars`, and `header_titles` through `accel.components`. Pyodide: 2.0 s to 0.38 s for these calls of a 2-page scan; 0 differences on 10,010 random masks and on the 377 masks of a real scan.
+
+### Changed
+- Rectangle morphology goes through `accel.morph_ex` to the kernel: the 9 x 1 close of `note_steps` (0.53 s to 0.25 s), the 5 x 1 open of `_rest_bars` (0.35 s to 0.17 s), and the page dilate of `header_titles` (0.79 s to 0.08 s). On Linux `morph_ex` is the same cv2 call (a test shows that `morphologyEx(MORPH_DILATE)` gives the bytes of `cv2.dilate`).
+- Clef screen kernel (`clef_scores`): the horizontal blur of a candidate works on the runs of each row, and the vertical blur takes only the taps that meet a row with ink. Pyodide, the 93 calls of a 2-page scan: about 5.5 s to 4.0 s. The approximate scores keep their error (3.0e-7 at most on 12 sets of real calls; the shortlist picks the same candidates, 0 safety-net fallbacks).
+- The browser pack passes numpy arrays to `kernels.js` as they are (read through `getBuffer`) and receives an image answer in a numpy array: one copy each way instead of four. `morph` calls of the clef window 0.77 s to 0.58 s; `rotate` about 0.03 s less a page.
+- Whole runs, same laptop: a 2-page scan in Node (Pyodide, kernels on) 46 s with 1.2.6 and about 55 s with 1.2.5, now 39 s; a 12-page scan 290 s with 1.2.5, now 178 s. Native Linux with 1 job: not slower (medians 37.5 s with 1.2.5, 35.3 s now; noisy runs). The server figures of the FAQ and the browser pages stay (measured with 1.2.2 and 1.2.1).
+- `hooks.API` 8 (the Windows and browser packs too). DESIGN §12.6, `kernels/README.md`, `docs/BROWSER-INTERNALS.md`, and `docs/ARCHITECTURE.md` describe the six kernel hooks.
+- Tests: Rust tests of `dewarp` and `components` (flood fill and order rule); native tests against cv2 and the numpy loop; Pyodide checks against cv2 4.11 and numpy (rectangles, `dewarp`, `components`); pack tests of the new hooks. `MIN_TESTS` 2436 to 2445.
+
 ## 1.2.6 — 2026-12-21
 
 A faster page analysis, in the web app and on Linux. No change of output: `layout.yaml`, the preview, and every output file are the same bytes as with 1.2.5 (PATCH: no new key, file, or command).

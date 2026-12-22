@@ -8,7 +8,7 @@ import math
 import re
 
 from . import accel
-from .accel import morph_ex
+from .accel import components, morph_ex
 from .config import OWN_NONE, SKIP_KEY
 from .ledgerlines import (
     NOTE_STEP_HI, NOTE_STEP_LO, _joined_head, _ledgers_there, _octave_eight_below, _two_strokes,
@@ -710,13 +710,12 @@ def _rest_bars(ink: np.ndarray, edges: list[int], top: float, bottom: float,
     import cv2
     import numpy as np
     k = int(0.2 * sp) + 1
-    thin = cv2.morphologyEx(ink.astype(np.uint8), cv2.MORPH_OPEN,
-                            cv2.getStructuringElement(cv2.MORPH_RECT, (1, k)))
+    thin = morph_ex(ink.astype(np.uint8), cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (1, k)))
     out = []
     for a, b in zip(edges, edges[1:]):
         if b - a < 2 * sp:
             continue
-        n, _, stt, _ = cv2.connectedComponentsWithStats(thin[:, a:b], connectivity=8)
+        n, _, stt, _ = components(np.ascontiguousarray(thin[:, a:b]), 8)    # a contiguous copy: the kernel takes it
         keep = [tuple(int(v) for v in stt[j]) for j in range(1, n)
                 if stt[j][4] >= REST_BAR_SPECK * sp * sp]
         if len(keep) not in (1, 2):
@@ -778,8 +777,7 @@ def note_steps(owner: np.ndarray, line_px: np.ndarray, st: "Staff", idx: int,
     rests = _rest_bars(orig, edges, st.top - y0, st.bottom - y0, sp)
     # rejoin a head cut by line removal (thick + 2: a larger kernel bridged
     # line remnants into blobs on empty staves, score C p7 Tenore I)
-    m = cv2.morphologyEx(m, cv2.MORPH_CLOSE,
-                         cv2.getStructuringElement(cv2.MORPH_RECT, (1, thick + 2)))
+    m = morph_ex(m, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (1, thick + 2)))
     # close the ring of a half or whole note broken by line removal (a
     # small round kernel; score C p10 Tenore II: most half notes missed)
     rk = max(3, int(round(0.4 * sp)) | 1)
@@ -803,7 +801,7 @@ def note_steps(owner: np.ndarray, line_px: np.ndarray, st: "Staff", idx: int,
     m = m | ff
     kw, kh = max(3, int(round(0.8 * sp))), max(3, int(round(0.7 * sp)))
     m = morph_ex(m, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kw, kh)))
-    n, lab, stt, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
+    n, lab, stt, _ = components(m, 8)
     top_y, bot_y = st.top - y0, st.bottom - y0
     lo = hi = None
     xlo = xhi = 0
