@@ -110,7 +110,9 @@ def morph():
     CLOSE (0 to 3), kernel the structuring element (2-D uint8, anchor at its centre, every row one run of
     ones). The function gives the array that cv2.morphologyEx gives (the same bytes, OpenCV's default border),
     or None for an input it does not take; the core then calls cv2. Used by vision._hwindow and by the ellipse
-    kernels (accel.morph_ex)."""
+    kernels (accel.morph_ex). Each output pixel is the minimum or maximum of input pixels (the kernel holds its
+    anchor), so an input of 0 and 1 gives 0 and 1: vision._hwindow passes a bool image as its bytes and reads a
+    C-contiguous, writable uint8 answer as bool, without a copy either way."""
     return None
 
 

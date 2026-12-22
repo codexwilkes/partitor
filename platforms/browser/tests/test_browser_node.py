@@ -382,6 +382,25 @@ class NodeEngineTests(unittest.TestCase):
         "test_layout.TestMixedStaffSizes.test_both_sizes_found_in_one_system",
         # the clef template drawn with a TextWriter and one Font (1.1.3, B5): the pixels of insert_text(fontfile=)
         "test_clef.TestClefModuleState.test_template_pixels_equal_the_insert_text_render",
+        # the exact numpy of 1.2.6 equals the code of 1.2.5 in 32-bit WebAssembly too
+        "test_exact_speed.TestHwindowViews.test_views_and_pixels",
+        "test_exact_speed.TestLabelMask.test_empty_image_and_negative_ids",
+        "test_exact_speed.TestLabelMask.test_random_label_images",
+        "test_exact_speed.TestLabelMask.test_the_engine_has_no_isin_on_a_label_image",
+        "test_exact_speed.TestOwnershipLoops.test_band_pass",
+        "test_exact_speed.TestOwnershipLoops.test_band_pass_ties_take_the_first_staff",
+        "test_exact_speed.TestOwnershipLoops.test_barnum_candidates",
+        "test_exact_speed.TestOwnershipLoops.test_finish_discard",
+        "test_exact_speed.TestOwnershipLoops.test_in_word",
+        "test_exact_speed.TestOwnershipLoops.test_labels_above",
+        "test_exact_speed.TestOwnershipLoops.test_mark_bracket_tip",
+        "test_exact_speed.TestOwnershipLoops.test_staff_dots",
+        "test_exact_speed.TestOwnershipLoops.test_word_starts",
+        "test_exact_speed.TestPreviewColours.test_owner_colours",
+        "test_exact_speed.TestPreviewColours.test_preview_png_bytes",
+        "test_exact_speed.TestSourceHash.test_same_imports_for_every_module",
+        "test_exact_speed.TestSourceHash.test_same_module_list_and_hash",
+        "test_exact_speed.TestSourceHash.test_tricky_syntax",
     )
 
     def test_justify_tests_pass_in_32_bit_webassembly(self):

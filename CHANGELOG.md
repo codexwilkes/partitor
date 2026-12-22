@@ -8,6 +8,20 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.2.6 — 2026-12-21
+
+A faster page analysis, in the web app and on Linux. No change of output: `layout.yaml`, the preview, and every output file are the same bytes as with 1.2.5 (PATCH: no new key, file, or command).
+
+### Changed
+- Page analysis: the loops over connected components of `ownership.analyse_page` (the first owner of each component, the labels above a staff, the bar-number zone, the word test, the repeat dots), `word_starts` and `mark_bracket_tip` test numpy columns of `stats` with the same comparisons and dtypes; only the branches that need it run in Python, in component order. Time of these parts on the inputs of a 2-page scan, Pyodide (median of 9 runs): first owner 1.5 s to 0.01 s, labels above a staff 1.6 s to 0.01 s, bar-number zone 0.32 s to under 0.01 s, word test 0.32 s to under 0.01 s, repeat dots 0.25 s to under 0.01 s, `word_starts` 0.18 s to 0.01 s, `mark_bracket_tip` 0.41 s to under 0.01 s.
+- `np.isin` on a label image is one look-up in a table of the labels (`accel.label_mask`): 0.94 s to 0.70 s in Pyodide for the 9 calls on whole pages. Linux keeps its speed (0.24 s to 0.22 s).
+- `_finish_discard` counts the discard codes with one `bincount`: 1.28 s to 0.22 s in Pyodide. Of the tempo and end-barline search, `ink | conn` is made once a page, not once a system (0.19 s to 0.07 s).
+- The preview colours come from one table of the owner codes (`analysis._owner_colours`); the PNG writer is unchanged: 3.3 s to 0.7 s in Pyodide.
+- Web app: `vision._hwindow` gives a bool image to the `morph` kernel as its bytes and reads the answer as bool, without two copies of the page: 2.8 s to 1.8 s for 38 calls. The `morph` hook doc says why this is exact (an input of 0 and 1 gives 0 and 1; a test checks the kernel).
+- Stage cache: the scan of the relative imports reads only the statement lists of each module (the same modules, a test compares every module), and the source hash is made once per process and state of the package files: 0.34 s to 0.25 s in Pyodide for the first hash, 0.004 s for the next.
+- Whole runs, same laptop, runs alternated: a 2-page scan in Node (Pyodide, kernels on) about 56 s to 46 s; native Linux with 1 job about 40 s to 36 s. The server figures of the FAQ and the browser pages stay (measured with 1.2.2 and 1.2.1); they are now on the slow side.
+- Tests: `tests/test_exact_speed.py` (18 tests; the code of 1.2.5 as reference functions, synthetic data on every bound), also run in Pyodide (`NodeEngineTests`); one kernel test that 0/1 input stays 0/1. `MIN_TESTS` 2417 to 2436.
+
 ## 1.2.5 — 2026-12-21
 
 The last items of the text review: Tesseract versions of Ubuntu 26.04, web speed figures of one version, a doc gate for the platform READMEs, and a deploy that finds an nvm Node 22. No change of output (PATCH).

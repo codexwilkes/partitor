@@ -101,6 +101,20 @@ class TestMorph(unittest.TestCase):
                         got = vision._hwindow(a, length, ink)
                     self.assertEqual(got.dtype, want.dtype)
                     self.assertTrue(np.array_equal(got, want), (h, w, length, ink))
+                    self.assertEqual(got.tobytes(), np.asarray(want, bool).tobytes())   # the bool view holds 0 and 1
+
+    def test_morph_of_0_and_1_gives_0_and_1(self):
+        # the rule that lets vision._hwindow read the answer as bool without a copy (hooks.morph)
+        rng = np.random.default_rng(8)
+        k = lib()
+        for h, w in ((1, 1), (1, 33), (33, 1), (9, 40), (40, 9)):
+            src = (rng.random((h, w)) > 0.5).astype(np.uint8)
+            for kh, kw in ((1, 1), (1, 2), (1, 7), (1, 64), (3, 3), (5, 9), (9, 5)):
+                for shape in (cv2.MORPH_RECT, cv2.MORPH_ELLIPSE, cv2.MORPH_CROSS):
+                    runs = kernels_lib.runs_of(cv2.getStructuringElement(shape, (kw, kh)))
+                    for mode in range(4):
+                        out = k.morph(src, mode, runs)
+                        self.assertLessEqual(int(out.max()), 1, (h, w, kh, kw, shape, mode))
 
     def test_hopen_hclose_and_line_mask_equal_the_numpy_code(self):
         rng = np.random.default_rng(4)

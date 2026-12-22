@@ -180,8 +180,13 @@ def _hwindow(a: np.ndarray, length: int, ink: bool) -> np.ndarray:
     or maximum by doubling: log2(length) steps."""
     fast = ACCEL["morph"]                           # a platform kernel: the same bytes (hooks.morph)
     if fast is not None:
-        got = fast(a.astype(np.uint8), 0 if ink else 1, np.ones((1, length), np.uint8))
+        # a C-contiguous bool array goes in as its own bytes (0 and 1) without a copy; the kernel gives 0 and 1 back
+        # for 0/1 input (hooks.morph), so its array is read as bool without a copy either (1.2.6)
+        src = a.view(np.uint8) if a.dtype == np.bool_ and a.flags.c_contiguous else a.astype(np.uint8)
+        got = fast(src, 0 if ink else 1, np.ones((1, length), np.uint8))
         if got is not None:
+            if got.dtype == np.uint8 and got.flags.c_contiguous and got.flags.writeable:
+                return got.view(bool)
             return got.astype(bool)
     op = np.logical_and if ink else np.logical_or
     cur = np.pad(a, ((0, 0), (length // 2, length - 1 - length // 2)), constant_values=ink)

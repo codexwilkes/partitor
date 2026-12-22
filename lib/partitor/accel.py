@@ -33,7 +33,25 @@ def morph_ex(src, mode: int, kernel):
     return cv2.morphologyEx(src, mode, kernel)
 
 
-CLEF_SCREEN_EPS = 1e-3      # a platform's approximate score may miss the exact one by this much (A3)
+def label_mask(lab, ids):
+    """label_mask <label image> <component ids> -> bool array of the shape of lab: True where lab holds one of ids.
+    The same array as np.isin(lab, ids) for a label image (non-negative integers, as
+    cv2.connectedComponentsWithStats gives them): one look-up in a table of the labels, not a sort or a range test.
+    ids may be a list, a set or an array, empty or with repeats; a negative id matches nothing (as in np.isin, whose
+    label image holds none)."""
+    import numpy as np
+    if isinstance(ids, (set, frozenset)):
+        ids = sorted(ids)
+    ids = np.asarray(ids, dtype=np.intp).ravel()
+    ids = ids[ids >= 0]
+    if lab.size == 0 or ids.size == 0:
+        return np.zeros(lab.shape, bool)
+    lut = np.zeros(max(int(lab.max()), int(ids.max())) + 1, bool)
+    lut[ids] = True
+    return lut[lab]
+
+
+CLEF_SCREEN_EPS = 1e-3     # a platform's approximate score may miss the exact one by this much (A3)
 CLEF_SCREEN: dict = {"calls": 0, "candidates": 0, "exact": 0, "fallbacks": 0, "max_error": 0.0}   # counters (diagnosis)
 
 

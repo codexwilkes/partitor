@@ -61,6 +61,34 @@ def cache_enabled() -> bool:
     return os.environ.get(CACHE_ENV, "1").strip().lower() not in ("0", "off", "no", "false")
 
 
+def _relative_imports(tree: ast.Module) -> list[str]:
+    """_relative_imports -> the first names of the modules that `from .x import ...` and `from . import x, y` of the
+    tree name, at any depth (in a function, a class, an if, a try). An import is a statement, and a statement stands
+    only in the statement lists of other statements (body, orelse, finalbody, the handlers of a try, the cases of a
+    match), never in an expression: the walk visits those lists only, not every node as ast.walk (1.2.6: the same
+    imports, a tenth of the nodes)."""
+    out: list[str] = []
+    todo = list(tree.body)
+    while todo:
+        node = todo.pop()
+        if isinstance(node, ast.ImportFrom):
+            if node.level == 1:
+                if node.module:
+                    out.append(node.module.split(".")[0])
+                else:
+                    out.extend(a.name for a in node.names)
+            continue
+        for field in ("body", "orelse", "finalbody"):
+            sub = getattr(node, field, None)
+            if isinstance(sub, list):
+                todo.extend(sub)
+        for part in getattr(node, "handlers", ()) or ():
+            todo.extend(part.body)
+        for part in getattr(node, "cases", ()) or ():
+            todo.extend(part.body)
+    return out
+
+
 def analysis_modules(root: str = "ownership") -> list[str]:
     """analysis_modules -> sorted names of the package modules that the page
     analysis can reach: the closure of the relative imports of `root`."""
@@ -71,23 +99,28 @@ def analysis_modules(root: str = "ownership") -> list[str]:
         if name in seen or not (_PKG / f"{name}.py").is_file():
             continue
         seen.add(name)
-        tree = ast.parse((_PKG / f"{name}.py").read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ImportFrom) and node.level == 1:
-                if node.module:
-                    todo.append(node.module.split(".")[0])
-                else:
-                    todo.extend(a.name for a in node.names)
+        todo.extend(_relative_imports(ast.parse((_PKG / f"{name}.py").read_text(encoding="utf-8"))))
     return sorted(seen)
+
+
+_SOURCE_HASH: dict = {}         # (package folder, name, size and mtime of each of its .py files) -> hash (1.2.6)
 
 
 def source_hash() -> str:
     """source_hash -> hash of the code that decides the pixels, so a code
-    change without a version bump cannot give a stale hit."""
-    h = hashlib.sha256()
-    for name in analysis_modules():
-        h.update(name.encode() + b"\0" + (_PKG / f"{name}.py").read_bytes() + b"\0")
-    return h.hexdigest()
+    change without a version bump cannot give a stale hit. Computed once per process and package state: the key
+    of the memo holds the size and modification time of every .py file of the package, so a changed file (a test,
+    an edit during a session) gives a new hash; the web worker, which runs many commands in one process, parses
+    the sources once."""
+    state = (str(_PKG), tuple(sorted((f.name, st.st_size, st.st_mtime_ns)
+                                     for f in _PKG.glob("*.py") for st in (f.stat(),))))
+    got = _SOURCE_HASH.get(state)
+    if got is None:
+        h = hashlib.sha256()
+        for name in analysis_modules():
+            h.update(name.encode() + b"\0" + (_PKG / f"{name}.py").read_bytes() + b"\0")
+        got = _SOURCE_HASH[state] = h.hexdigest()
+    return got
 
 
 def tesseract_id() -> str:

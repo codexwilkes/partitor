@@ -10,6 +10,7 @@ from dataclasses import dataclass, replace as dc_replace
 import cv2
 import numpy as np
 
+from .accel import label_mask
 from .cues import CueError, CueImg, CueSpec, crop_cue, cue_size, join_cues, split_rest
 from .lines import rest_only_bars, staff_end, staff_lines
 from .model import Strip
@@ -230,7 +231,7 @@ def _no_specks(m: np.ndarray, sp: float) -> np.ndarray:
         return m
     n, lab, st, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8), connectivity=8)
     small = [j for j in range(1, n) if st[j, cv2.CC_STAT_AREA] < 0.1 * sp * sp]
-    return m & ~np.isin(lab, small) if small else m
+    return m & ~label_mask(lab, small) if small else m
 
 
 HEAD_MIN_SP = 0.9                 # a stem has a head or a beam at one end that is this wide (sp); a stroke of a sharp or flat has none

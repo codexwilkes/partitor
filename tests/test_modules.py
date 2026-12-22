@@ -311,7 +311,7 @@ class TestRealRepo(unittest.TestCase):
     def test_m3_modules_sit_on_their_levels_and_import_only_lower_ones(self):
         """prefixes (1), ownership (2) and analysis (3): imports go to strictly lower levels (plan 3)."""
         import ast
-        level = {"console": 0, "config": 0, "model": 0, "typography": 0, "mapping": 0, "answers": 0, "bars": 0, "hooks": 0, "outfile": 0, "helptext": 0, "record": 0, "journal": 0, "headmarks": 0, "tempo": 0,
+        level = {"accel": 0, "console": 0, "config": 0, "model": 0, "typography": 0, "mapping": 0, "answers": 0, "bars": 0, "hooks": 0, "outfile": 0, "helptext": 0, "record": 0, "journal": 0, "headmarks": 0, "tempo": 0,
                  "parallel": 1, "prefixes": 1, "hbars": 0, "strips": 1, "vision": 1, "clef": 1, "history": 1,
                  "ownership": 2, "stagecache": 2, "cues": 2, "cueplace": 3, "tacet": 3, "cli_cues": 7, "cli_plantab": 7, "libsettings": 3, "analysis": 3}
         for m in ("prefixes", "ownership", "analysis"):
@@ -339,7 +339,7 @@ class TestRealRepo(unittest.TestCase):
     def test_m4_modules_sit_on_their_levels_and_import_only_lower_ones(self):
         """lines (2) and render (3): imports go to strictly lower levels (plan 3)."""
         import ast
-        level = {"console": 0, "config": 0, "model": 0, "typography": 0, "mapping": 0, "answers": 0, "bars": 0, "hooks": 0, "outfile": 0, "helptext": 0, "record": 0, "journal": 0, "headmarks": 0, "tempo": 0,
+        level = {"accel": 0, "console": 0, "config": 0, "model": 0, "typography": 0, "mapping": 0, "answers": 0, "bars": 0, "hooks": 0, "outfile": 0, "helptext": 0, "record": 0, "journal": 0, "headmarks": 0, "tempo": 0,
                  "parallel": 1, "prefixes": 1, "hbars": 0, "strips": 1, "vision": 1, "clef": 1, "history": 1,
                  "lines": 2, "ownership": 2, "stagecache": 2, "cues": 2, "cueplace": 3, "tacet": 3, "cli_cues": 7, "cli_plantab": 7, "libsettings": 3, "render": 3, "turnplan": 1}
         for m in ("lines", "render"):
@@ -373,7 +373,7 @@ class TestRealRepo(unittest.TestCase):
     def test_m5_library_sits_on_level_4_and_imports_only_lower_ones(self):
         """library (4): imports go to strictly lower levels; it has no `global` and no render import."""
         import ast
-        level = {"console": 0, "config": 0, "bars": 0, "hooks": 0, "outfile": 0, "helptext": 0, "record": 0, "journal": 0, "headmarks": 0, "tempo": 0, "mapping": 0, "answers": 0, "journal": 0, "headmarks": 0, "tempo": 0, "clef": 1, "history": 1, "render": 3, "libsettings": 3, "library": 4}
+        level = {"accel": 0, "console": 0, "config": 0, "bars": 0, "hooks": 0, "outfile": 0, "helptext": 0, "record": 0, "journal": 0, "headmarks": 0, "tempo": 0, "mapping": 0, "answers": 0, "journal": 0, "headmarks": 0, "tempo": 0, "clef": 1, "history": 1, "render": 3, "libsettings": 3, "library": 4}
         with open(os.path.join(ROOT, "lib", "partitor", "library.py"), encoding="utf-8") as fh:
             tree = ast.parse(fh.read())
         got_all = set()
@@ -404,7 +404,7 @@ class TestRealRepo(unittest.TestCase):
     def test_m6_build_and_proof_are_level_5_and_do_not_import_each_other(self):
         """build and proof (both 5): lower imports only, none between them, no `global`."""
         import ast
-        level = {"console": 0, "config": 0, "model": 0, "typography": 0, "mapping": 0, "answers": 0, "bars": 0, "hooks": 0, "outfile": 0, "helptext": 0, "record": 0, "journal": 0, "headmarks": 0, "tempo": 0,
+        level = {"accel": 0, "console": 0, "config": 0, "model": 0, "typography": 0, "mapping": 0, "answers": 0, "bars": 0, "hooks": 0, "outfile": 0, "helptext": 0, "record": 0, "journal": 0, "headmarks": 0, "tempo": 0,
                  "parallel": 1, "prefixes": 1, "hbars": 0, "strips": 1, "vision": 1, "clef": 1, "history": 1,
                  "markcopy": 2, "lines": 2, "ownership": 2, "stagecache": 2, "cues": 2, "cueplace": 3, "tacet": 3, "cli_cues": 7, "cli_plantab": 7, "libsettings": 3, "analysis": 3, "render": 3, "partplan": 4, "library": 4,
                  "build": 5, "proof": 5}
@@ -454,7 +454,7 @@ class TestRealRepo(unittest.TestCase):
         """cli_common (6), cli_bars and cli_parts (7), cli_items (8): lower imports only, so
         cli_bars and cli_parts do not import each other; no `global`."""
         import ast
-        level = {"console": 0, "config": 0, "model": 0, "typography": 0, "mapping": 0, "answers": 0, "bars": 0, "hooks": 0, "outfile": 0, "helptext": 0, "record": 0, "journal": 0, "headmarks": 0, "tempo": 0,
+        level = {"accel": 0, "console": 0, "config": 0, "model": 0, "typography": 0, "mapping": 0, "answers": 0, "bars": 0, "hooks": 0, "outfile": 0, "helptext": 0, "record": 0, "journal": 0, "headmarks": 0, "tempo": 0,
                  "parallel": 1, "prefixes": 1, "hbars": 0, "strips": 1, "vision": 1, "clef": 1, "history": 1,
                  "markcopy": 2, "lines": 2, "ownership": 2, "stagecache": 2, "cues": 2, "cueplace": 3, "tacet": 3, "cli_cues": 7, "cli_plantab": 7, "libsettings": 3, "analysis": 3, "render": 3, "partplan": 4, "library": 4,
                  "build": 5, "proof": 5, "cli_joins": 5, "checks": 6, "cli_common": 6, "cli_bars": 7, "cli_parts": 7, "cli_review": 7,

@@ -10,6 +10,7 @@ import numpy as np
 import pymupdf
 
 from . import config, tempo
+from .accel import label_mask
 from .clef import clef_signature, ledger_counts, note_steps, staff_ext
 from .config import (
     BAND_MARGIN, BARNUM_ZONE_SP, BRACKET_MAX_SP, BRACKET_ZONE_SP, CHAIN_SP, CLOSE_SP,
@@ -280,10 +281,10 @@ def mark_bracket_tip(owner: np.ndarray, labels: np.ndarray, stats: np.ndarray, n
         return
     top, x0 = grp[0], int(min(st.x0 for st in grp))
     y1, xa = int(top.top - 0.2 * sp), int(x0 + 1.5 * sp)
-    for c in range(1, n):
+    st_ = stats[1:n]
+    keep = ~((st_[:, 0] >= x0 - 0.2 * sp) | (st_[:, 1] >= y1) | (st_[:, 1] + st_[:, 3] < float(top.bottom)))
+    for c in (np.flatnonzero(keep) + 1).tolist():     # the tests of each component as numpy columns (1.2.6)
         x, y, _, ch, _ = stats[c]
-        if x >= x0 - 0.2 * sp or y >= y1 or y + ch < top.bottom:
-            continue
         sel = labels[y:y1, x:xa] == c
         owner[y:y1, x:xa][sel] = D_CONNECTOR
 
@@ -465,7 +466,7 @@ def tempo_marks(page: pymupdf.Page, dpi: int, words: "list | None", labels: np.n
             members = [c for i in row for c in groups[i]]
             if gx1 - gx0 < 2.5 * sp or not 0.7 * sp <= gy1 - gy0 <= 3.5 * sp or len(members) < 3:
                 continue
-            crop = np.isin(labels[gy0:gy1, gx0:gx1], members)
+            crop = label_mask(labels[gy0:gy1, gx0:gx1], members)
             text = read_text(page, (gx0, gy0, gx1, gy1), dpi, crop, False, scale_up=True)
             if tempo.is_tempo_mark(text):
                 found.append((gx0, gy0, gx1, gy1, " ".join(text.split())))
@@ -504,7 +505,7 @@ def head_rows(page: pymupdf.Page, dpi: int, ink: np.ndarray, groups: list, stats
         gx0, gy0, gx1, gy1 = box = _row_box(boxes, row)
         if not 0.7 * sp <= gy1 - gy0 <= 4.0 * sp or not (vector_text or ocr):
             continue
-        crop = np.isin(labels[gy0:gy1, gx0:gx1], [c for i in row for c in groups[i]])
+        crop = label_mask(labels[gy0:gy1, gx0:gx1], [c for i in row for c in groups[i]])
         text = " ".join(read_text(page, box, dpi, crop, vector_text, scale_up=True).split())
         if text:
             out.append((*box, text))
@@ -730,12 +731,12 @@ def word_starts(stats: np.ndarray, lab_owner: np.ndarray, staves: list[Staff],
     into the window (straight or through more letters). They were taken as bracket pieces or as
     part of the staff name. A bracket and a staff name stand beside their staff, not above."""
     out: dict[int, int] = {}
+    lo, ys, hs = lab_owner[1:len(stats)], stats[1:, 1], stats[1:, 3]
     for o, st in enumerate(staves):
         a = win[st.system][0]
-        comps = [c for c in range(1, len(stats))
-                 if int(lab_owner[c]) in (o, D_LABEL)
-                 and stats[c][1] + stats[c][3] <= st.top - 0.5 * sp
-                 and stats[c][1] >= st.top - 6 * sp and stats[c][3] <= 3 * sp]
+        ok = (((lo == o) | (lo == D_LABEL)) & (ys + hs <= float(st.top - 0.5 * sp))
+              & (ys >= float(st.top - 6 * sp)) & (hs <= 3 * sp))      # numpy columns (1.2.6)
+        comps = (np.flatnonzero(ok) + 1).tolist()
         reached: list[int] = []
         for c in sorted(comps, key=lambda c: -int(stats[c][0])):
             x, y, cw, ch, _ = (int(v) for v in stats[c])
@@ -836,7 +837,7 @@ def _movement_starts(res: PageResult, page, dpi: int, ink: np.ndarray, owner: np
             # "35 (Alto I)" stood above the Continuo, with the source bar
             # number beside the part's own)
             sub = owner[gy0:gy1, gx0:gx1]
-            sub[np.isin(labels[gy0:gy1, gx0:gx1], members)] = D_LABEL
+            sub[label_mask(labels[gy0:gy1, gx0:gx1], members)] = D_LABEL
             if not first.label:
                 # the cue names the part of the top staff: a label for the
                 # choices (score B p6.s3 "(Alto I)" was suggested as
@@ -854,6 +855,7 @@ def _system_marks(res: PageResult, page, dpi: int, ink: np.ndarray, conn: np.nda
     words_px = None
     if vector_text:
         words_px = [(*(v * dpi / 72.0 for v in w_[:4]), w_[4]) for w_ in page.get_text("words")]
+    both = None                                 # ink | conn, made once (1.2.6; before: once per system)
     for k, grp in enumerate(systems):
         g = staves[0].system + k
         got = tempo_marks(page, dpi, words_px, labels, stats, lab_owner, staves, g, grp, sp, ocr)
@@ -861,7 +863,9 @@ def _system_marks(res: PageResult, page, dpi: int, ink: np.ndarray, conn: np.nda
             res.tempo[g] = got
             res.tempo_own[g] = own_marks(page, dpi, words_px, labels, stats, lab_owner,
                                          staves, g, grp, sp, ocr, got)
-        ends = end_barlines(ink | conn, grp, sp, res.barlines.get(g, []), res.repeats.get(g, []))
+        if both is None:
+            both = ink | conn
+        ends = end_barlines(both, grp, sp, res.barlines.get(g, []), res.repeats.get(g, []))
         if ends:
             res.ends[g] = ends
     res.head_rows = head_rows(page, dpi, ink, groups, stats, labels, staves[0], sp,
@@ -904,6 +908,180 @@ def _staff_steps(res: PageResult, owner: np.ndarray, line_px: np.ndarray, staves
             # ledger line printed (score D p32 Bassus) are not rests
             # (build.staff_is_empty checks this count)
             st.loose_heads = r2_[2] if r2_ else 0
+
+
+def _is_left_bracket(labels: np.ndarray, staves: list, sp: float, c: int, x: int, y: int, cw: int, ch: int,
+                     left: int, hit: list[int]) -> bool:
+    """True for a bracket/brace: starts within 1 sp of the staff start,
+    at most BRACKET_MAX_SP wide, and (almost) no ink inside the staff
+    interior right of left + 1.5 sp. The last test keeps a clef that
+    touches the bracket from being discarded with it."""
+    if x > left + 1.0 * sp or cw > BRACKET_MAX_SP * sp:
+        return False
+    sub = labels[y:y + ch, x:x + cw] == c
+    xin = max(0, int(left + 1.5 * sp) - x)
+    inner = 0
+    for i in hit:
+        r0 = max(0, int(staves[i].top) - y)
+        r1 = max(0, int(staves[i].bottom) - y + 1)
+        inner += int(sub[r0:r1, xin:].sum())
+    return inner < 0.5 * sp * sp
+
+
+def _f64(values) -> np.ndarray:
+    """_f64 -> the values (one per staff, each computed in Python as the scalar code computes it) as float64. Exact for a
+    Python float, a float32 or float64 value and an integer below 2**53, so a comparison with an int32 column of stats
+    gives what the comparison of the scalars gives (numpy compares an int32 with a float in float64)."""
+    return np.array([float(v) for v in values], np.float64)
+
+
+def _band_pass(n: int, stats: np.ndarray, labels: np.ndarray, lab_owner: np.ndarray, staves: list,
+               bands: list, sp: float, review: list) -> tuple[list[int], list[int], dict[int, list[int]]]:
+    """_band_pass -> (split_labels, gap_comps, label_boxes): the first owner of each component 1..n-1 (step 2 of
+    analyse_page). A component left of its nearest staff (by centre row) and level with it is an instrument label
+    (lab_owner D_LABEL, label_boxes[staff] in component order). One that meets one staff band goes to that staff; one
+    that meets none is a gap component. One that meets several is a barline through staves (split_labels, when thin), a
+    bracket or brace at the left (D_BRACKET; staves[i].brace numbered in component order), or a cross-staff item (the
+    band that holds most of its pixels; one line in review). The tests of every component run as numpy columns of
+    stats (the same values and comparisons as the loop over components of 1.2.5: tests/test_exact_speed.py); only the
+    components that meet several bands run the branches in Python, in component order."""
+    split_labels: list[int] = []
+    gap_comps: list[int] = []
+    label_boxes: dict[int, list[int]] = {}      # staff index -> components
+    if n <= 1:
+        return split_labels, gap_comps, label_boxes
+    st_ = stats[1:n]
+    x, y, cw, ch = st_[:, 0], st_[:, 1], st_[:, 2], st_[:, 3]
+    y1 = y + ch - 1
+    mid = (y + y1) / 2
+    centres = np.array([(st.top + st.bottom) / 2 for st in staves])
+    si = np.argmin(np.abs(centres[None, :] - mid[:, None]), axis=1)   # first of equal distances, as np.argmin per row
+    left_of = _f64(st.x0 - 0.3 * sp for st in staves)[si]
+    lab_top = _f64(st.top - 2.5 * sp for st in staves)[si]
+    lab_bot = _f64(st.bottom + 1.5 * sp for st in staves)[si]
+    is_label = (x + cw < left_of) & (lab_top <= mid) & (mid <= lab_bot)
+    b0, b1 = _f64(b[0] for b in bands), _f64(b[1] for b in bands)
+    meets = (y[:, None] <= b1[None, :]) & (y1[:, None] >= b0[None, :])
+    cnt = meets.sum(axis=1)
+    for k in np.flatnonzero(is_label).tolist():
+        lab_owner[k + 1] = D_LABEL               # instrument label, left
+        label_boxes.setdefault(int(si[k]), []).append(k + 1)
+    one = ~is_label & (cnt == 1)
+    lab_owner[1:n][one] = meets[one].argmax(axis=1)
+    gap_comps = (np.flatnonzero(~is_label & (cnt == 0)) + 1).tolist()
+    brace_id = 0
+    for k in np.flatnonzero(~is_label & (cnt > 1)).tolist():
+        c = k + 1
+        x_, y_, cw_, ch_, _ = stats[c]
+        y1_ = y_ + ch_ - 1
+        hit = np.flatnonzero(meets[k]).tolist()
+        left = min(staves[i].x0 for i in hit)
+        if cw_ <= THIN_VERTICAL_SP * sp:
+            split_labels.append(c)          # barline through staves
+        elif _is_left_bracket(labels, staves, sp, c, x_, y_, cw_, ch_, left, hit):
+            lab_owner[c] = D_BRACKET         # bracket / brace at left
+            for i in hit:
+                if staves[i].brace < 0:
+                    staves[i].brace = brace_id
+            brace_id += 1
+        else:
+            # cross-staff item: staff band holding most of its pixels
+            sub = labels[y_:y1_ + 1, x_:x_ + cw_] == c
+            cnts = [int(sub[max(0, int(bands[i][0]) - y_):
+                            max(0, int(bands[i][1]) - y_ + 1)].sum())
+                    for i in hit]
+            lab_owner[c] = hit[int(np.argmax(cnts))]
+            review.append((int(x_), int(y_), int(cw_), int(ch_), "cross-staff"))
+    return split_labels, gap_comps, label_boxes
+
+
+def _labels_above(n: int, stats: np.ndarray, lab_owner: np.ndarray, staves: list,
+                  sp: float) -> tuple[list[int], dict[int, int]]:
+    """_labels_above -> (cand, cand_staff): the components that may be a label just above a staff start ("(Tenore II)"),
+    in component order, and the first staff (top first) each one stands above. A candidate has no owner or a staff as
+    owner, is lower than 2.6 sp, ends between LABEL_ABOVE_SP sp above the staff top and 0.3 sp below it, starts more
+    than 0.2 sp above the top, and starts from 0.5 sp left of the staff start to 16 sp right of it. The tests run as
+    numpy columns, one staff at a time (the same comparisons as the loop of 1.2.5: tests/test_exact_speed.py)."""
+    cand: list[int] = []
+    cand_staff: dict[int, int] = {}
+    if n <= 1:
+        return cand, cand_staff
+    st_ = stats[1:n]
+    x, y, ch = st_[:, 0], st_[:, 1], st_[:, 3]
+    lo = lab_owner[1:n]
+    todo = ((lo == OWN_NONE) | ((lo >= 0) & (lo < len(staves)))) & ~(ch >= 2.6 * sp)
+    yb = y + ch - 1
+    first = np.full(n - 1, -1, np.int64)
+    for k, stv in enumerate(staves):
+        a, b, t = float(stv.top - LABEL_ABOVE_SP * sp), float(stv.top + 0.3 * sp), float(stv.top - 0.2 * sp)
+        l, r = float(stv.x0 - 0.5 * sp), float(stv.x0 + 16 * sp)
+        ok = todo & (first < 0) & (a <= yb) & (yb <= b) & (y < t) & (l <= x) & (x <= r)
+        first[ok] = k
+    for j in np.flatnonzero(first >= 0).tolist():
+        cand.append(j + 1)
+        cand_staff[j + 1] = int(first[j])
+    return cand, cand_staff
+
+
+def _barnum_candidates(n: int, stats: np.ndarray, top, zone_y0: float, zone_y1: float, sp: float) -> list[int]:
+    """_barnum_candidates -> the components, in order, that may be a digit of the bar number at a system start: in the
+    zone above the top staff (zone_y0 to zone_y1), 0.7 to 2.4 sp high, at most 1.6 sp wide, from 1 sp left of the staff
+    start to its end. Numpy columns, the comparisons of the list of 1.2.5 (tests/test_exact_speed.py)."""
+    if n <= 1:
+        return []
+    st_ = stats[1:n]
+    x, y, cw, ch = st_[:, 0], st_[:, 1], st_[:, 2], st_[:, 3]
+    ok = ((y >= float(zone_y0)) & (y + ch <= float(zone_y1 + 1))
+          & (float(0.7 * sp) <= ch) & (ch <= float(2.4 * sp)) & (cw <= float(1.6 * sp))   # score C: 2.05 sp
+          & (float(top.x0 - 1.0 * sp) <= x) & (x <= float(top.x1)))
+    return (np.flatnonzero(ok) + 1).tolist()
+
+
+def _in_word(n: int, stats: np.ndarray, members: list[int], cset: set, box: tuple[int, int, int, int],
+             sp: float) -> bool:
+    """_in_word -> True when the group of components `members` (box gx0, gy0, gx1, gy1) is part of a word ("Violin." reads
+    as "io" -> "10"): other ink on the same row within 0.8 sp. Ink that starts lower, as a cue after a raised number
+    ("35(Alto I)"), does not count; a speck (under 0.06 sp^2) counts only when it is a candidate (cset). Numpy columns:
+    any component that passes the tests of the loop of 1.2.5 (tests/test_exact_speed.py)."""
+    if n <= 1:
+        return False
+    gx0, gy0, gx1, gy1 = box
+    st_ = stats[1:n]
+    x, y, cw, ch, area = st_[:, 0], st_[:, 1], st_[:, 2], st_[:, 3], st_[:, 4]
+    mine = np.zeros(n, bool)
+    mine[list(members)] = True
+    cand = np.zeros(n, bool)
+    cand[list(cset)] = True
+    skip = mine[1:] | (~cand[1:] & (area < 0.06 * sp * sp))
+    hh = gy1 - gy0
+    ov = np.minimum(y + ch, gy1) - np.maximum(y, gy0)
+    lower = (y > gy0 + 0.2 * hh) & (y + ch > gy1 + 0.35 * hh)
+    near = ((ov >= 0.5 * (gy1 - gy0)) & (gx0 - 0.8 * sp <= x + cw) & (x <= gx1 + 0.8 * sp)
+            & (ch < 2.6 * sp))
+    return bool((~skip & ~lower & near).any())
+
+
+def _staff_dots(n: int, stats: np.ndarray, lab_owner: np.ndarray, dot_like: np.ndarray, i: int, mids: list,
+                sp: float) -> list[list[float]]:
+    """_staff_dots -> [x centres of the dots in staff space 2, in space 3] of staff i: its components of dot size
+    (dot_like) whose centre row is within 0.3 sp of the middle of the space (mids), in component order."""
+    dots: list[list[float]] = [[], []]
+    for c in (np.flatnonzero(dot_like & (lab_owner[1:n] == i)) + 1).tolist():
+        x, y, cw, ch, area = stats[c]
+        yc = y + ch / 2
+        for q in (0, 1):
+            if abs(yc - mids[q]) <= 0.3 * sp:
+                dots[q].append(x + cw / 2)
+    return dots
+
+
+def _dot_like(n: int, stats: np.ndarray, sp: float) -> np.ndarray:
+    """_dot_like -> bool per component 1..n-1: the size of a repeat dot (0.2 to 0.7 sp wide and high, width and height
+    within 0.2 sp, at least half the box filled). Numpy columns, the comparisons of 1.2.5 (tests/test_exact_speed.py)."""
+    st_ = stats[1:n]
+    cw, ch, area = st_[:, 2], st_[:, 3], st_[:, 4]
+    return ((0.2 * sp <= cw) & (cw <= 0.7 * sp) & (0.2 * sp <= ch) & (ch <= 0.7 * sp)
+            & (np.abs(cw - ch) <= 0.2 * sp) & (area >= 0.5 * cw * ch))
 
 
 def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
@@ -988,7 +1166,7 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
             edge_ids.append(c)
     for ids, code in ((noise_ids, D_NOISE), (edge_ids, D_EDGE)):
         if ids:
-            msk = np.isin(lab0, ids)
+            msk = label_mask(lab0, ids)
             owner[msk] = code
             ink = ink & ~msk
     del lab0
@@ -1033,63 +1211,7 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
     lab_owner = np.full(n, OWN_NONE, np.int64)
     bands = [(st.top - BAND_MARGIN * sp, st.bottom + BAND_MARGIN * sp)
              for st in staves]
-    split_labels: list[int] = []
-    gap_comps: list[int] = []
-    label_boxes: dict[int, list[int]] = {}      # staff index -> components
-
-    def is_left_bracket(c: int, x: int, y: int, cw: int, ch: int,
-                        left: int, hit: list[int]) -> bool:
-        """True for a bracket/brace: starts within 1 sp of the staff start,
-        at most BRACKET_MAX_SP wide, and (almost) no ink inside the staff
-        interior right of left + 1.5 sp. The last test keeps a clef that
-        touches the bracket from being discarded with it."""
-        if x > left + 1.0 * sp or cw > BRACKET_MAX_SP * sp:
-            return False
-        sub = labels[y:y + ch, x:x + cw] == c
-        xin = max(0, int(left + 1.5 * sp) - x)
-        inner = 0
-        for i in hit:
-            r0 = max(0, int(staves[i].top) - y)
-            r1 = max(0, int(staves[i].bottom) - y + 1)
-            inner += int(sub[r0:r1, xin:].sum())
-        return inner < 0.5 * sp * sp
-
-    centres = np.array([(st.top + st.bottom) / 2 for st in staves])
-    brace_id = 0
-    for c in range(1, n):
-        x, y, cw, ch, area = stats[c]
-        y1 = y + ch - 1
-        si = int(np.argmin(np.abs(centres - (y + y1) / 2)))
-        near = staves[si]
-        if x + cw < near.x0 - 0.3 * sp and \
-           near.top - 2.5 * sp <= (y + y1) / 2 <= near.bottom + 1.5 * sp:
-            lab_owner[c] = D_LABEL               # instrument label, left
-            label_boxes.setdefault(si, []).append(c)
-            continue
-        hit = [i for i, (b0, b1) in enumerate(bands) if y <= b1 and y1 >= b0]
-        if len(hit) == 1:
-            lab_owner[c] = hit[0]
-        elif len(hit) > 1:
-            left = min(staves[i].x0 for i in hit)
-            if cw <= THIN_VERTICAL_SP * sp:
-                split_labels.append(c)          # barline through staves
-            elif is_left_bracket(c, x, y, cw, ch, left, hit):
-                lab_owner[c] = D_BRACKET         # bracket / brace at left
-                for i in hit:
-                    if staves[i].brace < 0:
-                        staves[i].brace = brace_id
-                brace_id += 1
-            else:
-                # cross-staff item: staff band holding most of its pixels
-                sub = labels[y:y1 + 1, x:x + cw] == c
-                cnt = [int(sub[max(0, int(bands[i][0]) - y):
-                               max(0, int(bands[i][1]) - y + 1)].sum())
-                       for i in hit]
-                lab_owner[c] = hit[int(np.argmax(cnt))]
-                res.review.append((int(x), int(y), int(cw), int(ch),
-                                   "cross-staff"))
-        else:
-            gap_comps.append(c)
+    split_labels, gap_comps, label_boxes = _band_pass(n, stats, labels, lab_owner, staves, bands, sp, res.review)
 
     # 3. gap components: close -> staff, then chain, then text rules
     def dists_box(y: int, y1: int) -> tuple[int | None, float, int | None, float]:
@@ -1107,20 +1229,7 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
     # because they sit within 1 sp of the staff. Accepted only when the
     # text reads as a bracketed word.
     if ocr:
-        cand, cand_staff = [], {}
-        for c in range(1, n):
-            if lab_owner[c] not in (OWN_NONE,) and not (0 <= lab_owner[c] < len(staves)):
-                continue
-            x, y, cw, ch, _ = stats[c]
-            if ch >= 2.6 * sp:
-                continue
-            for k, stv in enumerate(staves):
-                if stv.top - LABEL_ABOVE_SP * sp <= y + ch - 1 <= stv.top + 0.3 * sp and \
-                   y < stv.top - 0.2 * sp and \
-                   stv.x0 - 0.5 * sp <= x <= stv.x0 + 16 * sp:
-                    cand.append(c)
-                    cand_staff[c] = k
-                    break
+        cand, cand_staff = _labels_above(n, stats, lab_owner, staves, sp)
         taken = set()
         label_cuts: list[tuple[int, int, int, int]] = []
         for members in group_components(cand, stats, sp):
@@ -1131,7 +1240,7 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
             ib = cand_staff[members[0]]
             if gx0 > staves[ib].x0 + 6 * sp or gx1 - gx0 < 2 * sp:
                 continue
-            crop = np.isin(labels[gy0:gy1, gx0:gx1], members)
+            crop = label_mask(labels[gy0:gy1, gx0:gx1], members)
             txt = read_text(page, (gx0, gy0, gx1, gy1), dpi, crop, vector_text,
                             scale_up=True)
             mb = re.search(r"[\(\[{]\s*([A-Za-zÀ-ÿ]{3}[^\)\]}]*)", txt)
@@ -1378,13 +1487,13 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
                     gx0 = min(gx0, int(min(stats[c][0] for c in members)))
                     gx1 = max(gx1, int(max(stats[c][0] + stats[c][2] for c in members)))
             best = (best[0], mem, (gx0, gy0, gx1, gy1))
-            crop = rest[gy0:gy1, gx0:gx1] & np.isin(labels[gy0:gy1, gx0:gx1], best[1])
+            crop = rest[gy0:gy1, gx0:gx1] & label_mask(labels[gy0:gy1, gx0:gx1], best[1])
             res.title = clean_title(read_text(page, best[2], dpi, crop, vector_text))
             found = find_composer((gx0, gy0, gx1, gy1))
             if found:
                 mem_c, box = found
                 bx0, by0, bx1, by1 = box
-                crop_c = rest[by0:by1, bx0:bx1] & np.isin(labels[by0:by1, bx0:bx1], mem_c)
+                crop_c = rest[by0:by1, bx0:bx1] & label_mask(labels[by0:by1, bx0:bx1], mem_c)
                 txt = clean_title(read_text(page, box, dpi, crop_c, vector_text))
                 if len(re.findall(r"[A-Za-z]", txt)) >= 3:
                     res.composer = txt
@@ -1469,7 +1578,7 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
     #     music into the page edge (spine joined to a slur or a border) is
     #     cut at the window; the part outside is bracket or edge. The first
     #     letters of a word (word_starts) stay whole.
-    kept = np.isin(labels, list(letters))
+    kept = label_mask(labels, list(letters))
     for i, st in enumerate(staves):
         a_, b_ = win[st.system]
         zb = max(0, int(a_ - BRACKET_ZONE_SP * sp))
@@ -1502,7 +1611,7 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
                 gy1 = int(max(stats[c][1] + stats[c][3] for c in m))
                 if gx1 - gx0 < 1.2 * sp:
                     continue
-                crop = np.isin(labels[gy0:gy1, gx0:gx1], m)
+                crop = label_mask(labels[gy0:gy1, gx0:gx1], m)
                 t_ = read_text(page, (gx0, gy0, gx1, gy1), dpi, crop, vector_text, scale_up=True)
                 if not re.search(r"[A-Za-zÀ-ÿ]{2}", t_):
                     t_ = bracket_numeral(crop, sp) or t_
@@ -1564,10 +1673,7 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
             num_words = text_digit_words(page)
         top = grp[0]
         zone_y0, zone_y1 = top.top - BARNUM_ZONE_SP * sp, top.top - 0.2 * sp
-        cand = [c for c in range(1, n)
-                if stats[c][1] >= zone_y0 and stats[c][1] + stats[c][3] <= zone_y1 + 1
-                and 0.7 * sp <= stats[c][3] <= 2.4 * sp and stats[c][2] <= 1.6 * sp   # score C: 2.05 sp
-                and top.x0 - 1.0 * sp <= stats[c][0] <= top.x1]
+        cand = _barnum_candidates(n, stats, top, zone_y0, zone_y1, sp)
         cset = set(cand)
         for members in group_components(cand, stats, 0.4 * sp):
             gx0 = int(min(stats[c][0] for c in members))
@@ -1581,21 +1687,7 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
                 wd = digit_word_at(num_words, (gx0, gy0, gx1, gy1), dpi, page.rect.width)
             # part of a word ("Violin." reads as "io" -> "10"): other ink on
             # the same row within 0.8 sp (a text-layer number is not part of a word)
-            mset = set(members)
-            word = False
-            for c in range(1, n) if wd is None else ():
-                if c in mset or (c not in cset and stats[c][4] < 0.06 * sp * sp):
-                    continue
-                x, y, cw, ch, _ = stats[c]
-                ov = min(y + ch, gy1) - max(y, gy0)
-                hh = gy1 - gy0
-                if y > gy0 + 0.2 * hh and y + ch > gy1 + 0.35 * hh:
-                    continue        # lower: a cue after a raised number, "35(Alto I)"
-                if ov >= 0.5 * (gy1 - gy0) and (gx0 - 0.8 * sp <= x + cw and x <= gx1 + 0.8 * sp) \
-                   and ch < 2.6 * sp:
-                    word = True
-                    break
-            if word:
+            if wd is None and _in_word(n, stats, members, cset, (gx0, gy0, gx1, gy1), sp):
                 continue
             txt = ""
             if vector_text:
@@ -1610,7 +1702,7 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
                 else:
                     txt = text_in_rect(page, (gx0, gy0, gx1, gy1), dpi).strip()
             if not re.fullmatch(r"\d{1,3}", txt) and ocr:
-                crop = np.isin(labels[gy0:gy1, gx0:gx1], members)
+                crop = label_mask(labels[gy0:gy1, gx0:gx1], members)
                 txt = ocr_line(crop, digits=True)
             if not re.fullmatch(r"\d{1,3}", txt):
                 continue
@@ -1659,24 +1751,14 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
         mark_bracket_tip(owner, labels, stats, n, grp, sp)
     # repeat signs: a pair of dots, one in staff space 2 and one in space 3,
     # one above the other, next to a barline, on at least half the staves
+    dot_like = _dot_like(n, stats, sp)
     for k, grp in enumerate(systems):
         g = staves[0].system + k
         pairs: list[float] = []
         for st in grp:
             i = st.idx
             mids = [(st.lines[1] + st.lines[2]) / 2, (st.lines[2] + st.lines[3]) / 2]
-            dots: list[list[float]] = [[], []]
-            for c in range(1, n):
-                if int(lab_owner[c]) != i:
-                    continue
-                x, y, cw, ch, area = stats[c]
-                if not (0.2 * sp <= cw <= 0.7 * sp and 0.2 * sp <= ch <= 0.7 * sp
-                        and abs(cw - ch) <= 0.2 * sp and area >= 0.5 * cw * ch):
-                    continue
-                yc = y + ch / 2
-                for q in (0, 1):
-                    if abs(yc - mids[q]) <= 0.3 * sp:
-                        dots[q].append(x + cw / 2)
+            dots = _staff_dots(n, stats, lab_owner, dot_like, i, mids, sp)
             for xa in dots[0]:
                 if any(abs(xa - xb) <= 0.3 * sp for xb in dots[1]):
                     pairs.append(xa)
@@ -2060,11 +2142,15 @@ def _gate_discards(res: PageResult, ink: np.ndarray, thick: int, sp: float) -> N
 
 def _finish_discard(res: PageResult) -> None:
     o = res.owner
+    # one count of every negative code (1.2.6; before: one comparison of the page per code): codes below the
+    # lowest discard code share bucket 0, every owner 0 or above bucket -lo
+    lo = min(min(DISCARD_NAMES), OWN_NONE) - 1
+    cnts = np.bincount((np.clip(o, lo, 0) - lo).ravel(), minlength=1 - lo)
     for code in DISCARD_NAMES:
-        cnt = int((o == code).sum())
+        cnt = int(cnts[code - lo])
         if cnt:
             res.discard[code] = cnt
     if res.discard.get(OWN_DISCARD):
         res.gate.append(f"{res.discard[OWN_DISCARD]} px unclassified discard")
-    if (o == OWN_NONE).sum() != o.size - res.ink_px:
+    if int(cnts[OWN_NONE - lo]) != o.size - res.ink_px:
         res.gate.append("ink without owner")

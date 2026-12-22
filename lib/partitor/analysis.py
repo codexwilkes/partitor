@@ -244,18 +244,29 @@ PALETTE = [(31, 119, 180), (214, 39, 40), (44, 160, 44), (148, 103, 189),
            (255, 127, 14), (23, 190, 207), (140, 86, 75), (227, 119, 194)]
 
 
+def _owner_colours(o: np.ndarray, nstaves: int) -> np.ndarray:
+    """_owner_colours -> the (h, w, 3) BGR image of the preview before its marks: white, staff i in PALETTE[i % 8],
+    a system header (OWN_HEADER_BASE and up) brown, a discard (-2 to D_BARNUM) grey, noise and edge light grey. One
+    look-up in a table of the owner codes (1.2.6; before: one comparison of the page per staff and class). Codes are
+    clipped to D_BARNUM - 1 .. OWN_HEADER_BASE first: every code below D_BARNUM is white, every code from
+    OWN_HEADER_BASE up is a header, as in the comparisons."""
+    lo = D_BARNUM - 1
+    lut = np.full((OWN_HEADER_BASE - lo + 1, 3), 255, np.uint8)
+    for i in range(min(nstaves, OWN_HEADER_BASE)):
+        lut[i - lo] = PALETTE[i % len(PALETTE)][::-1]
+    lut[OWN_HEADER_BASE - lo] = (60, 90, 120)
+    lut[D_BARNUM - lo:-2 - lo + 1] = (190, 190, 190)
+    lut[D_NOISE - lo] = (225, 225, 225)
+    lut[D_EDGE - lo] = (225, 225, 225)
+    return np.take(lut, np.clip(o, lo, OWN_HEADER_BASE) - lo, axis=0)      # lut[...]; take is faster
+
+
 def preview_page(res: PageResult, recs: list[dict], pdir: Path) -> str:
     """preview_page -> HTML section; writes page-NN.png. Colours: one per
     staff, brown = system header, grey = discard (lighter = noise/edge),
     red box = review, red band = safety gate failure."""
     h, w = res.shape
-    img = np.full((h, w, 3), 255, np.uint8)
-    o = res.owner
-    for i in range(len(res.staves)):
-        img[o == i] = PALETTE[i % len(PALETTE)][::-1]
-    img[o >= OWN_HEADER_BASE] = (60, 90, 120)
-    img[(o <= -2) & (o >= D_BARNUM)] = (190, 190, 190)
-    img[(o == D_NOISE) | (o == D_EDGE)] = (225, 225, 225)
+    img = _owner_colours(res.owner, len(res.staves))
     for (x, y, cw, ch, why) in res.review:
         cv2.rectangle(img, (x - 6, y - 6), (x + cw + 6, y + ch + 6), (0, 0, 255), 4)
     for (x, y, cw, ch) in res.gate_boxes:

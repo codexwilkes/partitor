@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from typing import TYPE_CHECKING
 
+from .accel import label_mask
 from .model import Strip   # (numpy and cv2 load inside the functions that need them: the light commands import this module)
 
 
@@ -83,7 +84,7 @@ def drop_name_text(ink: "np.ndarray", staff_top: int, sp: float, zone_end: int =
                 and any(l <= b + sp and l + w >= a - sp for a, b in spans)):
             drop.append(j)
     out = ink.copy()
-    out[:max(0, staff_top)][np.isin(lab, drop)] = False
+    out[:max(0, staff_top)][label_mask(lab, drop)] = False
     return out
 
 

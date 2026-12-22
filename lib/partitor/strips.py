@@ -9,6 +9,7 @@ import cv2
 import numpy as np
 import pymupdf
 
+from .accel import label_mask
 from .config import AMB_SP, HEADER_CLEAR_SP, OWN_HEADER_BASE, OWN_NONE, PART_LAYOUT_KEY, SYSTEM_CLEAR_SP, SYSTEM_GAP_FACTOR
 from .model import PageResult, Strip
 from .typography import _font, put_text, text_len
@@ -568,12 +569,12 @@ def mark_ink(res: PageResult, gsys: int, top_idx: int, box: list, sp: float) -> 
     keep = [j for j in range(1, n)          # a component cut by the region edge is not part of the word
             if stats[j][0] > 0 and stats[j][1] > 0
             and stats[j][0] + stats[j][2] < w and stats[j][1] + stats[j][3] < h]
-    ys, xs = np.nonzero(np.isin(lab, keep))
+    ys, xs = np.nonzero(label_mask(lab, keep))
     if not ys.size:
         return None
     own = reg[ys, xs]
     return MarkInk(sel[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-                   & np.isin(lab[ys.min():ys.max() + 1, xs.min():xs.max() + 1], keep),
+                   & label_mask(lab[ys.min():ys.max() + 1, xs.min():xs.max() + 1], keep),
                    x0 + int(xs.min()), float((own == head).mean()),
                    {int(i): float((own == i).mean()) for i in np.unique(own) if 0 <= i < OWN_HEADER_BASE},
                    y0 + int(ys.min()))

@@ -17,6 +17,7 @@ import numpy as np
 import pymupdf
 
 from . import VERSION, outfile
+from .accel import label_mask
 from .config import file_part_name
 from .hbars import MERGE_EDGE_SP, REST_BAR_SP, draw_hbar, rest_bar_block
 from .mapping import _NUMERALS
@@ -456,7 +457,7 @@ def _on_the_staff(part: np.ndarray, staff_top: int, sp: float) -> np.ndarray:
     n, lab, stats, _ = cv2.connectedComponentsWithStats(part.astype(np.uint8), connectivity=8)
     above = [j for j in range(1, n)
              if stats[j, cv2.CC_STAT_TOP] + stats[j, cv2.CC_STAT_HEIGHT] <= staff_top - 0.6 * sp]
-    return part & ~np.isin(lab, above) if above else part
+    return part & ~label_mask(lab, above) if above else part
 
 
 FINAL_THICK_SP = 0.5     # the thick line of a final barline ...

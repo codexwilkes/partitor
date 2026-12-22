@@ -1864,7 +1864,7 @@ This map comes from function names and headings. Check it when a module exists.
 - **`global`.** `global NAME` is allowed only for a name that the same module assigns
   or defines at top level. For a name of another module write `owner.NAME = value`.
 - **Size.** At most 1 100 definition lines per module. One module is exempt
-  (`ownership`: `analyse_page` is one function of 859 lines; its last passes are the functions `_footer_discards`, `_barline_ends`, `_movement_starts`, `_system_marks` and `_staff_steps`).
+  (`ownership`: `analyse_page` is one function of 763 lines; its last passes are the functions `_footer_discards`, `_barline_ends`, `_movement_starts`, `_system_marks` and `_staff_steps`).
 - **Pickles.** Saved `.lines` files hold class paths. Files of 0.4.2 say `__main__.Strip`;
   files written since 0.5.0-dev.2 say `partitor.model.Strip`. The reader (`_LinesUnpickler`, in `lines`)
   accepts `__main__`, `partitor`, `pt` and every `partitor.*` path for `Strip` and `RestRun`
@@ -1905,7 +1905,9 @@ applies those edits to every result, read or new.
   (always 0 with the cache), the operator's system joins on that page (only when there are
   some: a page without joins keeps its entry, 0.8.22), `TUNE["page_header_sp"]`, the OCR languages (`TUNE["ocr_languages"]`; in the key only when they are not just `eng`, so an English piece keeps its entries), `ANALYSIS_CACHE_FORMAT`, a
   hash of the source of every module that `ownership` reaches by relative imports
-  (so a code change cannot give a stale hit, with or without a new release number), the
+  (so a code change cannot give a stale hit, with or without a new release number; the scan of the
+  imports reads only the statement lists of each module, and the hash is made once per process and
+  state of the package files, their sizes and modification times, 1.2.6), the
   versions of cv2,
   numpy and pymupdf, the tesseract path, its version line and `TESSDATA_PREFIX` (with the OCR
   runner of a platform pack instead: `runner` and its `ocr_id`, §12.6), and the music
@@ -2020,6 +2022,14 @@ Policy of the maintainer (keep it):
     is read at start, the other languages on first use (`ocr-bridge.js`, `loadLang`; the list `partitorOcrLangs()` is
     unchanged). The clef templates are drawn with a `TextWriter` and one `Font` object (`clef._clef_template`): the same
     pixels as `insert_text`, a test pins them. Details: `docs/BROWSER-INTERNALS.md`, "Limits in detail".
+  - Exact numpy in the core (1.2.6, output unchanged; Linux gains too). The loops over connected components of
+    `ownership.analyse_page` (first owner, labels above a staff, bar-number zone, the word test, repeat dots) and of
+    `word_starts` and `mark_bracket_tip` test numpy columns of `stats` with the comparisons of the loops, in the same
+    dtypes (an int32 column against a float bound compares in float64, as the scalars did); only the branches that
+    need it run in Python, in component order. `accel.label_mask` replaces `np.isin` on label images (one table
+    look-up), `_finish_discard` counts the discard codes with one `bincount`, the preview colours come from one table
+    of the owner codes (`analysis._owner_colours`), and `vision._hwindow` gives a bool image to the morph hook as its
+    bytes. `tests/test_exact_speed.py` keeps the code of 1.2.5 as reference functions and compares on edge values.
   - Kernels of the browser (1.2.0, output unchanged). OpenCV in Pyodide has no SIMD, so a few heavy pixel steps took most of the
     analysis time (two ellipse morphologies of the clef window, the resampling of deskew and dewarp, the horizontal windows of
     the line mask, and 19,000 Gaussian blurs of the clef search). `kernels/` holds our own Rust code for them, built to one

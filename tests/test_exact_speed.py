@@ -1,0 +1,621 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Nathan Wilkes
+"""Tests of the exact speed-ups of 1.2.6 (numpy in lib/partitor): each new function gives what the code of 1.2.5 gave.
+
+The code of 1.2.5 stays here as reference functions (`ref_*`, copied unchanged apart from the arguments that the
+inline loops read from analyse_page). The data are synthetic: stats with values exactly on every bound of the tests
+(the `<=` and `<` edges), staff rows and sp values that are not integers, empty and one-component sets, labels in
+the gaps between the staff bands. Outputs are compared whole: arrays by bytes, lists and dicts with their order."""
+from __future__ import annotations
+
+import ast
+import copy
+import hashlib
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+import cv2  # noqa: E402
+import numpy as np  # noqa: E402
+from support import LIB  # noqa: E402
+
+if LIB not in sys.path:
+    sys.path.insert(0, LIB)
+from partitor import accel, analysis, ownership, stagecache, vision  # noqa: E402
+from partitor.config import (  # noqa: E402
+    BAND_MARGIN, BARNUM_ZONE_SP, BRACKET_MAX_SP, D_BARNUM, D_BRACKET, D_EDGE, D_LABEL, D_NOISE, DISCARD_NAMES,
+    LABEL_ABOVE_SP, OWN_DISCARD, OWN_HEADER_BASE, OWN_NONE, THIN_VERTICAL_SP,
+)
+from partitor.model import PageResult, Staff  # noqa: E402
+
+SPS = (8.0, 10.0, 12.5, 9.37, 11.25)
+
+
+# ---------------------------------------------------------------- reference code of 1.2.5
+def ref_band_pass(n, stats, labels, lab_owner, staves, bands, sp, review):
+    """analyse_page of 1.2.5, step 2: the loop over components (lines 1036-1092)."""
+    split_labels: list[int] = []
+    gap_comps: list[int] = []
+    label_boxes: dict[int, list[int]] = {}
+
+    def is_left_bracket(c, x, y, cw, ch, left, hit):
+        if x > left + 1.0 * sp or cw > BRACKET_MAX_SP * sp:
+            return False
+        sub = labels[y:y + ch, x:x + cw] == c
+        xin = max(0, int(left + 1.5 * sp) - x)
+        inner = 0
+        for i in hit:
+            r0 = max(0, int(staves[i].top) - y)
+            r1 = max(0, int(staves[i].bottom) - y + 1)
+            inner += int(sub[r0:r1, xin:].sum())
+        return inner < 0.5 * sp * sp
+
+    centres = np.array([(st.top + st.bottom) / 2 for st in staves])
+    brace_id = 0
+    for c in range(1, n):
+        x, y, cw, ch, area = stats[c]
+        y1 = y + ch - 1
+        si = int(np.argmin(np.abs(centres - (y + y1) / 2)))
+        near = staves[si]
+        if x + cw < near.x0 - 0.3 * sp and \
+           near.top - 2.5 * sp <= (y + y1) / 2 <= near.bottom + 1.5 * sp:
+            lab_owner[c] = D_LABEL
+            label_boxes.setdefault(si, []).append(c)
+            continue
+        hit = [i for i, (b0, b1) in enumerate(bands) if y <= b1 and y1 >= b0]
+        if len(hit) == 1:
+            lab_owner[c] = hit[0]
+        elif len(hit) > 1:
+            left = min(staves[i].x0 for i in hit)
+            if cw <= THIN_VERTICAL_SP * sp:
+                split_labels.append(c)
+            elif is_left_bracket(c, x, y, cw, ch, left, hit):
+                lab_owner[c] = D_BRACKET
+                for i in hit:
+                    if staves[i].brace < 0:
+                        staves[i].brace = brace_id
+                brace_id += 1
+            else:
+                sub = labels[y:y1 + 1, x:x + cw] == c
+                cnt = [int(sub[max(0, int(bands[i][0]) - y):
+                               max(0, int(bands[i][1]) - y + 1)].sum())
+                       for i in hit]
+                lab_owner[c] = hit[int(np.argmax(cnt))]
+                review.append((int(x), int(y), int(cw), int(ch), "cross-staff"))
+        else:
+            gap_comps.append(c)
+    return split_labels, gap_comps, label_boxes
+
+
+def ref_labels_above(n, stats, lab_owner, staves, sp):
+    """analyse_page of 1.2.5, lines 1110-1123."""
+    cand, cand_staff = [], {}
+    for c in range(1, n):
+        if lab_owner[c] not in (OWN_NONE,) and not (0 <= lab_owner[c] < len(staves)):
+            continue
+        x, y, cw, ch, _ = stats[c]
+        if ch >= 2.6 * sp:
+            continue
+        for k, stv in enumerate(staves):
+            if stv.top - LABEL_ABOVE_SP * sp <= y + ch - 1 <= stv.top + 0.3 * sp and \
+               y < stv.top - 0.2 * sp and \
+               stv.x0 - 0.5 * sp <= x <= stv.x0 + 16 * sp:
+                cand.append(c)
+                cand_staff[c] = k
+                break
+    return cand, cand_staff
+
+
+def ref_barnum_candidates(n, stats, top, zone_y0, zone_y1, sp):
+    """analyse_page of 1.2.5, lines 1567-1570."""
+    return [c for c in range(1, n)
+            if stats[c][1] >= zone_y0 and stats[c][1] + stats[c][3] <= zone_y1 + 1
+            and 0.7 * sp <= stats[c][3] <= 2.4 * sp and stats[c][2] <= 1.6 * sp
+            and top.x0 - 1.0 * sp <= stats[c][0] <= top.x1]
+
+
+def ref_in_word(n, stats, members, cset, box, sp):
+    """analyse_page of 1.2.5, lines 1584-1598 (wd None)."""
+    gx0, gy0, gx1, gy1 = box
+    mset = set(members)
+    word = False
+    for c in range(1, n):
+        if c in mset or (c not in cset and stats[c][4] < 0.06 * sp * sp):
+            continue
+        x, y, cw, ch, _ = stats[c]
+        ov = min(y + ch, gy1) - max(y, gy0)
+        hh = gy1 - gy0
+        if y > gy0 + 0.2 * hh and y + ch > gy1 + 0.35 * hh:
+            continue
+        if ov >= 0.5 * (gy1 - gy0) and (gx0 - 0.8 * sp <= x + cw and x <= gx1 + 0.8 * sp) \
+           and ch < 2.6 * sp:
+            word = True
+            break
+    return word
+
+
+def ref_staff_dots(n, stats, lab_owner, i, mids, sp):
+    """analyse_page of 1.2.5, lines 1668-1676."""
+    dots: list[list[float]] = [[], []]
+    for c in range(1, n):
+        if int(lab_owner[c]) != i:
+            continue
+        x, y, cw, ch, area = stats[c]
+        if not (0.2 * sp <= cw <= 0.7 * sp and 0.2 * sp <= ch <= 0.7 * sp
+                and abs(cw - ch) <= 0.2 * sp and area >= 0.5 * cw * ch):
+            continue
+        yc = y + ch / 2
+        for q in (0, 1):
+            if abs(yc - mids[q]) <= 0.3 * sp:
+                dots[q].append(x + cw / 2)
+    return dots
+
+
+def ref_word_starts(stats, lab_owner, staves, win, sp):
+    """ownership.word_starts of 1.2.5."""
+    out: dict[int, int] = {}
+    for o, st in enumerate(staves):
+        a = win[st.system][0]
+        comps = [c for c in range(1, len(stats))
+                 if int(lab_owner[c]) in (o, D_LABEL)
+                 and stats[c][1] + stats[c][3] <= st.top - 0.5 * sp
+                 and stats[c][1] >= st.top - 6 * sp and stats[c][3] <= 3 * sp]
+        reached: list[int] = []
+        for c in sorted(comps, key=lambda c: -int(stats[c][0])):
+            x, y, cw, ch, _ = (int(v) for v in stats[c])
+            if x >= a:
+                if int(lab_owner[c]) == o:
+                    reached.append(c)
+                continue
+            if any(-cw <= int(stats[d][0]) - (x + cw) <= 0.7 * sp
+                   and min(y + ch, int(stats[d][1] + stats[d][3])) > max(y, int(stats[d][1]))
+                   for d in reached):
+                reached.append(c)
+                out[c] = o
+    return out
+
+
+def ref_mark_bracket_tip(owner, labels, stats, n, grp, sp):
+    """ownership.mark_bracket_tip of 1.2.5."""
+    if len(grp) < 2:
+        return
+    top, x0 = grp[0], int(min(st.x0 for st in grp))
+    y1, xa = int(top.top - 0.2 * sp), int(x0 + 1.5 * sp)
+    for c in range(1, n):
+        x, y, _, ch, _ = stats[c]
+        if x >= x0 - 0.2 * sp or y >= y1 or y + ch < top.bottom:
+            continue
+        sel = labels[y:y1, x:xa] == c
+        owner[y:y1, x:xa][sel] = ownership.D_CONNECTOR
+
+
+def ref_finish_discard(res):
+    """ownership._finish_discard of 1.2.5."""
+    o = res.owner
+    for code in DISCARD_NAMES:
+        cnt = int((o == code).sum())
+        if cnt:
+            res.discard[code] = cnt
+    if res.discard.get(OWN_DISCARD):
+        res.gate.append(f"{res.discard[OWN_DISCARD]} px unclassified discard")
+    if (o == OWN_NONE).sum() != o.size - res.ink_px:
+        res.gate.append("ink without owner")
+
+
+def ref_owner_colours(o, nstaves):
+    """The first lines of analysis.preview_page of 1.2.5."""
+    h, w = o.shape
+    img = np.full((h, w, 3), 255, np.uint8)
+    for i in range(nstaves):
+        img[o == i] = analysis.PALETTE[i % len(analysis.PALETTE)][::-1]
+    img[o >= OWN_HEADER_BASE] = (60, 90, 120)
+    img[(o <= -2) & (o >= D_BARNUM)] = (190, 190, 190)
+    img[(o == D_NOISE) | (o == D_EDGE)] = (225, 225, 225)
+    return img
+
+
+def ref_analysis_modules(pkg, root="ownership"):
+    """stagecache.analysis_modules of 1.2.5 (ast.walk)."""
+    seen: set[str] = set()
+    todo = [root]
+    while todo:
+        name = todo.pop()
+        if name in seen or not (pkg / f"{name}.py").is_file():
+            continue
+        seen.add(name)
+        tree = ast.parse((pkg / f"{name}.py").read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.level == 1:
+                if node.module:
+                    todo.append(node.module.split(".")[0])
+                else:
+                    todo.extend(a.name for a in node.names)
+    return sorted(seen)
+
+
+def ref_relative_imports(tree):
+    """The import scan of stagecache.analysis_modules of 1.2.5, for one tree."""
+    out = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.level == 1:
+            if node.module:
+                out.append(node.module.split(".")[0])
+            else:
+                out.extend(a.name for a in node.names)
+    return out
+
+
+def ref_source_hash(pkg):
+    """stagecache.source_hash of 1.2.5."""
+    h = hashlib.sha256()
+    for name in ref_analysis_modules(pkg):
+        h.update(name.encode() + b"\0" + (pkg / f"{name}.py").read_bytes() + b"\0")
+    return h.hexdigest()
+
+
+# ---------------------------------------------------------------- synthetic pages
+def staves_for(rng, sp, k, x0s=None, frac=True):
+    """k staves, lines sp apart; rows with a fraction when frac (0.5 or .37), integers else."""
+    out = []
+    top = 3.5 * sp + (0.37 if frac else 0.0)
+    for i in range(k):
+        x0 = int(x0s[i]) if x0s is not None else int(rng.integers(5, 40))
+        lines = [top + j * sp for j in range(5)]
+        if frac and i % 2:
+            lines = [v + 0.5 for v in lines]
+        out.append(Staff(page=0, idx=i, lines=lines, x0=x0, x1=int(x0 + rng.integers(200, 400)), system=i // 2))
+        top += (4 + float(rng.choice([2.0, 3.0, 4.5]))) * sp
+    return out
+
+
+def edges(values):
+    """Integers on and next to each bound: floor - 1 .. ceil + 1 (a bound that is an integer is hit exactly)."""
+    out = set()
+    for v in values:
+        f = int(np.floor(v))
+        out.update((f - 1, f, f + 1, f + 2))
+    return sorted(out)
+
+
+def stats_on_bounds(rng, staves, sp, n, w=None):
+    """n - 1 components (row 0 the background) whose x, y, w, h take values on the bounds of the tests."""
+    ys, xs, hs, ws = [], [], [], []
+    for st in staves:
+        ys += edges([st.top - BAND_MARGIN * sp, st.bottom + BAND_MARGIN * sp, st.top - LABEL_ABOVE_SP * sp,
+                     st.top + 0.3 * sp, st.top - 0.2 * sp, st.top - 0.5 * sp, st.top - 6 * sp,
+                     st.top - BARNUM_ZONE_SP * sp, st.top - 2.5 * sp, st.bottom + 1.5 * sp, st.lines[1], st.lines[2]])
+        xs += edges([st.x0 - 0.3 * sp, st.x0 - 0.5 * sp, st.x0 + 16 * sp, st.x0 - 1.0 * sp, st.x1, st.x0 - 0.2 * sp,
+                     st.x0 + 1.5 * sp])
+    hs = edges([2.6 * sp, 0.7 * sp, 2.4 * sp, 3 * sp, 0.2 * sp, 0.5 * sp, sp]) + [1, 2, int(4 * sp), int(12 * sp)]
+    ws = edges([1.6 * sp, THIN_VERTICAL_SP * sp, BRACKET_MAX_SP * sp, 0.2 * sp, 0.7 * sp]) + [1, int(20 * sp)]
+    ys = [v for v in ys if v >= 0] or [0]
+    xs = [v for v in xs if v >= 0] or [0]
+    st = np.zeros((n, 5), np.int32)
+    st[0] = (0, 0, w or 1000, 1000, 10 ** 6)
+    for c in range(1, n):
+        cw, ch = int(rng.choice(ws)), int(rng.choice(hs))
+        if rng.random() < 0.3:              # a dot: square, filled
+            cw = ch = int(rng.choice(edges([0.2 * sp, 0.5 * sp, 0.7 * sp])))
+        y = int(rng.choice(ys)) - (ch - 1 if rng.random() < 0.3 else 0)
+        st[c] = (int(rng.choice(xs)), max(0, y), max(1, cw), max(1, ch),
+                 int(rng.choice([1, max(1, cw * ch // 2), cw * ch, int(0.06 * sp * sp)])))
+    return st
+
+
+def page_for(rng, sp, k, n):
+    staves = staves_for(rng, sp, k, frac=bool(rng.integers(2)))
+    stats = stats_on_bounds(rng, staves, sp, n)
+    h = int(staves[-1].bottom + 10 * sp)
+    w = int(max(s.x1 for s in staves) + 30 * sp)
+    labels = rng.integers(0, max(2, n), size=(h, w)).astype(np.int32)
+    return staves, stats, labels
+
+
+def bands_of(staves, sp):
+    return [(st.top - BAND_MARGIN * sp, st.bottom + BAND_MARGIN * sp) for st in staves]
+
+
+class TestOwnershipLoops(unittest.TestCase):
+    """The loops over components of analyse_page and its helpers (D1, D6): new == 1.2.5."""
+
+    def pages(self, count=40):
+        rng = np.random.default_rng(1206)
+        for t in range(count):
+            sp = SPS[t % len(SPS)]
+            k = 1 + t % 5
+            n = (1, 2, 3, 50, 400)[t % 5]
+            yield rng, sp, *page_for(rng, sp, k, n)
+
+    def test_band_pass(self):
+        for rng, sp, staves, stats, labels in self.pages():
+            n = len(stats)
+            lo_a = np.full(n, OWN_NONE, np.int64)
+            lo_b = lo_a.copy()
+            st_a, st_b = copy.deepcopy(staves), copy.deepcopy(staves)
+            rev_a, rev_b = [], []
+            want = ref_band_pass(n, stats, labels, lo_a, st_a, bands_of(st_a, sp), sp, rev_a)
+            got = ownership._band_pass(n, stats, labels, lo_b, st_b, bands_of(st_b, sp), sp, rev_b)
+            self.assertEqual(want[0], got[0])
+            self.assertEqual(want[1], got[1])
+            self.assertEqual(list(want[2].items()), list(got[2].items()))
+            self.assertEqual(lo_a.tobytes(), lo_b.tobytes())
+            self.assertEqual(rev_a, rev_b)
+            self.assertEqual([s.brace for s in st_a], [s.brace for s in st_b])
+
+    def test_band_pass_ties_take_the_first_staff(self):
+        # a component whose centre row lies exactly between two staff centres: np.argmin takes the first
+        rng = np.random.default_rng(3)
+        staves = staves_for(rng, 10.0, 2, x0s=[50, 50], frac=False)
+        mid = (staves[0].top + staves[0].bottom + staves[1].top + staves[1].bottom) / 4
+        stats = np.array([(0, 0, 900, 900, 1), (10, int(mid) - 2, 5, 5, 25), (10, int(mid) - 3, 5, 6, 30)], np.int32)
+        labels = np.zeros((900, 900), np.int32)
+        for which in (ref_band_pass, ownership._band_pass):
+            lo = np.full(3, OWN_NONE, np.int64)
+            out = which(3, stats, labels, lo, copy.deepcopy(staves), bands_of(staves, 10.0), 10.0, [])
+            if which is ref_band_pass:
+                want = (out, lo.copy())
+            else:
+                self.assertEqual(list(want[0][2].items()), list(out[2].items()))
+                self.assertEqual(want[1].tobytes(), lo.tobytes())
+
+    def test_labels_above(self):
+        for rng, sp, staves, stats, labels in self.pages():
+            n = len(stats)
+            lo = rng.choice([OWN_NONE, D_LABEL, 0, 1, 2, 7, OWN_HEADER_BASE], size=n).astype(np.int64)
+            self.assertEqual(ref_labels_above(n, stats, lo, staves, sp), ownership._labels_above(n, stats, lo, staves, sp))
+            self.assertEqual(list(ref_labels_above(n, stats, lo, staves, sp)[1].items()),
+                             list(ownership._labels_above(n, stats, lo, staves, sp)[1].items()))
+
+    def test_barnum_candidates(self):
+        for rng, sp, staves, stats, labels in self.pages():
+            n = len(stats)
+            top = staves[0]
+            z0, z1 = top.top - BARNUM_ZONE_SP * sp, top.top - 0.2 * sp
+            self.assertEqual(ref_barnum_candidates(n, stats, top, z0, z1, sp),
+                             ownership._barnum_candidates(n, stats, top, z0, z1, sp))
+
+    def test_in_word(self):
+        for rng, sp, staves, stats, labels in self.pages():
+            n = len(stats)
+            for _ in range(8):
+                if n <= 1:
+                    self.assertFalse(ownership._in_word(n, stats, [], set(), (0, 0, 1, 1), sp))
+                    break
+                members = sorted(set(rng.integers(1, n, size=int(rng.integers(1, 4))).tolist()))
+                cset = set(members) | set(rng.integers(1, n, size=int(rng.integers(0, 5))).tolist())
+                gx0 = int(min(stats[c][0] for c in members))
+                gy0 = int(min(stats[c][1] for c in members))
+                gx1 = int(max(stats[c][0] + stats[c][2] for c in members))
+                gy1 = int(max(stats[c][1] + stats[c][3] for c in members))
+                box = (gx0, gy0, gx1, gy1)
+                self.assertEqual(ref_in_word(n, stats, members, cset, box, sp),
+                                 ownership._in_word(n, stats, members, cset, box, sp))
+
+    def test_staff_dots(self):
+        for rng, sp, staves, stats, labels in self.pages():
+            n = len(stats)
+            lo = rng.choice([OWN_NONE, 0, 1, 2], size=n).astype(np.int64)
+            like = ownership._dot_like(n, stats, sp)
+            for st in staves:
+                mids = [(st.lines[1] + st.lines[2]) / 2, (st.lines[2] + st.lines[3]) / 2]
+                self.assertEqual(ref_staff_dots(n, stats, lo, st.idx, mids, sp),
+                                 ownership._staff_dots(n, stats, lo, like, st.idx, mids, sp))
+
+    def test_word_starts(self):
+        for rng, sp, staves, stats, labels in self.pages():
+            n = len(stats)
+            lo = rng.choice([OWN_NONE, D_LABEL, 0, 1, 2], size=n).astype(np.int64)
+            win = {st.system: (float(st.x0 - 2.0 * sp + 0.25), float(st.x1 + sp)) for st in staves}
+            want = ref_word_starts(stats, lo, staves, win, sp)
+            got = ownership.word_starts(stats, lo, staves, win, sp)
+            self.assertEqual(list(want.items()), list(got.items()))
+
+    def test_mark_bracket_tip(self):
+        for rng, sp, staves, stats, labels in self.pages():
+            n = len(stats)
+            own_a = rng.integers(-3, 4, size=labels.shape).astype(np.int32)
+            own_b = own_a.copy()
+            ref_mark_bracket_tip(own_a, labels, stats, n, staves, sp)
+            ownership.mark_bracket_tip(own_b, labels, stats, n, staves, sp)
+            self.assertEqual(own_a.tobytes(), own_b.tobytes())
+
+    def test_finish_discard(self):
+        rng = np.random.default_rng(9)
+        codes = sorted(DISCARD_NAMES) + [OWN_NONE, -12, -40, 0, 3, OWN_HEADER_BASE + 2]
+        for t in range(30):
+            shape = ((1, 1), (7, 5), (40, 33))[t % 3]
+            pick = codes if t % 2 else rng.choice(codes, size=3)
+            o = rng.choice(pick, size=shape).astype(np.int32)
+            a = PageResult(0, shape, 10.0, 2, 0.0, 0.0, [], [], o)
+            a.ink_px = int(rng.integers(0, o.size + 1)) if t % 4 else int((o != OWN_NONE).sum())
+            b = copy.deepcopy(a)
+            ref_finish_discard(a)
+            ownership._finish_discard(b)
+            self.assertEqual(list(a.discard.items()), list(b.discard.items()))
+            self.assertEqual(a.gate, b.gate)
+
+
+class TestLabelMask(unittest.TestCase):
+    """accel.label_mask == np.isin for label images (D2)."""
+
+    def test_random_label_images(self):
+        rng = np.random.default_rng(5)
+        for t in range(200):
+            shape = ((1, 1), (1, 9), (9, 1), (13, 21), (64, 48))[t % 5]
+            n = int(rng.integers(1, 60))
+            lab = rng.integers(0, n, size=shape).astype(np.int32)
+            if t % 7 == 0:
+                lab = lab[::2, 1:]          # a view that is not contiguous
+            kind = t % 6
+            ids = ([] if kind == 0 else list(range(n)) if kind == 1
+                   else rng.integers(0, n + 5, size=int(rng.integers(1, 12))).tolist())
+            if kind == 3:
+                ids = ids + ids             # repeats
+            if kind == 4:
+                ids = np.array(ids, np.int64)
+            if kind == 5:
+                ids = set(ids)
+            want = np.isin(lab, list(ids) if isinstance(ids, set) else ids)
+            got = accel.label_mask(lab, ids)
+            self.assertEqual(got.dtype, np.bool_)
+            self.assertEqual(want.shape, got.shape)
+            self.assertEqual(want.tobytes(), got.tobytes())
+
+    def test_empty_image_and_negative_ids(self):
+        lab = np.zeros((0, 4), np.int32)
+        self.assertEqual(accel.label_mask(lab, [1, 2]).shape, (0, 4))
+        lab = np.array([[0, 1, 2]], np.int32)
+        self.assertEqual(accel.label_mask(lab, [-1, 2]).tolist(), np.isin(lab, [-1, 2]).tolist())
+
+    def test_the_engine_has_no_isin_on_a_label_image(self):
+        # np.isin stays only where the image holds owner codes (negative values): markcopy, strips, the gate
+        left = []
+        for f in sorted(Path(LIB, "partitor").glob("*.py")):
+            for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+                if "np.isin(" in line and not line.lstrip().startswith(("#", '"')) and f.name != "accel.py":
+                    left.append(f"{f.name}:{i}")
+        self.assertEqual(len(left), 3, left)
+        for where in left:
+            self.assertTrue(where.split(":")[0] in ("markcopy.py", "strips.py", "ownership.py"), where)
+
+
+class TestPreviewColours(unittest.TestCase):
+    """analysis._owner_colours == the masks of 1.2.5, and preview_page writes the same PNG bytes (D5)."""
+
+    def test_owner_colours(self):
+        rng = np.random.default_rng(12)
+        codes = list(range(-14, 12)) + [OWN_HEADER_BASE - 1, OWN_HEADER_BASE, OWN_HEADER_BASE + 7, 2 ** 31 - 1, -2 ** 31]
+        for t in range(40):
+            shape = ((1, 1), (5, 9), (31, 17))[t % 3]
+            o = rng.choice(codes, size=shape).astype(np.int32)
+            for nst in (0, 1, 3, 9, 20):
+                self.assertEqual(ref_owner_colours(o, nst).tobytes(), analysis._owner_colours(o, nst).tobytes())
+
+    def test_preview_png_bytes(self):
+        rng = np.random.default_rng(13)
+        staves = staves_for(rng, 12.0, 3, x0s=[80, 80, 80], frac=True)
+        h, w = 600, 700
+        o = rng.choice([OWN_NONE, OWN_NONE, OWN_NONE, 0, 1, 2, D_NOISE, D_EDGE, D_LABEL, OWN_HEADER_BASE + 1],
+                       size=(h, w)).astype(np.int32)
+        res = PageResult(0, (h, w), 12.0, 2, 0.0, 0.0, staves, [staves], o)
+        res.review = [(100, 120, 30, 40, "cross-staff")]
+        res.gate_boxes = [(0, 300, w, 50)]
+        with tempfile.TemporaryDirectory() as d:
+            a, b = Path(d, "a"), Path(d, "b")
+            a.mkdir()
+            b.mkdir()
+            html_b = analysis.preview_page(res, [], b)
+            orig = analysis._owner_colours
+            try:
+                analysis._owner_colours = ref_owner_colours
+                html_a = analysis.preview_page(res, [], a)
+            finally:
+                analysis._owner_colours = orig
+            self.assertEqual(html_a, html_b)
+            self.assertEqual((a / "page-01.png").read_bytes(), (b / "page-01.png").read_bytes())
+
+
+class TestSourceHash(unittest.TestCase):
+    """stagecache: the import scan and the hash of 1.2.6 equal those of 1.2.5 (D4)."""
+
+    def test_same_imports_for_every_module(self):
+        for f in sorted(stagecache._PKG.glob("*.py")):
+            tree = ast.parse(f.read_text(encoding="utf-8"))
+            self.assertEqual(sorted(ref_relative_imports(tree)), sorted(stagecache._relative_imports(tree)), f.name)
+
+    def test_tricky_syntax(self):
+        src = '''
+"""from .fake import x"""
+from . import a, b
+from .c import (d,
+                e)
+from .. import up
+from .f.g import h
+import os
+s = "from .str_import import y"
+def fn():
+    from .inner import z
+    class K:
+        from .incls import q
+        def m(self):
+            if True:
+                from .deep import r
+            else:
+                from .other import t
+x = (lambda: None)
+try:
+    from .tryb import u
+except ImportError:
+    from .exc import v
+else:
+    from .tryelse import w
+finally:
+    from .fin import fi
+for i in range(1):
+    from .forb import fb
+else:
+    from .forelse import fe
+while False:
+    from .wh import wh
+with open(__file__) as fh:
+    from .wi import wi
+match 1:
+    case 1:
+        from .mt import mt
+async def af():
+    async with x:
+        from .aw import aw
+    async for i in x:
+        from .af import af2
+'''
+        tree = ast.parse(src)
+        self.assertEqual(sorted(ref_relative_imports(tree)), sorted(stagecache._relative_imports(tree)))
+        self.assertIn("deep", stagecache._relative_imports(tree))
+        self.assertNotIn("fake", stagecache._relative_imports(tree))
+
+    def test_same_module_list_and_hash(self):
+        self.assertEqual(ref_analysis_modules(stagecache._PKG), stagecache.analysis_modules())
+        self.assertEqual(ref_source_hash(stagecache._PKG), stagecache.source_hash())
+        self.assertEqual(stagecache.source_hash(), stagecache.source_hash())
+
+
+class TestHwindowViews(unittest.TestCase):
+    """vision._hwindow with a platform morph function: the bool image goes in as its bytes, the answer is read as bool
+    without a copy, and the pixels equal the numpy code (D3)."""
+
+    def test_views_and_pixels(self):
+        seen = []
+
+        def fake(src, mode, kernel):
+            seen.append((src.dtype, src.base is not None))
+            return cv2.morphologyEx(np.ascontiguousarray(src), {0: cv2.MORPH_ERODE, 1: cv2.MORPH_DILATE}[mode], kernel,
+                                    borderType=cv2.BORDER_CONSTANT, borderValue=255 if mode == 0 else 0)
+
+        rng = np.random.default_rng(21)
+        old = accel.ACCEL["morph"]
+        try:
+            for t in range(30):
+                a = rng.random((int(rng.integers(1, 30)), int(rng.integers(1, 60)))) < 0.6
+                if t % 5 == 0:
+                    a = a[:, ::2]                   # not contiguous: the copy of 1.2.5
+                for length in (1, 2, 3, 8, 17):
+                    for ink in (True, False):
+                        accel.ACCEL["morph"] = None
+                        want = vision._hwindow(a, length, ink)
+                        accel.ACCEL["morph"] = fake
+                        got = vision._hwindow(a, length, ink)
+                        self.assertEqual(got.dtype, np.bool_)
+                        self.assertEqual(np.asarray(want, bool).tobytes(), got.tobytes())
+        finally:
+            accel.ACCEL["morph"] = old
+        self.assertTrue(any(view for _, view in seen))
+        self.assertTrue(all(dt == np.uint8 for dt, _ in seen))
+
+
+if __name__ == "__main__":
+    unittest.main()
