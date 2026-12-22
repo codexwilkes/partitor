@@ -44,7 +44,7 @@ upload, the browser cannot keep using an old worker with a new page.
 
 ## Limits in detail
 
-- **Slow.** The analysis uses one processor core, so its time depends on the speed of one core. The cause: OpenCV in Pyodide has
+- **One core.** The analysis uses one processor core, so its time depends on the speed of one core. OpenCV in Pyodide has
   no SIMD and runs one thread. Since 0.45.5 the line openings use numpy with the same pixels. Since 1.2.0 partitor's own kernels
   (`kernels.wasm`, SIMD) do the heaviest steps (`docs/DESIGN.md` §12.6). Wall time of `detect` in Node on a laptop with an Intel
   i7-10610U, Pyodide 0.29.5, one core, runs alternated, equal output in all:
@@ -56,17 +56,26 @@ upload, the browser cannot keep using an old worker with a new page.
 
   Later versions on the same laptop (Node, kernels on, equal output): a 2-page scan 55 s with 1.2.5 and 39 s with 1.3.0;
   the 12-page scan 290 s with 1.2.5 and 178 s with 1.3.0 (one run each); native Linux, one job, about 37 s and 35 s for
-  the 2-page scan. So the browser is about 1.5 to 2.3 times slower than native on the 3-page scan with 1.2.0. On the 12-page scan the native runs (1.2.1,
-  engine equal to 1.2.0, load about 2.4) were not alternated with the web runs, and the two ranges overlap, so this page gives
-  no ratio for it. The spread comes from other load on the laptop. Figures in public text come from one partitor version where
-  possible; measure native with `tools/bench-detect.sh` and the web engine with `tools/bench-web.sh` (`tools/bench-web-bundle.sh` packs it for a server), with the same scan.
-  The same 12-page scan on a server (Intel i3-N300, 3 runs each, one run after the other, load below 1): native Linux 1.2.1
-  (`tools/bench-detect.sh`) 136.9 to 138.6 s with 1 job and 66.9 to 67.5 s with 4 jobs (the usual setting of the server);
-  the web engine 1.2.2 in Node 20.20.2, kernels on, 174.5 to 175.9 s for the whole process, of which 4.3 to 5.3 s are
-  start-up (Pyodide, packages, OCR), so about 170 s for `detect`. The engine of 1.2.1 and 1.2.2 is the same code, so the
-  web is about 1.2 to 1.3 times slower than native with 1 job and about 2.5 times slower than native with 4 jobs. The laptop
-  above needed 255 to 276 s native with 1 job, so it is the slower machine of the two. Without WebAssembly SIMD the older
-  code runs, at about the speed of 1.1.3. Not measured: Safari and phones. Earlier figures (0.23.2): about 5 minutes for 12 pages
+  the 2-page scan. The laptop figures show the gain of each version; they are not public figures (other load on the laptop
+  spreads them). Figures in public text come from one partitor version, measured on a server with `tools/bench-detect.sh`
+  (native) and `tools/bench-web.sh` (the web engine; `tools/bench-web-bundle.sh` packs it for a server), with the same scan.
+
+  The 12-page scan on a server (Intel i3-N300, 8 cores), partitor 1.3.0, 3 runs each, one run after the other, load below 1:
+
+  | Run | Times | Median |
+  |---|---|---|
+  | Web engine, Node 20.20.2, kernels on, `detect` | 100.4 to 103.3 s | 102.3 s |
+  | Web engine, whole process (with 4.3 to 4.8 s start-up: Pyodide, packages, OCR) | 104.7 to 108.1 s | |
+  | Web engine, kernels off (the code that runs without SIMD), `detect` | 312.9 to 314.6 s | 314.3 s |
+  | Native Linux, 1 job | 117.6 to 119.6 s | 119.3 s |
+  | Native Linux, 4 jobs (the usual setting of the server) | 58.8 to 63.0 s | 60.6 s |
+
+  So on this server the web engine takes about 0.9 times the time of native with 1 job, and about 1.7 times the time of
+  native with 4 jobs. Not profiled: why the web engine is now faster than native with 1 job. A likely part is that the kernels
+  do steps that native still runs in OpenCV and numpy. The same server with 1.2.1 and 1.2.2 (one engine): native 137 to 139 s
+  with 1 job and 67 s with 4 jobs, the web engine about 170 s. Without WebAssembly SIMD the hooks
+  give `None` and the code without kernels runs: on the server this took about 3.1 times as long as with the kernels
+  (kernels off as a stand-in; no browser without SIMD was tested). Not measured: Safari and phones. Earlier figures (0.23.2): about 5 minutes for 12 pages
   on an iPhone 14 Pro Max and 12 to 15 minutes on that laptop; one vector page about 46 s.
 - **Memory.** The engine used 600 to 930 MB of WebAssembly memory. WebAssembly (wasm32) can use at
   most 4 GiB; a browser may give a tab less.

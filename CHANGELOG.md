@@ -8,6 +8,15 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.3.1 — 2026-12-21
+
+Web speed figures of 1.3.0, measured on the server. No change of output (PATCH: text only).
+
+### Changed
+- Web speed: the times of the 12-page scan on the small server (Intel i3-N300) are those of 1.3.0 (`tools/bench-web.sh` and `tools/bench-detect.sh`, 3 runs each, load below 1): web engine 100.4 to 103.3 s for `detect` (median 102.3 s), native Linux 117.6 to 119.6 s with 1 job (median 119.3 s) and 58.8 to 63.0 s with 4 jobs (median 60.6 s). The web app now takes about 0.9 times the time of Linux with one job (it was 1.2 to 1.3 times with 1.2.2), and about 1.7 times the time of Linux with 4 jobs (it was about 2.5).
+- FAQ `general.web-speed`: the title is "Is the web app slower than partitor on Linux?"; the table gives about 1¾ minutes (web), 2 minutes (Linux, 1 job), and 1 minute (Linux, 4 jobs); "the four heaviest image steps" is now "the heaviest image steps" (1.3.0 has six kernel hooks). A browser without WebAssembly SIMD takes about 3 times as long, not "up to twice as long": on the server the web engine with kernels off (the code that runs without SIMD) took 312.9 to 314.6 s (median 314.3 s), 3.1 times the time with kernels. `lib/partitor/help.json` rebuilt (46 entries).
+- `platforms/browser/README.md` (shown on the Download page): the limit "Slow" is now "One core", with the 1.3.0 times. `docs/BROWSER-INTERNALS.md`: a table of the 1.3.0 server runs, kernels off included; the 1.2.1 and 1.2.2 server figures stay as one sentence for comparison; the laptop figures are marked as not public. `docs/CLI-WEB-PARITY.md` B07 and `docs/KNOWN-LIMITS.md` follow.
+
 ## 1.3.0 — 2026-12-21
 
 A faster web app: two new kernel hooks (`dewarp`, `components`; `hooks.API` 8), rectangle morphology in the kernel, a faster clef screen, and fewer copies between Python and the kernels. No change of output: every output file is the same bytes as with 1.2.6, in the web app and on Linux. Linux runs the same code as before (the hooks give `None`).

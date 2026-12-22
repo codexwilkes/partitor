@@ -20,9 +20,9 @@ upload: your scores never leave your computer. The engine is the same as on Linu
 
 ## Limits
 
-- **Slow.** The analysis uses one processor core. A 12-page scan took about 3 minutes on a small
-  server. Linux is about 1.25 times as fast with one job, and about 2.5 times as
-  fast with 4 jobs. Keep the tab open while partitor works. **Stop** ends the current step and keeps
+- **One core.** The analysis uses one processor core. A 12-page scan took about 1¾ minutes on a
+  small server, about as long as Linux with one job. Linux with 4 jobs is about 1.7 times as
+  fast. Keep the tab open while partitor works. **Stop** ends the current step and keeps
   what is done.
 - **Check the staff names.** The text recognition (OCR) can read a name differently from the Linux
   version. Correct it in the questions.
