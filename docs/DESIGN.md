@@ -246,7 +246,8 @@ notehead, slur or word goes whole to one owner.
    from the copied header, so numbers are not duplicated.
 4. **Header copy.** Rehearsal letters and movement titles are copied into
    every part. A header that starts left of the staves moves right; the
-   staves keep the left margin.
+   staves keep the left margin. A title above the first staff of a page stays whole when a
+   voice letter of the staff stands under one of its words (`ownership.whole_titles`, 1.4.0).
 5. **Bar number placement.** Above the staff start, upright (Source Sans 3 Medium), `bar_size` sp
    high (default 2). Baseline at least `bar_raise` sp above the top line
    (default 1) and 0.5 sp above any ink in the number's columns (a C clef
@@ -417,7 +418,8 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
    missed staff could be dropped and the run still report ALL OK. Rules:
    - Discard is allowed only for known classes: page title and running header
      zone, footer zone, instrument labels, brackets/braces (the hook of the system
-     bracket above the top staff too, 0.65.0), gap connectors,
+     bracket above the top staff too, 0.65.0; the part of its stroke between the cut at the system
+     window and the start of the staff, with its hooks, `bracket_ink`, 1.4.0), gap connectors,
      page-edge artefacts.
    - Discarded ink that holds long horizontal line structure (a missed staff)
      is `_fail`, never discard.
@@ -1867,7 +1869,7 @@ This map comes from function names and headings. Check it when a module exists.
 - **`global`.** `global NAME` is allowed only for a name that the same module assigns
   or defines at top level. For a name of another module write `owner.NAME = value`.
 - **Size.** At most 1 100 definition lines per module. One module is exempt
-  (`ownership`: `analyse_page` is one function of 762 lines; its last passes are the functions `_footer_discards`, `_barline_ends`, `_movement_starts`, `_system_marks` and `_staff_steps`).
+  (`ownership`: `analyse_page` is one function of 768 lines; its last passes are the functions `_footer_discards`, `_barline_ends`, `_movement_starts`, `_system_marks` and `_staff_steps`).
 - **Pickles.** Saved `.lines` files hold class paths. Files of 0.4.2 say `__main__.Strip`;
   files written since 0.5.0-dev.2 say `partitor.model.Strip`. The reader (`_LinesUnpickler`, in `lines`)
   accepts `__main__`, `partitor`, `pt` and every `partitor.*` path for `Strip` and `RestRun`

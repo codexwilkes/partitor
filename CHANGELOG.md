@@ -17,6 +17,8 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ### Fixed
 - Footer: "All rights reserved", "Printed in ...", and a publisher's plate number alone ("E.M. Nr. 2093") 4 to 6 spaces below the last staff are footer text. Before, they were printed under the last system of each page in the part of the lowest staff.
+- A title above the first staff of a page keeps all its words. Before, a word with a voice letter of the staff right under it went to the staff ("Dixit" of "Dixit Dominus"), and the parts printed the title without it.
+- The stroke of the system bracket left of the clef, with a hook above or below the staff that is joined to it, is no longer printed in the parts.
 - `tools/g0_golden.py check`: a corpus page whose PDF is missing counts as a difference ("not checked") when the golden set holds it. Before, the check skipped it and reported 0 differences, so it passed with nothing checked.
 - `tools/bench-web.sh`: the header line `# web:` gives the kernels of the run. With `PARTITOR_KERNELS=off` it says "kernels off"; before, it always gave the value of the build.
 - Test of `tools/build-operator-doc.py` (missing module): it passes also when the tests run with a relative path to Python (`../venv/bin/python`).

@@ -289,6 +289,48 @@ def mark_bracket_tip(owner: np.ndarray, labels: np.ndarray, stats: np.ndarray, n
         owner[y:y1, x:xa][sel] = D_CONNECTOR
 
 
+BRACKET_INK_SP = 1.6     # the hook of the bracket ends this far right of the staff start at most
+BRACKET_STROKE_SP = 0.25 # ... and its stroke, on the rows of the staff, this far
+
+
+def bracket_ink(owner: np.ndarray, kept: np.ndarray, st: Staff, xa: int, sp: float) -> int:
+    """bracket_ink -> pixels of the system bracket taken from staff st (D_BRACKET).
+
+    xa: the first column of the system window, where the bracket was cut. A piece of the staff is
+    bracket when it starts at the cut, stands beside discarded bracket ink, ends within
+    BRACKET_INK_SP of the staff start, and is not farther than 1 sp from the staff: the stroke
+    between the cut and the start of the lines, and a hook above or below the staff. A clef, a
+    note, or the start barline touches the staff lines, so it is one piece with them and longer.
+    Broken staff lines do not hold it (Schütz, In lectulo, p2: a hook joined the bracket to the start
+    barline and to the bar of a C clef), so on the rows of the staff the piece is one stroke that
+    ends at BRACKET_STROKE_SP. kept: letters of words at the start of a system, never taken."""
+    y0, y1 = max(0, int(st.top - 4 * sp)), int(st.bottom + 4 * sp)
+    x1 = int(st.x0 + 3 * sp)
+    if xa < 1 or x1 <= xa:
+        return 0
+    blk = owner[y0:y1, xa:x1]
+    mine = blk == st.idx
+    out = owner[y0:y1, xa - 1] == D_BRACKET
+    if not (mine[:, 0] & out).any():
+        return 0
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(mine.astype(np.uint8), connectivity=8)
+    took = 0
+    for c in np.unique(lab[mine[:, 0] & out, 0]).tolist():
+        x, y, cw, ch, area = (int(v) for v in stats[c])
+        if xa + x + cw > st.x0 + BRACKET_INK_SP * sp or y0 + y > st.bottom + sp or y0 + y + ch < st.top - sp:
+            continue
+        sel = lab == c
+        if kept[y0:y1, xa:x1][sel].any():
+            continue
+        rows = sel[int(st.top) - y0:int(st.bottom) + 1 - y0]
+        runs = rows[:, 0].astype(int) + (rows[:, 1:] & ~rows[:, :-1]).sum(axis=1)
+        if rows[:, max(0, int(st.x0 + BRACKET_STROKE_SP * sp) + 1 - xa):].any() or (runs > 1).mean() > 0.2:
+            continue
+        blk[sel] = D_BRACKET
+        took += area
+    return took
+
+
 def text_digit_words(page) -> list:
     """text_digit_words -> words of 1 to 3 digits of the text layer, set in a text font, as
     (x0, y0, x1, y1, text) in points. A music font encodes its glyphs as characters too (a
@@ -589,6 +631,34 @@ def chain_owners(pending: list[int], stats: np.ndarray, lab_owner: np.ndarray,
                 nxt.append(c)
         pending = nxt
     return pending
+
+
+WORD_PIECES, WORD_PIECE_SP = 3, 0.5     # a word: this many pieces, each at least this high (sp)
+TITLE_ABOVE_SP = 4.0     # a title ends this far above the staff; a direction or a metronome mark is nearer
+
+
+def whole_titles(before: list[int], pending: list[int], stats: np.ndarray, lab_owner: np.ndarray,
+                 sp: float, y1: float) -> list[int]:
+    """whole_titles -> the components without owner, after chain_owners split no title.
+
+    before: the components without owner before the chaining. A text line that ends TITLE_ABOVE_SP or
+    more above y1 (the top of the first staff of the page), with one word chained to the staff and
+    another word not, is one title: the word goes back (a voice letter of the staff stood right
+    under it, so the title was printed without the word). A line that is chained as a whole, a label, stays."""
+    free = set(pending)
+    back: set[int] = set()
+    for g in group_components([c for c in before if stats[c][1] + stats[c][3] <= y1 - TITLE_ABOVE_SP * sp],
+                              stats, sp):
+        took = [c for c in g if c not in free]
+        words = [sum(stats[c][3] >= WORD_PIECE_SP * sp for c in part)
+                 for part in (took, [c for c in g if c in free])]
+        if min(words) >= WORD_PIECES:
+            back.update(took)
+    if not back:
+        return pending
+    for c in back:
+        lab_owner[c] = OWN_NONE
+    return [c for c in before if c in free or c in back]
 
 
 def group_components(comps: list[int], stats: np.ndarray, sp: float
@@ -1308,7 +1378,9 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
             pending.append(c)
 
     # chaining: an unresolved component next to an owned one inherits it
-    pending = chain_owners(pending, stats, lab_owner, sp)
+    loose = pending
+    pending = chain_owners(loose, stats, lab_owner, sp)
+    pending = whole_titles(loose, pending, stats, lab_owner, sp, staves[0].top)
 
     # Text lines are decided as a whole (a word is never split).
     groups = group_components(pending, stats, sp)
@@ -1595,6 +1667,10 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
             if c1 > c0:
                 blk = owner[:, c0:c1]
                 blk[(blk == i) & ~kept[:, c0:c1]] = code
+    for grp in systems:
+        if len(grp) > 1:
+            for st in grp:
+                bracket_ink(owner, kept, st, max(0, int(win[st.system][0])), sp)
 
     # 5. labels left of staves (OCR or text layer), clef signatures.
     #    Only text-like components (lower than 2.6 sp, narrower than 8 sp,

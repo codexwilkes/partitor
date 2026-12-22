@@ -1803,11 +1803,100 @@ class TestChainOwners(unittest.TestCase):
         lab = np.array([config.OWN_NONE, config.OWN_NONE], np.int64)
         self.assertEqual(ownership.chain_owners([1], stats, lab, 12.0), [1])
 
+    def title(self, joined):
+        """A title of two words of 3 letters over a label of staff 0 (Biber: "Dixit Dominus" over
+        "S."); joined: the label is long and lies under both words."""
+        w = 60 if joined else 10
+        stats = np.array([[0, 0, 0, 0, 0], [0, 40, w, 12, 0]]
+                         + [[x, 26, 8, 12, 0] for x in (0, 10, 20, 38, 48, 58)], np.int32)
+        lab = np.full(8, config.OWN_NONE, np.int64)
+        lab[1] = 0
+        before = [2, 3, 4, 5, 6, 7]
+        rest = ownership.chain_owners(before, stats, lab, 12.0)
+        return before, rest, stats, lab
+
+    def test_a_title_is_not_split_by_a_label_under_one_word(self):
+        before, rest, stats, lab = self.title(False)
+        self.assertEqual(rest, [5, 6, 7])                       # the chaining takes the first word
+        self.assertEqual(ownership.whole_titles(before, rest, stats, lab, 12.0, 90.0), before)
+        self.assertEqual(list(lab[2:]), [config.OWN_NONE] * 6)
+
+    def test_a_text_chained_as_a_whole_or_near_the_first_staff_stays(self):
+        before, rest, stats, lab = self.title(True)
+        self.assertEqual((rest, ownership.whole_titles(before, rest, stats, lab, 12.0, 90.0)), ([], []))
+        for top in (30.0, 60.0):       # below the first staff; 2 sp above it, "mit zartem Ausdruck"
+            before, rest, stats, lab = self.title(False)
+            self.assertEqual(ownership.whole_titles(before, rest, stats, lab, 12.0, top), rest)
+            self.assertEqual(list(lab[2:5]), [0, 0, 0])
+
     def test_far_component_is_not_chained(self):
         stats = np.array([[0, 0, 0, 0, 0], [0, 0, 10, 10, 0], [0, 200, 10, 10, 0]], np.int32)
         lab = np.array([config.OWN_NONE, 2, config.OWN_NONE], np.int64)
         self.assertEqual(ownership.chain_owners([2], stats, lab, 12.0), [2])
         self.assertEqual(lab[2], config.OWN_NONE)
+
+
+@needs_deps
+class TestBracketInk(unittest.TestCase):
+    """ownership.bracket_ink: the stroke of the system bracket between the cut of the system window
+    and the start of the staff, with its hook, is no ink of the staff."""
+    def setUp(self):
+        self.sp = 20.0
+        self.st = pt.Staff(0, 0, [100.0 + 20 * i for i in range(5)], 60, 400)
+        self.owner = np.full((300, 420), config.OWN_NONE, np.int32)
+        for y in self.st.lines:
+            self.owner[int(y):int(y) + 2, 60:400] = 0
+        self.owner[100:182, 60:63] = 0                       # the start barline
+        self.owner[85:200, 90:120] = 0                       # a clef on the lines
+        self.kept = np.zeros(self.owner.shape, bool)
+
+    def bracket(self, y0, y1):
+        self.owner[y0:y1, 44:54] = config.D_BRACKET          # the bracket, cut at column 54
+        self.owner[y0:y1, 54:57] = 0
+
+    def take(self):
+        before = self.owner.copy()
+        n = ownership.bracket_ink(self.owner, self.kept, self.st, 54, self.sp)
+        self.assertEqual(n, int((before != self.owner).sum()))
+        self.assertTrue((self.owner[before != self.owner] == config.D_BRACKET).all())
+        return before != self.owner
+
+    def test_the_stroke_and_its_hook_go_to_the_bracket_and_the_staff_stays(self):
+        self.bracket(100, 182)
+        for i in range(24):
+            self.owner[182 + i:185 + i, 54 + i:58 + i] = 0   # a hook below the staff
+        took = self.take()
+        self.assertTrue(took[100:182, 54:57].all() and took[205, 78])
+        self.assertFalse(took[:, 58:][:180].any())
+
+    def test_a_bracket_joined_to_the_start_barline_of_broken_lines_stays(self):
+        # Schuetz, In lectulo, p2: the lines are broken, so the start barline and the bar of a C clef are one
+        # piece with the bracket
+        self.owner[:, :] = config.OWN_NONE
+        self.bracket(100, 182)
+        self.owner[182:185, 54:63] = 0
+        self.owner[100:185, 60:63] = 0
+        self.assertFalse(self.take().any())                  # two strokes
+        self.owner[:, 57:] = config.OWN_NONE
+        self.owner[140:142, 54:80] = 0
+        self.owner[100:182, 74:80] = 0
+        self.assertFalse(self.take().any())                  # ends right of the staff start
+
+    def test_ink_without_a_bracket_beside_it_stays(self):
+        self.owner[100:182, 54:57] = 0
+        self.assertFalse(self.take().any())
+
+    def test_a_piece_joined_to_the_staff_a_far_piece_and_a_kept_letter_stay(self):
+        self.bracket(100, 182)
+        self.owner[140:142, 54:62] = 0                       # joined to the start barline
+        self.assertFalse(self.take().any())
+        self.owner[:, 44:60] = config.OWN_NONE
+        self.bracket(215, 240)                               # farther than 1 sp below the staff
+        self.assertFalse(self.take().any())
+        self.owner[:, 44:60] = config.OWN_NONE
+        self.bracket(100, 182)
+        self.kept[150, 55] = True
+        self.assertFalse(self.take().any())
 
 
 @needs_deps

@@ -58,8 +58,8 @@ score of two or more parts):
 - A final or double barline splits a multi-bar rest. A new movement that has no large title gets its space and
   new line only when a final barline and a tempo word from the list stand there. The bar numbers start again at 1 there only when a printed number of the source after the
   mark counts back to 1; else they go on.
-- A movement title above the first staff of a scan page can lose a word when a small mark of the first staff (a voice letter)
-  stands right under it: the word goes to the staff and the title is printed in the parts without it.
+- The hook of a system bracket stays in the part of the top or bottom staff, a short curve left of the clef, when the
+  start barline of the system cuts it off from the bracket.
 - A page number or a running head above the first staff is left out of the parts when two or more pages
   of the analysed range show it (a number that follows the pages, or the same text at the same place). A number
   seen on a single page is left out too when it stands at an outer edge in the top margin of the page and is the
