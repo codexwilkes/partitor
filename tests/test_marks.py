@@ -150,7 +150,7 @@ class PartsTest(unittest.TestCase):
         self.env.stop()
         self.tmp.cleanup()
 
-    def score(self, kind, lower=False):
+    def score(self, kind, lower=False, text="Allegro", x=112, lower_text=None):
         import pymupdf
 
         def page(number, mark):
@@ -159,9 +159,9 @@ class PartsTest(unittest.TestCase):
                 if mark:
                     if kind != "none":
                         closing(pg, tops, kind)
-                    pg.insert_text((112, tops[3] - 9), "Allegro", fontsize=7)
+                    pg.insert_text((x, tops[3] - 9), text, fontsize=7)
                     if lower:                # the Bass staff prints the mark itself
-                        pg.insert_text((112, tops[5] - 9), "Allegro", fontsize=7)
+                        pg.insert_text((x, tops[5] - 9), lower_text or text, fontsize=7)
             path = str(self.share / f"{number}.pdf")
             make_score_pdf(path, title="", extra=extra, quiet={(0, 1), (1, 1)} if number == 1 else ())
             return pymupdf.open(path)
@@ -226,6 +226,22 @@ class PartsTest(unittest.TestCase):
         self.assertEqual(data["systems"][1]["tempo"][0].get("own"), [2], out)
         line = self.marked(item, "Bass")[0]
         self.assertFalse(line.hdr.any(), "the header copy is printed above the own one")
+
+    def test_a_gradual_change_is_copied_and_starts_no_movement(self):
+        self.score("final", text="poco rit.")
+        item, data, out = self.new()
+        self.assertEqual([t["text"] for t in data["systems"][1]["tempo"]], ["poco rit."], out)
+        self.assertEqual([s["bar"] for s in data["systems"]][:2], [1, 4], out)     # the count goes on
+        for part in ("Alto", "Tenor", "Bass"):
+            line = self.marked(item, part)
+            self.assertEqual(len(line), 1, part)
+            self.assertTrue(line[0].hdr[:int(line[0].staff_top)].any(), part)
+
+    def test_a_gradual_change_over_two_staves_prints_once_in_each_part(self):
+        self.score("none", lower=True, text="rit.", x=150, lower_text="ritard.")
+        item, data, out = self.new()
+        self.assertEqual(data["systems"][1]["tempo"][0].get("own"), [2], out)
+        self.assertFalse(self.marked(item, "Bass")[0].hdr.any(), "a second copy above the own one")
 
     def test_the_proof_names_the_mark_and_its_bar(self):
         import pymupdf
@@ -363,6 +379,8 @@ class SetTempoTest(unittest.TestCase):
         self.assertEqual(section_breaks([a, b], {"b": {0}}), ({"b"}, {"a": "final"}))
         self.assertEqual(section_breaks([a, {**b, "tempo": [{"bar": 0}]}], {"b": set()}),
                          (set(), {"a": "final"}))
+        self.assertEqual(section_breaks([a, {**b, "tempo": [{"bar": 0, "text": "Adagio"}]}])[0], {"b"})
+        self.assertEqual(section_breaks([a, {**b, "tempo": [{"bar": 0, "text": "rit."}]}])[0], set())
 
 
 @needs_deps

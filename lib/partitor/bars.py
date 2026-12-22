@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import re
 
+from .tempo import is_gradual
+
 
 # =============================================================================
 # Bar numbers
@@ -1098,9 +1100,11 @@ def _end_bars(rec: dict) -> dict[int, str]:
 
 
 def _marked(rec: dict, bar: int, marked: "set | None" = None) -> bool:
+    """_marked -> True when a tempo mark that can start a movement stands over the bar (a gradual
+    change, "rit.", cannot). marked: these bars, already chosen."""
     if marked is not None:
         return bar in marked
-    return any(int(t["bar"]) == bar for t in rec.get("tempo") or [])
+    return any(int(t["bar"]) == bar and not is_gradual(t.get("text") or "") for t in rec.get("tempo") or [])
 
 
 # ── Tempo marks: the detected ones and the operator's changes ───────────────

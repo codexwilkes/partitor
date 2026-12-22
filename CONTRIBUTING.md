@@ -159,7 +159,7 @@ name. The modules and their import levels (`tools/modules.txt`):
 | 0 | `tempo` | The word list and the metronome pattern of a tempo mark |
 | 0 | `mapping` | Staff label to part map |
 | 0 | `answers` | The answer list: every form of the answer of each question |
-| 0 | `bars` | Bar numbers, barline edits |
+| 1 | `bars` | Bar numbers, barline edits |
 | 1 | `console` | Output, colours, prompts, help ids of a question |
 | 1 | `vision` | Page render, staff and system detect, OCR |
 | 1 | `clef` | Clef signature, ambitus |

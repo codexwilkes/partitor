@@ -54,6 +54,7 @@ from .render import (
 )
 from .strips import group_strip, make_strip, own_group_gap, set_bar_geometry
 from .tacet import apply_tacet, whole_piece_tacet
+from .tempo import is_gradual
 
 
 # =============================================================================
@@ -520,7 +521,7 @@ def cmd_build(a: argparse.Namespace) -> int:
     eff_of = {e["id"]: e for e in eff_sys}
     tempo_at = {s_["id"]: tempo_of(s_, eff_of.get(s_["id"], s_), lay.get("bar_rules"))
                 for s_ in lay["systems"]}
-    marked = {sid: {m["bar"] for m in ms} for sid, ms in tempo_at.items()}
+    marked = {sid: {m["bar"] for m in ms if not is_gradual(m["text"])} for sid, ms in tempo_at.items()}
     mvt_starts, sec_ends = section_breaks(eff_sys, marked)
     bar_of = {}
     marks_of = {s_["id"]: s_.get("marks") or [] for s_ in lay["systems"]}

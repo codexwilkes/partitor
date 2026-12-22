@@ -34,6 +34,14 @@ ma very quite not too with
 # Two words that name a tempo together.
 PAIRS = frozenset([("piu", "mosso"), ("meno", "mosso"), ("poco", "mosso")])
 
+# A word for a gradual change of the tempo. It is copied as a tempo mark, but it starts no movement.
+GRADUAL = frozenset("""
+ritardando ritenuto rallentando accelerando allargando stringendo
+""".split())
+# Its short forms count only with their full stop: "rit" is a syllable, too ("cur - rit, spi-rit").
+GRADUAL_SHORT = frozenset("rit ritard riten rall accel".split())
+_SHORT = re.compile(r"\b(?:" + "|".join(sorted(GRADUAL_SHORT)) + r")\b(?!\s?\.)")
+
 # "= 120", "= c. 60", "= 108-116": the number of a metronome mark, after its note sign (the
 # sign is a glyph of a music font, or what the text reader makes of it: at most 3 characters).
 _METRONOME = re.compile(
@@ -47,23 +55,26 @@ def _phrase_words(text: str) -> list[str]:
     t = text.lower().replace("ß", "ss")
     t = unicodedata.normalize("NFKD", t)
     t = "".join(c for c in t if not unicodedata.combining(c))
-    return [w for w in re.split(r"[\s.,:;!'’\-–—()\[\]]+", t) if w]
+    return [w for w in re.split(r"[\s.,:;!'’\-–—_()\[\]]+", t) if w]
 
 
 def _words_are_tempo(words: list[str]) -> bool:
-    """Every word known, and at least one of them (or a pair) names a tempo."""
-    known = HEADS | MODIFIERS
+    """Every word known, and at least one of them (or a pair) names a tempo or its change."""
+    known = HEADS | MODIFIERS | GRADUAL | GRADUAL_SHORT
     if not words or any(w not in known and w not in ("i", "ii", "1") for w in words):
         return False
-    return any(w in HEADS for w in words) or any(p in PAIRS for p in zip(words, words[1:]))
+    return (any(w in HEADS or w in GRADUAL or w in GRADUAL_SHORT for w in words)
+            or any(p in PAIRS for p in zip(words, words[1:])))
 
 
 def is_tempo_mark(text: str) -> bool:
     """is_tempo_mark -> True for a phrase that is a tempo mark: tempo words with their
-    modifiers ("Allegro ma non tanto", "Tempo I", "Più mosso"), a metronome mark ("= 120"), or
-    both. "dolce", "Solo II", "a 2", "cresc.", a dynamic, a rehearsal letter, a voice name and
+    modifiers ("Allegro ma non tanto", "Tempo I", "Più mosso"), a gradual change ("poco rit.",
+    "accelerando"), a metronome mark ("= 120"), or a mix. "dolce", "Solo II", "a 2", "cresc.", a dynamic, a rehearsal letter, a voice name and
     a title with other words ("Sinfonia Allegro") are not."""
     t = " ".join(text.split())
+    if _SHORT.search(t.lower()):
+        return False
     m = _METRONOME.match(t)
     if m:
         if not BPM_MIN <= int(m.group("n")) <= BPM_MAX:
@@ -71,3 +82,16 @@ def is_tempo_mark(text: str) -> bool:
         head = _phrase_words(m.group("head"))
         return not head or _words_are_tempo(head)
     return _words_are_tempo(_phrase_words(t))
+
+
+def is_gradual(text: str) -> bool:
+    """is_gradual -> True for a mark that changes the tempo little by little ("poco rit."): the
+    parts print it, but it is no start of a movement."""
+    return any(w in GRADUAL or w in GRADUAL_SHORT for w in _phrase_words(text))
+
+
+def same_mark(a: str, b: str) -> bool:
+    """same_mark -> True when two printings of a mark say the same: equal words (without case,
+    accents, and punctuation), or both a gradual change ("rit." over one staff, "ritard." over
+    the next)."""
+    return _phrase_words(a) == _phrase_words(b) or (is_gradual(a) and is_gradual(b))

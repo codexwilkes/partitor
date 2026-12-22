@@ -150,6 +150,7 @@ flowchart TB
     stagecache["stagecache"]
   end
   subgraph L1["Level 1"]
+    bars["bars"]
     console["console"]
     clef["clef"]
     prefixes["prefixes"]
@@ -159,7 +160,6 @@ flowchart TB
     vision["vision"]
   end
   subgraph L0["Level 0"]
-    bars["bars"]
     config["config"]
     mapping["mapping"]
     answers["answers"]
@@ -183,8 +183,8 @@ flowchart TB
   build ~~~ partplan
   partplan ~~~ cueplace
   cueplace ~~~ markcopy
-  markcopy ~~~ console
-  console ~~~ bars
+  markcopy ~~~ bars
+  bars ~~~ config
 ```
 <!-- END GENERATED -->
 

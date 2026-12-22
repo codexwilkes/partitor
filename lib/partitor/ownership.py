@@ -431,25 +431,34 @@ MARK_LEFT_SP = 10.0      # ... and no farther left of the staff start
 
 def tempo_marks(page: pymupdf.Page, dpi: int, words: "list | None", labels: np.ndarray,
                 stats: np.ndarray, lab_owner: np.ndarray, staves: list[Staff], k: int,
-                grp: list[Staff], sp: float, ocr: bool) -> list[tuple[int, int, int, int, str]]:
+                grp: list[Staff], sp: float, ocr: bool, lower: bool = False) -> list[tuple[int, int, int, int, str]]:
     """tempo_marks -> [(x0, y0, x1, y1, text)] of the tempo marks above the top staff of a
     system (tempo.is_tempo_mark), left first. words: the text layer in px (vector pages),
     else None (scans). Ink that no layer word covers is read: a page can have a text layer
     (a footer) and draw its music text as shapes. Nothing changes owner: the marks are only
-    noted."""
+    noted. A gradual change (tempo.is_gradual) nearer to the staff above is left out: it can be
+    a syllable of that staff's text. lower: grp is a lower staff of a system (own_marks), where
+    such a mark counts: its part must not get a second copy."""
     top = grp[0]
     above = max([st.bottom for st in staves if st.bottom < top.top], default=-1e9)
     y0 = max(top.top - MARK_ABOVE_SP * sp, above + 1.0 * sp)
     y1 = top.top - 0.4 * sp                              # the middle of the word, at least
     xa, xb = top.x0 - MARK_LEFT_SP * sp, top.x1
     found: list[tuple[int, int, int, int, str]] = []
+
+    def is_mark(text: str, a: int, b: int) -> bool:
+        """is_mark: a tempo mark in the rows a to b, and no text of the staff above."""
+        return tempo.is_tempo_mark(text) and (
+            lower or not tempo.is_gradual(text) or a - above >= top.top - b)
+
     if words is not None:
         cand = [w for w in words if w[1] >= y0 and (w[1] + w[3]) / 2 <= y1 and w[2] > xa and w[0] < xb]
         boxes = [tuple(int(round(v)) for v in w[:4]) for w in cand]
         for row in text_rows(boxes, sp):
             text = " ".join(cand[i][4] for i in row)
-            if tempo.is_tempo_mark(text):
-                found.append((*_row_box(boxes, row), text))
+            box = _row_box(boxes, row)
+            if is_mark(text, box[1], box[3]):
+                found.append((*box, text))
     if ocr:
         comps = [c for c in range(1, len(stats))
                  if int(lab_owner[c]) in (OWN_HEADER_BASE + k, top.idx)
@@ -468,7 +477,7 @@ def tempo_marks(page: pymupdf.Page, dpi: int, words: "list | None", labels: np.n
                 continue
             crop = label_mask(labels[gy0:gy1, gx0:gx1], members)
             text = read_text(page, (gx0, gy0, gx1, gy1), dpi, crop, False, scale_up=True)
-            if tempo.is_tempo_mark(text):
+            if is_mark(text, gy0, gy1):
                 found.append((gx0, gy0, gx1, gy1, " ".join(text.split())))
     return sorted(found)
 
@@ -483,9 +492,9 @@ def own_marks(page: pymupdf.Page, dpi: int, words: "list | None", labels: np.nda
     source prints it too: the part of such a staff gets no second copy."""
     out: list[list[int]] = [[] for _ in marks]
     for j, st in enumerate(grp[1:], 1):
-        got = tempo_marks(page, dpi, words, labels, stats, lab_owner, staves, k, [st], sp, ocr)
+        got = tempo_marks(page, dpi, words, labels, stats, lab_owner, staves, k, [st], sp, ocr, lower=True)
         for n, m in enumerate(marks):
-            if any(abs(g[0] - m[0]) <= OWN_NEAR_SP * sp and g[4].lower() == m[4].lower() for g in got):
+            if any(abs(g[0] - m[0]) <= OWN_NEAR_SP * sp and tempo.same_mark(g[4], m[4]) for g in got):
                 out[n].append(j)
     return out
 

@@ -48,9 +48,11 @@ Seen on an engraved full score of 14 staves and on a string quartet (page 1 of t
 score of two or more parts):
 
 - Every part prints the tempo marks that partitor reads above a system: tempo words from its list (Italian,
-  German, French, English) and metronome marks. Another word is not copied, and neither are `rit.`,
-  `ritardando`, `rallentando` and `accelerando`, which many sources print on each staff. Add a missing mark in
-  the bar menu (`t 17 Allegro`). A misread word on a scan is a miss, too.
+  German, French, English), gradual changes (`rit.`, `rallentando`, `accel.`, `ritenuto`, `allargando`,
+  `stringendo`) and metronome marks. Another word is not copied. Add a missing mark in
+  the bar menu (`t 17 Allegro`). A misread word on a scan is a miss, too. A short form (`rit.`, `rall.`, `accel.`)
+  counts only with its full stop. A `rit.` over a bar of a multi-bar rest splits
+  the rest there, as each tempo mark does.
 - A mark that the source prints only above a lower staff stays in that part only. A mark that you remove stays
   in a part whose own staff prints it.
 - A final or double barline splits a multi-bar rest. A new movement that has no large title gets its space and

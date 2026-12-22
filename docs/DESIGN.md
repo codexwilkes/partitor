@@ -368,7 +368,9 @@ notehead, slur or word goes whole to one owner.
    numbers start again at 1 there only when a printed number after the mark counts
    back to 1 (`bars._restarts_by_print`). Tempo marks are read above the top staff of each
    system, from the text layer or by OCR, and count only when every word is in the
-   lists of `tempo.py`. Every part prints each mark (`markcopy.py`): the ink of
+   lists of `tempo.py`. A gradual change (`rit.`, `accelerando`; `tempo.is_gradual`) is a
+   mark too, but it starts no movement; a short form counts only with its full stop, and
+   not when it is nearer to the staff above ("rit" is a syllable, too). Every part prints each mark (`markcopy.py`): the ink of
    the mark is stamped above the staff as header ink, unless the part's own staff
    or the system header prints it already, and a rest is cut at its bar.
    Page numbers and running heads that two or more pages show (a number on one page too, when it is at an outer
@@ -1746,11 +1748,11 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | 0 | `hbars` | The H-bar of a multi-bar rest: its look (`rest_bar`), its drawing, the merged measure |
 | 0 | `mapping` | Staff label to part map, accent folding (`fold_accents`); `reference_key` (0.48.0) |
 | 0 | `answers` | The answer list: the Forms of each question, `forms_of` (§12.6, 0.48.0) |
-| 0 | `bars` | Bar numbers, bar marks, barline edits |
 | 0 | `ledgerlines` | The ledger lines beside a notehead; a head joined to its ledger line; the two strokes of a sharp; the 8 under a G clef |
 | 0 | `journal` | The answers of an unfinished `new`, and their resume (§12.11) |
 | 0 | `headmarks` | Page numbers and running heads that the parts leave out |
 | 0 | `tempo` | The word list and the metronome pattern of a tempo mark |
+| 1 | `bars` | Bar numbers, bar marks, barline edits |
 | 1 | `console` | Output primitives, colours, counters, prompts, `Abort`; the help ids of a question (`helptext`) |
 | 1 | `vision` | Page render, tracking, dewarp, staff and system detect, OCR |
 | 1 | `clef` | Clef signature, notehead steps, ambitus |
