@@ -8,6 +8,11 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+### Fixed
+- `tools/g0_golden.py check`: a corpus page whose PDF is missing counts as a difference ("not checked") when the golden set holds it. Before, the check skipped it and reported 0 differences, so it passed with nothing checked.
+- `tools/bench-web.sh`: the header line `# web:` gives the kernels of the run. With `PARTITOR_KERNELS=off` it says "kernels off"; before, it always gave the value of the build.
+- Test of `tools/build-operator-doc.py` (missing module): it passes also when the tests run with a relative path to Python (`../venv/bin/python`).
+
 ## 1.3.1 — 2026-12-21
 
 Web speed figures of 1.3.0, measured on the server. No change of output (PATCH: text only).

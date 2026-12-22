@@ -116,6 +116,12 @@ class TestBenchWeb(Base):
         self.assertIn("# web: 9.9.9, kernels true", r.stdout)
         self.assertRegex(r.stdout, r"(?m)^# scan: scan\.pdf sha256 [0-9a-f]{16}$")
 
+    def test_header_says_that_the_kernels_are_off(self):
+        for value, want in (("off", "off"), ("", "true")):
+            with self.subTest(PARTITOR_KERNELS=value):
+                r = self.run_b("--node", self.node, "--runs", "1", self.pdf, env={"PARTITOR_KERNELS": value})
+                self.assertRegex(r.stdout, rf"(?m)^# web: 9\.9\.9, kernels {want}$")
+
     def test_bundle_layout_uses_the_files_next_to_the_script(self):
         bundle = os.path.join(self.tmp, "bundle")
         os.makedirs(bundle)

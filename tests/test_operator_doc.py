@@ -75,7 +75,8 @@ class TestGenerator(unittest.TestCase):
                 "runpy.run_path(%r, run_name='__main__')") % (TOOL, TOOL)
         r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=ROOT)
         self.assertNotEqual(r.returncode, 0)
-        self.assertIn(f"{sys.executable} has no module markdown_it", r.stderr)
+        # normpath: the child's sys.executable has no "..", this one keeps it (../venv/bin/python)
+        self.assertIn(f"{os.path.normpath(sys.executable)} has no module markdown_it", r.stderr)
         self.assertIn("python3 tools/build-operator-doc.py", r.stderr)
 
     def test_committed_file_is_current(self):

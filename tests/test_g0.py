@@ -214,6 +214,13 @@ class TestG0PageImages(unittest.TestCase):
             self.assertEqual(cases["corpus:scan-b"](), {"ran": 1})
         self.assertEqual(Path(cb.call_args.args[1]).name, "scan-b.pdf")
 
+    def test_a_skipped_case_that_the_golden_holds_is_a_difference(self):
+        ran, skip = {"artifacts": {}}, {"skipped": "pdf not present"}
+        cmp = lambda a, b: self.g0.compare({"cases": {"corpus:x": a}}, {"cases": {"corpus:x": b}})
+        self.assertEqual(cmp(ran, skip), ["corpus:x: not checked (pdf not present), but the golden has it"])
+        self.assertEqual(cmp(skip, skip), [])
+        self.assertEqual(cmp(skip, ran), [])
+
     def test_the_new_options_are_in_the_help_text(self):
         self.assertIn("--diff-dir", self.g0.__doc__)
         self.assertIn("pages     --engine", self.g0.__doc__)

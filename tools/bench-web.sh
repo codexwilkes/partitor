@@ -92,6 +92,8 @@ secs() { awk -v a="$1" -v b="$2" 'BEGIN { printf "%.1f", b - a }'; }
 
 web="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$dist/build.json" | head -n 1)"
 kernels="$(sed -n 's/.*"kernels": *\([a-z]*\).*/\1/p' "$dist/build.json" | head -n 1)"
+# the kernels of this run, not only of the build: node-run.mjs loads none with PARTITOR_KERNELS=off
+if [[ "$kernels" == true && -n "${PARTITOR_KERNELS:-}" ]]; then kernels="$PARTITOR_KERNELS"; fi
 cpu="$(lscpu 2>/dev/null | sed -n 's/^Model name: *//p' | head -n 1)"
 cpu="${cpu:-unknown}"
 sha="$(sha256sum -- "$pdf" | cut -c1-16)"

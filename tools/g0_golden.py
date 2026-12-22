@@ -49,7 +49,7 @@ Case groups
             LIB_STEPS. lib:fold: an 18-page score with foldouts=on for one
             part; it must make a real fold-out (invariant).
   corpus:*  optional. DIR/corpus.yaml lists PDFs; a missing PDF or manifest is
-            skipped, never a failure:
+            skipped; `check` fails for a skipped case that the golden holds:
               items:
                 - {name: komm, pdf: komm.pdf, pages: "1-2", build: ["--paper","a4"]}
             `pdf` defaults to <name>.pdf. Other keys of an item are ignored, so the folder of
@@ -590,7 +590,10 @@ def compare(old, new):
         if a is None or b is None:
             diffs.append(f"{k}: case {'not in golden' if a is None else 'not run'}")
             continue
-        if "skipped" in a or "skipped" in b:
+        if "skipped" in b and "skipped" not in a:      # nothing was checked: never a silent pass
+            diffs.append(f"{k}: not checked ({b['skipped']}), but the golden has it")
+            continue
+        if "skipped" in a:
             continue
         if "error" in a or "error" in b:
             if a != b:
