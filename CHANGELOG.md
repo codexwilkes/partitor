@@ -12,6 +12,7 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 - Gradual tempo changes go into every part, as the other tempo marks do: `rit.`, `ritard.`, `ritardando`, `riten.`, `ritenuto`, `rall.`, `rallentando`, `accel.`, `accelerando`, `allargando`, and `stringendo`, also with a modifier ("poco rit."). A part whose own staff prints the mark gets no second copy, also when the two printings differ ("rit." and "ritard."). A short form counts only with its full stop, because "rit" is a syllable, too. A gradual change starts no movement, and the bar numbers go on. Before, such a mark stood only in the part of the staff that prints it. Page 1 of the proof no longer says that rit. and accel. are not copied.
 
 ### Changed
+- Web app: the deskew of a page (kernel `rotate`) takes about half the time. The pixels are the same.
 - Every piece analyses its pages again once (the analysis code changed).
 - Module `bars` is level 1 (it asks `tempo` for a gradual change).
 

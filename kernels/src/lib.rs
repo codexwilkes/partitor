@@ -151,9 +151,23 @@ fn samp(src: &[u8], h: i64, w: i64, x: i64, y: i64) -> u8 {
     ((top * (S - fy) + bot * fy + (1 << (2 * SB - 1))) >> (2 * SB)) as u8
 }
 
+/// The columns `x` of `0..w` with `lo <= (p + q * x) >> sh <= hi`, as `(first, end)`: one interval, since the
+/// value only rises or only falls with `x`.
+fn span(p: i64, q: i64, sh: u32, lo: i64, hi: i64, w: i64) -> (i64, i64) {
+    if hi < lo { return (0, 0); }
+    let (l, u) = ((lo << sh) - p, ((hi + 1) << sh) - 1 - p); // l <= q * x <= u
+    let (l, u, q) = if q < 0 { (-u, -l, -q) } else { (l, u, q) };
+    if q == 0 { return if l <= 0 && u >= 0 { (0, w) } else { (0, 0) }; }
+    let first = (l + q - 1).div_euclid(q).clamp(0, w);
+    (first, (u.div_euclid(q) + 1).clamp(first, w))
+}
+
 /// `vision.rotate` for an angle of 0.05 degrees or more: the grey image turned about its centre with the
 /// integer bilinear sampler (`vision._sample`, 10 fractional bits, paper 255 outside). `a` and `b` are
 /// `round(cos * 2^30)` and `round(sin * 2^30)` of the angle, as the Python code computes them.
+///
+/// The columns of a row whose four source pixels are all in the image are one interval (`span`): there the
+/// sampler needs no test of the edges, and four white pixels give white (1.4.0). The other columns go through `samp`.
 ///
 /// # Safety
 /// `src` and `dst` point to `h * w` bytes (not the same buffer).
@@ -164,14 +178,34 @@ pub unsafe extern "C" fn rotate(src: *const u8, dst: *mut u8, h: usize, w: usize
     let (hi, wi) = (h as i64, w as i64);
     let sh = 30 + 1 - SB;
     let half = 1i64 << (sh - 1);
+    let whole = (sh + SB) as u32;                        // the shift to a whole pixel
     for y in 0..hi {
         let dy = 2 * y - hi;
         let row = &mut dst[(y * wi) as usize..((y + 1) * wi) as usize];
-        for (x, o) in row.iter_mut().enumerate() {
-            let dx = 2 * x as i64 - wi;
-            let sx = (a * dx - b * dy + (wi << 30) + half) >> sh;
-            let sy = (b * dx + a * dy + (hi << 30) + half) >> sh;
-            *o = samp(src, hi, wi, sx, sy);
+        let px = -a * wi - b * dy + (wi << 30) + half;   // sx = (px + 2 * a * x) >> sh
+        let py = -b * wi + a * dy + (hi << 30) + half;   // sy = (py + 2 * b * x) >> sh
+        let (f0, e0) = span(px, 2 * a, whole, 0, wi - 2, wi);
+        let (f1, e1) = span(py, 2 * b, whole, 0, hi - 2, wi);
+        let first = f0.max(f1);
+        let end = e0.min(e1).max(first);
+        for x in (0..first).chain(end..wi) {
+            row[x as usize] = samp(src, hi, wi, (px + 2 * a * x) >> sh, (py + 2 * b * x) >> sh);
+        }
+        let (mut vx, mut vy) = (px + 2 * a * first, py + 2 * b * first);
+        for o in &mut row[first as usize..end as usize] {
+            let i = (vy >> whole) as usize * w + (vx >> whole) as usize;
+            // SAFETY: span gives only columns with 0 <= column <= w - 2 and 0 <= row <= h - 2, so i + w + 1 < h * w.
+            let four = u32::from_le_bytes([*src.get_unchecked(i), *src.get_unchecked(i + 1),
+                                           *src.get_unchecked(i + w), *src.get_unchecked(i + w + 1)]);
+            *o = if four == u32::MAX { 255 } else {
+                const M: u32 = S as u32 - 1;
+                let (fx, fy) = ((vx >> sh) as u32 & M, (vy >> sh) as u32 & M);
+                let top = (four & 255) * (S as u32 - fx) + (four >> 8 & 255) * fx;
+                let bot = (four >> 16 & 255) * (S as u32 - fx) + (four >> 24) * fx;
+                ((top * (S as u32 - fy) + bot * fy + (1 << (2 * SB - 1))) >> (2 * SB)) as u8
+            };
+            vx += 2 * a;
+            vy += 2 * b;
         }
     }
 }
@@ -749,6 +783,35 @@ mod tests {
             }
         }
         out
+    }
+
+    #[test]
+    fn span_is_the_interval_of_the_columns_inside() {
+        let mut rng = Rng(79);
+        for n in 0..4000 {
+            let r = rng.bytes(8, 3);
+            let v = |i: usize| i64::from(i16::from_le_bytes([r[i], r[i + 1]]));
+            let (p, q, lo, w) = (v(0), if n % 5 == 0 { 0 } else { v(2) >> 6 }, v(4) >> 9, 1 + i64::from(r[6]) % 60);
+            let hi = lo + i64::from(r[7]) % 90 - 3;
+            let (first, end) = span(p, q, 7, lo, hi, w);
+            let want: Vec<i64> = (0..w).filter(|x| (lo..=hi).contains(&((p + q * x) >> 7))).collect();
+            assert_eq!((first..end).collect::<Vec<i64>>(), want, "{p} {q} {lo} {hi} {w}");
+        }
+    }
+
+    #[test]
+    fn rotate_of_a_page_that_is_mostly_white_equals_the_naive_reference() {
+        let mut rng = Rng(78);
+        for &(h, w) in &[(2usize, 2usize), (2, 31), (31, 2), (61, 90)] {
+            let src: Vec<u8> = rng.bytes(h * w, 3).iter().zip(rng.bytes(h * w, 3)).map(|(&v, k)| if k < 200 { 255 } else { v }).collect();
+            for deg in [0.05f64, -0.05, 0.9, -3.0, 45.0, 90.0, -120.0, 180.0] {
+                let t = deg.to_radians();
+                let (a, b) = ((t.cos() * (1u64 << 30) as f64).round() as i64, (t.sin() * (1u64 << 30) as f64).round() as i64);
+                let mut dst = vec![0u8; h * w];
+                unsafe { rotate(src.as_ptr(), dst.as_mut_ptr(), h, w, a, b) };
+                assert_eq!(dst, naive_rotate(&src, h, w, a, b), "{h}x{w} {deg} deg");
+            }
+        }
     }
 
     #[test]

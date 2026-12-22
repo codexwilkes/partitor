@@ -3,13 +3,14 @@
 # kernels
 
 Our own Rust code for the browser version of partitor (`platforms/browser/`). It is compiled to one
-WebAssembly file, `kernels.wasm` (about 57 KB, simd128), that the worker loads after the packages.
+WebAssembly file, `kernels.wasm` (about 59 KB, simd128), that the worker loads after the packages.
 Every kernel gives the same bytes as the code of `lib/partitor` or the cv2 call that it replaces (integer arithmetic,
 or float64 with the same operations; cv2 and numpy stay the reference), except `clef_scores`, whose approximate scores only choose which
 candidates cv2 computes exactly (`docs/DESIGN.md`, "Kernels of the browser").
 
 - `morph`: erode, dilate, open, close with a kernel given as horizontal runs.
-- `rotate`, `warp_y`: the integer bilinear sampler of `vision._sample` (deskew, dewarp).
+- `rotate`, `warp_y`: the integer bilinear sampler of `vision._sample` (deskew, dewarp). `rotate` finds the columns of each
+  row whose source pixels are all in the image, and takes no edge test there; four white pixels give white (1.4.0).
 - `dewarp` (1.3.0): the `np.interp` column loop of `vision.dewarp` and the sampler of `warp_y` in one call.
 - `components` (1.3.0): `cv2.connectedComponentsWithStats` of OpenCV 4.11 (labels in its order, stats, centroids).
 - `clef_scores`: approximate scores of all clef template candidates of `clef._clef_once`.

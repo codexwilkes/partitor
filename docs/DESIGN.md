@@ -2038,7 +2038,7 @@ Policy of the maintainer (keep it):
   - Kernels of the browser (1.2.0, output unchanged). OpenCV in Pyodide has no SIMD, so a few heavy pixel steps took most of the
     analysis time (two ellipse morphologies of the clef window, the resampling of deskew and dewarp, the horizontal windows of
     the line mask, and 19,000 Gaussian blurs of the clef search). `kernels/` holds our own Rust code for them, built to one
-    WebAssembly file with simd128 (`kernels.wasm`, about 57 KB; C ABI, no state, no threads). The engine reaches it through six
+    WebAssembly file with simd128 (`kernels.wasm`, about 59 KB; C ABI, no state, no threads). The engine reaches it through six
     hooks (API 8): `morph`, `rotate`, `warp_y`, `clef_screen`, and since 1.3.0 `dewarp` and `components`. Each hook gives a
     function or `None` (Linux: `None`); the
     function may answer `None` for an input it does not take. `cli_main.apply_pack` puts the functions into `accel.ACCEL`
