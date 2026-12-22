@@ -1059,6 +1059,203 @@ def _staff_labels(page: pymupdf.Page, dpi: int, labels: np.ndarray, stats: np.nd
             staves[si].label = txt
 
 
+def _start_barline(owner: np.ndarray, grp: list, n_staves: int, sp: float) -> None:
+    """_start_barline: the barline at the start of a system belongs to no staff in the gaps (D_CONNECTOR)."""
+    # the system barline in the gaps at the system start: a narrow
+    # vertical run (1.5 sp or longer) that a staff owns would hang
+    # below its staff in the part (Cesare: through the lyrics)
+    sx0 = min(st.x0 for st in grp)
+    ca, cb = max(0, int(sx0 - 0.6 * sp)), int(sx0 + 0.6 * sp) + 1
+    for a, b in zip(grp, grp[1:]):
+        r0, r1 = int(a.bottom + 0.3 * sp), int(b.top - 0.3 * sp)
+        if r1 - r0 < 2 * sp:
+            continue
+        blk = owner[r0:r1, ca:cb]
+        own_px = (blk >= 0) & (blk < n_staves)
+        for j in range(own_px.shape[1]):
+            col = own_px[:, j]
+            if not col.any():
+                continue
+            # runs of own ink in this column
+            d = np.diff(np.concatenate(([0], col.astype(np.int8), [0])))
+            for s0, s1 in zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1)):
+                if s1 - s0 >= 1.5 * sp:
+                    blk[s0:s1, j] = D_CONNECTOR
+
+
+def _bar_numbers(res: PageResult, g: int, grp: list, page: pymupdf.Page, dpi: int, owner: np.ndarray,
+                 labels: np.ndarray, stats: np.ndarray, staves: list, num_words: "list | None", sp: float,
+                 ocr: bool) -> None:
+    """_bar_numbers: the printed bar numbers of system g (res.anchors, res.num_boxes); the ink of a number at the
+    system start goes to D_BARNUM. num_words: the words of 1 to 3 digits of the text layer; None: no text layer."""
+    n, vector_text = len(stats), num_words is not None
+    res.anchors[g] = []
+    seen_words: set = set()
+    top = grp[0]
+    zone_y0, zone_y1 = top.top - BARNUM_ZONE_SP * sp, top.top - 0.2 * sp
+    cand = _barnum_candidates(n, stats, top, zone_y0, zone_y1, sp)
+    cset = set(cand)
+    for members in group_components(cand, stats, 0.4 * sp):
+        gx0 = int(min(stats[c][0] for c in members))
+        gy0 = int(min(stats[c][1] for c in members))
+        gx1 = int(max(stats[c][0] + stats[c][2] for c in members))
+        gy1 = int(max(stats[c][1] + stats[c][3] for c in members))
+        if gx1 - gx0 > 4 * sp or len(members) > 3:
+            continue
+        wd = None
+        if vector_text:                     # the whole printed number of the text layer
+            wd = digit_word_at(num_words, (gx0, gy0, gx1, gy1), dpi, page.rect.width)
+        # part of a word ("Violin." reads as "io" -> "10"): other ink on
+        # the same row within 0.8 sp (a text-layer number is not part of a word)
+        if wd is None and _in_word(n, stats, members, cset, (gx0, gy0, gx1, gy1), sp):
+            continue
+        txt = ""
+        if vector_text:
+            if wd is not None:
+                if wd[1] in seen_words:     # its other digit: one number, one anchor
+                    if wd[2]:
+                        _mark_barnum(owner, labels, stats, members)
+                    continue
+                seen_words.add(wd[1])
+                txt = wd[0]
+                gx0, gy0, gx1, gy1 = (int(round(v * dpi / 72.0)) for v in wd[1])
+            else:
+                txt = text_in_rect(page, (gx0, gy0, gx1, gy1), dpi).strip()
+        if not re.fullmatch(r"\d{1,3}", txt) and ocr:
+            crop = label_mask(labels[gy0:gy1, gx0:gx1], members)
+            txt = ocr_line(crop, digits=True)
+        if not re.fullmatch(r"\d{1,3}", txt):
+            continue
+        xc = (gx0 + gx1) // 2
+        bl = res.barlines[g]
+        # line-start number: in the first bar and near the staff start
+        # (printed above the clef or first note)
+        at_start = (not bl or xc < bl[0]) and xc < top.x0 + 7 * sp
+        # mid-line numbers are printed every 5 or 10 bars; anything
+        # else there is a misread (breath mark, label debris)
+        if not at_start and int(txt) % 5 != 0:
+            continue
+        res.anchors[g].append((xc, int(txt), at_start))
+        if not at_start:
+            res.num_boxes.setdefault(g, []).append((gx0, gy0, gx1, gy1))
+        if at_start:                       # number at the system start:
+            _mark_barnum(owner, labels, stats, members)   # replaced by the part's own
+    if vector_text:                         # numbers no component group read (0.61.4)
+        # a text-layer number may stand higher, over high notes, up to 8 sp above the top line
+        # and below the staff above it; one that starts left of the staff may stand beside
+        # its first line (Op. 18/4-1 p5: from 1.5 sp above to 0.3 sp below it)
+        above = max([st.bottom for st in staves if st.bottom < top.top], default=-1e9)
+        ty0 = max(top.top - 8.0 * sp, above + 1.0 * sp)
+        for w in num_words:
+            box = tuple(round(v, 1) for v in w[:4])
+            bx0, by0, bx1, by1 = (int(round(v * dpi / 72.0)) for v in w[:4])
+            low = top.top + 1.0 * sp if bx0 < top.x0 else zone_y1 + 1   # beside line 1
+            if box in seen_words or not (ty0 <= by0 and by1 <= low
+                                         and top.x0 - 3.0 * sp <= bx0 <= top.x1
+                                         and 0.7 * sp <= by1 - by0 <= 2.4 * sp):
+                continue
+            xc = (bx0 + bx1) // 2
+            bl = res.barlines[g]
+            at_start = (not bl or xc < bl[0]) and xc < top.x0 + 7 * sp
+            if not at_start and int(w[4]) % 5 != 0:
+                continue
+            seen_words.add(box)
+            res.anchors[g].append((xc, int(w[4]), at_start))
+            if not at_start:
+                res.num_boxes.setdefault(g, []).append((bx0, by0, bx1, by1))
+            else:                           # its ink: the components inside the box
+                _mark_barnum(owner, labels, stats, [
+                    c for c in range(1, n) if stats[c][0] >= bx0 - 2 and stats[c][1] >= by0 - 2
+                    and stats[c][0] + stats[c][2] <= bx1 + 2
+                    and stats[c][1] + stats[c][3] <= by1 + 2])
+
+
+def _repeat_signs(res: PageResult, ink: np.ndarray, stats: np.ndarray, lab_owner: np.ndarray, staves: list,
+                  systems: list, sp: float) -> None:
+    """_repeat_signs: the repeat signs of each system as (bar index, "start" or "end") (res.repeats); a repeat
+    barline that the barline rules missed is added to res.barlines."""
+    n = len(stats)
+    # repeat signs: a pair of dots, one in staff space 2 and one in space 3,
+    # one above the other, next to a barline, on at least half the staves
+    dot_like = _dot_like(n, stats, sp)
+    for k, grp in enumerate(systems):
+        g = staves[0].system + k
+        pairs: list[float] = []
+        for st in grp:
+            i = st.idx
+            mids = [(st.lines[1] + st.lines[2]) / 2, (st.lines[2] + st.lines[3]) / 2]
+            dots = _staff_dots(n, stats, lab_owner, dot_like, i, mids, sp)
+            for xa in dots[0]:
+                if any(abs(xa - xb) <= 0.3 * sp for xb in dots[1]):
+                    pairs.append(xa)
+        need = max(1, int(np.ceil(0.5 * len(grp))))
+        bls = list(res.barlines.get(g, []))
+        dotted = res.mensur.get(g, [])
+        found: dict[tuple[int, str], int] = {}
+        hits: list[tuple[float, str]] = []
+        for xp in sorted(pairs):
+            # the repeat barline: full-height columns 0.35-1.8 sp beside the
+            # dots with a thick line (a run of 0.3 sp or more): ":||" or
+            # "||:". A thin line alone is an ordinary barline (chord notes
+            # in spaces 2 and 3 are not dots); dots on a dotted line are a
+            # Mensurstrich.
+            best = None
+            for side, c0, c1 in (("start", xp - 1.8 * sp, xp - 0.35 * sp),
+                                 ("end", xp + 0.35 * sp, xp + 1.8 * sp)):
+                c0i = max(0, int(c0))
+                for st in grp:
+                    band = ink[int(st.top):int(st.bottom) + 1, c0i:int(c1) + 1]
+                    if not band.size:
+                        continue
+                    full = band.mean(axis=0) >= 0.9
+                    d = np.diff(np.concatenate(([0], full.astype(np.int8), [0])))
+                    runs = list(zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1)))
+                    if not any(v - u >= max(2, 0.3 * sp) for u, v in runs):
+                        continue
+                    u, v = runs[-1] if side == "start" else runs[0]   # line next to the dots
+                    xc = float(c0i + (v - 1 if side == "start" else u))
+                    if best is None or abs(xc - xp) < abs(best[1] - xp):
+                        best = (side, xc)
+                    break
+            if best is None:
+                continue
+            side, xc = best
+            if any(abs(xc - d) <= 0.6 * sp for d in dotted):
+                continue
+            hits.append((xc, side))
+        # one entry per repeat barline (pairs of all staves agree within 1 sp)
+        clusters: list[list[tuple[float, str]]] = []
+        for xc, side in sorted(hits):
+            if clusters and xc - clusters[-1][-1][0] <= 1.0 * sp and side == clusters[-1][-1][1]:
+                clusters[-1].append((xc, side))
+            else:
+                clusters.append([(xc, side)])
+        sys_x0 = min(s_.x0 for s_ in grp)
+        reps = []
+        for cl in clusters:
+            if len(cl) < need:
+                continue
+            xc = float(np.median([c[0] for c in cl]))
+            side = cl[0][1]
+            # ':||:' (end and start on one barline): the two dot groups
+            # find the thin line on their own side, 1-2 sp apart: one barline
+            if not any(abs(b - xc) <= 2.0 * sp for b in bls):
+                # a repeat barline the barline rules missed (its dots make
+                # the side busy; no line between the staves): it ends a bar.
+                # Not a start repeat in the opening clef area (no bar there).
+                if side == "end" or xc > sys_x0 + 8 * sp:
+                    bls = sorted(bls + [int(round(xc))])
+                    res.barlines[g] = bls
+            reps.append((xc, side))
+        for xc, side in reps:
+            on = [j for j, b in enumerate(bls) if abs(b - xc) <= 2.0 * sp]
+            idx = on[0] if on else sum(1 for b in bls if b < xc) - 1
+            if idx < 0 and side == "end":
+                continue                    # an end repeat closes a bar
+            found[(idx, side)] = found.get((idx, side), 0) + need
+        res.repeats[g] = sorted(kk for kk, cnt in found.items() if cnt >= need)
+
+
 def _footer_discards(owner: np.ndarray, staves: list, sp: float) -> None:
     """_footer_discards: ink below the last staff that does not reach up to it is a page footer (owner D_FOOTER)."""
     h = owner.shape[0]
@@ -1737,7 +1934,8 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
     if ocr:
         _staff_labels(page, dpi, labels, stats, label_boxes, staves, sp, thick, vector_text)
     # 6. barlines, printed bar numbers (anchors), movement starts
-    num_words = None                   # text-layer words of 1-3 digits (vector pages)
+    # text-layer words of 1-3 digits (vector pages)
+    num_words = text_digit_words(page) if vector_text and systems else None
     for k, grp in enumerate(systems):
         g = staves[0].system + k
         idxs = [st.idx for st in grp]
@@ -1764,187 +1962,10 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
                     blk = owner[y:y + ch, x:x + cw]
                     sel = (labels[y:y + ch, x:x + cw] == c) & (blk >= 0) & (blk < len(staves))
                     blk[sel] = D_CONNECTOR
-        # the system barline in the gaps at the system start: a narrow
-        # vertical run (1.5 sp or longer) that a staff owns would hang
-        # below its staff in the part (Cesare: through the lyrics)
-        sx0 = min(st.x0 for st in grp)
-        ca, cb = max(0, int(sx0 - 0.6 * sp)), int(sx0 + 0.6 * sp) + 1
-        for a, b in zip(grp, grp[1:]):
-            r0, r1 = int(a.bottom + 0.3 * sp), int(b.top - 0.3 * sp)
-            if r1 - r0 < 2 * sp:
-                continue
-            blk = owner[r0:r1, ca:cb]
-            own_px = (blk >= 0) & (blk < len(staves))
-            for j in range(own_px.shape[1]):
-                col = own_px[:, j]
-                if not col.any():
-                    continue
-                # runs of own ink in this column
-                d = np.diff(np.concatenate(([0], col.astype(np.int8), [0])))
-                for s0, s1 in zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1)):
-                    if s1 - s0 >= 1.5 * sp:
-                        blk[s0:s1, j] = D_CONNECTOR
-        res.anchors[g] = []
-        seen_words: set = set()
-        if vector_text and num_words is None:
-            num_words = text_digit_words(page)
-        top = grp[0]
-        zone_y0, zone_y1 = top.top - BARNUM_ZONE_SP * sp, top.top - 0.2 * sp
-        cand = _barnum_candidates(n, stats, top, zone_y0, zone_y1, sp)
-        cset = set(cand)
-        for members in group_components(cand, stats, 0.4 * sp):
-            gx0 = int(min(stats[c][0] for c in members))
-            gy0 = int(min(stats[c][1] for c in members))
-            gx1 = int(max(stats[c][0] + stats[c][2] for c in members))
-            gy1 = int(max(stats[c][1] + stats[c][3] for c in members))
-            if gx1 - gx0 > 4 * sp or len(members) > 3:
-                continue
-            wd = None
-            if vector_text:                     # the whole printed number of the text layer
-                wd = digit_word_at(num_words, (gx0, gy0, gx1, gy1), dpi, page.rect.width)
-            # part of a word ("Violin." reads as "io" -> "10"): other ink on
-            # the same row within 0.8 sp (a text-layer number is not part of a word)
-            if wd is None and _in_word(n, stats, members, cset, (gx0, gy0, gx1, gy1), sp):
-                continue
-            txt = ""
-            if vector_text:
-                if wd is not None:
-                    if wd[1] in seen_words:     # its other digit: one number, one anchor
-                        if wd[2]:
-                            _mark_barnum(owner, labels, stats, members)
-                        continue
-                    seen_words.add(wd[1])
-                    txt = wd[0]
-                    gx0, gy0, gx1, gy1 = (int(round(v * dpi / 72.0)) for v in wd[1])
-                else:
-                    txt = text_in_rect(page, (gx0, gy0, gx1, gy1), dpi).strip()
-            if not re.fullmatch(r"\d{1,3}", txt) and ocr:
-                crop = label_mask(labels[gy0:gy1, gx0:gx1], members)
-                txt = ocr_line(crop, digits=True)
-            if not re.fullmatch(r"\d{1,3}", txt):
-                continue
-            xc = (gx0 + gx1) // 2
-            bl = res.barlines[g]
-            # line-start number: in the first bar and near the staff start
-            # (printed above the clef or first note)
-            at_start = (not bl or xc < bl[0]) and xc < top.x0 + 7 * sp
-            # mid-line numbers are printed every 5 or 10 bars; anything
-            # else there is a misread (breath mark, label debris)
-            if not at_start and int(txt) % 5 != 0:
-                continue
-            res.anchors[g].append((xc, int(txt), at_start))
-            if not at_start:
-                res.num_boxes.setdefault(g, []).append((gx0, gy0, gx1, gy1))
-            if at_start:                       # number at the system start:
-                _mark_barnum(owner, labels, stats, members)   # replaced by the part's own
-        if vector_text:                         # numbers no component group read (0.61.4)
-            # a text-layer number may stand higher, over high notes, up to 8 sp above the top line
-            # and below the staff above it; one that starts left of the staff may stand beside
-            # its first line (Op. 18/4-1 p5: from 1.5 sp above to 0.3 sp below it)
-            above = max([st.bottom for st in staves if st.bottom < top.top], default=-1e9)
-            ty0 = max(top.top - 8.0 * sp, above + 1.0 * sp)
-            for w in num_words:
-                box = tuple(round(v, 1) for v in w[:4])
-                bx0, by0, bx1, by1 = (int(round(v * dpi / 72.0)) for v in w[:4])
-                low = top.top + 1.0 * sp if bx0 < top.x0 else zone_y1 + 1   # beside line 1
-                if box in seen_words or not (ty0 <= by0 and by1 <= low
-                                             and top.x0 - 3.0 * sp <= bx0 <= top.x1
-                                             and 0.7 * sp <= by1 - by0 <= 2.4 * sp):
-                    continue
-                xc = (bx0 + bx1) // 2
-                bl = res.barlines[g]
-                at_start = (not bl or xc < bl[0]) and xc < top.x0 + 7 * sp
-                if not at_start and int(w[4]) % 5 != 0:
-                    continue
-                seen_words.add(box)
-                res.anchors[g].append((xc, int(w[4]), at_start))
-                if not at_start:
-                    res.num_boxes.setdefault(g, []).append((bx0, by0, bx1, by1))
-                else:                           # its ink: the components inside the box
-                    _mark_barnum(owner, labels, stats, [
-                        c for c in range(1, n) if stats[c][0] >= bx0 - 2 and stats[c][1] >= by0 - 2
-                        and stats[c][0] + stats[c][2] <= bx1 + 2
-                        and stats[c][1] + stats[c][3] <= by1 + 2])
+        _start_barline(owner, grp, len(staves), sp)
+        _bar_numbers(res, g, grp, page, dpi, owner, labels, stats, staves, num_words, sp, ocr)
         mark_bracket_tip(owner, labels, stats, n, grp, sp)
-    # repeat signs: a pair of dots, one in staff space 2 and one in space 3,
-    # one above the other, next to a barline, on at least half the staves
-    dot_like = _dot_like(n, stats, sp)
-    for k, grp in enumerate(systems):
-        g = staves[0].system + k
-        pairs: list[float] = []
-        for st in grp:
-            i = st.idx
-            mids = [(st.lines[1] + st.lines[2]) / 2, (st.lines[2] + st.lines[3]) / 2]
-            dots = _staff_dots(n, stats, lab_owner, dot_like, i, mids, sp)
-            for xa in dots[0]:
-                if any(abs(xa - xb) <= 0.3 * sp for xb in dots[1]):
-                    pairs.append(xa)
-        need = max(1, int(np.ceil(0.5 * len(grp))))
-        bls = list(res.barlines.get(g, []))
-        dotted = res.mensur.get(g, [])
-        found: dict[tuple[int, str], int] = {}
-        hits: list[tuple[float, str]] = []
-        for xp in sorted(pairs):
-            # the repeat barline: full-height columns 0.35-1.8 sp beside the
-            # dots with a thick line (a run of 0.3 sp or more): ":||" or
-            # "||:". A thin line alone is an ordinary barline (chord notes
-            # in spaces 2 and 3 are not dots); dots on a dotted line are a
-            # Mensurstrich.
-            best = None
-            for side, c0, c1 in (("start", xp - 1.8 * sp, xp - 0.35 * sp),
-                                 ("end", xp + 0.35 * sp, xp + 1.8 * sp)):
-                c0i = max(0, int(c0))
-                for st in grp:
-                    band = ink[int(st.top):int(st.bottom) + 1, c0i:int(c1) + 1]
-                    if not band.size:
-                        continue
-                    full = band.mean(axis=0) >= 0.9
-                    d = np.diff(np.concatenate(([0], full.astype(np.int8), [0])))
-                    runs = list(zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1)))
-                    if not any(v - u >= max(2, 0.3 * sp) for u, v in runs):
-                        continue
-                    u, v = runs[-1] if side == "start" else runs[0]   # line next to the dots
-                    xc = float(c0i + (v - 1 if side == "start" else u))
-                    if best is None or abs(xc - xp) < abs(best[1] - xp):
-                        best = (side, xc)
-                    break
-            if best is None:
-                continue
-            side, xc = best
-            if any(abs(xc - d) <= 0.6 * sp for d in dotted):
-                continue
-            hits.append((xc, side))
-        # one entry per repeat barline (pairs of all staves agree within 1 sp)
-        clusters: list[list[tuple[float, str]]] = []
-        for xc, side in sorted(hits):
-            if clusters and xc - clusters[-1][-1][0] <= 1.0 * sp and side == clusters[-1][-1][1]:
-                clusters[-1].append((xc, side))
-            else:
-                clusters.append([(xc, side)])
-        sys_x0 = min(s_.x0 for s_ in grp)
-        reps = []
-        for cl in clusters:
-            if len(cl) < need:
-                continue
-            xc = float(np.median([c[0] for c in cl]))
-            side = cl[0][1]
-            # ':||:' (end and start on one barline): the two dot groups
-            # find the thin line on their own side, 1-2 sp apart: one barline
-            if not any(abs(b - xc) <= 2.0 * sp for b in bls):
-                # a repeat barline the barline rules missed (its dots make
-                # the side busy; no line between the staves): it ends a bar.
-                # Not a start repeat in the opening clef area (no bar there).
-                if side == "end" or xc > sys_x0 + 8 * sp:
-                    bls = sorted(bls + [int(round(xc))])
-                    res.barlines[g] = bls
-            reps.append((xc, side))
-        for xc, side in reps:
-            on = [j for j, b in enumerate(bls) if abs(b - xc) <= 2.0 * sp]
-            idx = on[0] if on else sum(1 for b in bls if b < xc) - 1
-            if idx < 0 and side == "end":
-                continue                    # an end repeat closes a bar
-            found[(idx, side)] = found.get((idx, side), 0) + need
-        res.repeats[g] = sorted(kk for kk, cnt in found.items() if cnt >= need)
+    _repeat_signs(res, ink, stats, lab_owner, staves, systems, sp)
 
     # ink of the last staff wholly below PAGE_FOOTER_SP: page-edge lines and
     # curl shadows (score B p6, p8: lines 14-21 sp down made the strip

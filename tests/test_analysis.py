@@ -1895,6 +1895,40 @@ class TestAnalysePagePasses(unittest.TestCase):
         self.assertEqual([st.label for st in self.staves], ["Alto", ""])
         self.assertEqual(rd.call_args.args[1], (40, 212, 77, 224))
 
+    def test_start_barline_is_no_ink_of_a_staff_in_the_gap(self):
+        owner = np.full((400, 600), config.OWN_NONE, np.int32)
+        owner[200:300, 100:102] = 0                 # staff 0 down to staff 1
+        owner[250:256, 104:110] = 0                 # a lyric letter: lower than 1.5 sp
+        ownership._start_barline(owner, self.staves, 2, self.SP)
+        self.assertEqual([int(owner[y, 100]) for y in (220, 270)], [0, config.D_CONNECTOR])
+        self.assertTrue((owner[250:256, 104:110] == 0).all())
+
+    def numbers(self, texts, *boxes):
+        labels, stats = self.comps(*boxes)
+        owner = np.where(labels > 0, 0, config.OWN_NONE).astype(np.int32)
+        res = types.SimpleNamespace(anchors={}, num_boxes={}, barlines={0: [250, 400]})
+        with mock.patch.object(ownership, "ocr_line", side_effect=texts):
+            ownership._bar_numbers(res, 0, self.staves, None, 400, owner, labels, stats, self.staves, None,
+                                   self.SP, True)
+        return res, owner
+
+    def test_bar_numbers_at_the_start_and_in_the_system(self):
+        res, owner = self.numbers(["12", "15", "17"], (102, 178, 8, 14), (300, 178, 8, 14), (450, 178, 8, 14))
+        self.assertEqual(sorted(res.anchors[0]), [(106, 12, True), (304, 15, False)])    # 17: no 5 or 10
+        self.assertEqual(res.num_boxes, {0: [(300, 178, 308, 192)]})
+        self.assertEqual((int(owner[180, 104]), int(owner[180, 304])), (config.D_BARNUM, 0))
+
+    def test_repeat_signs_need_dots_and_a_thick_line(self):
+        dots = [(280, t + d, 4, 4) for t in (200, 300) for d in (13, 23)]
+        labels, stats = self.comps(*dots)
+        lab = np.array([config.OWN_NONE, 0, 0, 1, 1], np.int64)
+        for thick, want in ((5, [(0, "end")]), (1, [])):
+            ink = labels > 0
+            ink[200:341, 292:292 + thick] = True
+            res = types.SimpleNamespace(barlines={0: [292, 480]}, mensur={}, repeats={})
+            ownership._repeat_signs(res, ink, stats, lab, self.staves, [self.staves], self.SP)
+            self.assertEqual(res.repeats, {0: want})
+
 
 @needs_deps
 class TestBracketInk(unittest.TestCase):
