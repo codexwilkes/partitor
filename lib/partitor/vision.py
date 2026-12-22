@@ -952,18 +952,25 @@ def ocr_line(img: np.ndarray, digits: bool = False) -> str:
 
 # Matched against fold_accents(text): write the words without accents.
 # edizion/edicion: Italian and Spanish publisher; editeur/editrice: French and
-# Italian "publisher"; the last four are "all rights reserved".
+# Italian "publisher"; the next four are "all rights reserved".
 FOOTER_RE = re.compile(r"©|@|\(c\)|copyright|verlag|edition|edizion|edicion|editeur|editrice|"
                        r"publish|droits reserve|diritti riservat|derechos reservad|rechte vorbehalten|"
+                       r"rights reserved|\bprinted in\b|"
                        r"\bby\b.*\b(1[89]|20)\d\d\b|\b(1[89]|20)\d\d\b.*\bby\b|^\*",
                        re.IGNORECASE)
 
 
+# A publisher's plate or edition number alone: 1 to 4 short capitalised abbreviations, then 3 to 6
+# digits ("E.M. Nr. 2093", "B. & H. 1234", "BA 4567"). The text reader gives a comma for a full stop.
+PLATE_RE = re.compile(r"(?:[A-Z][A-Za-z]{0,2}[.,]?\s*(?:&\s*)?){1,4}\d{3,6}[a-z]?")
+
+
 def is_footer_text(txt: str) -> bool:
-    """is_footer_text -> True for page-foot text: copyright, publisher, a
-    page number (digits alone), a footnote ("*) ...")."""
+    """is_footer_text -> True for page-foot text: copyright, publisher, a plate
+    number, a page number (digits alone), a footnote ("*) ...")."""
     t = txt.strip()
-    return bool(t) and (bool(FOOTER_RE.search(fold_accents(t))) or bool(re.fullmatch(r"\d{1,4}", t)))
+    return bool(t) and (bool(FOOTER_RE.search(fold_accents(t))) or bool(re.fullmatch(r"\d{1,4}", t))
+                        or bool(PLATE_RE.fullmatch(t)))
 
 
 def is_cue_text(txt: str) -> bool:

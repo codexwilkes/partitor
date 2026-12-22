@@ -9,6 +9,7 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 ## [Unreleased]
 
 ### Fixed
+- Footer: "All rights reserved", "Printed in ...", and a publisher's plate number alone ("E.M. Nr. 2093") 4 to 6 spaces below the last staff are footer text. Before, they were printed under the last system of each page in the part of the lowest staff.
 - `tools/g0_golden.py check`: a corpus page whose PDF is missing counts as a difference ("not checked") when the golden set holds it. Before, the check skipped it and reported 0 differences, so it passed with nothing checked.
 - `tools/bench-web.sh`: the header line `# web:` gives the kernels of the run. With `PARTITOR_KERNELS=off` it says "kernels off"; before, it always gave the value of the build.
 - Test of `tools/build-operator-doc.py` (missing module): it passes also when the tests run with a relative path to Python (`../venv/bin/python`).

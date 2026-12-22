@@ -442,9 +442,10 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
      is `_fail`, and `proof.pdf` marks it.
    - Footer: below the last staff of a page, text farther than
      `PAGE_FOOTER_SP` (6 sp) is footer. From `FOOTER_TEXT_SP` (4 sp) on, text
-     that reads as copyright, publisher, rights ("droits réservés", "diritti
-     riservati", "Rechte vorbehalten"; French, Italian, Spanish, German words,
-     matched after accents are folded), footnote ("*) ...") or a page number
+     that reads as copyright, publisher, rights ("All rights reserved", "droits
+     réservés", "diritti riservati", "Rechte vorbehalten"; English, French, Italian,
+     Spanish, German words, matched after accents are folded), "Printed in ...", a
+     plate number alone ("E.M. Nr. 2093", `vision.PLATE_RE`), footnote ("*) ...") or a page number
      (digits alone, beyond 4.5 sp) is footer too. Staff ink wholly below 6 sp
      (page-edge lines, curl shadows) is footer. A text line 8 sp or wider
      below the last staff, nearer than 4 sp, is read (OCR); one that starts

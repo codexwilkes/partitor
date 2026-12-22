@@ -1194,7 +1194,8 @@ class TestFooterWords(unittest.TestCase):
             "Edizioni Ricordi", "Casa editrice", "Tutti i diritti riservati",
             "Ediciones Musicales", "Todos los derechos reservados",
             "Alle Rechte vorbehalten", "Verlag", "Editions Peters", "EDITION PETERS",
-            "\u00a9 2001",
+            "\u00a9 2001", "All rights reserved - Printed in Germany", "Printed in U.S.A.",
+            "E.M. Nr. 2093", "E.M, Nr, 2093", "B. & H. 1234", "BA 4567", "H.M.B. 120a",
         ]
         for txt in cases:
             with self.subTest(txt=txt):
@@ -1202,7 +1203,8 @@ class TestFooterWords(unittest.TestCase):
 
     def test_labels_and_titles_are_not_footer(self):
         for txt in ["Violoncello", "Violonc\u00e9llo", "Stampa", "Imprim\u00e9 en France",
-                    "Basse continue", "Trompeten in C", ""]:
+                    "Basse continue", "Trompeten in C", "", "6 5", "Ecco", "Tremolo", "Var. 2", "Canto 120",
+                    "a 2", "T.S. 65"]:
             with self.subTest(txt=txt):
                 self.assertFalse(pt.is_footer_text(txt))
 
