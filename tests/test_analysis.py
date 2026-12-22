@@ -1837,6 +1837,66 @@ class TestChainOwners(unittest.TestCase):
 
 
 @needs_deps
+class TestAnalysePagePasses(unittest.TestCase):
+    """The passes that analyse_page calls after the text rules (1.4.0): title, window, paint, names."""
+    SP = 10.0
+
+    def setUp(self):
+        self.staves = [pt.Staff(0, i, [t + 10.0 * k for k in range(5)], 100, 500, system=0)
+                       for i, t in enumerate((200.0, 300.0))]
+
+    def comps(self, *boxes):
+        """labels, stats of solid boxes (x, y, w, h), component 1 first"""
+        labels = np.zeros((400, 600), np.int32)
+        stats = np.zeros((len(boxes) + 1, 5), np.int32)
+        for c, (x, y, w, h) in enumerate(boxes, 1):
+            labels[y:y + h, x:x + w] = c
+            stats[c] = (x, y, w, h, w * h)
+        return labels, stats
+
+    def test_page_title_and_composer(self):
+        # a centred line of large letters, a small line at the right end of the staves below it
+        title = [(200 + 25 * i, 40, 18, 24) for i in range(8)]
+        comp = [(420 + 14 * i, 120, 10, 9) for i in range(6)]
+        labels, stats = self.comps(*title, *comp)
+        res = types.SimpleNamespace(title="", composer="")
+        with mock.patch.object(ownership, "read_text", side_effect=["Canzon", "Riccio"]) as rd:
+            at_margin = ownership._page_title(res, None, 400, labels > 0, labels, stats,
+                                              [list(range(1, 9)), list(range(9, 15))], [24, 9],
+                                              self.staves, self.SP, False)
+        self.assertEqual((res.title, res.composer, at_margin), ("Canzon", "Riccio", False))
+        self.assertEqual(rd.call_args_list[0].args[1], (200, 40, 393, 64))
+        self.assertEqual(rd.call_args_list[1].args[1], (420, 120, 500, 129))
+
+    def test_window_owners(self):
+        # in the window, bracket zone, page edge, a speck past the right end
+        labels, stats = self.comps((200, 210, 12, 12), (85, 210, 5, 30), (5, 210, 5, 30), (504, 215, 2, 2))
+        lab = np.array([config.OWN_NONE, 0, 0, 0, 0], np.int64)
+        win, letters, split = ownership._window_owners(labels, stats, lab, self.staves, [self.staves], [], [], self.SP)
+        self.assertEqual(list(lab[1:]), [0, config.D_BRACKET, config.D_EDGE, config.D_EDGE])
+        self.assertEqual((letters, split), ({}, []))
+        self.assertLess(win[0][0], 100)
+        self.assertGreater(win[0][1], 500)
+
+    def test_paint_owners_cuts_a_connector_at_the_staves(self):
+        labels, stats = self.comps((300, 200, 3, 141), (400, 210, 12, 12))
+        lab = np.array([config.OWN_NONE, config.OWN_NONE, 1], np.int64)
+        owner = np.full(labels.shape, config.OWN_NONE, np.int32)
+        ownership._paint_owners(owner, labels > 0, labels, stats, lab, self.staves, [self.staves],
+                                {0: (97.0, 510.0)}, {}, [1], self.SP, 2)
+        self.assertEqual([int(owner[y, 301]) for y in (210, 270, 320)], [0, config.D_CONNECTOR, 1])
+        self.assertTrue((owner[labels == 2] == 1).all())
+
+    def test_staff_labels_reads_only_text_pieces(self):
+        # four letters, and a tall bracket piece that must stay out of the OCR
+        labels, stats = self.comps(*[(40 + 10 * i, 212, 7, 12) for i in range(4)], (90, 200, 4, 60))
+        with mock.patch.object(ownership, "read_text", return_value="Alto") as rd:
+            ownership._staff_labels(None, 400, labels, stats, {0: [1, 2, 3, 4, 5]}, self.staves, self.SP, 2, False)
+        self.assertEqual([st.label for st in self.staves], ["Alto", ""])
+        self.assertEqual(rd.call_args.args[1], (40, 212, 77, 224))
+
+
+@needs_deps
 class TestBracketInk(unittest.TestCase):
     """ownership.bracket_ink: the stroke of the system bracket between the cut of the system window
     and the start of the staff, with its hook, is no ink of the staff."""

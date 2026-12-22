@@ -831,6 +831,234 @@ def word_starts(stats: np.ndarray, lab_owner: np.ndarray, staves: list[Staff],
     return out
 
 
+def _page_title(res: PageResult, page: pymupdf.Page, dpi: int, rest: np.ndarray, labels: np.ndarray,
+                stats: np.ndarray, groups: list, heights: list, staves: list, sp: float, vector_text: bool) -> bool:
+    """_page_title: the title and the composer line above the first staff (res.title, res.composer).
+    True when an item near an outer edge of the page stands on the row of the title."""
+    w = rest.shape[1]
+
+    def find_composer(title_box: tuple[int, int, int, int]):
+        """Composer: a text line above the first staff, below the title,
+        in the right half, its right edge at the right end of the staves
+        (engraver layout); the lowest such line. -> (members, box) or None."""
+        sx_right = max(st.x1 for st in staves)
+        cand = []
+        for members in groups:
+            gx0c = int(min(stats[c][0] for c in members))
+            gy0c = int(min(stats[c][1] for c in members))
+            gx1c = int(max(stats[c][0] + stats[c][2] for c in members))
+            gy1c = int(max(stats[c][1] + stats[c][3] for c in members))
+            if gy1c >= staves[0].top or gy0c <= title_box[1] or gx0c < 0.5 * w \
+               or abs(gx1c - sx_right) > 3 * sp or gx1c - gx0c < 3 * sp \
+               or gy1c - gy0c < 0.8 * sp:
+                continue
+            cand.append((gy1c, members, (gx0c, gy0c, gx1c, gy1c)))
+        if not cand:
+            return None
+        _, mem_c, box = max(cand, key=lambda t: t[0])
+        return mem_c, box
+
+    # Title: the tallest centred text line above the first staff.
+    at_margin = False              # the title row has an item near an outer edge
+    if staves and groups:
+        med = float(np.median(heights)) if heights else 0.0
+        best = None
+        top_line = None              # fallback: topmost centred line
+        for members, hh in zip(groups, heights):
+            gx0 = int(min(stats[c][0] for c in members))
+            gy0 = int(min(stats[c][1] for c in members))
+            gx1 = int(max(stats[c][0] + stats[c][2] for c in members))
+            gy1 = int(max(stats[c][1] + stats[c][3] for c in members))
+            if gy1 >= staves[0].top or hh < 1.0 * sp or \
+               gx1 - gx0 < 6 * sp or abs((gx0 + gx1) / 2 - w / 2) > 0.2 * w:
+                continue
+            if not looks_like_text([stats[c][2] for c in members], max(hh, gy1 - gy0)):
+                continue
+            if hh >= 0.9 * med and (top_line is None or gy0 < top_line[2][1]):
+                top_line = (hh, members, (gx0, gy0, gx1, gy1))
+            if hh < 1.4 * med:
+                continue
+            if best is None or hh > best[0]:
+                best = (hh, members, (gx0, gy0, gx1, gy1))
+        if best is None and top_line is not None and find_composer(top_line[2]):
+            # a title in the same size as other text (Suite 1): the topmost
+            # centred line, when a composer line stands below it (a running
+            # head on a later page has none)
+            best = top_line
+        if best is not None:
+            gx0, gy0, gx1, gy1 = best[2]
+            # the whole title line: other groups on the same row (wide word
+            # spacing in large type splits a line into several groups)
+            mem = list(best[1])
+            for members in groups:
+                if members is best[1]:
+                    continue
+                y0m = int(min(stats[c][1] for c in members))
+                y1m = int(max(stats[c][1] + stats[c][3] for c in members))
+                if min(y1m, gy1) - max(y0m, gy0) >= 0.5 * (gy1 - gy0):
+                    mem += members
+                    at_margin = at_margin or margin_item(
+                        (int(min(stats[c][0] for c in members)), y0m,
+                         int(max(stats[c][0] + stats[c][2] for c in members)), y1m), w, sp)
+                    gx0 = min(gx0, int(min(stats[c][0] for c in members)))
+                    gx1 = max(gx1, int(max(stats[c][0] + stats[c][2] for c in members)))
+            best = (best[0], mem, (gx0, gy0, gx1, gy1))
+            crop = rest[gy0:gy1, gx0:gx1] & label_mask(labels[gy0:gy1, gx0:gx1], best[1])
+            res.title = clean_title(read_text(page, best[2], dpi, crop, vector_text))
+            found = find_composer((gx0, gy0, gx1, gy1))
+            if found:
+                mem_c, box = found
+                bx0, by0, bx1, by1 = box
+                crop_c = rest[by0:by1, bx0:bx1] & label_mask(labels[by0:by1, bx0:bx1], mem_c)
+                txt = clean_title(read_text(page, box, dpi, crop_c, vector_text))
+                if len(re.findall(r"[A-Za-z]", txt)) >= 3:
+                    res.composer = txt
+    return at_margin
+
+
+def _window_owners(labels: np.ndarray, stats: np.ndarray, lab_owner: np.ndarray, staves: list, systems: list,
+                   groups: list, split_labels: list, sp: float) -> tuple[dict, dict, list]:
+    """_window_owners -> (win, letters, split_labels): the ink outside the window of its system goes to the bracket
+    or to the page edge (lab_owner). win: system -> (left, right) limit; letters: the first letters of words
+    (word_starts) with their owner; split_labels: the connectors that are in a window."""
+    # 3b. system window: a staff owns no ink wholly left of its system start
+    #     (- EDGE_LEFT_SP) or right of the system's widest staff end
+    #     (+ EDGE_RIGHT_SP). Left, within BRACKET_ZONE_SP: bracket pieces;
+    #     farther: page edge, spine or a neighbour page. A header owns no
+    #     lone stroke (group narrower than 1 sp) outside the window. Staff x1
+    #     of one staff can be short (broken line ends), so the right limit
+    #     is the widest staff of the system.
+    win: dict[int, tuple[float, float]] = {}
+    for grp in systems:
+        win[grp[0].system] = (min(st.x0 for st in grp) - EDGE_LEFT_SP * sp,
+                              max(st.x1 for st in grp) + EDGE_RIGHT_SP * sp)
+
+    def outside_win(g: int, x: int, cw: int) -> bool:
+        a, b = win[g]
+        return x + cw - 1 < a or x > b
+
+    def out_code(g: int, x_right: float) -> int:
+        """Discard class for ink left or right of the window."""
+        a, _ = win[g]
+        return D_BRACKET if a - BRACKET_ZONE_SP * sp <= x_right < a else D_EDGE
+
+    letters = word_starts(stats, lab_owner, staves, win, sp)
+    for c, o in letters.items():
+        lab_owner[c] = o
+    for c in range(1, len(stats)):
+        o = int(lab_owner[c])
+        if c in letters:
+            continue
+        if 0 <= o < len(staves) and outside_win(staves[o].system, stats[c][0], stats[c][2]):
+            lab_owner[c] = out_code(staves[o].system, stats[c][0] + stats[c][2] - 1)
+        elif 0 <= o < len(staves) and stats[c][0] > win[staves[o].system][1] - \
+                (EDGE_RIGHT_SP - 0.25) * sp and stats[c][4] < 0.6 * sp * sp \
+                and max(stats[c][2], stats[c][3]) < 1.0 * sp:
+            # a small speck wholly right of the staff end (score C: dots in a
+            # column past the right margin, scan debris); larger marks stay
+            lab_owner[c] = D_EDGE
+        elif 0 <= o < len(staves):
+            # bracket hook: a piece that crosses the system start with only
+            # a small part (under 1.5 sp^2) inside it (the top or bottom
+            # serif of a bracket, reaching over the clef)
+            a_, _ = win[staves[o].system]
+            x, y, cw, ch, area = stats[c]
+            if x < a_ <= x + cw - 1 and ch < 1.5 * sp:
+                inside = int((labels[y:y + ch, int(a_):x + cw] == c).sum())
+                if inside < 1.5 * sp * sp:
+                    lab_owner[c] = D_BRACKET
+    for members in groups:
+        o = int(lab_owner[members[0]])
+        if o < OWN_HEADER_BASE:
+            continue
+        gx0 = int(min(stats[c][0] for c in members))
+        gx1 = int(max(stats[c][0] + stats[c][2] for c in members))
+        if gx1 - gx0 < 1.0 * sp and outside_win(o - OWN_HEADER_BASE, gx0, gx1 - gx0):
+            for c in members:
+                lab_owner[c] = D_EDGE
+    split_edge = {c for c in split_labels
+                  if all(outside_win(g, stats[c][0], stats[c][2]) for g in win)}
+    for c in split_edge:
+        lab_owner[c] = D_EDGE
+    split_labels = [c for c in split_labels if c not in split_edge]
+    return win, letters, split_labels
+
+
+def _paint_owners(owner: np.ndarray, rest: np.ndarray, labels: np.ndarray, stats: np.ndarray, lab_owner: np.ndarray,
+                  staves: list, systems: list, win: dict, letters: dict, split_labels: list, sp: float,
+                  thick: int) -> None:
+    """_paint_owners: the owner of each component goes to its pixels (owner); a connector is cut at the staves, and a
+    component that crosses the window of its system (win) is cut there."""
+    w = owner.shape[1]
+    # 4. paint owners
+    mask_rest = rest & (labels > 0)
+    owner[mask_rest] = lab_owner[labels[mask_rest]].astype(np.int32)
+    for c in split_labels:
+        x, y, cw, ch, _ = stats[c]
+        sub = labels[y:y + ch, x:x + cw] == c
+        blk = owner[y:y + ch, x:x + cw]
+        blk[sub] = D_CONNECTOR
+        for i, st in enumerate(staves):
+            r0 = max(y, int(st.top - thick))
+            r1 = min(y + ch, int(st.bottom + thick) + 1)
+            if r1 > r0:
+                s2 = sub[r0 - y:r1 - y]
+                blk[r0 - y:r1 - y][s2] = i
+
+    # 4b. system window, pixel level: a component that reaches from the
+    #     music into the page edge (spine joined to a slur or a border) is
+    #     cut at the window; the part outside is bracket or edge. The first
+    #     letters of a word (word_starts) stay whole.
+    kept = label_mask(labels, list(letters))
+    for i, st in enumerate(staves):
+        a_, b_ = win[st.system]
+        zb = max(0, int(a_ - BRACKET_ZONE_SP * sp))
+        for c0, c1, code in ((0, zb, D_EDGE), (zb, max(0, int(a_)), D_BRACKET),
+                             (min(w, int(b_) + 1), w, D_EDGE)):
+            if c1 > c0:
+                blk = owner[:, c0:c1]
+                blk[(blk == i) & ~kept[:, c0:c1]] = code
+    for grp in systems:
+        if len(grp) > 1:
+            for st in grp:
+                bracket_ink(owner, kept, st, max(0, int(win[st.system][0])), sp)
+
+
+def _staff_labels(page: pymupdf.Page, dpi: int, labels: np.ndarray, stats: np.ndarray, label_boxes: dict,
+                  staves: list, sp: float, thick: int, vector_text: bool) -> None:
+    """_staff_labels: read the names left of the staves (Staff.label). label_boxes: staff index -> its components."""
+    # 5. labels left of staves (OCR or text layer), clef signatures.
+    #    Only text-like components (lower than 2.6 sp, narrower than 8 sp,
+    #    not a thin line piece, not a dot) are read, so incipit staves and
+    #    bracket pieces stay out of the OCR. A bracket reaches below and above the
+    #    letters: a piece up to 3.2 sp high and 4 sp wide is text too (P-086: "[I]"
+    #    printed as one piece 2.9 sp high was never read).
+    for si, comps in label_boxes.items():
+        textish = [c for c in comps if (stats[c][3] < 2.6 * sp or
+                                        (stats[c][3] < 3.2 * sp and stats[c][2] < 4 * sp))
+                   and stats[c][2] < 8 * sp
+                   and not (stats[c][3] <= 2 * thick + 1 and stats[c][2] >= 1.5 * sp)
+                   and stats[c][4] >= 0.03 * sp * sp]   # no line pieces, no dots
+        lines_ = group_components(textish, stats, sp)
+        lines_.sort(key=lambda m: min(stats[c][1] for c in m))
+        parts_txt = []
+        for m in lines_[:3]:
+            gx0 = int(min(stats[c][0] for c in m))
+            gy0 = int(min(stats[c][1] for c in m))
+            gx1 = int(max(stats[c][0] + stats[c][2] for c in m))
+            gy1 = int(max(stats[c][1] + stats[c][3] for c in m))
+            if gx1 - gx0 < 1.2 * sp:
+                continue
+            crop = label_mask(labels[gy0:gy1, gx0:gx1], m)
+            t_ = read_text(page, (gx0, gy0, gx1, gy1), dpi, crop, vector_text, scale_up=True)
+            if not re.search(r"[A-Za-zÀ-ÿ]{2}", t_):
+                t_ = bracket_numeral(crop, sp) or t_
+            parts_txt.append(t_)
+        txt = clean_label(" ".join(t for t in parts_txt if t))
+        if txt:
+            staves[si].label = txt
+
+
 def _footer_discards(owner: np.ndarray, staves: list, sp: float) -> None:
     """_footer_discards: ink below the last staff that does not reach up to it is a page footer (owner D_FOOTER)."""
     h = owner.shape[0]
@@ -1501,208 +1729,13 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
                and max(cw, ch) < 0.6 * sp:
                 lab_owner[c] = D_NOISE
 
-    def find_composer(title_box: tuple[int, int, int, int]):
-        """Composer: a text line above the first staff, below the title,
-        in the right half, its right edge at the right end of the staves
-        (engraver layout); the lowest such line. -> (members, box) or None."""
-        sx_right = max(st.x1 for st in staves)
-        cand = []
-        for members in groups:
-            gx0c = int(min(stats[c][0] for c in members))
-            gy0c = int(min(stats[c][1] for c in members))
-            gx1c = int(max(stats[c][0] + stats[c][2] for c in members))
-            gy1c = int(max(stats[c][1] + stats[c][3] for c in members))
-            if gy1c >= staves[0].top or gy0c <= title_box[1] or gx0c < 0.5 * w \
-               or abs(gx1c - sx_right) > 3 * sp or gx1c - gx0c < 3 * sp \
-               or gy1c - gy0c < 0.8 * sp:
-                continue
-            cand.append((gy1c, members, (gx0c, gy0c, gx1c, gy1c)))
-        if not cand:
-            return None
-        _, mem_c, box = max(cand, key=lambda t: t[0])
-        return mem_c, box
+    at_margin = _page_title(res, page, dpi, rest, labels, stats, groups, heights, staves, sp, vector_text)
 
-    # Title: the tallest centred text line above the first staff.
-    at_margin = False              # the title row has an item near an outer edge
-    if staves and groups:
-        med = float(np.median(heights)) if heights else 0.0
-        best = None
-        top_line = None              # fallback: topmost centred line
-        for members, hh in zip(groups, heights):
-            gx0 = int(min(stats[c][0] for c in members))
-            gy0 = int(min(stats[c][1] for c in members))
-            gx1 = int(max(stats[c][0] + stats[c][2] for c in members))
-            gy1 = int(max(stats[c][1] + stats[c][3] for c in members))
-            if gy1 >= staves[0].top or hh < 1.0 * sp or \
-               gx1 - gx0 < 6 * sp or abs((gx0 + gx1) / 2 - w / 2) > 0.2 * w:
-                continue
-            if not looks_like_text([stats[c][2] for c in members], max(hh, gy1 - gy0)):
-                continue
-            if hh >= 0.9 * med and (top_line is None or gy0 < top_line[2][1]):
-                top_line = (hh, members, (gx0, gy0, gx1, gy1))
-            if hh < 1.4 * med:
-                continue
-            if best is None or hh > best[0]:
-                best = (hh, members, (gx0, gy0, gx1, gy1))
-        if best is None and top_line is not None and find_composer(top_line[2]):
-            # a title in the same size as other text (Suite 1): the topmost
-            # centred line, when a composer line stands below it (a running
-            # head on a later page has none)
-            best = top_line
-        if best is not None:
-            gx0, gy0, gx1, gy1 = best[2]
-            # the whole title line: other groups on the same row (wide word
-            # spacing in large type splits a line into several groups)
-            mem = list(best[1])
-            for members in groups:
-                if members is best[1]:
-                    continue
-                y0m = int(min(stats[c][1] for c in members))
-                y1m = int(max(stats[c][1] + stats[c][3] for c in members))
-                if min(y1m, gy1) - max(y0m, gy0) >= 0.5 * (gy1 - gy0):
-                    mem += members
-                    at_margin = at_margin or margin_item(
-                        (int(min(stats[c][0] for c in members)), y0m,
-                         int(max(stats[c][0] + stats[c][2] for c in members)), y1m), w, sp)
-                    gx0 = min(gx0, int(min(stats[c][0] for c in members)))
-                    gx1 = max(gx1, int(max(stats[c][0] + stats[c][2] for c in members)))
-            best = (best[0], mem, (gx0, gy0, gx1, gy1))
-            crop = rest[gy0:gy1, gx0:gx1] & label_mask(labels[gy0:gy1, gx0:gx1], best[1])
-            res.title = clean_title(read_text(page, best[2], dpi, crop, vector_text))
-            found = find_composer((gx0, gy0, gx1, gy1))
-            if found:
-                mem_c, box = found
-                bx0, by0, bx1, by1 = box
-                crop_c = rest[by0:by1, bx0:bx1] & label_mask(labels[by0:by1, bx0:bx1], mem_c)
-                txt = clean_title(read_text(page, box, dpi, crop_c, vector_text))
-                if len(re.findall(r"[A-Za-z]", txt)) >= 3:
-                    res.composer = txt
+    win, letters, split_labels = _window_owners(labels, stats, lab_owner, staves, systems, groups, split_labels, sp)
+    _paint_owners(owner, rest, labels, stats, lab_owner, staves, systems, win, letters, split_labels, sp, thick)
 
-    # 3b. system window: a staff owns no ink wholly left of its system start
-    #     (- EDGE_LEFT_SP) or right of the system's widest staff end
-    #     (+ EDGE_RIGHT_SP). Left, within BRACKET_ZONE_SP: bracket pieces;
-    #     farther: page edge, spine or a neighbour page. A header owns no
-    #     lone stroke (group narrower than 1 sp) outside the window. Staff x1
-    #     of one staff can be short (broken line ends), so the right limit
-    #     is the widest staff of the system.
-    win: dict[int, tuple[float, float]] = {}
-    for grp in systems:
-        win[grp[0].system] = (min(st.x0 for st in grp) - EDGE_LEFT_SP * sp,
-                              max(st.x1 for st in grp) + EDGE_RIGHT_SP * sp)
-
-    def outside_win(g: int, x: int, cw: int) -> bool:
-        a, b = win[g]
-        return x + cw - 1 < a or x > b
-
-    def out_code(g: int, x_right: float) -> int:
-        """Discard class for ink left or right of the window."""
-        a, _ = win[g]
-        return D_BRACKET if a - BRACKET_ZONE_SP * sp <= x_right < a else D_EDGE
-
-    letters = word_starts(stats, lab_owner, staves, win, sp)
-    for c, o in letters.items():
-        lab_owner[c] = o
-    for c in range(1, n):
-        o = int(lab_owner[c])
-        if c in letters:
-            continue
-        if 0 <= o < len(staves) and outside_win(staves[o].system, stats[c][0], stats[c][2]):
-            lab_owner[c] = out_code(staves[o].system, stats[c][0] + stats[c][2] - 1)
-        elif 0 <= o < len(staves) and stats[c][0] > win[staves[o].system][1] - \
-                (EDGE_RIGHT_SP - 0.25) * sp and stats[c][4] < 0.6 * sp * sp \
-                and max(stats[c][2], stats[c][3]) < 1.0 * sp:
-            # a small speck wholly right of the staff end (score C: dots in a
-            # column past the right margin, scan debris); larger marks stay
-            lab_owner[c] = D_EDGE
-        elif 0 <= o < len(staves):
-            # bracket hook: a piece that crosses the system start with only
-            # a small part (under 1.5 sp^2) inside it (the top or bottom
-            # serif of a bracket, reaching over the clef)
-            a_, _ = win[staves[o].system]
-            x, y, cw, ch, area = stats[c]
-            if x < a_ <= x + cw - 1 and ch < 1.5 * sp:
-                inside = int((labels[y:y + ch, int(a_):x + cw] == c).sum())
-                if inside < 1.5 * sp * sp:
-                    lab_owner[c] = D_BRACKET
-    for members in groups:
-        o = int(lab_owner[members[0]])
-        if o < OWN_HEADER_BASE:
-            continue
-        gx0 = int(min(stats[c][0] for c in members))
-        gx1 = int(max(stats[c][0] + stats[c][2] for c in members))
-        if gx1 - gx0 < 1.0 * sp and outside_win(o - OWN_HEADER_BASE, gx0, gx1 - gx0):
-            for c in members:
-                lab_owner[c] = D_EDGE
-    split_edge = {c for c in split_labels
-                  if all(outside_win(g, stats[c][0], stats[c][2]) for g in win)}
-    for c in split_edge:
-        lab_owner[c] = D_EDGE
-    split_labels = [c for c in split_labels if c not in split_edge]
-
-    # 4. paint owners
-    mask_rest = rest & (labels > 0)
-    owner[mask_rest] = lab_owner[labels[mask_rest]].astype(np.int32)
-    for c in split_labels:
-        x, y, cw, ch, _ = stats[c]
-        sub = labels[y:y + ch, x:x + cw] == c
-        blk = owner[y:y + ch, x:x + cw]
-        blk[sub] = D_CONNECTOR
-        for i, st in enumerate(staves):
-            r0 = max(y, int(st.top - thick))
-            r1 = min(y + ch, int(st.bottom + thick) + 1)
-            if r1 > r0:
-                s2 = sub[r0 - y:r1 - y]
-                blk[r0 - y:r1 - y][s2] = i
-
-    # 4b. system window, pixel level: a component that reaches from the
-    #     music into the page edge (spine joined to a slur or a border) is
-    #     cut at the window; the part outside is bracket or edge. The first
-    #     letters of a word (word_starts) stay whole.
-    kept = label_mask(labels, list(letters))
-    for i, st in enumerate(staves):
-        a_, b_ = win[st.system]
-        zb = max(0, int(a_ - BRACKET_ZONE_SP * sp))
-        for c0, c1, code in ((0, zb, D_EDGE), (zb, max(0, int(a_)), D_BRACKET),
-                             (min(w, int(b_) + 1), w, D_EDGE)):
-            if c1 > c0:
-                blk = owner[:, c0:c1]
-                blk[(blk == i) & ~kept[:, c0:c1]] = code
-    for grp in systems:
-        if len(grp) > 1:
-            for st in grp:
-                bracket_ink(owner, kept, st, max(0, int(win[st.system][0])), sp)
-
-    # 5. labels left of staves (OCR or text layer), clef signatures.
-    #    Only text-like components (lower than 2.6 sp, narrower than 8 sp,
-    #    not a thin line piece, not a dot) are read, so incipit staves and
-    #    bracket pieces stay out of the OCR. A bracket reaches below and above the
-    #    letters: a piece up to 3.2 sp high and 4 sp wide is text too (P-086: "[I]"
-    #    printed as one piece 2.9 sp high was never read).
     if ocr:
-        for si, comps in label_boxes.items():
-            textish = [c for c in comps if (stats[c][3] < 2.6 * sp or
-                                            (stats[c][3] < 3.2 * sp and stats[c][2] < 4 * sp))
-                       and stats[c][2] < 8 * sp
-                       and not (stats[c][3] <= 2 * thick + 1 and stats[c][2] >= 1.5 * sp)
-                       and stats[c][4] >= 0.03 * sp * sp]   # no line pieces, no dots
-            lines_ = group_components(textish, stats, sp)
-            lines_.sort(key=lambda m: min(stats[c][1] for c in m))
-            parts_txt = []
-            for m in lines_[:3]:
-                gx0 = int(min(stats[c][0] for c in m))
-                gy0 = int(min(stats[c][1] for c in m))
-                gx1 = int(max(stats[c][0] + stats[c][2] for c in m))
-                gy1 = int(max(stats[c][1] + stats[c][3] for c in m))
-                if gx1 - gx0 < 1.2 * sp:
-                    continue
-                crop = label_mask(labels[gy0:gy1, gx0:gx1], m)
-                t_ = read_text(page, (gx0, gy0, gx1, gy1), dpi, crop, vector_text, scale_up=True)
-                if not re.search(r"[A-Za-zÀ-ÿ]{2}", t_):
-                    t_ = bracket_numeral(crop, sp) or t_
-                parts_txt.append(t_)
-            txt = clean_label(" ".join(t for t in parts_txt if t))
-            if txt:
-                staves[si].label = txt
+        _staff_labels(page, dpi, labels, stats, label_boxes, staves, sp, thick, vector_text)
     # 6. barlines, printed bar numbers (anchors), movement starts
     num_words = None                   # text-layer words of 1-3 digits (vector pages)
     for k, grp in enumerate(systems):

@@ -14,6 +14,7 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 ### Changed
 - Web app: the deskew of a page (kernel `rotate`) takes about half the time. The pixels are the same.
 - Every piece analyses its pages again once (the analysis code changed).
+- Internal: four passes of `ownership.analyse_page` (title, system window, paint, staff names) are functions of their own. No output changes.
 - Module `bars` is level 1 (it asks `tempo` for a gradual change).
 
 ### Fixed

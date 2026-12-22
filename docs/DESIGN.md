@@ -1869,7 +1869,7 @@ This map comes from function names and headings. Check it when a module exists.
 - **`global`.** `global NAME` is allowed only for a name that the same module assigns
   or defines at top level. For a name of another module write `owner.NAME = value`.
 - **Size.** At most 1 100 definition lines per module. One module is exempt
-  (`ownership`: `analyse_page` is one function of 768 lines; its last passes are the functions `_footer_discards`, `_barline_ends`, `_movement_starts`, `_system_marks` and `_staff_steps`).
+  (`ownership`: `analyse_page` is one function of 573 lines; its later passes are the functions `_page_title`, `_window_owners`, `_paint_owners`, `_staff_labels` (1.4.0), `_footer_discards`, `_barline_ends`, `_movement_starts`, `_system_marks` and `_staff_steps`).
 - **Pickles.** Saved `.lines` files hold class paths. Files of 0.4.2 say `__main__.Strip`;
   files written since 0.5.0-dev.2 say `partitor.model.Strip`. The reader (`_LinesUnpickler`, in `lines`)
   accepts `__main__`, `partitor`, `pt` and every `partitor.*` path for `Strip` and `RestRun`
