@@ -5,10 +5,10 @@ pack may give for a few heavy pixel operations. On Linux every entry is None and
 analysis runs as it always did (cv2, numpy).
 
 The modules of the stage-cache hash may not import `hooks`, so `cli_main.apply_pack` copies the
-functions of the hooks `morph`, `rotate`, `warp_y`, `dewarp`, `components` and `clef_screen` into ACCEL, as it
-does for vision._TESS. A function returns the array (or scores) or None for an input it does not take (the
+functions of the hooks `morph`, `rotate`, `warp_y`, `dewarp`, `components`, `binarize`, `divide` and `clef_screen`
+into ACCEL, as it does for vision._TESS. A function returns the array (or scores) or None for an input it does not take (the
 caller then uses the code below). A function that gives an answer gives the same bytes as the code it
-replaces (morph, rotate, warp_y, dewarp, components); the scores of clef_screen are approximate and only choose
+replaces (all but clef_screen); the scores of clef_screen are approximate and only choose
 which candidates cv2 computes exactly (clef._clef_once).
 
 This module imports no image package at the top: a light command does not load them."""
@@ -16,7 +16,8 @@ from __future__ import annotations
 
 import math
 
-ACCEL: dict = {"morph": None, "rotate": None, "warp_y": None, "dewarp": None, "components": None, "clef_screen": None}
+ACCEL: dict = {"morph": None, "rotate": None, "warp_y": None, "dewarp": None, "components": None,
+               "binarize": None, "divide": None, "clef_screen": None}
 
 
 def morph_ex(src, mode: int, kernel):

@@ -2107,10 +2107,10 @@ Policy of the maintainer (keep it):
   `default_library`, `locked_hint`, `setup_hint` (the hint when the library folder lacks `inbox/`
   or `library/`; Linux: `partitor-init`), `ask_handler` and `event_handler` (the question
   protocol, below; Linux: `None`), `can_fork` (worker processes may be forked; Linux: `os.fork`
-  exists; the browser: no), and the kernel hooks `morph`, `rotate`, `warp_y`, `dewarp`, `components` and `clef_screen` (a function that does one heavy
+  exists; the browser: no), and the kernel hooks `morph`, `rotate`, `warp_y`, `dewarp`, `components`, `binarize`, `divide` and `clef_screen` (a function that does one heavy
   pixel operation for the platform, or `None`; Linux: `None`; see "Kernels of the browser" below) (`hooks.HOOKS`). `hooks.API` is the version of this list
   (2 since `setup_hint`, 3 since `ocr_runner` and `ocr_id`, 4 since `ask_handler` and
-  `event_handler`, 5 since `can_fork`, 6 since `ocr_langs`, 7 since the kernel hooks, 8 since `dewarp` and `components`); a new hook raises it. `hooks` imports
+  `event_handler`, 5 since `can_fork`, 6 since `ocr_langs`, 7 since the kernel hooks, 8 since `dewarp` and `components`, 9 since `binarize` and `divide`); a new hook raises it. `hooks` imports
   nothing from the package. Callers use `hooks.NAME` (rule R1: `install` rebinds the names).
 - **Platform packs.** A pack is a package in `platforms/<os>/` (Windows: `partitor_windows`;
   the web browser: `partitor_browser` in `platforms/browser/`). It

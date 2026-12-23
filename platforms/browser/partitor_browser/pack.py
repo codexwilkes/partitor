@@ -13,7 +13,7 @@ kernel hooks give None, and the questions go to input() as on Linux.
 API must equal partitor.hooks.API; HOOKS names the hooks this pack replaces."""
 from __future__ import annotations
 
-API = 8
+API = 9
 HOOKS = ("available_memory", "console_init", "ocr_runner", "ocr_id", "ocr_langs", "default_library", "setup_hint",
          "ask_handler", "event_handler", "can_fork", "morph", "rotate", "warp_y", "dewarp", "components", "clef_screen")
 LIBRARY = "/partitor"            # the IndexedDB folder (IDBFS) that web/worker.js mounts

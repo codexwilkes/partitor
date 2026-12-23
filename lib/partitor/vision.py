@@ -37,8 +37,13 @@ def flatten(grey: np.ndarray) -> np.ndarray:
     k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))
     bg = morph_ex(small, cv2.MORPH_CLOSE, k)
     bg = cv2.GaussianBlur(bg, (0, 0), 3)
-    bg = cv2.resize(bg, (w, h), interpolation=cv2.INTER_LINEAR).astype(np.float32)
-    norm = grey.astype(np.float32) / np.maximum(bg, 1.0) * 255.0
+    bg = cv2.resize(bg, (w, h), interpolation=cv2.INTER_LINEAR)
+    fast = ACCEL["divide"]                          # a platform kernel: the same bytes (hooks.divide)
+    if fast is not None:
+        out = fast(grey, bg)
+        if out is not None:
+            return out
+    norm = grey.astype(np.float32) / np.maximum(bg.astype(np.float32), 1.0) * 255.0
     return np.clip(norm, 0, 255).astype(np.uint8)
 
 
@@ -61,6 +66,11 @@ def binarize(norm: np.ndarray) -> np.ndarray:
     that a global threshold drops (Otsu is low on a page with very dark
     ink, so the paper guard must not depend on it)."""
     otsu, _ = cv2.threshold(norm, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    fast = ACCEL["binarize"]                        # a platform kernel: the same bytes (hooks.binarize)
+    if fast is not None:
+        out = fast(norm, int(otsu), PAPER_GUARD)      # otsu of a uint8 image is a whole number
+        if out is not None:
+            return out
     glob = norm < otsu
     loc = sauvola(norm) & (norm < PAPER_GUARD)
     return glob | loc

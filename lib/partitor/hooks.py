@@ -16,7 +16,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-API = 8                          # 2: setup_hint; 3: ocr_runner, ocr_id; 4: ask_handler, event_handler; 5: can_fork; 6: ocr_langs; 7: morph, rotate, warp_y, clef_screen; 8: dewarp, components
+API = 9                          # 2: setup_hint; 3: ocr_runner, ocr_id; 4: ask_handler, event_handler; 5: can_fork; 6: ocr_langs; 7: morph, rotate, warp_y, clef_screen; 8: dewarp, components; 9: binarize, divide
 PACK = None                      # the installed pack (a module or object); None on Linux
 
 _GIB = 1 << 30
@@ -150,6 +150,22 @@ def components():
     return None
 
 
+def binarize():
+    """binarize -> a function (norm, otsu, guard) -> bool array or None, or None. Linux: None, which keeps the
+    cv2.boxFilter code of vision.binarize. norm is a 2-D uint8 array (the flattened grey), otsu and guard whole numbers.
+    The function gives (norm < otsu) | (vision.sauvola(norm) & (norm < guard)): the same bytes as a C-contiguous,
+    writable bool array, or None for an input it does not take."""
+    return None
+
+
+def divide():
+    """divide -> a function (grey, bg) -> uint8 array or None, or None. Linux: None, which keeps the numpy
+    code of vision.flatten. grey and bg are 2-D uint8 arrays of one shape (the page and its background). The function
+    gives grey / max(bg, 1) * 255 in float32, cut to 0..255 and truncated to uint8 (the same bytes), or None for an input
+    it does not take."""
+    return None
+
+
 def clef_screen():
     """clef_screen -> a function (a, lines, colmask, m, taps, templates, cand) -> float64 array or None, or None.
     Linux: None, which keeps the loop over all candidates in clef._clef_once. The arrays a, lines, colmask are
@@ -162,7 +178,7 @@ def clef_screen():
 
 HOOKS = ("available_memory", "console_init", "tesseract_path", "ocr_runner", "ocr_id", "ocr_langs",
          "default_library", "locked_hint", "setup_hint", "ask_handler", "event_handler", "can_fork",
-         "morph", "rotate", "warp_y", "dewarp", "components", "clef_screen")
+         "morph", "rotate", "warp_y", "dewarp", "components", "binarize", "divide", "clef_screen")
 _LINUX = {name: globals()[name] for name in HOOKS}
 
 

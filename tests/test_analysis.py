@@ -66,7 +66,7 @@ class TestConditioning(unittest.TestCase):
         g[100:104, 50:750] = 60            # dark stroke
         g[300:304, 50:750] = bg[300:304, 50:750] * 0.72   # light grey stroke
         g = g.astype(np.uint8)
-        ink = pt.binarize(pt.flatten(g))
+        ink = vision.binarize(pt.flatten(g))       # hooks.binarize shares the name
         self.assertGreater(ink[100:104, 60:740].mean(), 0.95)
         self.assertGreater(ink[300:304, 60:740].mean(), 0.9)
         self.assertLess(ink[400:600].mean(), 0.01)       # no false ink on shading
@@ -78,7 +78,7 @@ class TestConditioning(unittest.TestCase):
         g[150:153, 20:280] = 170
         g = np.clip(g.astype(int) + rng.integers(-8, 9, g.shape), 0, 255).astype(np.uint8)
         n = pt.flatten(g)
-        ink = pt.binarize(n)
+        ink = vision.binarize(n)
         _, otsu = cv2.threshold(n, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
         self.assertTrue(np.all(ink[otsu > 0]))
         self.assertLess(ink[200:300].mean(), 0.005)        # noise stays paper
