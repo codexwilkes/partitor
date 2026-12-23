@@ -49,9 +49,13 @@ from @fontsource 5.3.0, in platforms/browser/web/vendor/):
 
 Browser version (platforms/browser/): not in this repository.
 platforms/browser/build-browser.py downloads these files (versions and sha256
-in platforms/browser/manifest.json) and puts them, unmodified, in the built
-folder dist/ with a THIRD-PARTY.txt list:
-  pyodide 0.29.5 (core files)    MPL-2.0; its Python standard library PSF-2.0
+in platforms/browser/manifest.json) and puts them, unmodified (python_stdlib:
+packed again), in the built folder dist/ with a THIRD-PARTY.txt list:
+  pyodide 0.29.5 (core files)    MPL-2.0
+  python_stdlib 0.29.5           PSF-2.0; the parts of Pyodide MPL-2.0 (the Python
+                                 standard library of Pyodide 0.29.5, compiled by the
+                                 Pyodide project; the same files, packed again
+                                 with compression)
   numpy 2.2.5                    BSD-3-Clause      (Pyodide build)
   opencv-python 4.11.0.86        Apache-2.0        (Pyodide build)
   pyyaml 6.0.2                   MIT               (Pyodide build)

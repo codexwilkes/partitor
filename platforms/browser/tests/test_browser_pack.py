@@ -309,6 +309,31 @@ class EntryTests(unittest.TestCase):
             raise SystemExit("bad")
         self.assertEqual(self.run_main(msg)[0], 1)
 
+    def test_warm_does_one_step_a_call_and_says_when_none_is_left(self):
+        done = []
+        steps = tuple((lambda n=n: done.append(n)) for n in range(3))
+        with mock.patch.multiple(self.entry, WARM_STEPS=steps, _warmed=0):
+            self.assertEqual([self.entry.warm() for _ in range(5)], [True, True, False, False, False])
+        self.assertEqual(done, [0, 1, 2])                    # each step once, in order
+
+    def test_a_warm_step_that_fails_is_not_done_again(self):
+        done = []
+
+        def bad():
+            done.append("bad")
+            raise RuntimeError("no font")
+        with mock.patch.multiple(self.entry, WARM_STEPS=(bad, lambda: done.append("next")), _warmed=0):
+            with self.assertRaises(RuntimeError):
+                self.entry.warm()
+            self.assertFalse(self.entry.warm())
+        self.assertEqual(done, ["bad", "next"])
+
+    def test_the_first_warm_step_installs_the_pack_before_its_values_are_applied(self):
+        with mock.patch.object(self.entry.cli_main, "apply_pack", side_effect=lambda: self.assertIs(hooks.PACK, pack)) as ap, \
+                mock.patch.object(self.entry, "_warmed", 0):
+            self.assertTrue(self.entry.warm())
+        ap.assert_called_once_with()
+
     def test_run_twice_in_one_python(self):
         self.assertEqual(self.run_main(lambda: 0)[0], 0)
         self.assertEqual(self.run_main(lambda: 3)[0], 3)

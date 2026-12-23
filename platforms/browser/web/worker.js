@@ -147,10 +147,21 @@ async function loadKernels(build) {
   try { return await setupKernels(await fetchBytes("kernels.wasm" + V)); }
   catch (e) { out(`kernels not loaded: ${e}\n`); return "error"; }
 }
+// After the start-up: the imports and values that the first analysis needs (entry.warm, about 0.5 s). Each step is a
+// task of its own: a command that waits for heavyReady runs first, and one that comes meanwhile waits for one step
+// at most. An error is one line in the console; the command then does the work itself.
+function warmUp(entry, mark) {
+  const step = () => {
+    let more = false;
+    try { more = entry.warm(); } catch (e) { console.debug(`[start-up] warm-up not used: ${e}`); return; }
+    if (more) setTimeout(step, 0); else mark("warm");
+  };
+  setTimeout(step, 0);
+}
 // The heavy part: numpy, OpenCV, PyMuPDF and Tesseract. The page shows the library without them; every
 // command except the light ones (LIGHT) waits for this (heavyReady).
 let heavyReady = null;
-function startHeavy(py, build, t0) {
+function startHeavy(py, build, t0, entry) {
   const mark = name => console.debug(`[start-up] ${name} ${((performance.now() - t0) / 1000).toFixed(2)} s`);
   return heavyReady = (async () => {
     await py.loadPackage(["numpy", "opencv-python", "./" + build.pymupdf]);
@@ -167,6 +178,7 @@ function startHeavy(py, build, t0) {
     } catch (e) { out(`OCR not loaded: ${e}\n`); }
     mark("ocr ready");
     postMessage({heavy: {ocr, kernels}});
+    warmUp(entry, mark);
     for (const l of OCR_LANGS.slice(1)) fetch(l + ".traineddata", {priority: "low"}).then(r => r.arrayBuffer(), () => {});   // warm the HTTP cache only; no byte is kept
     return ocr;
   })();
@@ -228,7 +240,7 @@ sys.path[:0] = ["/engine/lib", "/engine/platforms/browser"]
   mark("entry imported, ready");
   postMessage({ready: ((performance.now() - t0) / 1000).toFixed(1), ocr: "loading", version: build.version,
                items: lib.items, info: lib.info, logo: logoNow(entry), recovered});
-  startHeavy(py, build, t0);
+  startHeavy(py, build, t0, entry);
   return {py, entry};
 })();
 ready.catch(e => postMessage({error: String(e)}));

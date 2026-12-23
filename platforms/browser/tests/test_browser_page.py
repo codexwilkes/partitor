@@ -1519,9 +1519,21 @@ class StartUpTests(unittest.TestCase):
         self.assertIn('py.loadPackage(["pyyaml"])', w)              # the list needs only this
         self.assertLess(w.index('py.loadPackage(["pyyaml"])'), w.index("postMessage({ready"))
         self.assertGreater(w.index('py.loadPackage(["numpy"'), w.index("function startHeavy"))
-        self.assertIn("startHeavy(py, build, t0);", w)
-        self.assertLess(w.index("postMessage({ready"), w.index("startHeavy(py, build, t0);"))
+        self.assertIn("startHeavy(py, build, t0, entry);", w)
+        self.assertLess(w.index("postMessage({ready"), w.index("startHeavy(py, build, t0, entry);"))
         self.assertNotIn("setupOcr(", w[:w.index("function startHeavy")])   # OCR starts with the heavy part
+
+    def test_the_worker_warms_up_after_the_start_and_a_waiting_command_goes_first(self):
+        """entry.warm runs in tasks of its own (setTimeout) after the page is told that everything is loaded; a failure
+        stops neither the start nor a command."""
+        w = (self.WEB / "worker.js").read_text(encoding="utf-8")
+        start = w[w.index("function startHeavy"):w.index("const ready = ")]
+        self.assertLess(start.index("postMessage({heavy"), start.index("warmUp(entry, mark);"))
+        self.assertNotIn("await warmUp", w)
+        fn = w[w.index("function warmUp"):w.index("// The heavy part")]
+        self.assertEqual(fn.count("setTimeout(step, 0)"), 2)                    # the first step, too, is a later task
+        self.assertRegex(fn, r"try \{ more = entry\.warm\(\); \} catch \(e\) \{ console\.debug\(")
+        self.assertEqual(w.count("entry.warm()"), 1)
 
     def test_only_the_light_commands_skip_the_wait(self):
         w = (self.WEB / "worker.js").read_text(encoding="utf-8")

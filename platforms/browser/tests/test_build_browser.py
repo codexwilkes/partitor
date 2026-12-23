@@ -96,6 +96,12 @@ class ManifestTests(unittest.TestCase):
         names = set()
         for it in bb.load_manifest(PACK / "manifest.json"):
             names |= {it["file"]} if "file" in it else set(it["extract"].values())
+        lib = [it for it in bb.load_manifest(PACK / "manifest.json") if it.get("file") == "python_stdlib.zip"]
+        self.assertEqual(len(lib), 1)
+        self.assertIn("/pyc/", lib[0]["url"])                      # the compiled library, not the .py one of the npm file
+        self.assertIs(lib[0]["deflate"], True)
+        ids = {it["id"]: it["version"] for it in bb.load_manifest(PACK / "manifest.json")}
+        self.assertEqual(ids["python_stdlib"], ids["pyodide"])     # one Pyodide release: one Python, one magic number
         for f in ("pyodide.js", "pyodide.asm.wasm", "pyodide-lock.json", "python_stdlib.zip",
                   "tesseract-core-simd.js", "tesseract-core-simd.wasm", "eng.traineddata", "deu.traineddata",
                   "lat.traineddata", "ita.traineddata", "fra.traineddata"):
@@ -146,6 +152,14 @@ class ManifestTests(unittest.TestCase):
     def test_path_in_a_name_is_refused(self):
         self.bad({"downloads": [entry(file="../x.whl")]}, "not a plain file name")
         self.bad({"downloads": [entry(file=".hidden")]}, "not a plain file name")
+
+    def test_deflate_is_only_for_a_zip_file(self):
+        self.assertEqual(len(bb.load_manifest(self.write({"downloads": [entry(file="x.zip", deflate=True)]}))), 1)
+        self.bad({"downloads": [entry(deflate=True)]}, "'deflate' is only true")
+        self.bad({"downloads": [entry(file="x.zip", deflate="yes")]}, "'deflate' is only true")
+        e = entry(extract={"a": "b.zip"}, deflate=True)
+        del e["file"]
+        self.bad({"downloads": [e]}, "'deflate' is only true")
 
     def test_a_name_from_two_downloads(self):
         self.bad({"downloads": [entry(), entry(id="y")]}, "comes from two downloads")
@@ -205,6 +219,27 @@ class Sha256Tests(unittest.TestCase):
                 bb.obtain(entry(), cache)
         self.assertIn("download failed", str(cm.exception))
         self.assertEqual(list(cache.iterdir()), [])
+
+    def test_deflate_keeps_the_members_and_gives_the_same_bytes_for_any_order_and_stamp(self):
+        data = {"b/x.pyc": b"\0" * 5000, "a.pyc": b"abc" * 900}
+        for n, (names, year) in enumerate(((["b/x.pyc", "a.pyc"], 2024), (["a.pyc", "b/x.pyc"], 2025))):
+            with zipfile.ZipFile(self.d / f"s{n}.zip", "w", zipfile.ZIP_STORED) as z:
+                for name in names:
+                    z.writestr(zipfile.ZipInfo(name, (year, 1, 2, 3, 4, 6)), data[name])
+            out = self.d / f"o{n}"
+            out.mkdir()
+            self.assertEqual(bb.place({"id": "p", "file": "lib.zip", "deflate": True}, self.d / f"s{n}.zip", out), ["lib.zip"])
+        got = (self.d / "o0" / "lib.zip").read_bytes()
+        self.assertEqual(got, (self.d / "o1" / "lib.zip").read_bytes())
+        self.assertLess(len(got), (self.d / "s0.zip").stat().st_size // 4)
+        with zipfile.ZipFile(self.d / "o0" / "lib.zip") as z:
+            self.assertEqual(z.namelist(), ["a.pyc", "b/x.pyc"])
+            self.assertEqual({n: z.read(n) for n in z.namelist()}, data)
+
+    def test_deflate_of_a_file_that_is_no_zip_stops_the_build(self):
+        with self.assertRaises(bb.BuildError) as cm:
+            bb.deflate_zip(self.src, self.d / "out.zip", "lib")
+        self.assertIn("lib: src.bin is not a zip file", str(cm.exception))
 
     def test_extract_takes_only_the_named_members(self):
         tgz = self.d / "p.tgz"

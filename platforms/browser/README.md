@@ -75,7 +75,8 @@ with the same output). The kernels serve six hooks of the pack (`morph`, `rotate
 
 | Download | Version | Licence | From |
 |---|---|---|---|
-| pyodide (core files) | 0.29.5 | MPL-2.0 (Python standard library: PSF-2.0) | npm registry |
+| pyodide (core files) | 0.29.5 | MPL-2.0 | npm registry |
+| python_stdlib (Python standard library as `.pyc` files) | 0.29.5 | PSF-2.0 (the parts of Pyodide: MPL-2.0) | Pyodide 0.29.5 distribution, `pyc/` |
 | numpy | 2.2.5 | BSD-3-Clause | Pyodide 0.29.5 distribution (cdn.jsdelivr.net/pyodide) |
 | opencv-python | 4.11.0.86 | Apache-2.0 | Pyodide 0.29.5 distribution |
 | pyyaml | 6.0.2 | MIT | Pyodide 0.29.5 distribution |
@@ -97,6 +98,10 @@ them at low priority after "ocr ready", only to warm the HTTP cache). A language
 when its `ocr_languages` says so (`web/ocr-bridge.js`: one Tesseract per language set, loaded on first use). Tesseract itself is
 another build than the Ubuntu program, so a word can read differently there (as for English). The `tessdata` (best)
 file of the same tag is another file.
+
+`python_stdlib.zip` is the compiled standard library that the Pyodide project publishes for the same release. Its files
+are stored without compression (9.7 MB), and the host does not compress `.zip` files, so the build packs them again
+with deflate (4.2 MB, the same files, `"deflate": true` in `manifest.json`).
 
 The Pyodide packages are not on the npm registry or PyPI; the build takes them from the Pyodide
 distribution, which Pyodide itself loads them from.

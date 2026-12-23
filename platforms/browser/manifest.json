@@ -14,9 +14,19 @@
         "package/pyodide.mjs": "pyodide.mjs",
         "package/pyodide.asm.js": "pyodide.asm.js",
         "package/pyodide.asm.wasm": "pyodide.asm.wasm",
-        "package/python_stdlib.zip": "python_stdlib.zip",
         "package/pyodide-lock.json": "pyodide-lock.json"
       }
+    },
+    {
+      "id": "python_stdlib",
+      "comment": "The standard library of the same Pyodide release as .pyc files (the project's own pyc distribution): the start does not compile it. The build packs it again with deflate.",
+      "version": "0.29.5",
+      "licence": "PSF-2.0 (the parts of Pyodide: MPL-2.0)",
+      "project": "https://github.com/pyodide/pyodide",
+      "url": "https://cdn.jsdelivr.net/pyodide/v0.29.5/pyc/python_stdlib.zip",
+      "sha256": "7cfd57f2146fb73aa4625a294d5c1ec6c63d2a9d691794e8a55ad745102f12b9",
+      "file": "python_stdlib.zip",
+      "deflate": true
     },
     {
       "id": "numpy",

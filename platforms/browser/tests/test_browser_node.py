@@ -541,6 +541,20 @@ class NodePycTests(unittest.TestCase):
         self.assertEqual(with_["modules"], without["modules"])
         print(f"\ncold import (s) without {without['seconds']}\n                with    {with_['seconds']}", file=sys.stderr)
 
+    def test_the_standard_library_is_compiled_and_the_warm_up_leaves_nothing_to_load(self):
+        """The start compiles no module of the standard library: python_stdlib.zip holds no .py file, and each .pyc is of this Python.
+        entry.warm does its steps in Pyodide with the real packages."""
+        r = subprocess.run([NODE, str(PACK / "tests" / "node-start.mjs"), str(DIST), str(self.work / "engine.zip")],
+                           capture_output=True, text=True, timeout=600)
+        self.assertEqual(r.returncode, 0, r.stdout[-1500:] + r.stderr[-1500:])
+        got = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertGreater(got["members"], 400)
+        self.assertEqual(got["bad"], [])
+        self.assertGreater(got["loaded"], 100)
+        self.assertEqual(got["compiled"], [])
+        self.assertEqual(got["steps"], 4)
+        self.assertEqual(got["state"], {"pack": "partitor_browser.pack", "build": True, "font": True, "hash": 1})
+
     def test_an_archive_of_another_python_is_not_unpacked(self):
         site = str(self.work / "a" / "site-pyc.zip")
         build = json.loads((DIST / "build.json").read_text(encoding="utf-8"))

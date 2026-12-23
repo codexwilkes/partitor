@@ -17,7 +17,7 @@ native integer (WebAssembly has 32 bits).
 | File | Job |
 |---|---|
 | `partitor_browser/pack.py` | The hooks: OCR through `js.partitorOcr`, `ocr_id` from `js.partitorOcrVersion`, library `/partitor`, a fixed memory value (2 GiB; the page cannot read free memory, and the value only caps the job count), no console set-up, the setup hint; the question protocol: `ask_handler` sends each question as JSON to `js.partitorAsk`, `event_handler` sends each event to `js.partitorEvent` (`BEFORE_ASK` and `ON_EVENT`: the entry's proof column). |
-| `partitor_browser/entry.py` | `run(*args)`: sets `PARTITOR_JOBS=1`, calls `hooks.install(pack)`, runs one command, returns the exit code. |
+| `partitor_browser/entry.py` | `run(*args)`: sets `PARTITOR_JOBS=1`, calls `hooks.install(pack)`, runs one command, returns the exit code. `warm()`: one step of the warm-up (see "Start-up"). |
 | `web/worker.js` | The Web Worker: loads Pyodide, PyYAML and `engine.zip`, says ready, then loads numpy, OpenCV, PyMuPDF (with their `.pyc` from `site-pyc.zip`) and the OCR (English) in the background (see "Start-up"); mounts the library at `/partitor` (IDBFS; not `/lib`, which hides the packages of Pyodide); waits for the page's answer (`SharedArrayBuffer` and `Atomics.wait`) to a question as data (`partitorAsk`), or to `input()` without it; passes the engine's events to the page (`partitorEvent`); gives the page's stop byte to Pyodide (`setInterruptBuffer`). |
 | `web/ocr-bridge.js` | Loads the WebAssembly Tesseract and gives `partitorOcr(bytes, width, height, digits)`: one line (page segmentation mode 7), digits 0-9 for bar numbers, as `tesseract --psm 7` on Linux. English is loaded at start; another language comes through `opts.loadLang(lang)` (synchronous) on first use. |
 | `mkpyc.mjs` | Run by `build-browser.py` in Node: compiles the `.pyc` files of the engine and of the packages with Pyodide (`engine-pyc.zip`, `site-pyc.zip`, `pyc-info.json`). |
@@ -106,12 +106,21 @@ upload, the browser cannot keep using an old worker with a new page.
   viewport, a new browser context for each run (empty cache and storage), the page served from localhost (no network time),
   CPU throttling 4x (DevTools `Emulation.setCPUThrottlingRate`): the page said ready after 7.8, 6.9 and 7.4 s (5.8 s without
   throttling). A real phone has a slower network and other limits; the figure only shows the trend.
-- **Start-up.** The worker says ready after Pyodide, PyYAML, `engine.zip`, the library sync and the engine import (about 5.7 s in
-  headless Chromium from localhost, partitor 1.0.2, no network time). It loads numpy, OpenCV, PyMuPDF and the English OCR data in the
-  background (about 9 s in all). Every command except the library list waits for that load (`heavyReady`). The library list (list,
+- **Start-up.** The worker says ready after Pyodide, PyYAML, `engine.zip`, the library sync and the engine import. It loads numpy,
+  OpenCV, PyMuPDF and the English OCR data in the background. Headless Chromium from localhost (no network time), laptop i7-10610U, the
+  build before the compiled standard library and the build with it alternated, 3 runs each: ready 3.8 to 4.7 s before, 1.4 to 1.5 s
+  now; all loaded 6.7 to 7.2 s before, 3.9 to 4.1 s now. Every command except the library list waits for that load (`heavyReady`). The library list (list,
   delete, Save zip, Show proof) needs none of it. The page keeps the list of the last visit in `localStorage` (`partitor-app-list`, a
   copy; the library stays in IndexedDB) and shows it, with the buttons off, until the worker says ready; a list of another build is
-  not shown. The big files start to download at once, at low priority. Since 1.1.3 the build compiles `.pyc` files with Pyodide
+  not shown. The big files start to download at once, at low priority.
+  The Python standard library is the compiled one that the Pyodide project publishes for the same release (`python_stdlib.zip` with
+  `.pyc` files; `manifest.json`): with the `.py` one of the npm package every start compiled the modules that it imports, more than half
+  of the time until "ready". The `.pyc` files fit only the Python that made them, so the two entries `pyodide` and `python_stdlib`
+  of `manifest.json` always have the same version (a test checks it). A traceback of a standard library module shows no source lines.
+  After the load the worker does the first steps of an analysis before a command asks for them (`warmUp`, `entry.warm`): the hooks
+  with the import of the image libraries, the engine modules, the cache key, and the music font, about 0.8 s on this laptop. Each
+  step is a task of its own, after a command that already waits, so a command waits for one step at most.
+  Since 1.1.3 the build compiles `.pyc` files with Pyodide
   itself (`mkpyc.mjs`, in Node): `engine.zip` holds the `.pyc` of the engine and of the pack, and `site-pyc.zip` those of numpy,
   OpenCV, PyYAML and PyMuPDF. The worker unpacks them only when its Python equals the one that compiled them (`build.json`: `python`,
   `pyc_tag`); otherwise it skips the archive and says so in the console. Two builds give the same bytes. The OCR reads only
@@ -119,8 +128,8 @@ upload, the browser cannot keep using an old worker with a new page.
   first use by a synchronous request (`loadLang` in `web/ocr-bridge.js`). Numbers for each release: `CHANGELOG.md`.
   Tried and left out (2026-12-19): a Pyodide memory snapshot restored in 0.3 s, but it is private and experimental in Pyodide 0.29.5
   (no in-memory files, `loadPackage` cannot run before it, and a restored `import numpy` raised a fatal error). Try again with a later Pyodide.
-- **Download.** About 56 MiB at the first visit, and about 64 MiB once the four other OCR languages have loaded in the background
-  (`dist/` of 1.2.0, without compression); the browser caches it. The largest file is the PyMuPDF wheel (17.5 MiB). The build checks
+- **Download.** About 58 MiB at the first visit, and about 66 MiB once the four other OCR languages have loaded in the background
+  (`dist/`, without compression of the transfer; the compiled standard library adds 1.7 MiB); the browser caches it. The largest file is the PyMuPDF wheel (17.5 MiB). The build checks
   that no file is above 25 MiB (a limit of Cloudflare Pages).
 - **Minimum browser.** Pyodide 0.29.5 uses class static blocks, a JavaScript syntax that Safari
   reads from 16.4 (Chrome 94, Firefox 93, Edge 94). An older Safari stops at

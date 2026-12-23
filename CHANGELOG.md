@@ -8,6 +8,11 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+### Changed
+- Web app: a faster start. The Python standard library comes as compiled files (the ones that the Pyodide project publishes for the same release), so the start does not compile it. Headless Chromium on one laptop, old and new alternated, 3 runs each: the page is ready after 1.4 to 1.5 s instead of 3.8 to 4.7 s, and everything is loaded after 3.9 to 4.1 s instead of 6.7 to 7.2 s. The first visit downloads 1.7 MiB more (about 58 MiB).
+- Web app: after the start, the worker does the first steps of an analysis (image libraries, engine modules, cache key, music font) before a command asks for them, so the first analysis starts sooner. A command that already waits goes first.
+- `build-browser.py`: a download in `manifest.json` may have `"deflate": true` (a `.zip` file that the build packs again with compression).
+
 ## 1.4.0 — 2026-12-22
 
 Cleaner parts: `rit.`, `rall.`, and `accel.` stand in every part, and the parts no longer print publisher lines or pieces of the system bracket.

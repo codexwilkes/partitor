@@ -72,7 +72,7 @@ platforms/browser/deploy-browser.sh
 Check: open each address (`<project>.pages.dev`, and the custom domain) in a private window.
 Access must ask for a log-in. After the log-in,
 the site root must say "Ready" (and `/dev`: "Ready"), not that it needs the COOP and COEP headers. The
-first visit downloads about 52 MiB. If the Access session ends while the page is open, the next
+first visit downloads about 58 MiB. If the Access session ends while the page is open, the next
 file the page loads fails: reload the page and log in again. The library is in the storage of this
 address in this browser: another browser, or a new address, starts empty.
 

@@ -35,6 +35,42 @@ def run(*args: str) -> int:
     return rc if isinstance(rc, int) else 1
 
 
+def _warm_pack() -> None:
+    hooks.install(pack)
+    cli_main.apply_pack()                          # imports numpy, OpenCV, and PyMuPDF
+
+
+def _warm_engine() -> None:
+    from partitor import build, ownership          # noqa: F401 - the imports are the work
+
+
+def _warm_key() -> None:
+    from partitor import stagecache
+    stagecache.environment_id()                    # stagecache keeps the hash of the sources
+
+
+def _warm_font() -> None:
+    from partitor import clef
+    clef._clef_template("G", 21.0, 1.0)            # clef keeps the music font
+
+
+WARM_STEPS = (_warm_pack, _warm_engine, _warm_key, _warm_font)
+_warmed = 0
+
+
+def warm() -> bool:
+    """warm: do the next step of the work that the first analysis of the session needs anyway, before a command asks for
+    it (about 0.5 s in all). Returns True while a step is left. web/worker.js calls it after the start-up, each step as
+    a task of its own, so that a command waits for one step at most. Every step gives what the command would make itself,
+    so a command before, between, or without the steps has the same output. A step that fails raises and is not
+    done again: the command then does the work and reports the error."""
+    global _warmed
+    if _warmed < len(WARM_STEPS):
+        _warmed += 1
+        WARM_STEPS[_warmed - 1]()
+    return _warmed < len(WARM_STEPS)
+
+
 # The developer test page (web/dev.html, partitor_browser/page.py). Each function returns JSON
 # text, so that web/worker.js needs no conversion of Python values.
 _watcher = None

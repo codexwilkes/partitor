@@ -2026,7 +2026,8 @@ Policy of the maintainer (keep it):
     the package archive only when its Python equals the one that compiled it (`build.json`). English OCR data
     is read at start, the other languages on first use (`ocr-bridge.js`, `loadLang`; the list `partitorOcrLangs()` is
     unchanged). The clef templates are drawn with a `TextWriter` and one `Font` object (`clef._clef_template`): the same
-    pixels as `insert_text`, a test pins them. Details: `docs/BROWSER-INTERNALS.md`, "Limits in detail".
+    pixels as `insert_text`, a test pins them. The standard library is the compiled one of the Pyodide project, packed again
+    with deflate by the build, and `entry.warm` does the first steps of an analysis after the start. Details: `docs/BROWSER-INTERNALS.md`, "Limits in detail".
   - Exact numpy in the core (1.2.6, output unchanged; Linux gains too). The loops over connected components of
     `ownership.analyse_page` (first owner, labels above a staff, bar-number zone, the word test, repeat dots) and of
     `word_starts` and `mark_bracket_tip` test numpy columns of `stats` with the comparisons of the loops, in the same

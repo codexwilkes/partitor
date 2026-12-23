@@ -68,7 +68,7 @@ class BuildError(RuntimeError):
 def load_manifest(path: Path) -> list[dict]:
     """load_manifest -> the downloads of manifest.json, checked: id, version, licence, project,
     an https url, a sha256 of 64 hex digits, and either file (one name) or extract (tar member ->
-    name). Output names are plain file names and unique."""
+    name). Output names are plain file names and unique. A .zip file may have "deflate": true (deflate_zip)."""
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
@@ -91,6 +91,8 @@ def load_manifest(path: Path) -> list[dict]:
             raise BuildError(f"{where}: sha256 is not 64 lower-case hex digits")
         if ("file" in it) == ("extract" in it):
             raise BuildError(f"{where}: give either 'file' or 'extract'")
+        if "deflate" in it and (it["deflate"] is not True or not str(it.get("file", "")).endswith(".zip")):
+            raise BuildError(f"{where}: 'deflate' is only true, and only for a 'file' that is a .zip")
         names = [it["file"]] if "file" in it else list((it["extract"] or {}).values())
         if not names or ("extract" in it and not isinstance(it["extract"], dict)):
             raise BuildError(f"{where}: 'extract' names no file")
@@ -148,11 +150,29 @@ def obtain(item: dict, cache: Path) -> Path:
     return dest
 
 
+def deflate_zip(src: Path, dest: Path, what: str) -> None:
+    """deflate_zip: write the zip src again with deflate: the same members with the same bytes, the names sorted, fixed
+    time stamps (two builds give the same file). For a download whose members are stored without compression: the
+    host does not compress .zip files (the compiled standard library: 9.7 MB stored, 4.2 MB deflated)."""
+    try:
+        with zipfile.ZipFile(src) as a, zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+            for old in sorted(a.infolist(), key=lambda i: i.filename):
+                info = zipfile.ZipInfo(old.filename, _ZIP_TIME)
+                info.compress_type = zipfile.ZIP_STORED if old.is_dir() else zipfile.ZIP_DEFLATED
+                info.external_attr = old.external_attr
+                z.writestr(info, a.read(old))
+    except zipfile.BadZipFile as e:
+        raise BuildError(f"{what}: {src.name} is not a zip file: {e}") from None
+
+
 def place(item: dict, src: Path, out: Path) -> list[str]:
-    """place: copy the file, or unpack the named members of the tar file, into out. Returns the
-    names written."""
+    """place: copy the file (with "deflate": true a zip is packed again, deflate_zip), or unpack the named members of
+    the tar file, into out. Returns the names written."""
     if "file" in item:
-        shutil.copyfile(src, out / item["file"])
+        if item.get("deflate"):
+            deflate_zip(src, out / item["file"], item["id"])
+        else:
+            shutil.copyfile(src, out / item["file"])
         return [item["file"]]
     with tarfile.open(src) as tar:
         for member, name in item["extract"].items():
@@ -304,7 +324,8 @@ def third_party_text(items: list[dict]) -> str:
     for it in items:
         names = [it["file"]] if "file" in it else list(it["extract"].values())
         lines += [f"{it['id']} {it['version']}: {it['licence']}", f"  project: {it['project']}",
-                  f"  from:    {it['url']}", f"  sha256:  {it['sha256']}", f"  files:   {', '.join(names)}", ""]
+                  f"  from:    {it['url']}", f"  sha256:  {it['sha256']}", f"  files:   {', '.join(names)}"
+                  + ("  (packed again with deflate, the same members)" if it.get("deflate") else ""), ""]
     return "\n".join(lines)
 
 
