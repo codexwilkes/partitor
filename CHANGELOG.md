@@ -8,6 +8,8 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.5.0 — 2026-12-23
+
 A faster start and a faster analysis in the web app. No change of output: every output file is the same bytes as with 1.4.0, in the web app and on Linux.
 
 ### Added
