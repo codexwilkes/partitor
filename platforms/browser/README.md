@@ -12,7 +12,7 @@ upload: your scores never leave your computer. The engine is the same as on Linu
 
 - Address: <https://app.partitor.ca/>. No account and no log-in. Your scores stay on your computer.
 - Use a desktop computer with a recent Chrome, Edge, Firefox or Safari, and about 1 GB of free memory.
-  The first visit downloads about 56 MiB; the browser keeps it.
+  The first visit downloads about 58 MiB; the browser keeps it.
 - Safari must be 16.4 or later. An older browser shows "This browser is too old for partitor" and
   does not start.
 - Choose **New score from a PDF**, answer the questions (the proof shows beside them), then

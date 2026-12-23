@@ -8,6 +8,9 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+### Fixed
+- `platforms/browser/README.md`: the first visit downloads about 58 MiB (it said 56 MiB; the compiled standard library of 1.5.0 adds 1.7 MiB).
+
 ## 1.6.0 — 2026-12-23
 
 The web app works while it waits for the page range of a new score. No change of output: the item is the same with and without this work.
