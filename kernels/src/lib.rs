@@ -287,10 +287,99 @@ pub unsafe extern "C" fn dewarp(src: *const u8, dst: *mut u8, h: usize, w: usize
     }
 }
 
+// ---- binarize and divide: the ink mask and the flattened grey of vision.binarize and vision.flatten ----
+const WIN: usize = 41;                                // the window of vision.sauvola
+const HALF: isize = (WIN / 2) as isize;
+
+/// The ink of one row (vision.binarize): v < otsu, or v < guard and v below the Sauvola threshold of its window. `p1` and
+/// `p2` are the prefix sums of the column sums of v and of v * v over the row with its reflected border.
+/// The steps are those of cv2.boxFilter on float32 (the exact sum times 1 / 1681 in f64, rounded to f32) and of numpy in float32.
+fn ink_row(src: &[u8], out: &mut [u8], p1: &[u32], p2: &[u32], otsu: i32, guard: i32) {
+    let sc = 1.0 / (WIN * WIN) as f64;
+    let k = 0.2f64 as f32;
+    let w = src.len();
+    let (a1, b1) = (&p1[..w], &p1[WIN..WIN + w]);
+    let (a2, b2) = (&p2[..w], &p2[WIN..WIN + w]);
+    for x in 0..w {
+        let v = src[x] as i32;
+        out[x] = if v < otsu {
+            1
+        } else if v >= guard {
+            0
+        } else {
+            let m = (b1[x].wrapping_sub(a1[x]) as f64 * sc) as f32;
+            let m2 = (b2[x].wrapping_sub(a2[x]) as f64 * sc) as f32;
+            let d = m2 - m * m;
+            let s = if d > 0.0 { d.sqrt() } else { 0.0 };
+            ((v as f32) < m * (1.0 + k * (s / 128.0 - 1.0))) as u8
+        };
+    }
+}
+
+/// The ink mask of vision.binarize (1 is ink): `src < otsu`, or `src < guard` and local (Sauvola, window 41, k 0.2, r 128)
+/// ink. The window sums are exact integers (at most 1681 * 255 * 255, so u32 holds them; the prefix sums may wrap, their
+/// differences are right). The border is cv2's default (reflect 101).
+///
+/// # Safety
+/// `src` and `out` hold `h * w` bytes each and do not overlap.
+#[no_mangle]
+pub unsafe extern "C" fn binarize(src: *const u8, out: *mut u8, h: usize, w: usize, otsu: i32, guard: i32) {
+    if h == 0 || w == 0 { return; }
+    let src = std::slice::from_raw_parts(src, h * w);
+    let out = std::slice::from_raw_parts_mut(out, h * w);
+    let row = |y: isize| { let y = refl(y, h as isize); &src[y * w..(y + 1) * w] };
+    let (mut c1, mut c2) = (vec![0u32; w], vec![0u32; w]);          // column sums of v and v * v over the 41 rows
+    for y in -HALF..=HALF {
+        for ((a, b), &v) in c1.iter_mut().zip(&mut c2).zip(row(y)) { *a += v as u32; *b += v as u32 * v as u32; }
+    }
+    let border: Vec<usize> = (w as isize..w as isize + HALF).map(|x| refl(x, w as isize)).collect();
+    let left: Vec<usize> = (-HALF..0).map(|x| refl(x, w as isize)).collect();
+    let (mut p1, mut p2) = (vec![0u32; w + WIN], vec![0u32; w + WIN]);
+    for y in 0..h {
+        if y > 0 {
+            let (add, del) = (row(y as isize + HALF), row(y as isize - HALF - 1));
+            for (((a, b), &v), &u) in c1.iter_mut().zip(&mut c2).zip(add).zip(del) {
+                let (v, u) = (v as u32, u as u32);
+                *a = *a + v - u;
+                *b = *b + v * v - u * u;
+            }
+        }
+        let (mut s1, mut s2, mut i) = (0u32, 0u32, 0usize);
+        let mut push = |a: u32, b: u32| {
+            s1 = s1.wrapping_add(a);
+            s2 = s2.wrapping_add(b);
+            i += 1;
+            p1[i] = s1;
+            p2[i] = s2;
+        };
+        for &x in &left { push(c1[x], c2[x]); }
+        for (&a, &b) in c1.iter().zip(&c2) { push(a, b); }
+        for &x in &border { push(c1[x], c2[x]); }
+        ink_row(&src[y * w..(y + 1) * w], &mut out[y * w..(y + 1) * w], &p1, &p2, otsu, guard);
+    }
+}
+
+/// grey / max(bg, 1) * 255, cut to 0..255 and truncated (vision.flatten, float32): both images are uint8, so a table of
+/// the 65,536 pairs holds every answer.
+///
+/// # Safety
+/// `grey`, `bg` and `out` hold `n` bytes each; `out` overlaps neither.
+#[no_mangle]
+pub unsafe extern "C" fn divide(grey: *const u8, bg: *const u8, out: *mut u8, n: usize) {
+    let grey = std::slice::from_raw_parts(grey, n);
+    let bg = std::slice::from_raw_parts(bg, n);
+    let out = std::slice::from_raw_parts_mut(out, n);
+    let mut table = vec![0u8; 1 << 16];
+    for (i, t) in table.iter_mut().enumerate() {
+        let (b, g) = ((i >> 8) as f32, (i & 255) as f32);
+        *t = (g / b.max(1.0) * 255.0).clamp(0.0, 255.0) as u8;
+    }
+    let table: &[u8; 1 << 16] = table.as_slice().try_into().unwrap();
+    for ((o, &g), &b) in out.iter_mut().zip(grey).zip(bg) { *o = table[(b as usize) << 8 | g as usize]; }
+}
+
 // ---- clef shortlist: approximate normalised cross-correlation scores of all template candidates ----
-// Approximation of clef._clef_once (GaussianBlur float32, reflect101): bT = blur(lines) + blur(P), P = the glyph part
-// that is not already a line pixel. Only blur(P) is computed per candidate, on its support (glyph box + kernel radius).
-// Sums in f64. Used only to choose which candidates the exact (cv2) score is computed for.
+// Used only to choose which candidates of clef._clef_once the exact (cv2) score is computed for.
 #[inline(always)]
 fn refl(i: isize, n: isize) -> usize {
     // BORDER_REFLECT_101: gfedcb|abcdefgh|gfedcba
@@ -323,21 +412,51 @@ fn blur_full(src: &[f32], h: usize, w: usize, k: &[f32]) -> Vec<f32> {
     out
 }
 
+/// The sum of the products of two slices of one length (four f64 lanes).
+#[inline(always)]
+fn dot(a: &[f64], b: &[f64]) -> f64 {
+    let mut s = [0f64; 4];
+    let ((ca, ra), (cb, rb)) = (a.as_chunks::<4>(), b.as_chunks::<4>());
+    let rest: f64 = ra.iter().zip(rb).map(|(x, y)| x * y).sum();
+    for (x, y) in ca.iter().zip(cb) {
+        for l in 0..4 { s[l] += x[l] * y[l]; }
+    }
+    (s[0] + s[1]) + (s[2] + s[3]) + rest
+}
+
+/// The blur of `n` pixels as a matrix, `n` rows of `n`: row `i` holds the weight of every source pixel in output `i`
+/// (reflected border). A row is zero outside the columns `i - r ..= i + r`.
+fn blur_matrix(k: &[f32], n: usize) -> Vec<f64> {
+    let r = (k.len() / 2) as isize;
+    let mut m = vec![0f64; n * n];
+    for (i, row) in m.chunks_exact_mut(n).enumerate() {
+        for (t, &kt) in k.iter().enumerate() { row[refl(i as isize + t as isize - r, n as isize)] += kt as f64; }
+    }
+    m
+}
+
 /// Approximate scores of the candidates of `clef._clef_once`: `out[i]` is the normalised cross-correlation of the
-/// blurred ink `a` and the blurred template mask of candidate `i` (float32 blur as cv2, f64 sums). The error
-/// against the exact cv2 score was 3.0e-7 at most on 699 real calls; the engine takes it as a screen only
-/// (`clef._clef_once`: the exact score is computed for every candidate within EPS of the best of its label).
+/// blurred ink `a` and the blurred template mask of candidate `i`. The error against the exact cv2 score (float32) was
+/// 3.0e-7 at most on 699 real calls; the engine takes it as a screen only (`clef._clef_once`: the exact score is
+/// computed for every candidate within EPS of the best of its label).
 ///
 /// `a`, `lines`, `colmask`: `h * w` 0/1 bytes (`a` and `lines` padded by `m` columns each side; the score
 /// uses the columns `m..w - m`). `taps`: the `ksize` float32 taps of the Gaussian (odd `ksize`). Templates:
 /// `tpl_meta` has 4 i32 per template `(ty, th, tw, offset)`, `tpl_bits` holds each template as `th * tw`
-/// 0/1 bytes at its offset. `cand` has `ncand` pairs `(template index, tx)`. A candidate without a window
-/// (empty rows or columns), and a call with `w < 2 * m` or no pixels, give 0.0.
+/// 0/1 bytes at its offset. `cand` has `ncand` pairs `(template index, tx)`. A call with `w <= 2 * m` or no pixels gives
+/// 0.0 for every candidate. `colmask` must be whole columns and `lines` whole rows of it (as `clef._clef_once` makes
+/// them); else every score is NaN, and the engine computes all of them with cv2.
 ///
-/// Per candidate only the glyph part `P` (template pixels that are in `colmask` and not a line pixel) is blurred, on
-/// its support. Its horizontal pass works on the runs of `P` in each row (a binary row: each output is a difference
-/// of two prefix sums of the taps, 1.3.0), the vertical pass on the rows of the glyph, and the four sums of the score
-/// run in four f64 lanes.
+/// No candidate is blurred. The blur is linear and separable: `B(T) = V T H'` with the matrices `V` (rows) and `H` (the
+/// columns of the crop). The mask `T` of a candidate is the staff lines `L` and the glyph pixels `G` that are on no line
+/// row. With `a` the blurred ink minus its mean:
+///
+/// - the sum of `a * B(T)` is the sum over the pixels of `T` of `P1 = V' a H`, and the sum of `B(T)` that of `V' 1 H`;
+/// - `|B(T)|^2 = |B(L)|^2 + 2 <V' B(L) H, G> + |V G H'|^2`, and the last term is the sum over the column pairs `(i, j)` of
+///   `C[i][j] * (H' H)[tx + i][tx + j]` with `C = (V G)' (V G)`.
+///
+/// `L` is a product of a row and a column vector, so its terms are products of vectors, too. `V G` and `C` do not depend
+/// on `tx`: they are computed once per template, and a shift costs one weighted sum of `C`.
 ///
 /// # Safety
 /// All pointers are valid for the sizes given; template indexes and offsets are inside the arrays.
@@ -355,134 +474,139 @@ pub unsafe extern "C" fn clef_scores(a: *const u8, lines: *const u8, colmask: *c
     };
     let cand = std::slice::from_raw_parts(cand, 2 * ncand);
     let out = std::slice::from_raw_parts_mut(out, ncand);
-    let r = ksize / 2;
     if h == 0 || w < 2 * m + 1 || ksize == 0 {
         out.fill(0.0);
         return;
     }
-    let (c0, c1) = (m, w - m);                       // crop columns
-    let n = (h * (c1 - c0)) as f64;
-    // blurs of A and of the lines, cropped sums
+    // the line rows and the mask columns; every pixel must agree with them
+    let col: Vec<bool> = colmask[..w].iter().map(|&c| c != 0).collect();
+    let first = col.iter().position(|&c| c).unwrap_or(0);
+    let line: Vec<bool> = (0..h).map(|y| lines[y * w + first] != 0).collect();
+    let whole = (0..h).all(|y| (0..w).all(|x| {
+        (colmask[y * w + x] != 0) == col[x] && (!col[x] || (lines[y * w + x] != 0) == line[y])
+    }));
+    if !whole {
+        out.fill(f64::NAN);
+        return;
+    }
+    let r = ksize / 2;
+    let nc = w - 2 * m;                              // columns of the crop
+    let n = (h * nc) as f64;
+    let (v, hm) = (blur_matrix(k, h), blur_matrix(k, w));
+    let hm = &hm[m * w..(w - m) * w];                // H: the rows of the crop only
+    let band = |i: usize, n: usize| (i.saturating_sub(r), (i + r + 1).min(n));     // the columns of row i that are not zero
+    // the blurred ink minus its mean, and P1 = V' a H as prefix sums down each column (row y: the rows above y)
     let af: Vec<f32> = a.iter().map(|&v| v as f32).collect();
-    let lf: Vec<f32> = lines.iter().zip(colmask).map(|(&l, &c)| (l != 0 && c != 0) as u8 as f32).collect();
     let ba = blur_full(&af, h, w, k);
-    let lc = blur_full(&lf, h, w, k);
-    let mut sum_a = 0f64;
-    for y in 0..h { for x in c0..c1 { sum_a += ba[y * w + x] as f64; } }
-    let mean_a = sum_a / n;
-    let (mut na2, mut sla, mut sl, mut sl2) = (0f64, 0f64, 0f64, 0f64);
-    let mut bap = vec![0f32; h * w];                  // bA - mean (crop)
+    let crop = |y: usize| &ba[y * w + m..(y + 1) * w - m];
+    let mean = (0..h).map(|y| crop(y).iter().map(|&v| v as f64).sum::<f64>()).sum::<f64>() / n;
+    let mut na2 = 0f64;
+    let mut p1 = vec![0f64; (h + 1) * w];
+    let mut z = vec![0f64; w];
     for y in 0..h {
-        for x in c0..c1 {
-            let i = y * w + x;
-            let v = ba[i] as f64 - mean_a;
-            bap[i] = v as f32;
-            na2 += v * v;
-            let l = lc[i] as f64;
-            sla += v * l; sl += l; sl2 += l * l;
+        z.fill(0.0);
+        for (i, &b) in crop(y).iter().enumerate() {
+            let b = b as f64 - mean;
+            na2 += b * b;
+            let (lo, hi) = band(i + m, w);
+            for (o, e) in z[lo..hi].iter_mut().zip(&hm[i * w + lo..i * w + hi]) { *o += b * e; }
+        }
+        let (lo, hi) = band(y, h);
+        for j in lo..hi {
+            let f = v[y * h + j];
+            for (o, e) in p1[(j + 1) * w..(j + 2) * w].iter_mut().zip(&z) { *o += f * e; }
         }
     }
     let na = na2.sqrt();
-    // per call: the pixels a glyph may own (in colmask, not a line pixel), the reflected column of every extended index,
-    // and the prefix sums of the taps (f64)
-    let own: Vec<u8> = lines.iter().zip(colmask).map(|(&l, &c)| (c != 0 && l == 0) as u8).collect();
-    let colmap: Vec<usize> = (-(r as isize)..(w + r) as isize).map(|i| refl(i, w as isize)).collect();
-    let mut kp = vec![0f64; ksize + 1];
-    for t in 0..ksize { kp[t + 1] = kp[t] + k[t] as f64; }
-    let mut ext: Vec<u8> = Vec::new();
-    let mut hz: Vec<f32> = Vec::new();
-    let mut acc: Vec<f32> = Vec::new();
-    let mut nz: Vec<bool> = Vec::new();
-    for ci in 0..ncand {
-        let (ti, tx) = (cand[2 * ci] as usize, cand[2 * ci + 1] as usize);
+    // rows: the blurred line rows, V' 1 and V' (blurred line rows) as prefix sums, and V as prefix sums over the source rows
+    let vr: Vec<f64> = (0..h).map(|y| (0..h).map(|j| if line[j] { v[y * h + j] } else { 0.0 }).sum()).collect();
+    let (mut v1, mut vl) = (vec![0f64; h + 1], vec![0f64; h + 1]);
+    let mut vp = vec![0f64; (h + 1) * h];            // vp[j][y]: the sum of V[y][0..j]
+    for j in 0..h {
+        let (done, next) = vp.split_at_mut((j + 1) * h);
+        let (mut s1, mut sl) = (0f64, 0f64);
+        for y in 0..h {
+            let f = v[y * h + j];
+            s1 += f;
+            sl += f * vr[y];
+            next[y] = done[j * h + y] + f;
+        }
+        v1[j + 1] = v1[j] + s1;
+        vl[j + 1] = vl[j] + sl;
+        for x in 0..w { p1[(j + 1) * w + x] += p1[j * w + x]; }
+    }
+    // columns, zero outside the mask: H' 1, the blurred mask columns hc, H' hc, and H' H
+    let on = |x: usize| if col[x] { 1.0 } else { 0.0 };
+    let hc: Vec<f64> = (0..nc).map(|i| (0..w).map(|x| on(x) * hm[i * w + x]).sum()).collect();
+    let (mut h1, mut hl) = (vec![0f64; w], vec![0f64; w]);
+    let mut hh = vec![0f64; w * w];
+    for i in 0..nc {
+        let (lo, hi) = band(i + m, w);
+        for x in lo..hi {
+            let f = on(x) * hm[i * w + x];
+            h1[x] += f;
+            hl[x] += f * hc[i];
+            for (o, x2) in hh[x * w + lo..x * w + hi].iter_mut().zip(lo..hi) { *o += f * on(x2) * hm[i * w + x2]; }
+        }
+    }
+    // the sums of the lines alone
+    let line_a: f64 = (0..h).filter(|&y| line[y]).map(|y| (0..w).map(|x| on(x) * (p1[(y + 1) * w + x] - p1[y * w + x])).sum::<f64>()).sum();
+    let line_1 = vr.iter().sum::<f64>() * hc.iter().sum::<f64>();
+    let line_2 = dot(&vr, &vr) * dot(&hc, &hc);
+    // the template of the last candidate: its runs (column, first row, end row), its sums a column, and C (upper part)
+    let mut cur = usize::MAX;
+    let mut runs: Vec<(usize, usize, usize)> = Vec::new();
+    let (mut g1, mut gl, mut vg, mut c) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for (o, &[ti, tx]) in out.iter_mut().zip(cand.as_chunks::<2>().0) {
+        let (ti, tx) = (ti as usize, tx as usize);
         let (ty, th, tw, off) = tm(ti);
-        let bits = std::slice::from_raw_parts(tpl_bits.add(off), th * tw);
-        let ys0 = ty.max(0) as usize;
-        let ys1 = ((ty as isize + th as isize).min(h as isize)).max(0) as usize;
-        let xs1 = w.min(tx + tw);
-        // region of Q: glyph box + radius, inside the crop for columns
-        let ry0 = ys0.saturating_sub(r);
-        let ry1 = (ys1 + r).min(h);
-        let rx0 = c0.max(tx.saturating_sub(r));
-        let rx1 = c1.min(xs1 + r);
-        if ys1 <= ys0 || rx1 <= rx0 { out[ci] = 0.0; continue; }
-        let nc = rx1 - rx0;
-        let nr = ys1 - ys0;
-        let ne = nc + 2 * r;
-        hz.clear(); hz.resize(nr * nc, 0.0);
-        ext.clear(); ext.resize(ne, 0);
-        nz.clear(); nz.resize(nr, false);
-        // horizontal pass of the glyph rows (P = glyph & colmask & !lines), by runs of P
-        for j in ys0..ys1 {
-            let gr = &bits[(j as isize - ty as isize) as usize * tw..(j as isize - ty as isize + 1) as usize * tw];
-            let orow = &own[j * w..(j + 1) * w];
-            let mut any = false;
-            for (e, &c) in ext.iter_mut().zip(&colmap[rx0..rx0 + ne]) {
-                let v = if c >= tx && c < xs1 { gr[c - tx] & orow[c] } else { 0 };
-                *e = v;
-                any |= v != 0;
-            }
-            if !any { continue; }
-            nz[j - ys0] = true;
-            let row = &mut hz[(j - ys0) * nc..(j - ys0 + 1) * nc];
-            let mut s = 0usize;
-            while s < ne {
-                if ext[s] == 0 { s += 1; continue; }
-                let mut e = s;
-                while e < ne && ext[e] != 0 { e += 1; }
-                // the run [s, e) of the extended row gives output o (0..nc) the taps t with o + t in [s, e)
-                let o0 = (s + 1).saturating_sub(ksize);
-                let o1 = e.min(nc);
-                for (o, v) in row.iter_mut().enumerate().take(o1).skip(o0) {
-                    let lo = s.saturating_sub(o);
-                    let hi = (e - o).min(ksize);
-                    *v += (kp[hi] - kp[lo]) as f32;
+        if ti != cur {
+            cur = ti;
+            let bits = std::slice::from_raw_parts(tpl_bits.add(off), th * tw);
+            let y0 = ty.clamp(0, h as i32) as usize;
+            let y1 = (ty as isize + th as isize).clamp(0, h as isize) as usize;
+            let ink = |y: usize, x: usize| !line[y] && bits[(y as isize - ty as isize) as usize * tw + x] != 0;
+            runs.clear();
+            for x in 0..tw {
+                let mut y = y0;
+                while y < y1 {
+                    let s = y;
+                    while y < y1 && ink(y, x) { y += 1; }
+                    if y > s { runs.push((x, s, y)); } else { y += 1; }
                 }
-                s = e;
+            }
+            for u in [&mut g1, &mut gl] { u.clear(); u.resize(tw, 0f64); }
+            vg.clear();
+            vg.resize(tw * h, 0f64);
+            let lo = y0.saturating_sub(r);           // the rows that the blurred glyph can reach
+            let hi = (y1 + r).min(h).max(lo);
+            for &(x, s, e) in &runs {
+                g1[x] += v1[e] - v1[s];
+                gl[x] += vl[e] - vl[s];
+                let (from, to) = (&vp[s * h + lo..s * h + hi], &vp[e * h + lo..e * h + hi]);
+                for ((o, b), a) in vg[x * h + lo..x * h + hi].iter_mut().zip(to).zip(from) { *o += b - a; }
+            }
+            c.clear();
+            c.resize(tw * tw, 0f64);
+            for i in 0..tw {
+                for j in i..tw.min(i + 2 * r + 1) {
+                    c[i * tw + j] = dot(&vg[i * h + lo..i * h + hi], &vg[j * h + lo..j * h + hi]);
+                }
             }
         }
-        // vertical pass and sums (four f64 lanes)
-        let mut sq = [0f64; 4];
-        let mut slq = [0f64; 4];
-        let mut sqq = [0f64; 4];
-        let mut saq = [0f64; 4];
-        acc.clear(); acc.resize(nc, 0.0);
-        for y in ry0..ry1 {
-            acc.fill(0.0);
-            if y >= r && y + r < h {
-                // no reflection: the taps t with ys0 <= y + t - r < ys1 only
-                let t0 = (ys0 + r).saturating_sub(y);
-                let t1 = (ys1 + r - y).min(ksize);
-                for (t, &kt) in k.iter().enumerate().take(t1).skip(t0) {
-                    let jj = y + t - r - ys0;
-                    if !nz[jj] { continue; }
-                    for (o, e) in acc.iter_mut().zip(&hz[jj * nc..(jj + 1) * nc]) { *o += kt * e; }
-                }
-            } else {
-                for (t, kt) in k.iter().enumerate() {
-                    let j = refl(y as isize + t as isize - r as isize, h as isize);
-                    if j >= ys0 && j < ys1 && nz[j - ys0] {
-                        for (o, e) in acc.iter_mut().zip(&hz[(j - ys0) * nc..(j - ys0 + 1) * nc]) { *o += kt * e; }
-                    }
-                }
-            }
-            let (lrow, arow) = (&lc[y * w + rx0..y * w + rx1], &bap[y * w + rx0..y * w + rx1]);
-            let mut i = 0;
-            while i < nc {
-                let lane = i & 3;
-                let q = acc[i] as f64;
-                sq[lane] += q; slq[lane] += q * (lrow[i] as f64); sqq[lane] += q * q; saq[lane] += q * (arow[i] as f64);
-                i += 1;
-            }
+        let tw_in = tw.min(w.saturating_sub(tx));    // the glyph columns inside the image
+        let mut s_a = line_a;
+        for &(x, s, e) in runs.iter().filter(|q| q.0 < tw_in && col[tx + q.0]) { s_a += p1[e * w + tx + x] - p1[s * w + tx + x]; }
+        let s_1 = line_1 + dot(&g1[..tw_in], &h1[tx.min(w)..tx.min(w) + tw_in]);
+        let mut s_2 = line_2 + 2.0 * dot(&gl[..tw_in], &hl[tx.min(w)..tx.min(w) + tw_in]);
+        for i in 0..tw_in {
+            let (ci, hi) = (&c[i * tw..], &hh[(tx + i) * w + tx..]);
+            let end = tw_in.min(i + 2 * r + 1);
+            s_2 += ci[i] * hi[i] + 2.0 * dot(&ci[i + 1..end], &hi[i + 1..end]);
         }
-        let fold = |v: [f64; 4]| (v[0] + v[1]) + (v[2] + v[3]);
-        let (sq, slq, sqq, saq) = (fold(sq), fold(slq), fold(sqq), fold(saq));
-        let s1 = sl + sq;
-        let s2 = sl2 + 2.0 * slq + sqq;
-        let s3 = sla + saq;
-        let var = s2 - s1 * s1 / n;
+        let var = s_2 - s_1 * s_1 / n;
         let den = if var > 0.0 { var.sqrt() * na } else { 0.0 };
-        out[ci] = if den > 1e-300 { s3 / den } else { 0.0 };
+        *o = if den > 1e-300 { s_a / den } else { 0.0 };
     }
 }
 
@@ -1087,6 +1211,84 @@ mod tests {
             let want = if den > 0.0 { ba.iter().zip(&bt).map(|(x, y)| x * y).sum::<f64>() / den } else { 0.0 };
             assert!((out[ci] - want).abs() < 1e-5, "seed {seed} candidate {ci}: kernel {} reference {want}", out[ci]);
         }
+    }
+
+    // ---- binarize: the window sums written out, the float32 steps of vision.sauvola
+    #[test]
+    fn binarize_equals_the_window_sums_written_out() {
+        let mut r = Rng(77);
+        for (h, w) in [(1, 1), (3, 50), (41, 41), (47, 90), (90, 42)] {
+            for kind in 0..5u8 {
+                let src: Vec<u8> = match kind {
+                    0 => vec![0; h * w],
+                    1 => vec![255; h * w],
+                    2 => (0..h * w).map(|_| 200 + r.below(56) as u8).collect(),
+                    3 => (0..h * w).map(|i| if i % w < w / 2 { 40 } else { 235 - (i / w) as u8 }).collect(),
+                    _ => r.bytes(h * w, 3),
+                };
+                for (otsu, guard) in [(0, 230), (128, 230), (231, 230), (90, 256)] {
+                    let mut out = vec![9u8; h * w];
+                    unsafe { binarize(src.as_ptr(), out.as_mut_ptr(), h, w, otsu, guard) };
+                    for y in 0..h {
+                        for x in 0..w {
+                            let (mut s1, mut s2) = (0u64, 0u64);
+                            for dy in -20..=20isize {
+                                for dx in -20..=20isize {
+                                    let v = src[refl(y as isize + dy, h as isize) * w + refl(x as isize + dx, w as isize)] as u64;
+                                    s1 += v;
+                                    s2 += v * v;
+                                }
+                            }
+                            let sc = 1.0 / 1681.0f64;
+                            let (m, m2) = ((s1 as f64 * sc) as f32, (s2 as f64 * sc) as f32);
+                            let s = (m2 - m * m).max(0.0).sqrt();
+                            let v = src[y * w + x];
+                            let local = (v as f32) < m * (1.0 + 0.2f32 * (s / 128.0 - 1.0)) && (v as i32) < guard;
+                            assert_eq!(out[y * w + x], ((v as i32) < otsu || local) as u8, "{h}x{w} kind {kind} at {y},{x}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn divide_gives_every_pair_of_grey_and_background() {
+        let grey: Vec<u8> = (0..1 << 16).map(|i| (i & 255) as u8).collect();
+        let bg: Vec<u8> = (0..1 << 16).map(|i| (i >> 8) as u8).collect();
+        let mut out = vec![0u8; 1 << 16];
+        unsafe { divide(grey.as_ptr(), bg.as_ptr(), out.as_mut_ptr(), 1 << 16) };
+        for i in 0..1 << 16 {
+            let want = (grey[i] as f32 / (bg[i].max(1)) as f32 * 255.0).min(255.0) as u8;
+            assert_eq!(out[i], want, "{} / {}", grey[i], bg[i]);
+        }
+        assert_eq!((out[0], out[5], out[200 << 8 | 200], out[255 << 8 | 254], out[100 << 8 | 101]), (0, 255, 255, 254, 255));
+    }
+
+    #[test]
+    fn clef_scores_are_nan_when_the_lines_are_not_whole_rows() {
+        // the engine computes every candidate without a finite score with cv2
+        let (h, w, m) = (12usize, 14usize, 2usize);
+        let ones = vec![1u8; h * w];
+        let colmask: Vec<u8> = (0..h * w).map(|i| ((i % w) >= m && (i % w) < w - m) as u8).collect();
+        let mut lines = vec![0u8; h * w];
+        lines[5 * w..6 * w].copy_from_slice(&colmask[5 * w..6 * w]);
+        let (taps, meta, bits, cand) = (gauss(1.0), [2i32, 4, 4, 0], vec![1u8; 16], [0i32, 1, 0, 3]);
+        let run = |lines: &[u8], colmask: &[u8]| {
+            let mut out = [7f64; 2];
+            unsafe {
+                clef_scores(ones.as_ptr(), lines.as_ptr(), colmask.as_ptr(), h, w, m, taps.as_ptr(), taps.len(), meta.as_ptr(), bits.as_ptr(),
+                            2, cand.as_ptr(), out.as_mut_ptr());
+            }
+            out
+        };
+        assert!(run(&lines, &colmask).iter().all(|v| v.is_finite()));
+        lines[5 * w + 6] = 0;                         // a gap in the line row
+        assert!(run(&lines, &colmask).iter().all(|v| v.is_nan()));
+        lines[5 * w + 6] = 1;
+        let mut holes = colmask.clone();
+        holes[3 * w + 4] = 0;                         // a column that is not whole
+        assert!(run(&lines, &holes).iter().all(|v| v.is_nan()));
     }
 
     #[test]

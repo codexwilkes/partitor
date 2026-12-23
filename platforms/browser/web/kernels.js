@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Nathan Wilkes
-// The WebAssembly kernels of partitor (kernels/ in the repository: Rust, simd128, about 30 KB). Runs in the Web
+// The WebAssembly kernels of partitor (kernels/ in the repository: Rust, simd128, about 71 KB). Runs in the Web
 // Worker (worker.js) or in Node (tests). setupKernels(bytes) -> Promise<string> loads kernels.wasm and, when every
 // export is there, sets the global partitorKernels (below) and answers "ok". It answers "no-simd" (and sets nothing)
 // when the browser cannot run WebAssembly SIMD: the kernels are then only 3.6 times faster than OpenCV in Pyodide, and
@@ -15,13 +15,16 @@
 //   partitorKernels.dewarp(src, h, w, ya, da, into)      ya float64 n, da float64 n*w; answer uint8 h*w (1.3.0)
 //   partitorKernels.components(src, h, w, conn, labels)  labels int32 h*w (filled); -> [n, stats Int32Array 5n,
 //                                                        centroids Float64Array 2n] (1.3.0)
+//   partitorKernels.binarize(norm, h, w, otsu, guard, into)  norm uint8 h*w, otsu and guard whole numbers; answer
+//                                                        uint8 h*w, 0 or 1
+//   partitorKernels.divide(grey, bg, into)               grey and bg uint8 of one size; answer uint8 of that size
 //   partitorKernels.clefScores(a, lines, colmask, h, w, m, taps, meta, bits, cand)
 //                                                        taps float32, meta int32 (ty, th, tw, offset)*t,
 //                                                        bits uint8, cand int32 (template, tx)*n; -> Float64Array n
 "use strict";
 // the module of wasm-feature-detect "simd": one function that makes a v128 value
 const SIMD_PROBE = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]);
-const KERNEL_EXPORTS = ["memory", "alloc", "dealloc", "morph", "rotate", "warp_y", "dewarp", "components", "clef_scores"];
+const KERNEL_EXPORTS = ["memory", "alloc", "dealloc", "morph", "rotate", "warp_y", "dewarp", "components", "binarize", "divide", "clef_scores"];
 async function setupKernels(bytes) {
   if (!WebAssembly.validate(SIMD_PROBE)) return "no-simd";
   const { instance } = await WebAssembly.instantiate(bytes, {});
@@ -103,6 +106,22 @@ async function setupKernels(bytes) {
           give(bufs[1][0], 4 * h * w, Int32Array, labels);
           return [n, take(p + 8 + 16 * n, 20 * n, Int32Array), take(p + 8, 16 * n, Float64Array)];
         } finally { X.dealloc(p, 8 + 36 * n); }
+      });
+    },
+    binarize(norm, h, w, otsu, guard, into) {
+      const bufs = [put(norm), [X.alloc(h * w), h * w]];
+      return out(bufs, () => {
+        X.binarize(bufs[0][0], bufs[1][0], h, w, otsu, guard);
+        return give(bufs[1][0], h * w, Uint8Array, into);
+      });
+    },
+    divide(grey, bg, into) {
+      const n = size(grey);
+      if (size(bg) !== n) throw new Error("divide: grey and bg have different sizes");
+      const bufs = [put(grey), put(bg), [X.alloc(n), n]];
+      return out(bufs, () => {
+        X.divide(bufs[0][0], bufs[1][0], bufs[2][0], n);
+        return give(bufs[2][0], n, Uint8Array, into);
       });
     },
     clefScores(a, lines, colmask, h, w, m, taps, meta, bits, cand) {

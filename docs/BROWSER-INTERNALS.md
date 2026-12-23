@@ -28,7 +28,7 @@ native integer (WebAssembly has 32 bits).
 | `web/vendor/` | Third-party files, unchanged (`web/vendor/README.md`): MiniSearch, and the 5 font files of the musician page with their licence texts. |
 | `web/dev.html` | The developer test page: two columns, the engine on the left (buttons, output, question, command line) and the proof on the right (see below). |
 | `manifest.json` | URL, version, sha256 and licence of each download. |
-| `web/kernels.js`, `kernels.wasm` (built from `kernels/`) | The Rust kernels (1.2.0; `dewarp` and `components` 1.3.0) for the six kernel hooks `morph`, `rotate`, `warp_y`, `dewarp`, `components` and `clef_screen`. The pack passes the numpy arrays to `kernels.js` as they are (it reads them through `getBuffer`). The worker loads them after the packages, only when the browser runs WebAssembly SIMD; without SIMD, or on any error, the hooks give `None` and the old code runs. The output is byte-equal. |
+| `web/kernels.js`, `kernels.wasm` (built from `kernels/`) | The Rust kernels (1.2.0; `dewarp` and `components` 1.3.0; `binarize` and `divide` 1.5.0) for the eight kernel hooks `morph`, `rotate`, `warp_y`, `dewarp`, `components`, `binarize`, `divide` and `clef_screen`. The pack passes the numpy arrays to `kernels.js` as they are (it reads them through `getBuffer`). The worker loads them after the packages, only when the browser runs WebAssembly SIMD; without SIMD, or on any error, the hooks give `None` and the old code runs. The output is byte-equal. |
 | `build-browser.py` | Assembles `dist/` (see below). |
 | `serve.py` | A local test server on 127.0.0.1 with the same headers. |
 | `deploy-browser.sh` | Builds `dist/` (of the working tree, or of a tag with `--ref`) and uploads it to Cloudflare Pages (see below). |

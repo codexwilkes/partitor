@@ -3,6 +3,7 @@
 """Ink ownership, safety gate and barline detection for one page."""
 from __future__ import annotations
 
+import itertools
 import re
 
 import cv2
@@ -1009,15 +1010,17 @@ def _paint_owners(owner: np.ndarray, rest: np.ndarray, labels: np.ndarray, stats
     #     music into the page edge (spine joined to a slur or a border) is
     #     cut at the window; the part outside is bracket or edge. The first
     #     letters of a word (word_starts) stay whole.
+    #     The staves of one system share its window and stand side by side in the list: one pass a system.
     kept = label_mask(labels, list(letters))
-    for i, st in enumerate(staves):
-        a_, b_ = win[st.system]
+    for system, run in itertools.groupby(range(len(staves)), key=lambda i: staves[i].system):
+        idxs = list(run)
+        a_, b_ = win[system]
         zb = max(0, int(a_ - BRACKET_ZONE_SP * sp))
         for c0, c1, code in ((0, zb, D_EDGE), (zb, max(0, int(a_)), D_BRACKET),
                              (min(w, int(b_) + 1), w, D_EDGE)):
             if c1 > c0:
                 blk = owner[:, c0:c1]
-                blk[(blk == i) & ~kept[:, c0:c1]] = code
+                blk[(blk >= idxs[0]) & (blk <= idxs[-1]) & ~kept[:, c0:c1]] = code
     for grp in systems:
         if len(grp) > 1:
             for st in grp:
@@ -2269,9 +2272,15 @@ def _gate_unseen_staves(res: PageResult, ink: np.ndarray, staves: list[Staff],
 
 def _gate_discards(res: PageResult, ink: np.ndarray, thick: int, sp: float) -> None:
     """Safety gate: staff-like lines must not be hidden in discarded ink."""
-    disc = np.isin(res.owner, GATE_CLASSES)
-    if not disc.any():
+    # np.isin(res.owner, GATE_CLASSES), asked only of the pixels below OWN_NONE: few on a page
+    own = res.owner.ravel()
+    at = np.flatnonzero(own < OWN_NONE)
+    hit = at[np.isin(own[at], GATE_CLASSES)]
+    if not hit.size:
         return
+    disc = np.zeros(own.shape, bool)
+    disc[hit] = True
+    disc = disc.reshape(res.owner.shape)
     tracks = staff_tracks(disc, thick, sp)
     for t in tracks:
         yc = int(np.mean([c[1][2] for c in t]))
@@ -2281,15 +2290,15 @@ def _gate_discards(res: PageResult, ink: np.ndarray, thick: int, sp: float) -> N
 
 def _finish_discard(res: PageResult) -> None:
     o = res.owner
-    # one count of every negative code (1.2.6; before: one comparison of the page per code): codes below the
-    # lowest discard code share bucket 0, every owner 0 or above bucket -lo
-    lo = min(min(DISCARD_NAMES), OWN_NONE) - 1
-    cnts = np.bincount((np.clip(o, lo, 0) - lo).ravel(), minlength=1 - lo)
+    # one count of the discard codes (all below OWN_NONE, few pixels on a page); codes below the lowest one share
+    # bucket 0
+    lo = min(DISCARD_NAMES) - 1
+    cnts = np.bincount(np.maximum(o[o < OWN_NONE], lo) - lo, minlength=OWN_NONE - lo)
     for code in DISCARD_NAMES:
         cnt = int(cnts[code - lo])
         if cnt:
             res.discard[code] = cnt
     if res.discard.get(OWN_DISCARD):
         res.gate.append(f"{res.discard[OWN_DISCARD]} px unclassified discard")
-    if int(cnts[OWN_NONE - lo]) != o.size - res.ink_px:
+    if np.count_nonzero(o == OWN_NONE) != o.size - res.ink_px:
         res.gate.append("ink without owner")

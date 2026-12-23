@@ -1132,13 +1132,18 @@ def _clef_once(owner: np.ndarray, line_px: np.ndarray, st: Staff,
         den = float(np.sqrt((bT * bT).sum()) * nA)
         return float((bA * bT).sum()) / den if den > 0 else 0.0
 
-    best, label = -1.0, "?"
-    per: dict[str, float] = {}
-    for i, sc in accel._scored(plan, exact, (A, lines, colmask, m, sig)):
-        lab_ = f"{plan[i][0]}{plan[i][1]}"
-        per[lab_] = max(per.get(lab_, -1.0), sc)
-        if sc > best:
-            best, label = sc, lab_
+    scores = accel.LabelScores(plan, exact, (A, lines, colmask, m, sig))
+    try:
+        return _clef_choice(b, scores, st, sp, rows)
+    except accel.Untrusted:
+        return _clef_choice(b, scores.all_exact(), st, sp, rows)
+
+
+def _clef_choice(b: dict, per: accel.LabelScores, st: Staff, sp: float, rows: list[float]) -> tuple[str, float]:
+    """_clef_choice -> (clef, match score): the best label of the template search (per), corrected by the shape facts of the
+    blob b (the dots of an F clef, the height of a G clef, the lead of a rare clef). It asks per only for the labels it
+    needs."""
+    best, label = per.best()
     # F clef dots: two small pieces one above the other, 0.6-1.4 sp apart,
     # at the clef's right end (or both merged by line removal into one
     # piece 0.8-1.6 sp high); the F line runs between them

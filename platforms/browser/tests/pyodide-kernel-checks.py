@@ -14,10 +14,10 @@ from partitor_browser import pack
 from partitor.model import Staff
 
 hooks.install(pack)
-fast = {n: getattr(hooks, n)() for n in ("morph", "rotate", "warp_y", "dewarp", "components", "clef_screen")}
+fast = {n: getattr(hooks, n)() for n in ("morph", "rotate", "warp_y", "dewarp", "components", "binarize", "divide", "clef_screen")}
 assert all(f is not None for f in fast.values()), fast
 rng = np.random.default_rng(1234)
-checked = {"morph": 0, "rect": 0, "rotate": 0, "warp_y": 0, "dewarp": 0, "components": 0, "hwindow": 0, "clef_calls": 0}
+checked = {"morph": 0, "rect": 0, "rotate": 0, "warp_y": 0, "dewarp": 0, "components": 0, "binarize": 0, "divide": 0, "hwindow": 0, "clef_calls": 0}
 bad = {k: 0 for k in checked}
 
 for h, w in ((1, 1), (5, 9), (47, 61), (120, 200)):
@@ -113,6 +113,36 @@ for src in shapes:
         checked["components"] += 1
         if not same_cc(fast["components"](src, conn), cv2.connectedComponentsWithStats(src, connectivity=conn)):
             bad["components"] += 1
+
+# binarize and divide against the cv2.boxFilter and numpy code of vision in Pyodide; below 41 rows or columns the
+# pack gives None and the engine runs that code
+def ink_pages(h, w):
+    page = np.clip(rng.normal(246, 6, (h, w)), 0, 255)
+    page[::9] = 30
+    page[:, w // 2:w // 2 + 3] = 205
+    return (np.zeros((h, w), np.uint8), np.full((h, w), 255, np.uint8), rng.integers(0, 256, (h, w), dtype=np.uint8),
+            rng.integers(222, 238, (h, w), dtype=np.uint8), page.astype(np.uint8))
+
+
+for h, w in ((40, 60), (41, 41), (57, 90), (300, 211)):
+    for img in ink_pages(h, w):
+        for name, fn in (("binarize", vision.binarize), ("divide", vision.flatten)):
+            accel.ACCEL.update({k: None for k in accel.ACCEL})
+            want = fn(img)
+            accel.ACCEL[name] = fast[name]
+            got = fn(img)
+            checked[name] += 1
+            if (got.dtype, got.shape, got.tobytes()) != (want.dtype, want.shape, want.tobytes()):
+                bad[name] += 1
+    checked["binarize"] += 1
+    if (fast["binarize"](img, 128, 230) is None) != (min(h, w) < 41):
+        bad["binarize"] += 1
+bg, grey = (np.ascontiguousarray(v, np.uint8) for v in np.mgrid[0:256, 0:256])
+want = np.clip(grey.astype(np.float32) / np.maximum(bg.astype(np.float32), 1.0) * 255.0, 0, 255).astype(np.uint8)
+checked["divide"] += 1
+if fast["divide"](grey, bg).tobytes() != want.tobytes():
+    bad["divide"] += 1
+accel.ACCEL.update({k: None for k in accel.ACCEL})
 
 for h, w in ((4, 70), (30, 257)):
     a = rng.random((h, w)) > 0.5

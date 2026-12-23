@@ -8,7 +8,20 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+A faster start and a faster analysis in the web app. No change of output: every output file is the same bytes as with 1.4.0, in the web app and on Linux.
+
+### Added
+- Hook and kernel `binarize`: the ink mask of `vision.binarize` with whole-number window sums. Pyodide, one call on a scanned page: 0.43 s to 0.10 s (three calls a page).
+- Hook and kernel `divide`: the last step of `vision.flatten` from a table of the 65,536 pairs of grey and background, 0.16 s to 0.02 s a page.
+
 ### Changed
+- Clef screen kernel (`clef_scores`): no blur per candidate. The score is computed from one image a call and one matrix a template (a quadratic form). The kernel takes 20 % of the time it took (1,244 captured calls, 23.0 s to 4.5 s, native); the error stays 3.1e-7 at most, 0 wrong choices, 0 safety-net fallbacks.
+- Clef search with the kernels: the exact score is computed only for the labels that can win (`accel.LabelScores`), 104 instead of 1,067 exact scores on a 2-page scan. The choice is the same as that of the full search. Linux computes every candidate, as before.
+- Analysis, Linux too: `_paint_owners` cuts at the window once a system, not once a staff; `_gate_discards` and `_finish_discard` look only at the discarded pixels.
+- Whole runs in Node, same laptop, old and new alternated: `detect` of a 2-page scan with the start 30 to 33 s with 1.4.0, 19 to 20 s now.
+- `hooks.API` 9 (the Windows and browser packs, too).
+- Every piece analyses its pages again once (the analysis code changed).
+- `MIN_TESTS` 2465 to 2485.
 - Web app: a faster start. The Python standard library comes as compiled files (the ones that the Pyodide project publishes for the same release), so the start does not compile it. Headless Chromium on one laptop, old and new alternated, 3 runs each: the page is ready after 1.4 to 1.5 s instead of 3.8 to 4.7 s, and everything is loaded after 3.9 to 4.1 s instead of 6.7 to 7.2 s. The first visit downloads 1.7 MiB more (about 58 MiB).
 - Web app: after the start, the worker does the first steps of an analysis (image libraries, engine modules, cache key, music font) before a command asks for them, so the first analysis starts sooner. A command that already waits goes first.
 - `build-browser.py`: a download in `manifest.json` may have `"deflate": true` (a `.zip` file that the build packs again with compression).

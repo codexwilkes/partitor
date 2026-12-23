@@ -4,7 +4,7 @@
 
     lib = kernels_lib.load()      # builds kernels/target/release/libkernels.so once per run (needs cargo)
     lib.morph(src, mode, runs), lib.rotate(grey, a, b), lib.warp_y(grey, mapy), lib.dewarp(grey, ya, da),
-    lib.components(src, connectivity), lib.clef_scores(...)
+    lib.components(src, connectivity), lib.binarize(norm, otsu, guard), lib.divide(grey, bg), lib.clef_scores(...)
 
 The tests need `cargo` (CI has it). A computer without it fails the tests with a message: they do not skip, so a
 missing toolchain cannot hide a missing test. `adapter(lib)` gives the hook functions of the browser pack's
@@ -62,7 +62,10 @@ class Native:
         self.lib.warp_y.argtypes = [vp, vp, sz, sz, vp]
         self.lib.clef_scores.argtypes = [vp, vp, vp, sz, sz, sz, vp, sz, vp, vp, sz, vp, vp]
         self.lib.dewarp.argtypes = [vp, vp, sz, sz, vp, sz, vp]
-        for f in (self.lib.morph, self.lib.rotate, self.lib.warp_y, self.lib.dewarp, self.lib.clef_scores):
+        self.lib.binarize.argtypes = [vp, vp, sz, sz, ctypes.c_int32, ctypes.c_int32]
+        self.lib.divide.argtypes = [vp, vp, vp, sz]
+        for f in (self.lib.morph, self.lib.rotate, self.lib.warp_y, self.lib.dewarp, self.lib.binarize, self.lib.divide,
+                  self.lib.clef_scores):
             f.restype = None
         self.lib.components.argtypes = [vp, sz, sz, ctypes.c_uint32, vp]
         self.lib.components.restype = vp
@@ -109,6 +112,18 @@ class Native:
         cents = np.frombuffer(raw[8:8 + 16 * n], np.float64).reshape(n, 2).copy()
         stats = np.frombuffer(raw[8 + 16 * n:], np.int32).reshape(n, 5).copy()
         return n, labels, stats, cents
+
+    def binarize(self, norm: np.ndarray, otsu: int, guard: int) -> np.ndarray:
+        norm = np.ascontiguousarray(norm, np.uint8)
+        dst = np.zeros_like(norm)
+        self.lib.binarize(norm.ctypes.data, dst.ctypes.data, norm.shape[0], norm.shape[1], otsu, guard)
+        return dst.view(bool)
+
+    def divide(self, grey: np.ndarray, bg: np.ndarray) -> np.ndarray:
+        grey, bg = np.ascontiguousarray(grey, np.uint8), np.ascontiguousarray(bg, np.uint8)
+        dst = np.zeros_like(grey)
+        self.lib.divide(grey.ctypes.data, bg.ctypes.data, dst.ctypes.data, grey.size)
+        return dst
 
     def clef_scores(self, a, lines, colmask, m, taps, templates, cand) -> np.ndarray:
         a, lines, colmask = (np.ascontiguousarray(x, np.uint8) for x in (a, lines, colmask))
@@ -159,4 +174,6 @@ def adapter(lib: Native) -> dict:
             "warp_y": lambda grey, mapy: lib.warp_y(grey, mapy),
             "dewarp": lambda grey, ya, da: lib.dewarp(grey, ya, da),
             "components": lambda src, connectivity: lib.components(src, connectivity),
+            "binarize": lambda norm, otsu, guard: lib.binarize(norm, otsu, guard) if min(norm.shape) >= 41 else None,
+            "divide": lambda grey, bg: lib.divide(grey, bg),
             "clef_screen": lib.clef_scores}

@@ -331,6 +331,70 @@ def choose(plan, pairs):
     return per, best, label
 
 
+def grey_pages(rng):
+    """small images as vision.flatten and vision.binarize meet them, and edge values"""
+    for h, w in ((41, 41), (41, 90), (64, 47), (90, 60)):
+        yield np.zeros((h, w), np.uint8)
+        yield np.full((h, w), 255, np.uint8)
+        yield rng.integers(0, 256, (h, w), dtype=np.uint8)
+        yield rng.integers(222, 238, (h, w), dtype=np.uint8)            # around the paper guard
+        page = np.clip(rng.normal(246, 6, (h, w)), 0, 255)              # paper with dark lines and light print
+        page[::9] = 30
+        page[:, w // 2:w // 2 + 3] = 205
+        yield page.astype(np.uint8)
+        yield np.tile(np.linspace(0, 255, w).astype(np.uint8), (h, 1))
+
+
+class TestInk(unittest.TestCase):
+    """hooks.binarize and hooks.divide: the ink mask and the flattened grey (vision.binarize, vision.flatten)."""
+
+    def test_binarize_equals_the_code_of_linux(self):
+        rng = np.random.default_rng(5)
+        n = 0
+        for norm in grey_pages(rng):
+            with ForceAccel():
+                want = vision.binarize(norm)
+            with ForceAccel(binarize=lib().binarize):
+                got = vision.binarize(norm)
+            self.assertEqual((got.dtype, got.shape), (want.dtype, want.shape))
+            self.assertEqual(got.tobytes(), want.tobytes())
+            n += 1
+        self.assertEqual(n, 24)
+
+    def test_binarize_equals_sauvola_at_any_otsu_and_guard(self):
+        rng = np.random.default_rng(6)
+        for norm in grey_pages(rng):
+            loc = vision.sauvola(norm)
+            for otsu, guard in ((0, 230), (0, 256), (1, 1), (231, 230), (255, 0)):
+                want = (norm < otsu) | (loc & (norm < guard))
+                self.assertEqual(lib().binarize(norm, otsu, guard).tobytes(), want.tobytes(), (norm.shape, otsu, guard))
+
+    def test_divide_equals_the_numpy_code_for_every_pair(self):
+        bg, grey = (a.astype(np.uint8) for a in np.mgrid[0:256, 0:256])
+        want = np.clip(grey.astype(np.float32) / np.maximum(bg.astype(np.float32), 1.0) * 255.0, 0, 255).astype(np.uint8)
+        self.assertEqual(lib().divide(grey, bg).tobytes(), want.tobytes())
+
+    def test_flatten_equals_the_code_of_linux(self):
+        rng = np.random.default_rng(7)
+        for grey in grey_pages(rng):
+            with ForceAccel():
+                want = vision.flatten(grey)
+            with ForceAccel(divide=lib().divide):
+                got = vision.flatten(grey)
+            self.assertEqual((got.dtype, got.shape, got.tobytes()), (want.dtype, want.shape, want.tobytes()))
+
+    def test_a_function_that_gives_none_leaves_the_code_of_linux(self):
+        grey = np.random.default_rng(8).integers(0, 256, (50, 60), dtype=np.uint8)
+        asked = []
+        with ForceAccel():
+            want = vision.flatten(grey), vision.binarize(grey)
+        with ForceAccel(divide=lambda *a: asked.append("divide"), binarize=lambda *a: asked.append(a[1:])):
+            got = vision.flatten(grey), vision.binarize(grey)
+        self.assertEqual([g.tobytes() for g in got], [x.tobytes() for x in want])
+        otsu, _ = cv2.threshold(grey, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        self.assertEqual(asked, ["divide", (otsu, vision.PAPER_GUARD)])     # the whole threshold, not a rounded one
+
+
 class TestClefShortlist(unittest.TestCase):
     CASES = (("G", 2), ("F", 4), ("C", 3), ("C", 1), ("C", 4), ("G", 2), ("F", 4))
 
@@ -354,28 +418,29 @@ class TestClefShortlist(unittest.TestCase):
 
     def test_choice_equals_the_full_search_on_200_calls(self):
         native = lib().clef_scores
-        seen = {"calls": 0, "plans": 0, "exact": 0}
-        real = accel._scored
+        made = []
+        real = accel.LabelScores
 
         def watch(plan, exact, args):
-            pairs = real(plan, exact, args)
-            if accel.ACCEL["clef_screen"] is None:                         # the run of Linux: all candidates
-                self.assertEqual(len(pairs), len(plan))
-                return pairs
-            full = [(i, exact(p_)) for i, p_ in enumerate(plan)]
-            self.assertEqual(choose(plan, pairs), choose(plan, full))     # per, best and label, bit for bit
-            seen["calls"] += 1
-            seen["plans"] += len(plan)
-            seen["exact"] += len(pairs)
-            return pairs
-        with mock.patch.object(accel, "_scored", watch):
+            made.append((plan, exact, args, real(plan, exact, args)))      # the last one: the scores
+            return made[-1][3]
+        labels = [f"{k}{n}" for k, n in clef.CLEF_CANDIDATES]
+        with mock.patch.object(accel, "LabelScores", watch):
             for call in self.calls(200, 11):
-                got = self.run_once(call, native)
-                self.assertEqual(got, self.run_once(call, None))
-        self.assertEqual(seen["calls"], 200)
-        self.assertEqual(accel.CLEF_SCREEN["fallbacks"], 0)
-        self.assertLess(accel.CLEF_SCREEN["max_error"], accel.CLEF_SCREEN_EPS / 4)
-        self.assertLess(seen["exact"], 0.25 * seen["plans"])                     # the shortlist is a fraction
+                want = self.run_once(call, None)
+                full = made.pop()
+                table = sorted(full[3]._got.items())                            # what Linux computed: every candidate
+                self.assertEqual([i for i, _ in table], list(range(len(full[0]))))
+                per, best, label = choose(full[0], table)
+                self.assertEqual(full[3].best(), (best, label))
+                self.assertEqual(self.run_once(call, native), want)
+                scores = made.pop()[3]
+                self.assertEqual(scores.best(), (best, label))                  # bit for bit
+                self.assertEqual({k: scores.get(k, None) for k in labels}, {k: per.get(k) for k in labels})
+        c = accel.CLEF_SCREEN
+        self.assertEqual((c["calls"], c["fallbacks"]), (200, 0))
+        self.assertLess(c["max_error"], accel.CLEF_SCREEN_EPS / 4)
+        self.assertLess(c["exact"], 0.25 * c["candidates"])                      # with every label asked for
 
     def test_the_shortlist_is_a_small_part_of_the_candidates(self):
         native = lib().clef_scores
@@ -383,7 +448,7 @@ class TestClefShortlist(unittest.TestCase):
             self.run_once(call, native)
         c = accel.CLEF_SCREEN
         self.assertGreater(c["candidates"], 0)
-        self.assertLess(c["exact"], 0.25 * c["candidates"])
+        self.assertLess(c["exact"], 0.05 * c["candidates"])                      # only the labels that can win
 
     def test_wrong_scores_start_the_safety_net_and_the_result_is_the_full_search(self):
         native = lib().clef_scores
@@ -417,6 +482,60 @@ class TestClefShortlist(unittest.TestCase):
         # F4: top 0.5; kept: 0.5 and the nan; 0.2 is out
         self.assertEqual(accel._shortlist(plan, approx), [0, 1, 3, 4, 5])
         self.assertEqual(accel._shortlist([], []), [])
+
+    def scores_of(self, plan, table, approx):
+        """LabelScores on a table of exact scores, with the list of the computed indexes"""
+        done = []
+
+        def exact(cand):
+            done.append(cand[3])
+            return table[cand[3]]
+        with mock.patch.object(accel, "_screen_scores", lambda plan, args: approx):
+            return accel.LabelScores(plan, exact, ()), done
+
+    def test_label_scores_equal_the_loop_over_all_candidates(self):
+        rng = np.random.default_rng(17)
+        kinds = [("G", 2), ("G", 1), ("C", 1), ("C", 3), ("F", 4)]
+        for t in range(400):
+            n = int(rng.integers(0, 40))
+            plan = [(*kinds[int(rng.integers(len(kinds)))], 1.0, i, 0, 0, 1, None) for i in range(n)]
+            table = rng.uniform(-0.2, 0.95, n) if t % 2 else rng.choice([0.0, 0.5, 0.5004, 0.9, 0.9002], n)     # ties
+            table = [float(v) for v in table]
+            approx = [v + float(rng.uniform(-3e-7, 3e-7)) for v in table]
+            for i in range(n):
+                if rng.random() < 0.05:
+                    approx[i] = float(rng.choice([np.nan, np.inf, 0.0]))         # a score that cannot be ranked
+            table = [0.0 if a == 0.0 else v for v, a in zip(table, approx)]
+            per, best, label = choose(plan, list(enumerate(table)))
+            for ap in (approx, None):
+                scores, done = self.scores_of(plan, table, ap)
+                asked = [f"{k}{line}" for k, line in kinds]
+                rng.shuffle(asked)
+                if t % 3 == 0:
+                    self.assertEqual({k: scores.get(k, None) for k in asked}, {k: per.get(k) for k in asked})
+                self.assertEqual(scores.best(), (best, label))
+                self.assertEqual({k: scores.get(k, None) for k in asked}, {k: per.get(k) for k in asked})
+                self.assertEqual(len(done), len(set(done)))                      # no score twice
+
+    def test_best_computes_only_the_labels_that_can_win(self):
+        plan = [("G", 2, 1.0, 0, 0, 0, 1, None), ("G", 2, 1.0, 1, 0, 0, 1, None), ("F", 4, 1.0, 2, 0, 0, 1, None),
+                ("C", 1, 1.0, 3, 0, 0, 1, None), ("C", 3, 1.0, 4, 0, 0, 1, None)]
+        table = [0.9, 0.2, 0.8995, 0.5, 0.1]
+        scores, done = self.scores_of(plan, table, [0.9, 0.2, 0.8995, 0.5, float("nan")])
+        self.assertEqual(scores.best(), (0.9, "G2"))
+        self.assertEqual(done, [0, 2, 4])                    # G2, F4 (within 1e-3), C3 (cannot be ranked); not C1
+        self.assertEqual(scores.get("C1", -1.0), 0.5)
+        self.assertEqual(done, [0, 2, 4, 3])
+        self.assertEqual(scores.get("F5", -7.0), -7.0)
+
+    def test_a_missed_score_raises_and_all_exact_is_the_full_search(self):
+        plan = [("G", 2, 1.0, 0, 0, 0, 1, None), ("F", 4, 1.0, 1, 0, 0, 1, None)]
+        scores, done = self.scores_of(plan, [0.4, 0.7], [0.9, 0.7])
+        with self.assertRaises(accel.Untrusted):
+            scores.best()
+        self.assertEqual(scores.all_exact().best(), (0.7, "F4"))
+        self.assertEqual(done, [0, 1])                       # the score computed before is kept
+        self.assertEqual(accel.CLEF_SCREEN["fallbacks"], 1)
 
     def test_the_screen_gets_the_plan_in_the_order_of_the_search(self):
         got = {}

@@ -7,7 +7,7 @@ module `js` of Pyodide (the worker's global scope): `partitorOcr` and `partitorO
 web/ocr-bridge.js sets when the WebAssembly Tesseract is loaded, and `partitorAsk` and
 `partitorEvent`, which web/worker.js sets for the question protocol (DESIGN.md §12.6), and
 `partitorKernels`, which web/kernels.js sets when kernels.wasm is loaded (the hooks morph, rotate,
-warp_y, dewarp, components and clef_screen). Outside Pyodide (the Linux tests) there is no `js` module: the OCR and
+warp_y, dewarp, components, binarize, divide and clef_screen). Outside Pyodide (the Linux tests) there is no `js` module: the OCR and
 kernel hooks give None, and the questions go to input() as on Linux.
 
 API must equal partitor.hooks.API; HOOKS names the hooks this pack replaces."""
@@ -15,7 +15,8 @@ from __future__ import annotations
 
 API = 9
 HOOKS = ("available_memory", "console_init", "ocr_runner", "ocr_id", "ocr_langs", "default_library", "setup_hint",
-         "ask_handler", "event_handler", "can_fork", "morph", "rotate", "warp_y", "dewarp", "components", "clef_screen")
+         "ask_handler", "event_handler", "can_fork", "morph", "rotate", "warp_y", "dewarp", "components",
+         "binarize", "divide", "clef_screen")
 LIBRARY = "/partitor"            # the IndexedDB folder (IDBFS) that web/worker.js mounts
 _GIB = 1 << 30
 BEFORE_ASK: list = []            # functions (question) that run before each question (entry: the proof)
@@ -310,6 +311,49 @@ def components():
             return n, labels, stats, cents
         except Exception as e:             # noqa: BLE001
             _kernel_failed("components", e)
+            return None
+    return run
+
+
+def binarize():
+    """binarize -> a function (norm, otsu, guard) -> bool array or None, using partitorKernels.binarize; None without
+    the kernels. The function gives None (the engine then runs cv2.boxFilter) unless norm is a 2-D uint8 C-contiguous
+    array with at least 41 rows and columns, the window of vision.sauvola."""
+    if _kernels() is None:
+        return None
+
+    def run(norm, otsu, guard):
+        k = _kernels()
+        if k is None or not _u8_2d(norm) or min(norm.shape) < 41:
+            return None
+        import numpy as np
+        out = np.empty_like(norm)
+        try:
+            k.binarize(norm, norm.shape[0], norm.shape[1], int(otsu), int(guard), out)
+            return out.view(bool)
+        except Exception as e:             # noqa: BLE001
+            _kernel_failed("binarize", e)
+            return None
+    return run
+
+
+def divide():
+    """divide -> a function (grey, bg) -> uint8 array or None, using partitorKernels.divide; None without the
+    kernels. The function gives None unless grey and bg are 2-D uint8 C-contiguous arrays of one shape."""
+    if _kernels() is None:
+        return None
+
+    def run(grey, bg):
+        k = _kernels()
+        if k is None or not _u8_2d(grey) or not _u8_2d(bg) or grey.shape != bg.shape:
+            return None
+        import numpy as np
+        out = np.empty_like(grey)
+        try:
+            k.divide(grey, bg, out)
+            return out
+        except Exception as e:             # noqa: BLE001
+            _kernel_failed("divide", e)
             return None
     return run
 

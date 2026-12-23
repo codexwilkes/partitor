@@ -2033,24 +2033,26 @@ Policy of the maintainer (keep it):
     `word_starts` and `mark_bracket_tip` test numpy columns of `stats` with the comparisons of the loops, in the same
     dtypes (an int32 column against a float bound compares in float64, as the scalars did); only the branches that
     need it run in Python, in component order. `accel.label_mask` replaces `np.isin` on label images (one table
-    look-up), `_finish_discard` counts the discard codes with one `bincount`, the preview colours come from one table
+    look-up), `_finish_discard` counts the discard codes with one `bincount` (since 1.5.0 only over the discarded pixels, as
+    `_gate_discards` tests only those), `_paint_owners` cuts at the system window once a system (1.5.0; before, once a staff), the preview colours come from one table
     of the owner codes (`analysis._owner_colours`), and `vision._hwindow` gives a bool image to the morph hook as its
-    bytes. `tests/test_exact_speed.py` keeps the code of 1.2.5 as reference functions and compares on edge values.
+    bytes. `tests/test_exact_speed.py` keeps the old code as reference functions and compares on edge values.
   - Kernels of the browser (1.2.0, output unchanged). OpenCV in Pyodide has no SIMD, so a few heavy pixel steps took most of the
     analysis time (two ellipse morphologies of the clef window, the resampling of deskew and dewarp, the horizontal windows of
     the line mask, and 19,000 Gaussian blurs of the clef search). `kernels/` holds our own Rust code for them, built to one
-    WebAssembly file with simd128 (`kernels.wasm`, about 59 KB; C ABI, no state, no threads). The engine reaches it through six
-    hooks (API 8): `morph`, `rotate`, `warp_y`, `clef_screen`, and since 1.3.0 `dewarp` and `components`. Each hook gives a
+    WebAssembly file with simd128 (`kernels.wasm`, about 71 KB; C ABI, no state, no threads). The engine reaches it through eight
+    hooks (API 9): `morph`, `rotate`, `warp_y`, `clef_screen`, since 1.3.0 `dewarp` and `components`, and since 1.5.0
+    `binarize` and `divide`. Each hook gives a
     function or `None` (Linux: `None`); the
     function may answer `None` for an input it does not take. `cli_main.apply_pack` puts the functions into `accel.ACCEL`
     (the modules of the stage-cache hash may not import `hooks`), and `vision._hwindow`, `vision.rotate`, `vision.dewarp`,
-    `accel.morph_ex`, `accel.components` and `clef._clef_once` (through `accel._scored`) ask `ACCEL` first and run the
+    `vision.flatten`, `vision.binarize`, `accel.morph_ex`, `accel.components` and `clef._clef_once` (through `accel.LabelScores`) ask `ACCEL` first and run the
     code of Linux when it has no answer. `accel.morph_ex` takes the ellipse kernels of `clef` and `vision.flatten`, and
     since 1.3.0 the rectangles of `clef.note_steps`, `clef._rest_bars` and `ownership.header_titles` (the kernel was 2 to
     10 times as fast as cv2 in Pyodide there; on Linux it is the same cv2 call, and `morphologyEx(MORPH_DILATE)` gives the
     bytes of `cv2.dilate`). `accel.components` takes the connected components of `analyse_page`, `note_steps`,
     `_rest_bars` and `header_titles`; the light calls of small windows stay in cv2.
-    - Exact kernels (`morph`, `rotate`, `warp_y`, `dewarp`, `components`): integer arithmetic, or float64 with the
+    - Exact kernels (`morph`, `rotate`, `warp_y`, `dewarp`, `components`, `binarize`, `divide`): integer arithmetic, or floats with the
       operations of the code they replace, the same bytes as cv2 and as the numpy code. Tests compare them on random and
       edge arrays, natively (ctypes) and in Pyodide (the real `kernels.wasm`, against cv2 4.11 and numpy 2.2.5).
     - `dewarp` (1.3.0) does the column loop of `vision.dewarp` and the resampling in one call. For row y the interval of
@@ -2065,20 +2067,31 @@ Policy of the maintainer (keep it):
       one of its pixels, in raster order of the blocks; with 4-connectivity its first pixel. A centroid is the sum of x
       (or y) divided by the area; a background without pixels has the stats (-1, 2147483647, 0, 0, 0) and the centroid
       (NaN, NaN), the quiet NaN. The kernel labels the runs of each row (union-find, the smaller label wins).
+    - `binarize` (1.5.0) gives the ink mask of `vision.binarize`. `cv2.boxFilter` on a float32 image of whole numbers gives
+      the exact window sum times 1/1681 in float64, rounded to float32 (found by tests on 39 million pixels, OpenCV 4.11 and
+      5.0), so the kernel slides whole-number window sums (reflected border) and does the float32 steps of `vision.sauvola`
+      only for a pixel that is between the Otsu threshold and the paper guard: the others need no window. The pack gives `None`
+      for an image with fewer than 41 rows or columns (the window).
+    - `divide` (1.5.0) gives the last step of `vision.flatten`, grey / background * 255. Both images are uint8, so a
+      table of the 65,536 pairs holds every answer; the background estimate itself stays in cv2.
     - The clef search (`clef._clef_once`) scores 10 clefs x 3 scales x about 15 shifts, 150 to 300 candidates, each with a
-      Gaussian blur. `clef_screen` gives an approximate score of every candidate (float32 blur as cv2, float64 sums; error
-      3e-7 at most on 699 real calls). Since 1.3.0 the horizontal blur of a candidate's glyph part works on the runs of each
-      row (a run of ones gives each output pixel a difference of two prefix sums of the taps), and the vertical blur takes
-      only the taps that meet a glyph row with ink. The engine takes, for each label (kind and staff line), every candidate whose approximate
-      score is within `CLEF_SCREEN_EPS` (1e-3) of the label's approximate maximum, and every candidate whose score is
-      not finite or below 1e-9, and computes the exact score of those with cv2, as before; `per`, `best` and `label` are then
-      chosen in the order of the search. The result equals the full search whenever the approximation error is below
+      Gaussian blur. `clef_screen` gives an approximate score of every candidate (error 3.1e-7 at most on 1,244 real calls)
+      without a blur per candidate (1.5.0). The blur is linear and separable, `B(T) = V T H'`: the correlation with the blurred
+      ink is a sum of one image (`V' a H`) over the mask, and the length of `B(T)` is a quadratic form of the glyph columns,
+      whose matrix does not depend on the shift, so it is computed once per template (`kernels/src/lib.rs`, `clef_scores`). This needs
+      staff lines that are whole rows and a mask of whole columns, as `_clef_once` makes them; for any other input the scores are
+      NaN and cv2 computes every candidate.
+    - `accel.LabelScores` gives the choice its exact scores, computed with cv2 when they are asked for. For the best score of a
+      label (kind and staff line) it takes every candidate whose approximate score is within `CLEF_SCREEN_EPS` (1e-3) of the
+      label's approximate maximum, and every candidate whose score is not finite or below 1e-9. For the best of all it takes
+      the labels whose approximate maximum is within EPS of the highest one (since 1.5.0; before, every label), in the
+      order of the search. `clef._clef_choice` asks for another label only when a shape fact names one. The result equals the full search whenever the approximation error is below
       EPS / 2: a candidate of the exact maximum can only be left out when some other candidate's approximate score is
       more than EPS above its own, and then its exact score would be lower than that other's by EPS minus two errors. The
       safety net: when the exact score of a shortlisted candidate differs from its approximate score by more than EPS / 4,
-      the call runs the full search (`accel.CLEF_SCREEN["fallbacks"]` counts them). About 5 % of the candidates need cv2.
-    - The cv2 float calls (`GaussianBlur`, `boxFilter`, `sauvola`, `resize`) are not ported: the two cv2 builds already differ in
-      the last bits, and a port would be a third variant.
+      the call runs the full search (`accel.CLEF_SCREEN["fallbacks"]` counts them). About 0.5 % of the candidates need cv2.
+    - The cv2 calls `GaussianBlur` and `resize` are not ported: the two cv2 builds already differ in the last bits, and a port
+      would be a third variant. (`boxFilter` on whole numbers is exact in both, see `binarize`.)
     - The worker loads `kernels.wasm` after the packages, only when the browser runs WebAssembly SIMD
       (`WebAssembly.validate` of a small module); without it, and on any load error, the hooks give `None` and the old code
       runs. A kernel that raises turns all kernels off for the run (one log line); the analysis never fails because of one.

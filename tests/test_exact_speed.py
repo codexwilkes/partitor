@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Nathan Wilkes
-"""Tests of the exact speed-ups of 1.2.6 (numpy in lib/partitor): each new function gives what the code of 1.2.5 gave.
+"""Tests of the exact speed-ups of 1.2.6 and later (numpy in lib/partitor): each new function gives what the code before
+it gave.
 
-The code of 1.2.5 stays here as reference functions (`ref_*`, copied unchanged apart from the arguments that the
+The old code stays here as reference functions (`ref_*`, copied unchanged apart from the arguments that the
 inline loops read from analyse_page). The data are synthetic: stats with values exactly on every bound of the tests
 (the `<=` and `<` edges), staff rows and sp values that are not integers, empty and one-component sets, labels in
 the gaps between the staff bands. Outputs are compared whole: arrays by bytes, lists and dicts with their order."""
@@ -16,6 +17,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -28,8 +30,8 @@ if LIB not in sys.path:
     sys.path.insert(0, LIB)
 from partitor import accel, analysis, ownership, stagecache, vision  # noqa: E402
 from partitor.config import (  # noqa: E402
-    BAND_MARGIN, BARNUM_ZONE_SP, BRACKET_MAX_SP, D_BARNUM, D_BRACKET, D_EDGE, D_LABEL, D_NOISE, DISCARD_NAMES,
-    LABEL_ABOVE_SP, OWN_DISCARD, OWN_HEADER_BASE, OWN_NONE, THIN_VERTICAL_SP,
+    BAND_MARGIN, BARNUM_ZONE_SP, BRACKET_MAX_SP, BRACKET_ZONE_SP, D_BARNUM, D_BRACKET, D_EDGE, D_LABEL, D_NOISE,
+    DISCARD_NAMES, GATE_CLASSES, LABEL_ABOVE_SP, OWN_DISCARD, OWN_HEADER_BASE, OWN_NONE, THIN_VERTICAL_SP,
 )
 from partitor.model import PageResult, Staff  # noqa: E402
 
@@ -205,6 +207,23 @@ def ref_finish_discard(res):
         res.gate.append(f"{res.discard[OWN_DISCARD]} px unclassified discard")
     if (o == OWN_NONE).sum() != o.size - res.ink_px:
         res.gate.append("ink without owner")
+
+
+def ref_gate_classes(owner):
+    """The mask of ownership._gate_discards of 1.4.0."""
+    return np.isin(owner, GATE_CLASSES)
+
+
+def ref_paint_window(owner, kept, staves, win, sp):
+    """Step 4b of ownership._paint_owners of 1.4.0: one pass per staff."""
+    w = owner.shape[1]
+    for i, st in enumerate(staves):
+        a_, b_ = win[st.system]
+        zb = max(0, int(a_ - BRACKET_ZONE_SP * sp))
+        for c0, c1, code in ((0, zb, D_EDGE), (zb, max(0, int(a_)), D_BRACKET), (min(w, int(b_) + 1), w, D_EDGE)):
+            if c1 > c0:
+                blk = owner[:, c0:c1]
+                blk[(blk == i) & ~kept[:, c0:c1]] = code
 
 
 def ref_owner_colours(o, nstaves):
@@ -423,6 +442,50 @@ class TestOwnershipLoops(unittest.TestCase):
             ref_mark_bracket_tip(own_a, labels, stats, n, staves, sp)
             ownership.mark_bracket_tip(own_b, labels, stats, n, staves, sp)
             self.assertEqual(own_a.tobytes(), own_b.tobytes())
+
+    def test_paint_owners_cuts_at_the_window_as_one_pass_per_staff_did(self):
+        rng = np.random.default_rng(21)
+        cut = 0
+        for t in range(24):
+            sp = float(rng.choice([8.0, 10.5]))
+            staves = staves_for(rng, sp, int(rng.integers(1, 7)))
+            if t % 4 == 3:                                       # a system whose staves are not side by side in the list
+                for i, st in enumerate(staves):
+                    st.system = i % 2
+            h, w = int(staves[-1].bottom + 5 * sp), 460
+            labels = rng.integers(0, 40, (h, w)).astype(np.int32)
+            stats = np.zeros((40, 5), np.int32)
+            lab_owner = rng.integers(-9, len(staves), 40)
+            win = {s: (float(rng.uniform(-5, 90)), float(rng.uniform(300, 470))) for s in {st.system for st in staves}}
+            letters = {int(c): 0 for c in rng.integers(1, 40, 3)}
+            rest = rng.random((h, w)) < 0.7
+            a = rng.integers(-3, len(staves), (h, w)).astype(np.int32)
+            b = a.copy()
+            mask = rest & (labels > 0)
+            a[mask] = lab_owner[labels[mask]]
+            before = a.copy()
+            ref_paint_window(a, np.isin(labels, list(letters)), staves, win, sp)
+            ownership._paint_owners(b, rest, labels, stats, lab_owner, staves, [], win, letters, [], sp, 2)
+            self.assertEqual(a.tobytes(), b.tobytes())
+            cut += int((a != before).sum())
+        self.assertGreater(cut, 1000)
+
+    def test_gate_discards_looks_at_the_same_pixels(self):
+        rng = np.random.default_rng(22)
+        codes = [0, 3, OWN_HEADER_BASE + 1, OWN_NONE, -40, *DISCARD_NAMES]
+        for t in range(20):
+            shape = ((1, 1), (6, 9), (45, 31))[t % 3]
+            o = rng.choice(codes if t % 2 else [0, OWN_NONE, D_BRACKET], size=shape).astype(np.int32)
+            res = PageResult(0, shape, 10.0, 2, 0.0, 0.0, [], [], o)
+            want = ref_gate_classes(o)
+            with mock.patch.object(ownership, "staff_tracks", return_value=[]) as tracks:
+                ownership._gate_discards(res, o != OWN_NONE, 2, 10.0)
+            if not want.any():
+                tracks.assert_not_called()
+                continue
+            got = tracks.call_args.args[0]
+            self.assertEqual((got.dtype, got.shape, got.tobytes()), (want.dtype, want.shape, want.tobytes()))
+            self.assertTrue(got.flags.c_contiguous)
 
     def test_finish_discard(self):
         rng = np.random.default_rng(9)

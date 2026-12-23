@@ -978,6 +978,14 @@ def fake_kernel_js(calls=None, fail=False):
         arr(labels, np.int32)[...] = lab
         return [n, _Out(stats.tobytes()), _Out(cents.tobytes())]
 
+    def binarize(norm, h, w, otsu, guard, into=None):
+        log.append("binarize")
+        return give(lib.binarize(arr(norm, np.uint8).reshape(h, w), otsu, guard).view(np.uint8), into)
+
+    def divide(grey, bg, into=None):
+        log.append("divide")
+        return give(lib.divide(arr(grey, np.uint8), arr(bg, np.uint8)), into)
+
     def clef_scores(a, lines, colmask, h, w, m, taps, meta, bits, cand):
         log.append("clefScores")
         meta = arr(meta, np.int32).reshape(-1, 4)
@@ -989,7 +997,8 @@ def fake_kernel_js(calls=None, fail=False):
                                     arr(colmask, np.uint8).reshape(sh), m, arr(taps, np.float32), tpls, cd.tolist()).tobytes())
     js = types.ModuleType("js")
     js.partitorKernels = types.SimpleNamespace(morph=boom if fail else morph, rotate=rotate, warpY=warp_y, dewarp=dewarp,
-                                               components=components, clefScores=clef_scores)
+                                               components=components, binarize=boom if fail else binarize, divide=divide,
+                                               clefScores=clef_scores)
     return mock.patch.dict(sys.modules, {"js": js})
 
 
@@ -1000,7 +1009,7 @@ class KernelHookTests(unittest.TestCase):
         self.addCleanup(pack._KERNEL_STATE.update, failed=False)
 
     def test_the_pack_names_the_kernel_hooks_and_they_are_none_without_kernels(self):
-        for name in ("morph", "rotate", "warp_y", "dewarp", "components", "clef_screen"):
+        for name in ("morph", "rotate", "warp_y", "dewarp", "components", "binarize", "divide", "clef_screen"):
             self.assertIn(name, pack.HOOKS)
             self.assertIsNone(getattr(pack, name)())                      # no module js
             with fake_pyodide():                                           # js without partitorKernels
@@ -1043,6 +1052,45 @@ class KernelHookTests(unittest.TestCase):
             self.assertIsNone(pack.warp_y()(grey, mapy.astype(np.float64)))
             self.assertIsNone(pack.warp_y()(grey, mapy[:5]))
             self.assertIsNone(pack.rotate()(grey.astype(np.int16), 1, 0))
+
+    def test_binarize_and_divide_equal_the_code_of_linux_and_decline_what_they_cannot_take(self):
+        from partitor import accel, vision
+        grey = np.random.default_rng(9).integers(150, 256, (52, 47), dtype=np.uint8)
+        grey[::8] = 20
+        saved = dict(accel.ACCEL)
+        try:
+            accel.ACCEL.update({k: None for k in accel.ACCEL})
+            want = vision.flatten(grey)
+            ink = vision.binarize(want)
+            calls = []
+            with fake_kernel_js(calls):
+                accel.ACCEL.update(divide=pack.divide(), binarize=pack.binarize())
+                got = vision.flatten(grey)
+                got_ink = vision.binarize(got)
+        finally:
+            accel.ACCEL.update(saved)
+        self.assertEqual(calls, ["divide", "binarize"])
+        self.assertEqual(got.tobytes(), want.tobytes())
+        self.assertEqual((got_ink.dtype, got_ink.tobytes()), (np.dtype(bool), ink.tobytes()))
+        self.assertTrue(got_ink.flags.writeable and got_ink.flags.c_contiguous)
+        calls = []
+        with fake_kernel_js(calls):
+            b, d = pack.binarize(), pack.divide()
+            self.assertIsNone(b(grey[:40], 100, 230))                 # fewer rows than the window
+            self.assertIsNone(b(np.zeros((60, 40), np.uint8), 100, 230))
+            self.assertIsNone(b(grey.astype(np.float32), 100, 230))
+            self.assertIsNone(d(grey, grey[:5]))                      # two shapes
+            self.assertIsNone(d(grey, grey.astype(np.float32)))
+            self.assertIsNone(d(grey[:, ::2], grey[:, ::2]))          # not contiguous
+        self.assertEqual(calls, [])
+
+    def test_a_binarize_that_fails_gives_none_and_turns_the_kernels_off(self):
+        grey = np.full((50, 50), 200, np.uint8)
+        with fake_kernel_js(fail=True), mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            fn = pack.binarize()
+            self.assertIsNone(fn(grey, 100, 230))
+            self.assertIsNone(fn(grey, 100, 230))
+        self.assertEqual(out.getvalue().count("kernel binarize failed"), 1)
 
     def test_dewarp_equals_the_numpy_code_and_declines_what_it_cannot_take(self):
         # 1.3.0: hooks.dewarp through the pack, against vision.dewarp without kernels (np.interp loop and sampler)
