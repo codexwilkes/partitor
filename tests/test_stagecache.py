@@ -91,6 +91,44 @@ class TestStageCache(unittest.TestCase):
         config.TUNE["page_header_sp"] = self.old_tune
         pt._reset_counts()
 
+    # ── pages analysed before the item folder is there (AHEAD) ─────────────
+    def ahead(self, env="env"):
+        folder = self.dir.parent / "ahead"
+        c = stagecache.StageCache(folder, "a" * 64, 200, False, env)
+        c.put(0, 0, self.res, seconds=7.0)
+        p = mock.patch.dict(stagecache.AHEAD, {"a" * 64: folder})
+        p.start()
+        self.addCleanup(p.stop)
+        return folder
+
+    def test_ahead_is_empty_on_linux(self):
+        self.assertEqual(stagecache.AHEAD, {})
+
+    def test_an_entry_made_ahead_moves_into_the_item_with_its_time(self):
+        folder = self.ahead()
+        self.assertEqual(self.cache.present([0, 1]), 1)
+        self.assertEqual([p.name for p in self.dir.glob("*.pcache")], [self.cache.path(0, 0).name])
+        self.assertEqual(list(folder.glob("*.pcache")), [])
+        self.assertEqual(stagecache.page_seconds(self.dir), 7.0)
+        self.assertTrue(same_result(self.cache.get(0, 0), self.res))
+
+    def test_get_takes_an_entry_made_ahead_without_present(self):
+        self.ahead()
+        self.assertTrue(same_result(self.cache.get(0, 0), self.res))
+
+    def test_an_entry_made_ahead_with_another_input_is_not_used(self):
+        folder = self.ahead(env="other")
+        self.assertEqual(self.cache.present([0]), 0)
+        self.assertIsNone(self.cache.get(0, 0))
+        self.assertIsNone(stagecache.StageCache(self.dir, "b" * 64, 200, False, "other").get(0, 0))      # another PDF
+        self.assertEqual(len(list(folder.glob("*.pcache"))), 1)
+
+    def test_an_entry_made_ahead_that_cannot_be_copied_is_a_miss(self):
+        self.ahead()
+        with mock.patch.object(stagecache.shutil, "copyfile", side_effect=OSError("full")):
+            self.assertIsNone(self.cache.get(0, 0))
+        self.assertEqual(list(self.dir.glob(".*.tmp")), [])
+
     # ── why a page misses, and how long a page takes (0.31.0) ──────────────
     def test_the_key_is_the_hash_of_its_raw_text(self):
         import hashlib

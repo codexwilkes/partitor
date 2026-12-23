@@ -135,6 +135,16 @@ def _font_warning(effect: str = "the parts use a fallback: an ambitus has no cle
         _warn("fonts:  not found: " + ", ".join(gone) + "  (PARTITOR_FONTS, share/fonts); " + effect)
 
 
+def analysis_settings(layout: dict | None, page_header_sp: float | None = None, warn: bool = True) -> None:
+    """analysis_settings: set what the page analysis reads from config.TUNE, from the `layout` keys of a score ({} for
+    a new one): the page-header distance (page_header_sp: the value without a key, None = the library's, else the
+    default) and the OCR languages. Both are part of the cache key."""
+    if page_header_sp is None:
+        page_header_sp = libsettings.default_header_sp(library_root()) or PAGE_HEADER_SP
+    config.TUNE["page_header_sp"] = header_sp({"layout": layout, "page_header_sp": page_header_sp})
+    libsettings.ocr_setup((layout or {}).get("ocr_languages"), library_root(), warn)
+
+
 def cmd_detect(a: argparse.Namespace) -> int:
     """detect: analyse the pages, write layout.yaml and the preview.
 
@@ -175,8 +185,7 @@ def cmd_detect(a: argparse.Namespace) -> int:
     prev = analysis.read_layout(out / getattr(a, "layout_name", "layout.yaml"))
     sys_joins, sys_cuts = (list(prev.get(k) or []) for k in ("system_joins", "system_cuts"))
     # the operator's page-header distance of the piece (`set page_header_sp`, P-677)
-    config.TUNE["page_header_sp"] = header_sp({"layout": prev.get("layout"), "page_header_sp": a.page_header_sp})
-    libsettings.ocr_setup((prev.get("layout") or {}).get("ocr_languages"), library_root())
+    analysis_settings(prev.get("layout"), a.page_header_sp)
     joins = parse_joins(sys_joins, sys_cuts)
     for word, kept in (("join", sys_joins), ("split", sys_cuts)):
         if kept:

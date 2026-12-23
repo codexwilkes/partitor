@@ -1930,6 +1930,10 @@ applies those edits to every result, read or new.
 - **Write.** Temp name, then `os.replace`; the other entries of the same page are removed,
   so one entry per page stays. Two processes with the same key write the same bytes. A write
   that fails (read-only folder, full disk) is skipped with one note.
+- **Entries made ahead.** `stagecache.AHEAD` ({PDF hash: folder}) is module data that a platform pack may fill; it is empty on Linux. A page
+  that the item's cache lacks is looked for there under the same name, so with the same inputs, and moved into the item with its analysis
+  time. The browser pack analyses pages there while `new` still waits for the page range (`docs/BROWSER-INTERNALS.md`). A copy that fails
+  is a miss.
 - **Switch.** `PARTITOR_CACHE=0` (also `off`, `no`, `false`) keeps no cache and reads none. The
   wrapper passes the variable into the sandbox.
 - **Visible.** When entries exist, `detect` and `build` print one line:

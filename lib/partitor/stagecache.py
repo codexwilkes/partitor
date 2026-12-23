@@ -15,6 +15,7 @@ import json
 import os
 import statistics
 import pickle
+import shutil
 import subprocess
 import time
 import zlib
@@ -38,6 +39,11 @@ KEY_WHY = {"src": "the analysis code of partitor changed", "format": "the cache 
            "dpi": "the resolution changed", "ocr": "the text-reading setting changed",
            "sys_base": "the number of systems before this page changed",
            "header_sp": "the page-header setting changed", "joins": "the system joins or cuts on this page changed"}
+
+# Pages that a platform pack analysed before the item folder was there: {hash of the PDF: folder of their entries}
+# (the web app works ahead while `new` waits for the page range). StageCache takes an entry with the name it looks for,
+# so with the same inputs. Empty on Linux.
+AHEAD: "dict[str, Path]" = {}
 
 _PKG = Path(__file__).resolve().parent
 _CACHE_NP_OK = {"_reconstruct", "ndarray", "dtype", "scalar", "_frombuffer"}
@@ -189,7 +195,32 @@ class StageCache:
                 joins: "dict[int, tuple[int, ...]] | None" = None) -> int:
         """present -> how many of the pages have an entry for the current key."""
         return sum(1 for p in pages
-                   if self.path(p, sys_base, (joins or {}).get(p, ())).is_file())
+                   if self._there(p, self.path(p, sys_base, (joins or {}).get(p, ()))))
+
+    def _there(self, pno: int, path: Path) -> bool:
+        """_there -> True when the entry file is in the folder. An entry of AHEAD with the same name is moved
+        here first, with the time of its analysis (TIMING_FILE)."""
+        if path.is_file():
+            return True
+        ahead = AHEAD.get(self.base.partition("|")[0])
+        if ahead is None or ahead == self.folder or not (ahead / path.name).is_file():
+            return False
+        tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+        try:
+            self.folder.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ahead / path.name, tmp)         # a copy: the folders may be two file systems
+            os.replace(tmp, path)
+            (ahead / path.name).unlink()
+        except OSError:                     # a miss: the page is analysed here
+            _unlink(tmp)
+            return path.is_file()
+        except BaseException:
+            _unlink(tmp)
+            raise
+        seconds = _timing(ahead).get(str(pno + 1))
+        if isinstance(seconds, (int, float)):
+            record_seconds(self.folder, pno, seconds)
+        return True
 
     def _sweep(self) -> None:
         """_sweep: remove the temporary files (`.<name>.<pid>.tmp`) older than STALE_TMP_S, once per
@@ -215,7 +246,7 @@ class StageCache:
     def get(self, pno: int, sys_base: int, joins: tuple[int, ...] = ()) -> PageResult | None:
         """get -> the stored PageResult, or None (a miss)."""
         path = self.path(pno, sys_base, joins)
-        if not path.is_file():
+        if not self._there(pno, path):
             self._note_miss(pno, sys_base, joins)
             return None
         try:
@@ -313,17 +344,21 @@ def miss_reason(was: "dict | None", now: dict[str, str]) -> str:
     return ", ".join(dict.fromkeys(why)) or "the entry does not fit"
 
 
+def _timing(folder: Path) -> dict:
+    """_timing -> TIMING_FILE of a cache folder as a dict; {} when it is absent or damaged."""
+    try:
+        data = json.loads((Path(folder) / TIMING_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def record_seconds(folder: Path, pno: int, seconds: float) -> None:
     """record_seconds: keep how long page pno took, in TIMING_FILE of the cache folder (per
     computer: the folder is not in a saved zip). Workers may write at the same time: a lost
     value only makes the estimate rest on fewer pages."""
     path = Path(folder) / TIMING_FILE
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(data, dict):
-            data = {}
-    except (OSError, ValueError):
-        data = {}
+    data = _timing(folder)
     data[str(pno + 1)] = round(float(seconds), 1)
     tmp = path.with_name(f".{TIMING_FILE}.{os.getpid()}.tmp")
     try:
@@ -339,9 +374,8 @@ def record_seconds(folder: Path, pno: int, seconds: float) -> None:
 def page_seconds(folder: Path) -> float | None:
     """page_seconds -> the median seconds of one page analysis on this computer, or None."""
     try:
-        data = json.loads((Path(folder) / TIMING_FILE).read_text(encoding="utf-8"))
-        vals = [float(v) for v in data.values()] if isinstance(data, dict) else []
-    except (OSError, ValueError, TypeError):
+        vals = [float(v) for v in _timing(folder).values()]
+    except (ValueError, TypeError):
         return None
     return statistics.median(vals) if vals else None
 
