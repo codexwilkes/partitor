@@ -8,6 +8,8 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.6.0 — 2026-12-23
+
 The web app works while it waits for the page range of a new score. No change of output: the item is the same with and without this work.
 
 ### Added
