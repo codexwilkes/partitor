@@ -11,6 +11,10 @@
 // the table once per key (then Enter); each event prints "EVENT <kind> <data>". PARTITOR_LIBRARY
 // is passed to the engine (a library folder under /work). PARTITOR_STOP_AT=KIND:N writes 2 into the
 // interrupt buffer of Pyodide at the Nth event KIND, as the Stop button of the page does (G2).
+// PARTITOR_AHEAD=MS (with PARTITOR_ANSWERS and ARG `new FILE`): `new` on FILE of WORKDIR/lib/inbox, the library at /partitor,
+// as the page starts it: the worker's work ahead (entry.idle_step) runs while the page question waits, and its answer
+// comes after MS milliseconds. Prints "PROOF <title> <page has a picture ...>", "PAGE <title> <index> <first byte>",
+// "LATE <ms>" (how long the answer waited for the work ahead) and "AFTER <s>" (from there to the first proof).
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
@@ -47,7 +51,7 @@ if (process.env.PARTITOR_ANSWERS) {
   let n = 0;
   globalThis.partitorAsk = json => {
     const q = JSON.parse(json);
-    if (++n > 60) return null;                     // a loop: end of input
+    if (++n > 60) return undefined;                // a loop: end of input (None in Python; a null is jsnull)
     console.log(`ASK ${q.key} ${q.kind} ${q.item}`);
     const a = answers[q.key] ?? "";
     delete answers[q.key];
@@ -70,7 +74,31 @@ if (process.env.PARTITOR_LIBRARY) {
   py.globals.set("LIB", process.env.PARTITOR_LIBRARY);
   py.runPython(`import os; os.environ["PARTITOR_LIBRARY"] = LIB`);
 }
-const rc = py.pyimport("partitor_browser.entry").run(...args);
+const entry = py.pyimport("partitor_browser.entry");
+let rc;
+if (process.env.PARTITOR_AHEAD) {
+  const wait = Number(process.env.PARTITOR_AHEAD);
+  py.FS.mkdirTree("/partitor");
+  py.FS.mount(py.FS.filesystems.NODEFS, { root: path.join(path.resolve(work), "lib") }, "/partitor");
+  entry.setup_page((title, pages) => console.log(`PROOF ${title} ${JSON.stringify(pages.toJs().map(p => p.length > 0))}`),
+                   (title, index, png) => console.log(`PAGE ${title} ${index} ${png.toJs()[0]}`));
+  let text = null, due = Infinity, at = 0;
+  globalThis.partitorAnswered = () => performance.now() >= due ? text : undefined;
+  const plain = globalThis.partitorAsk, event = globalThis.partitorEvent;
+  globalThis.partitorAsk = json => {
+    text = plain(json); due = performance.now() + (JSON.parse(json).key === "new.pages" ? wait : 0);
+    while (partitorAnswered() === undefined && entry.idle_step()) { /* as waitAnswer of web/worker.js */ }
+    if (due > performance.now()) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, due - performance.now());
+    if (JSON.parse(json).key === "new.pages") { at = performance.now(); console.log(`LATE ${(at - due).toFixed(0)} ms`); }
+    return text;
+  };
+  globalThis.partitorEvent = (kind, json) => {
+    if (kind === "item" || (kind === "proof" && at)) { console.log(`AFTER ${((performance.now() - at) / 1000).toFixed(2)} s`); at = 0; }
+    event(kind, json);
+  };
+  rc = entry.new_from_inbox(args[1]);
+  entry.after_command();
+} else rc = entry.run(...args);
 if (process.env.PARTITOR_STATS) console.log(`CLEFSTATS ${py.runPython("import json; from partitor import accel; json.dumps(accel.CLEF_SCREEN)")}`);
 console.log(`OCR ${JSON.stringify(globalThis.partitorOcrStats())}`);
 console.log(`RC ${rc}`);

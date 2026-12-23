@@ -158,7 +158,18 @@ class ProofTests(Tmp):
         pngs = page.render_pdf(p, dpi=36)
         self.assertEqual(len(pngs), 3)
         self.assertTrue(all(x.startswith(b"\x89PNG") for x in pngs))
+        first = page.render_pdf(p, dpi=36, first=2)
+        self.assertEqual(first, [*pngs[:2], b""])            # the third picture comes later (ahead.py)
 
+    def test_the_score_and_the_proof_are_drawn_by_their_own_functions(self):
+        self.item("2026-12-0001-a")
+        score = self.d / "s.pdf"
+        score.write_bytes(b"%PDF-score")
+        w = page.ProofWatcher(self.lib, render=lambda p: [b"proof"], render_score=lambda p: [b"score", b""])
+        w.show_score(score)
+        self.assertEqual(w.check()[1], [b"score", b""])
+        w.focus("2026-12-0001-a")
+        self.assertEqual(w.check()[1], [b"proof"])
 
     @unittest.skipIf(pymupdf is None, "needs pymupdf")
     def test_clean_pages_hold_no_label(self):

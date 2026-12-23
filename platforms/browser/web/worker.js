@@ -15,7 +15,7 @@
 // (show the proof of an item), {logoPut: bytes} (the library logo, /partitor/logo.png), {logoRemove: true}.
 // Messages to the page: {out}, {ask, context, question?}, {event: {kind, data}}, {ready, ocr, version,
 // recovered (the label of a command that a reload stopped, its work put back from the journal)},
-// {proof: {title, pages, pdf}}, {partView: {parts, part, page, pages, marks, known, png} or {error}} (the answer to
+// {proof: {title, pages, pdf}} (a page of 0 bytes comes later: {proofPage: {title, index, png}}), {partView: {parts, part, page, pages, marks, known, png} or {error}} (the answer to
 // "\u0000" + JSON {folder, part, page, width} in the answer buffer while a question waits),
 // {done, items, info, zip?, parts?, folder?, importError?, exists?, logo?, logoError?}, {error}. ready and the
 // answer to a logo message carry logo: the bytes of the library logo, or null. info: one dict a
@@ -71,14 +71,23 @@ function waitAnswer(msg) {
   Atomics.store(flag, 0, 0);
   postMessage(msg);
   for (;;) {
+    while (Atomics.load(flag, 0) === 0 && idleStep()) { /* work ahead, one step at a time (partitor_browser/ahead.py) */ }
     Atomics.wait(flag, 0, 0);                      // the worker sleeps until the page answers
-    const text = dec.decode(new Uint8Array(sab, 8, Atomics.load(flag, 1)).slice());
+    const text = answerText(flag);
     if (!text.startsWith("\u0000")) { since = ""; return text; }
     Atomics.store(flag, 0, 0);                     // the part viewer: a picture, and the question waits on
     postMessage(partView(text.slice(1)));
   }
 }
+const answerText = flag => dec.decode(new Uint8Array(sab, 8, Atomics.load(flag, 1)).slice());
+// partitorAnswered() -> the answer that came while a step of the work ahead runs, or undefined (None in Python; a null is
+// `jsnull` there, not None). The step then goes on or stops.
+self.partitorAnswered = () => { const flag = new Int32Array(sab, 0, 2); return Atomics.load(flag, 0) === 0 ? undefined : answerText(flag); };
 let entryMod = null;                               // partitor_browser.entry, once it is loaded
+function idleStep() {                              // -> true while there is more work ahead for the question that waits
+  try { return entryMod !== null && entryMod.idle_step(); }
+  catch (e) { console.debug(`[work ahead] ${e}`); return false; }
+}
 function partView(request) {
   try {
     const info = JSON.parse(entryMod.part_view(request));
@@ -94,7 +103,8 @@ function partView(request) {
 self.partitorAsk = json => {
   const q = JSON.parse(json);
   const ans = waitAnswer({ask: q.text, question: q, context: q.context || askContext(since, "")});
-  if (ans !== null) out(q.text + ans + "\n");
+  if (ans === null) return undefined;              // None in Python: the end of input
+  out(q.text + ans + "\n");
   return ans;
 };
 self.partitorEvent = (kind, json) => {
@@ -234,8 +244,9 @@ sys.path[:0] = ["/engine/lib", "/engine/platforms/browser"]
   entryMod = entry;
   entry.setup_page((title, pages, pdf, clean) => {    // called from Python before a question
     const p = pages.toJs(), d = pdf.toJs(), c = clean.toJs();     // copies; Pyodide frees the argument proxies
-    postMessage({proof: {title, pages: p, pdf: d, clean: c}}, [...p.map(x => x.buffer), d.buffer, ...c.map(x => x.buffer)]);
-  });
+    postMessage({proof: {title, pages: p, pdf: d, clean: c}},      // an empty page: its picture comes as proofPage
+      [...p.filter(x => x.length).map(x => x.buffer), d.buffer, ...c.map(x => x.buffer)]);
+  }, (title, index, png) => { const b = png.toJs(); postMessage({proofPage: {title, index, png: b}}, [b.buffer]); });
   const lib = JSON.parse(entry.after_command());
   mark("entry imported, ready");
   postMessage({ready: ((performance.now() - t0) / 1000).toFixed(1), ocr: "loading", version: build.version,

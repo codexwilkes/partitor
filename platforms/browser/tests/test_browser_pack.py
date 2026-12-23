@@ -443,6 +443,18 @@ class WebFileTests(unittest.TestCase):
                       answer[:answer.index("};")])                                  # the answer brings them back
         self.assertIn('$("log").hidden = !$("log").textContent;', html)              # empty: the question moves up
 
+    def test_worker_works_ahead_while_a_question_waits(self):
+        js = (self.WEB / "worker.js").read_text(encoding="utf-8")
+        loop = js[js.index("function waitAnswer(msg)"):js.index("const answerText")]
+        self.assertLess(loop.index("Atomics.load(flag, 0) === 0 && idleStep()"), loop.index("Atomics.wait(flag, 0, 0)"))
+        # no answer is undefined (None in Python); a null would be jsnull, which is not None
+        self.assertIn("Atomics.load(flag, 0) === 0 ? undefined : answerText(flag)", js)
+        self.assertIn("if (ans === null) return undefined;", js)
+        for name in ("index.html", "dev.html"):
+            html = (self.WEB / name).read_text(encoding="utf-8")
+            self.assertIn("if (d.proofPage) showPage(d.proofPage);", html, name)
+            self.assertIn("title === proofTitle", html, name)               # a picture of another score is not shown
+
     def test_worker_and_page_speak_the_question_protocol(self):
         js = (self.WEB / "worker.js").read_text(encoding="utf-8")
         self.assertIn("self.partitorAsk = json =>", js)

@@ -71,11 +71,17 @@ def newest_proof(lib: Path) -> Path | None:
     return path
 
 
-def render_pdf(path: Path, dpi: int = PROOF_DPI) -> list[bytes]:
-    """render_pdf -> one PNG a page."""
+def page_png(page, dpi: int = PROOF_DPI) -> bytes:
+    """page_png -> the PNG of one page (a pymupdf Page)."""
+    return page.get_pixmap(dpi=dpi).tobytes("png")
+
+
+def render_pdf(path: Path, dpi: int = PROOF_DPI, first: int | None = None) -> list[bytes]:
+    """render_pdf -> one PNG a page. first: only that many pages are drawn; the others are b"" (a picture that
+    comes later: ahead.Ahead)."""
     import pymupdf
     with pymupdf.open(path) as doc:
-        return [page.get_pixmap(dpi=dpi).tobytes("png") for page in doc]
+        return [page_png(page, dpi) if first is None or page.number < first else b"" for page in doc]
 
 
 def clean_pages(pdf: bytes) -> list[bytes]:
@@ -104,9 +110,11 @@ class ProofWatcher:
       proof changes later;
     - else the newest proof of the library."""
 
-    def __init__(self, lib: Path, render: Callable[[Path], list[bytes]] = render_pdf):
+    def __init__(self, lib: Path, render: Callable[[Path], list[bytes]] = render_pdf,
+                 render_score: "Callable[[Path], list[bytes]] | None" = None):
         self.lib = Path(lib)
         self.render = render
+        self.render_score = render_score or render      # the worker: the first pages only (entry.setup_page)
         self.seen: tuple[str, float, int] | None = None
         self.score: Path | None = None
         self.focus_folder: str | None = None
@@ -150,7 +158,8 @@ class ProofWatcher:
         if key == self.seen:
             return None
         self.seen = key
-        return title, self.render(p), p.read_bytes()
+        draw = self.render_score if p == self.score else self.render
+        return title, draw(p), p.read_bytes()
 
 
 def install_input_hook(watcher: ProofWatcher, post: Callable[[str, list[bytes], bytes], None]):

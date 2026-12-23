@@ -154,6 +154,53 @@ class NodeQuestionTests(unittest.TestCase):
         self.assertIn("title: Test Chorale", (item / f"{item.name[:12]}-score.yaml").read_text(encoding="utf-8"))
 
 
+    def test_work_ahead_of_the_page_question_gives_the_same_item(self):
+        # the page question answered at once (nothing ahead) and after 8 s: the same record
+        sys.path.insert(0, str(ROOT / "tests"))
+        try:
+            import support
+        finally:
+            sys.path.remove(str(ROOT / "tests"))
+        import pymupdf
+        bb = sys.modules.get("partitor_build_browser")
+        if bb is None:
+            spec = importlib.util.spec_from_file_location("partitor_build_browser", PACK / "build-browser.py")
+            bb = importlib.util.module_from_spec(spec)
+            sys.modules["partitor_build_browser"] = bb
+            spec.loader.exec_module(bb)
+        work = Path(tempfile.mkdtemp(prefix="browser-ahead-"))
+        self.addCleanup(shutil.rmtree, work, True)
+        bb.write_engine_zip(ROOT, work / "engine.zip")
+        support.make_score_pdf(str(work / "one.pdf"), systems=1)
+        with pymupdf.open() as d, pymupdf.open(work / "one.pdf") as one:
+            for _ in range(3):
+                d.insert_pdf(one)
+            d.save(work / "s.pdf")
+        env = {k: v for k, v in os.environ.items() if k != "PARTITOR_LIBRARY"}        # the library of the page: /partitor
+        got = {}
+        for name, ms in (("plain", "0"), ("ahead", "8000")):
+            lib = work / name / "lib"
+            (lib / "inbox").mkdir(parents=True)
+            (lib / "library").mkdir()
+            shutil.copy(work / "s.pdf", lib / "inbox")
+            answers = {"new.title": "T", "new.composer": "C", "parts.names": "A,T,B", "new.build": "n"}
+            r = subprocess.run([NODE, str(PACK / "tests" / "node-run.mjs"), str(DIST), str(work / "engine.zip"),
+                                str(work / name), "new", "s.pdf"], capture_output=True, text=True, timeout=600,
+                               env=dict(env, PARTITOR_ANSWERS=json.dumps(answers), PARTITOR_AHEAD=ms))
+            self.assertEqual(r.stdout.splitlines()[-1], "RC 0", r.stdout[-3000:] + r.stderr[-2000:])
+            got[name] = r.stdout
+            item = next((lib / "library").iterdir())
+            got[name + " item"] = {f.name: f.read_bytes() for f in item.glob("*-score.yaml")}, sorted(
+                f.name for f in (item / "cache").glob("*.pcache"))
+        self.assertIn("PROOF Score: s.pdf [true,true,false]", got["ahead"])     # the third picture comes later
+        self.assertIn("PAGE Score: s.pdf 2 137", got["ahead"])                  # 137: a PNG
+        self.assertIn("PAGE Score: s.pdf 2 137", got["plain"])                  # with the analysis, when the answer came first
+        self.assertNotIn("analysis cache:", got["plain"])
+        if "kernels" in json.loads((DIST / "build.json").read_text(encoding="utf-8")) and "KERNELS ok" in got["ahead"]:
+            self.assertRegex(got["ahead"], r"analysis cache: [123] of 3 page\(s\) found")
+        self.assertEqual(got["plain item"], got["ahead item"])
+
+
 @unittest.skipIf(_skip_reason(), _skip_reason())
 class NodePageTests(unittest.TestCase):
     """The calls of web/worker.js for the test page cross from JavaScript to Python and back:

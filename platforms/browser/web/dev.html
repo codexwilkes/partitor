@@ -133,7 +133,7 @@ const setSize = px => { px = Math.min(28, Math.max(12, px));       // the size o
 let fontPx = setSize(Number((() => { try { return localStorage.getItem("partitor-font-px"); } catch (e) { return null; } })()) || 16);
 $("smaller").onclick = () => { fontPx = setSize(fontPx - 2); };
 $("bigger").onclick = () => { fontPx = setSize(fontPx + 2); };
-let urls = [], lastImport = null;
+let urls = [], proofTitle = "", lastImport = null;
 
 function setItems(items) {
   if (!items) return;
@@ -144,16 +144,23 @@ function setItems(items) {
 function showProof({title, pages, pdf}) {
   urls.forEach(URL.revokeObjectURL);
   const pdfUrl = URL.createObjectURL(new Blob([pdf], {type: "application/pdf"}));
-  urls = [pdfUrl];
+  urls = [pdfUrl]; proofTitle = title;
   $("ph").textContent = title;
   $("pinfo").textContent = `${pages.length} page(s), drawn ${new Date().toLocaleTimeString()}. `
     + "Click a page to open the PDF.";
   $("proof").replaceChildren(...pages.map((png, i) => {
-    const u = URL.createObjectURL(new Blob([png], {type: "image/png"})); urls.push(u);
-    const img = new Image(); img.src = u; img.alt = `proof page ${i + 1}`;
+    const img = new Image(); img.alt = `proof page ${i + 1}`;
+    if (png.length) setPicture(img, png); else img.style.visibility = "hidden";   // the picture comes later (proofPage)
     img.onclick = () => window.open(`${pdfUrl}#page=${i + 1}`, "_blank");
     return img;
   }));
+}
+function setPicture(img, png) {
+  const u = URL.createObjectURL(new Blob([png], {type: "image/png"})); urls.push(u); img.src = u; img.style.visibility = "";
+}
+function showPage({title, index, png}) {
+  const img = $("proof").children[index];
+  if (title === proofTitle && img) setPicture(img, png);
 }
 function start(msg, label) {
   busy(true); logText = ""; $("log").textContent = ""; $("dl").hidden = true; $("pg").hidden = true;
@@ -165,6 +172,7 @@ function onWorker({data: d}) {
     logText += d.out; l.textContent = logText; partitorLog.push(d.out); if (atEnd) l.scrollTop = l.scrollHeight;
   }
   if (d.proof) showProof(d.proof);
+  if (d.proofPage) showPage(d.proofPage);
   if (d.event) onEvent(d.event);
   if (d.heavy) $("s").textContent = $("s").textContent.replace(/Tesseract [^)]*/, "Tesseract " + d.heavy.ocr);
   if (d.ready) { $("s").textContent = `Ready in ${d.ready} s (partitor ${d.version}, Tesseract ${d.ocr}).`;

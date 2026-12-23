@@ -8,6 +8,18 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+The web app works while it waits for the page range of a new score. No change of output: the item is the same with and without this work.
+
+### Added
+- Web app: while `new` waits for the answer to "which pages", it analyses page 1, page 2, and so on. After the answer those pages are ready (Log: `analysis cache: N of M page(s) found`). One scan page in Node on a laptop: 13.8 to 18.2 s from the answer to the proof before, 1.1 s when the answer took 20 s. An answer that leaves out the page in work stops that page within 0.8 s.
+- `stagecache.AHEAD`: a platform pack can give pages that it analysed before the item folder was there. Empty on Linux.
+
+### Changed
+- Web app: the first two pictures of a new score come with the question, the others one by one after it. Before, all pictures were drawn first (about 0.1 s a page).
+
+### Fixed
+- Web app: `partitorAsk` without a page gave `null`, which Pyodide 0.29 does not turn into `None`; the question read it as the answer `jsnull`. Now it is the end of the input, as documented. The page always sends its memory first, so no user met this.
+
 ## 1.5.0 — 2026-12-23
 
 A faster start and a faster analysis in the web app. No change of output: every output file is the same bytes as with 1.4.0, in the web app and on Linux.

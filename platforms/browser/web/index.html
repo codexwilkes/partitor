@@ -205,6 +205,9 @@
   .lede { color: var(--muted); }
   #proof img { width: 100%; box-sizing: border-box; display: block; margin: 0 0 var(--sp-2); border: var(--bw) solid var(--line); background: var(--card); cursor: zoom-in; }
   .pg { position: relative; }
+  .pg.late { aspect-ratio: 1 / 1.414; margin: 0 0 var(--sp-2); border: var(--bw) solid var(--line); background: var(--card); }   /* its picture comes later (proofPage) */
+  #proof .pg.late img { display: none; }
+  .pg.late::after { content: attr(data-name); position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
   .spot { position: absolute; min-height: 0; padding: 0; border: 0; border-radius: var(--r-mark); background: transparent; }
   .spot.bar:hover { background: var(--spot); }
   .spot.line { background: var(--spot); }
@@ -336,7 +339,7 @@ const sab = new SharedArrayBuffer(8 + 4096);
 const intr = new Int8Array(new SharedArrayBuffer(1));
 const flag = new Int32Array(sab, 0, 2), enc = new TextEncoder();
 window.partitorLog = [];
-let proofPages = [], cleanPages = [], proofPdf = "";    // cleanPages: the same pages without labels (noteCrop)
+let proofPages = [], cleanPages = [], proofPdf = "", proofTitle = "";    // cleanPages: the same pages without labels (noteCrop)
 let urls = [], lastImport = null, running = false, busy = true, auto = [], t0 = Date.now(), tick = null, info = [];
 
 // the text size of A- and A+ (removed in 0.46.0; the browser zoom does it): a size kept from before goes
@@ -466,15 +469,23 @@ function showProof({title, pages, pdf, clean}) {
   $("ph").textContent = folder ? `Proof of ${it && it.title || folder.replace(/^\d{4}-\d{2}-\d{4}-/, "").replace(/-/g, " ")}`
     : title.replace(/^Score: /, "Your score: ");          // the title of the piece, not its folder name (B3)
   $("pinfo").textContent = `${pages.length} page(s). Click a page to open it larger.`;
-  proofPdf = pdfUrl; proofPages = [];
+  proofPdf = pdfUrl; proofPages = []; proofTitle = title;
   cleanPages = (clean || []).map(img => { const u = URL.createObjectURL(new Blob([img])); urls.push(u); return u; });
   $("proof").replaceChildren(...pages.map((png, i) => {
-    const u = URL.createObjectURL(new Blob([png], {type: "image/png"})); urls.push(u); proofPages[i] = u;
     const box = el("div"), img = new Image(); box.className = "pg"; box.append(img);
-    img.onload = () => { drawMarks(i); scrollToMark(false); }; img.src = u; img.alt = `proof page ${i + 1}`;
+    img.onload = () => { drawMarks(i); scrollToMark(false); }; img.alt = `proof page ${i + 1}`;
+    if (png.length) setPicture(box, i, png); else { box.classList.add("late"); box.dataset.name = `Page ${i + 1}`; }      // the picture comes later (proofPage)
     img.onclick = () => window.open(`${pdfUrl}#page=${i + 1}`, "_blank");
     return box;
   }));
+}
+function setPicture(box, i, png) {
+  const u = URL.createObjectURL(new Blob([png], {type: "image/png"})); urls.push(u); proofPages[i] = u;
+  box.classList.remove("late"); box.querySelector("img").src = u;
+}
+function showPage({title, index, png}) {              // one more picture of the score that the column shows
+  const box = $("proof").children[index];
+  if (title === proofTitle && box) setPicture(box, index, png);
 }
 // Marks and tap places on the proof, from the data of the question that waits. Positions are
 // fractions of the page height (cli_bars.proof_places), so x needs the shape of the page image.
@@ -1607,6 +1618,7 @@ function onWorker({data: d}) {
     l.textContent += d.out; partitorLog.push(d.out); if (atEnd) l.scrollTop = l.scrollHeight;
   }
   if (d.proof) showProof(d.proof);
+  if (d.proofPage) showPage(d.proofPage);
   if (d.partView) viewerShow(d.partView);
   if (d.event) {
     const {kind, data} = d.event;

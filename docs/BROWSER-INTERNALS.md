@@ -18,6 +18,7 @@ native integer (WebAssembly has 32 bits).
 |---|---|
 | `partitor_browser/pack.py` | The hooks: OCR through `js.partitorOcr`, `ocr_id` from `js.partitorOcrVersion`, library `/partitor`, a fixed memory value (2 GiB; the page cannot read free memory, and the value only caps the job count), no console set-up, the setup hint; the question protocol: `ask_handler` sends each question as JSON to `js.partitorAsk`, `event_handler` sends each event to `js.partitorEvent` (`BEFORE_ASK` and `ON_EVENT`: the entry's proof column). |
 | `partitor_browser/entry.py` | `run(*args)`: sets `PARTITOR_JOBS=1`, calls `hooks.install(pack)`, runs one command, returns the exit code. `warm()`: one step of the warm-up (see "Start-up"). |
+| `partitor_browser/ahead.py` | The work ahead while the page question of `new` waits: the other score pictures, then the page analysis (see "Work while the page question waits"). |
 | `web/worker.js` | The Web Worker: loads Pyodide, PyYAML and `engine.zip`, says ready, then loads numpy, OpenCV, PyMuPDF (with their `.pyc` from `site-pyc.zip`) and the OCR (English) in the background (see "Start-up"); mounts the library at `/partitor` (IDBFS; not `/lib`, which hides the packages of Pyodide); waits for the page's answer (`SharedArrayBuffer` and `Atomics.wait`) to a question as data (`partitorAsk`), or to `input()` without it; passes the engine's events to the page (`partitorEvent`); gives the page's stop byte to Pyodide (`setInterruptBuffer`). |
 | `web/ocr-bridge.js` | Loads the WebAssembly Tesseract and gives `partitorOcr(bytes, width, height, digits)`: one line (page segmentation mode 7), digits 0-9 for bar numbers, as `tesseract --psm 7` on Linux. English is loaded at start; another language comes through `opts.loadLang(lang)` (synchronous) on first use. |
 | `mkpyc.mjs` | Run by `build-browser.py` in Node: compiles the `.pyc` files of the engine and of the packages with Pyodide (`engine-pyc.zip`, `site-pyc.zip`, `pyc-info.json`). |
@@ -154,6 +155,17 @@ upload, the browser cannot keep using an old worker with a new page.
   stage cache and `score.yaml` are written to a temporary name and renamed, so a stop leaves no half
   written file. At a question the worker waits in `Atomics.wait`; there the form's own **Stop** (the
   answer `q`) stops.
+- **Work while the page question waits.** `new` asks for the pages before it analyses them. Until the answer comes, the worker calls
+  `entry.idle_step` again and again (`waitAnswer` in `web/worker.js`; the work: `partitor_browser/ahead.py`). First the score pictures:
+  the first two go out with the question, each other one as a message of its own (`proofPage`); the page shows an empty sheet until then.
+  Pictures that are left when the answer comes go out with the first pages of the analysis. Then the analysis of page 1, page 2, and so on, with
+  the settings of a new score. Each page becomes a normal entry of the stage cache in `/tmp/partitor-ahead`, outside the library, so the
+  journal does not copy it. `stagecache.AHEAD` names that folder, and the analysis after the answer moves in the entries that it needs
+  (`docs/DESIGN.md` §12.4). The name of an entry is the hash of every input, so a page analysed with another setting is never used, and the item is
+  the same with and without this work. When the answer comes during a page, the kernel and OCR functions of the pack see it at their next call
+  (`pack.POLL`): a page that the answer holds is finished, any other page is left. One call into a library (PyMuPDF draws a scan page
+  in up to 0.7 s) ends first; the longest wait measured was 0.8 s (laptop i7-10610U). Without the kernels only the pictures go ahead. The folder is
+  removed when the command ends.
 
 
 ## The developer test page

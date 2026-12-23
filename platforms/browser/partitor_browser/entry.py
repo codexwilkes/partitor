@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 from partitor import cli_main, hooks, library
-from partitor_browser import pack, page
+from partitor_browser import ahead, pack, page
 
 
 def run(*args: str) -> int:
@@ -75,6 +75,8 @@ def warm() -> bool:
 # text, so that web/worker.js needs no conversion of Python values.
 _watcher = None
 _post = None
+_post_page = None
+_ahead: "ahead.Ahead | None" = None      # the work ahead for the score of `new` (ahead.py)
 
 
 def _library() -> Path:
@@ -92,9 +94,65 @@ def _send_proof() -> None:
         _send(*got)
 
 
+def _begin_ahead(question) -> None:
+    """_begin_ahead: before the page question of `new` (ahead.KEY): the work ahead for the score that the column shows.
+    The same score again (the answer `pieces` or `?`) goes on where it was."""
+    global _ahead
+    if question.key != ahead.KEY or _watcher.score is None or not _watcher.score.is_file():
+        return
+    st = _watcher.score.stat()
+    if _ahead is None or _ahead.stamp != (str(_watcher.score), st.st_mtime, st.st_size):
+        _ahead = ahead.Ahead(_watcher.score, f"Score: {_watcher.score.name}", _post_page, _answered, page.page_png,
+                             _tell, analyse=pack._kernels() is not None)
+    _ahead.waiting = True
+
+
+def _answered() -> "str | None":
+    """_answered -> the text of the answer that came while a step runs (js.partitorAnswered), else None."""
+    ans = pack._js().partitorAnswered()
+    return None if ans is None else str(ans)
+
+
+def _tell(kind: str, data: dict) -> None:
+    """_tell: an event for the page only (not for _on_event)."""
+    pack._js().partitorEvent(kind, json.dumps(data))
+
+
+def idle_step() -> bool:
+    """idle_step: one piece of work ahead (ahead.Ahead.step). -> True while there is more. web/worker.js calls it while a
+    question waits and has no answer yet. A stop (Ctrl-C) is raised after the question, by _end_ahead: an error must
+    not leave the question. Any other error ends the work ahead; the command then does the work."""
+    if _ahead is None or not _ahead.waiting or _ahead.stopped:
+        return False
+    pack.POLL["fn"] = _ahead.poll
+    try:
+        return _ahead.step()
+    except KeyboardInterrupt:
+        _ahead.stopped = True
+    except Exception as e:                         # noqa: BLE001 - the command does the work itself
+        print(f"(work ahead stopped: {type(e).__name__}: {str(e)[:120]})")
+        _ahead.waiting = False
+    finally:
+        pack.POLL["fn"] = None
+    return False
+
+
+def _end_ahead(question) -> None:
+    """_end_ahead: the answer is there. A stop that came during the work ahead is raised now."""
+    if _ahead is not None and _ahead.waiting:
+        _ahead.waiting = False
+        if _ahead.stopped:
+            _ahead.stopped = False
+            raise KeyboardInterrupt
+
+
 def _on_event(kind: str, data: dict) -> None:
     """_on_event: the item menu shows an item (event item): its proof goes to the column. A part
-    was rendered (event part_marks): its marks are kept for the part viewer."""
+    was rendered (event part_marks): its marks are kept for the part viewer. A page is analysed (event
+    analysis): the score pictures that are left go out, a few at a time."""
+    if kind == "analysis" and _ahead is not None and _ahead.data:
+        if not _ahead.pictures(ahead.PICTURES_A_PAGE):
+            _ahead.release()
     if kind == "part_marks":
         page.save_marks(Path(str(data["pdf"])), data["marks"], data["turns"])
     elif kind == "item" and data.get("folder") and _watcher.focus_folder != data["folder"]:
@@ -110,20 +168,26 @@ def _send(title: str, pages: list, pdf: bytes) -> None:
     _post(title, pages, pdf, clean)
 
 
-def setup_page(post) -> None:
-    """setup_page(post): before each question, a changed proof goes to post(title, pages, pdf, clean)
+def setup_page(post, post_page=None) -> None:
+    """setup_page(post, post_page): before each question, a changed proof goes to post(title, pages, pdf, clean)
     (title 'Proof: <item folder>' or 'Score: <file>'; PNG pages, the PDF as bytes, and the page
     images of a proof without its labels). In the
     worker the questions come through the pack's ask_handler (BEFORE_ASK); input() keeps a hook
     too, for a run without the worker's partitorAsk. The event item of the item menu moves the
-    column to that item. Called once; a second call changes only post."""
-    global _watcher, _post
-    _post = post
+    column to that item. With post_page(title, index, png) a score goes to post with its first pages only
+    (ahead.PICTURES; b"" for the others), and each other page to post_page while the question waits (idle_step).
+    Called once; a second call changes only post and post_page."""
+    global _watcher, _post, _post_page
+    _post, _post_page = post, post_page
     if _watcher is None:
         _watcher = page.ProofWatcher(_library())
         page.install_input_hook(_watcher, lambda *a: _send(*a))
         pack.BEFORE_ASK.append(lambda q: _send_proof())
         pack.ON_EVENT.append(_on_event)
+        if post_page is not None:
+            _watcher.render_score = lambda p: page.render_pdf(p, first=ahead.PICTURES)
+            pack.BEFORE_ASK.append(_begin_ahead)
+            pack.AFTER_ASK.append(_end_ahead)
 
 
 def _focus(args) -> None:
@@ -143,7 +207,11 @@ def _focus(args) -> None:
 
 def after_command() -> str:
     """after_command -> JSON {items, info}: the item folders, and a dict a piece for the musician
-    page (page.item_info); a changed proof goes to post first."""
+    page (page.item_info); a changed proof goes to post first. The work ahead of the command ends."""
+    global _ahead
+    if _ahead is not None:
+        _ahead = None
+        ahead.clear()
     page.prune_cache(_library())
     if _watcher is not None:
         try:

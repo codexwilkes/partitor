@@ -20,7 +20,10 @@ HOOKS = ("available_memory", "console_init", "ocr_runner", "ocr_id", "ocr_langs"
 LIBRARY = "/partitor"            # the IndexedDB folder (IDBFS) that web/worker.js mounts
 _GIB = 1 << 30
 BEFORE_ASK: list = []            # functions (question) that run before each question (entry: the proof)
+AFTER_ASK: list = []             # functions (question) that run when the answer is there; an error goes on (KeyboardInterrupt)
 ON_EVENT: list = []              # functions (kind, data) that get each event (entry: the item to show)
+POLL: dict = {"fn": None}        # a function that the kernels and the OCR call first while a page is analysed ahead of
+                                 # its question (ahead.Ahead.poll: it raises Leave to stop that page), else None
 
 
 def _js():
@@ -60,6 +63,8 @@ def ocr_runner():
     from pyodide.ffi import to_js  # type: ignore[import-not-found]
 
     def run(gray, digits: bool, langs: str | None = None) -> str:
+        if POLL["fn"] is not None:
+            POLL["fn"]()
         h, w = gray.shape
         data = memoryview(gray.astype("uint8", copy=False).tobytes())
         if langs and langs != "eng":
@@ -101,7 +106,7 @@ def setup_hint() -> str:
 def ask_handler():
     """ask_handler -> a function (console.Question) -> str: the functions of BEFORE_ASK run, then
     js.partitorAsk(question as JSON) of web/worker.js waits for the answer of the page. None
-    without partitorAsk (outside the worker: input() as on Linux). partitorAsk gives null when no
+    without partitorAsk (outside the worker: input() as on Linux). partitorAsk gives undefined when no
     page can answer: that is the end of input (EOFError, the wizard stops)."""
     js = _js()
     if js is None or getattr(js, "partitorAsk", None) is None:
@@ -114,6 +119,8 @@ def ask_handler():
             except Exception as e:             # noqa: BLE001 - the question matters more
                 print(f"(before the question: {e})")
         ans = js.partitorAsk(question.to_json())
+        for fn in AFTER_ASK:
+            fn(question)
         if ans is None:
             raise EOFError
         return str(ans)
@@ -148,6 +155,8 @@ _KERNEL_STATE = {"failed": False}    # a kernel that raised: all kernels stay of
 def _kernels():
     """_kernels -> the JavaScript object partitorKernels, or None (no module `js`, kernels not loaded, or a kernel
     failed earlier in this run)."""
+    if POLL["fn"] is not None:
+        POLL["fn"]()
     js = _js()
     if js is None or _KERNEL_STATE["failed"]:
         return None
