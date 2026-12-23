@@ -170,7 +170,7 @@ per-system consistency.
   you can run the engine directly, without the sandbox (steps in the operator guide; best effort,
   not supported; the CI tests run on macOS and a failure there does not block a release).
 - Web browser (<https://app.partitor.ca/>): supported. It runs on one
-  processor core: about as fast as native with one job, slower than native with several jobs (its speed depends on the processor; a browser without WebAssembly SIMD runs the code without kernels, about 3 times as slow), its OCR and some library versions differ from Linux, and the browser can clear
+  processor core: faster than native with one job, slower than native with 4 jobs (its speed depends on the processor; a browser without WebAssembly SIMD runs the code without kernels and takes several times as long), its OCR and some library versions differ from Linux, and the browser can clear
   its library (`platforms/browser/README.md`).
 - Web browser, **See the parts**: a part with no saved marks (built on Linux, or before 1.0.0-rc.5) is drawn again from
   the saved systems of the item when it is opened. If the item has no saved systems, its pages show without marks.

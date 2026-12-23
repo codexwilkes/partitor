@@ -61,22 +61,25 @@ upload, the browser cannot keep using an old worker with a new page.
   spreads them). Figures in public text come from one partitor version, measured on a server with `tools/bench-detect.sh`
   (native) and `tools/bench-web.sh` (the web engine; `tools/bench-web-bundle.sh` packs it for a server), with the same scan.
 
-  The 12-page scan on a server (Intel i3-N300, 8 cores), partitor 1.3.0, 3 runs each, one run after the other, load below 1:
+  The 12-page scan on a server (Intel i3-N300, 8 cores), partitor 1.6.0, 3 runs each, one run after the other, load below 1.5
+  at the start:
 
   | Run | Times | Median |
   |---|---|---|
-  | Web engine, Node 20.20.2, kernels on, `detect` | 100.4 to 103.3 s | 102.3 s |
-  | Web engine, whole process (with 4.3 to 4.8 s start-up: Pyodide, packages, OCR) | 104.7 to 108.1 s | |
-  | Web engine, kernels off (the code that runs without SIMD), `detect` | 312.9 to 314.6 s | 314.3 s |
-  | Native Linux, 1 job | 117.6 to 119.6 s | 119.3 s |
-  | Native Linux, 4 jobs (the usual setting of the server) | 58.8 to 63.0 s | 60.6 s |
+  | Web engine, Node 20.20.2, kernels on, `detect` | 68.4 to 70.3 s | 69.8 s |
+  | Web engine, whole process (with 2.8 to 3.1 s start-up: Pyodide, packages, OCR) | 71.2 to 73.4 s | |
+  | Native Linux, 1 job | 117.8 to 119.5 s | 118.1 s |
+  | Native Linux, 4 jobs (the usual setting of the server) | 59.6 to 59.7 s | 59.7 s |
 
-  So on this server the web engine takes about 0.9 times the time of native with 1 job, and about 1.7 times the time of
-  native with 4 jobs. Not profiled: why the web engine is now faster than native with 1 job. A likely part is that the kernels
-  do steps that native still runs in OpenCV and numpy. The same server with 1.2.1 and 1.2.2 (one engine): native 137 to 139 s
-  with 1 job and 67 s with 4 jobs, the web engine about 170 s. Without WebAssembly SIMD the hooks
-  give `None` and the code without kernels runs: on the server this took about 3.1 times as long as with the kernels
-  (kernels off as a stand-in; no browser without SIMD was tested). Not measured: Safari and phones. Earlier figures (0.23.2): about 5 minutes for 12 pages
+  So on this server the web engine takes about 0.6 times the time of native with 1 job, and about 1.2 times the time of
+  native with 4 jobs. The kernels do steps that native still runs in OpenCV and numpy. The `partitor` command gives Tesseract
+  at most two threads (`OMP_THREAD_LIMIT=2`), and `bench-detect.sh` gives no limit: native with the limit takes the same time
+  (118.5 s with 1 job, 59.8 s with 4 jobs). The same server with 1.3.0: the web engine 102.3 s, native 119.3 s and 60.6 s;
+  with 1.2.1 and 1.2.2 (one engine): the web engine about 170 s, native 137 to 139 s and 67 s.
+
+  Without WebAssembly SIMD the hooks give `None` and the code without kernels runs (measured with the kernels off as a
+  stand-in; no browser without SIMD was tested). With 1.6.0 on the laptop, 2 scan pages took 64 s without the kernels, and
+  10 to 18 s with them. On the server it was measured with 1.3.0 only: 314 s for the 12-page scan. Not measured: Safari and phones. Earlier figures (0.23.2): about 5 minutes for 12 pages
   on an iPhone 14 Pro Max and 12 to 15 minutes on that laptop; one vector page about 46 s.
 - **Memory.** The engine used 600 to 930 MB of WebAssembly memory. WebAssembly (wasm32) can use at
   most 4 GiB; a browser may give a tab less.

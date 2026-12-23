@@ -8,6 +8,9 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+### Changed
+- Docs: speed figures of 1.6.0 on the server, 12-page scan: the web engine 69.8 s (102.3 s with 1.3.0), Linux 118.1 s with 1 job and 59.7 s with 4 jobs. The factor for a browser without WebAssembly SIMD is no longer given as a number: it was measured with 1.3.0 only.
+
 ### Fixed
 - `platforms/browser/README.md`: the first visit downloads about 58 MiB (it said 56 MiB; the compiled standard library of 1.5.0 adds 1.7 MiB).
 
