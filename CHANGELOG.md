@@ -8,6 +8,14 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.7.5 — 2026-12-24
+
+Linux, Windows, and macOS read the text of a scan faster. The parts do not change.
+
+### Changed
+- partitor starts Tesseract once for a group of lines (the headings, the staff names, the bar numbers of a system), not once for each line. With 1.7.4, a 2-page scan with one job takes about 40 % of the time of 1.7.3 on a laptop. The web app is not affected: its Tesseract does not start again for each line.
+- After the update partitor analyses the pages of each piece once more, when you open or build it. Your answers and edits stay.
+
 ## 1.7.4 — 2026-12-24
 
 Linux, Windows, and macOS analyse scanned pages faster. The parts do not change.

@@ -26,11 +26,12 @@ sys.path.insert(0, HERE)
 
 import cv2  # noqa: E402
 import numpy as np  # noqa: E402
-from support import LIB  # noqa: E402
+import pymupdf  # noqa: E402
+from support import LIB, make_score_pdf, rasterize  # noqa: E402
 
 if LIB not in sys.path:
     sys.path.insert(0, LIB)
-from partitor import accel, analysis, npkernels, ownership, stagecache, vision  # noqa: E402
+from partitor import accel, analysis, config, npkernels, ownership, stagecache, vision  # noqa: E402
 from partitor.config import (  # noqa: E402
     BAND_MARGIN, BARNUM_ZONE_SP, BRACKET_MAX_SP, BRACKET_ZONE_SP, D_BARNUM, D_BRACKET, D_EDGE, D_LABEL, D_NOISE,
     DISCARD_NAMES, GATE_CLASSES, LABEL_ABOVE_SP, OWN_DISCARD, OWN_HEADER_BASE, OWN_NONE, THIN_VERTICAL_SP,
@@ -846,6 +847,176 @@ print(seen[0], os.environ["OPENBLAS_NUM_THREADS"])"""
         for path in ("lib/partitor-engine", "lib/partitor/__main__.py", "platforms/windows/partitor_windows/__main__.py"):
             self.assertEqual(self.run_entry(path), ["1", "1"], path)
             self.assertEqual(self.run_entry(path, OPENBLAS_NUM_THREADS="3"), ["3", "3"], path)
+
+
+# ---- 1.7.5: the lines of text of a loop are read by one tesseract process
+class TestOcrAhead(unittest.TestCase):
+    """vision.ocr_ahead and ocr_line: the texts of one process a line, whatever happens to the process of the list."""
+
+    def setUp(self):
+        for p in (mock.patch.dict(vision._TESS, {"path": "/usr/bin/tesseract", "runner": None}),
+                  mock.patch.dict(config.TUNE, {"ocr_languages": "eng"})):
+            p.start()
+            self.addCleanup(p.stop)
+        vision.ocr_forget()
+        self.addCleanup(vision.ocr_forget)
+        self.calls = []
+
+    def crops(self, n):
+        """n different crops; the number of ink columns of crop i is i + 1"""
+        out = []
+        for i in range(n):
+            ink = np.zeros((9, n + 6), bool)
+            ink[2:7, 3:4 + i] = True
+            out.append(ink)
+        return out
+
+    def tesseract(self, end=b"\f", code=0, change=None, fault=None, word=b""):
+        """a stand-in for subprocess.run: the text of an image is word and its number of ink columns.
+        end: after the last page."""
+        def text(png):
+            img = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_GRAYSCALE)
+            return b"%sn%d \n" % (word, int((img == 0).any(axis=0).sum()))
+
+        def run(cmd, input=None, capture_output=False, timeout=None):
+            self.calls.append(cmd)
+            if cmd[1] == "stdin":
+                return mock.Mock(stdout=text(input), returncode=0)
+            names = Path(cmd[1]).read_text(encoding="utf-8").splitlines()
+            self.folder = Path(cmd[1]).parent
+            self.timeout = timeout
+            if fault is not None:
+                raise fault
+            texts = [text(Path(n).read_bytes()) for n in names]
+            return mock.Mock(stdout=b"\f".join(change(texts) if change else texts) + end, returncode=code)
+        return mock.patch.object(vision.subprocess, "run", run)
+
+    def singles(self):
+        return sum(c[1] == "stdin" for c in self.calls)
+
+    def test_one_process_reads_all_lines(self):
+        for end in (b"\f", b""):                   # a form feed after each page, or only between two
+            self.calls.clear()
+            vision.ocr_forget()
+            with self.tesseract(end):
+                crops = self.crops(5)
+                vision.ocr_ahead(crops)
+                self.assertEqual(len(self.calls), 1)
+                self.assertEqual(self.calls[0][2:], ["stdout", "--psm", "7"])
+                self.assertEqual([vision.ocr_line(c) for c in crops], ["n1", "n2", "n3", "n4", "n5"])
+                self.assertEqual(vision.ocr_line(crops[2]), "n3")                # a line may be read again
+            self.assertEqual(len(self.calls), 1)
+            self.assertFalse(self.folder.exists())
+        self.assertEqual(self.timeout, 55)
+
+    def test_lines_without_text_keep_their_place(self):
+        for texts in ([b"a\n", b"", b"b\n"], [b"", b"a\n", b"b\n"], [b"a\n", b"b\n", b""], [b"", b"", b""]):
+            for end in (b"\f", b""):
+                vision.ocr_forget()
+                self.calls.clear()
+                with self.tesseract(end, change=lambda _, t=texts: t):
+                    crops = self.crops(3)
+                    vision.ocr_ahead(crops)
+                    self.assertEqual([vision.ocr_line(c) for c in crops], [t.decode().strip() for t in texts], (texts, end))
+                self.assertEqual(len(self.calls), 1)
+
+    def test_digits_and_languages_are_part_of_the_key(self):
+        with self.tesseract():
+            crops = self.crops(2)
+            config.TUNE["ocr_languages"] = "eng+deu"
+            vision.ocr_ahead(crops, digits=True)
+            self.assertEqual(self.calls[0][3:], ["--psm", "7", "-c", "tessedit_char_whitelist=0123456789"])
+            vision.ocr_ahead(crops)
+            self.assertEqual(self.calls[1][3:], ["--psm", "7", "-l", "eng+deu"])
+            for c in crops:
+                vision.ocr_line(c)
+                vision.ocr_line(c, digits=True)
+            self.assertEqual(self.singles(), 0)
+            config.TUNE["ocr_languages"] = "eng"
+            self.assertEqual(vision.ocr_line(crops[1]), "n2")
+            self.assertEqual(self.singles(), 1)                                  # not read with these languages
+
+    def test_after_a_fault_each_line_gets_its_own_process(self):
+        faults = (dict(code=1), dict(change=lambda t: t[:-1], end=b""), dict(change=lambda t: t + [b"x"]),
+                  dict(fault=OSError("no memory")), dict(fault=subprocess.TimeoutExpired("tesseract", 40)))
+        for kw in faults:
+            self.calls.clear()
+            with self.tesseract(**kw):
+                crops = self.crops(3)
+                vision.ocr_ahead(crops)
+                self.assertEqual(vision._AHEAD, {}, kw)
+                self.assertEqual([vision.ocr_line(c) for c in crops], ["n1", "n2", "n3"], kw)
+            self.assertEqual((len(self.calls), self.singles()), (4, 3), kw)
+            self.assertFalse(self.folder.exists(), kw)
+
+    def test_when_nothing_is_read_ahead(self):
+        two = self.crops(2)
+        empty = np.zeros((5, 5), bool)
+        with self.tesseract():
+            for crops in ([], two[:1], [two[0], two[0].copy()], [two[0], empty, np.zeros((0, 4), bool)]):
+                vision.ocr_ahead(crops)
+            with mock.patch.dict(vision._TESS, {"path": None}):
+                vision.ocr_ahead(two)
+            with mock.patch.dict(vision._TESS, {"runner": lambda gray, digits: "r"}):
+                vision.ocr_ahead(two)
+                self.assertEqual(vision.ocr_line(two[0]), "r")
+        self.assertEqual((self.calls, vision._AHEAD), ([], {}))
+
+    @unittest.skipIf(not os.path.exists("/usr/bin/tesseract"), "tesseract is missing")
+    def test_the_real_tesseract_reads_the_same_in_a_list(self):
+        doc = pymupdf.open()
+        page = doc.new_page(width=420, height=300)
+        words = ["Violino I", "(Tenore II)", "Basso continuo", "12", "Flauto traverso", "105", "Alto.", "Allegro ma non troppo"]
+        crops = []
+        for i, word in enumerate(words):
+            page.insert_text((10, 30 + 34 * i), word, fontsize=20, fontname="tiro")
+        pm = page.get_pixmap(dpi=150, colorspace=pymupdf.csGRAY)
+        ink = np.frombuffer(pm.samples, np.uint8).reshape(pm.height, pm.width) < 128
+        k = 150 / 72
+        for i in range(len(words)):
+            crops.append(ink[int((8 + 34 * i) * k):int((37 + 34 * i) * k)])
+        real, seen = subprocess.run, []
+
+        def run(cmd, **kw):
+            seen.append(cmd[1])
+            return real(cmd, **kw)
+        for digits in (False, True):
+            vision.ocr_forget()
+            single = [vision.ocr_line(c, digits) for c in crops]
+            with mock.patch.object(vision.subprocess, "run", run):
+                vision.ocr_ahead(crops, digits)
+                ahead = [vision.ocr_line(c, digits) for c in crops]
+                vision.ocr_forget()
+                vision.ocr_ahead(crops[::-1], digits)                            # no line changes the next one
+                back = [vision.ocr_line(c, digits) for c in crops]
+            self.assertEqual((ahead, back), (single, single))
+            self.assertEqual((len(seen), "stdin" in seen), (2, False))
+            seen.clear()
+        self.assertEqual(single[3], "12")
+
+    def test_a_page_with_and_without_reading_ahead(self):
+        """analyse_page on a scan with labels and a title: the same result; the lines come from the list; the store is empty
+        after the page."""
+        with tempfile.TemporaryDirectory() as td:
+            vec, scan = os.path.join(td, "v.pdf"), os.path.join(td, "s.pdf")
+            make_score_pdf(vec)
+            rasterize(vec, scan, dpi=150, angle=0.8, curve_px=9)
+
+            def page():
+                self.calls.clear()
+                return ownership.analyse_page(pymupdf.open(scan)[0], 0, 200, 0)
+            with self.tesseract(word=b"Voce "):
+                got = page()
+                one, listed = self.singles(), len(self.calls) - self.singles()
+                self.assertEqual(vision._AHEAD, {})
+                with mock.patch.object(vision, "ocr_ahead", lambda *a: None):
+                    want = page()
+        self.assertEqual(got.owner.tobytes(), want.owner.tobytes())
+        self.assertEqual(repr([(s.label, s.x0, s.lines) for s in got.staves]), repr([(s.label, s.x0, s.lines) for s in want.staves]))
+        self.assertEqual((got.anchors, got.num_boxes, got.gate, got.review), (want.anchors, want.num_boxes, want.gate, want.review))
+        self.assertTrue(any(s.label for s in got.staves))
+        self.assertGreaterEqual(listed, 1)
+        self.assertLess(one + listed, self.singles())
 
 
 if __name__ == "__main__":

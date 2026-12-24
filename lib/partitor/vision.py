@@ -4,9 +4,11 @@
 from __future__ import annotations
 
 import math
+import os
 import re
 import shutil
 import subprocess
+import tempfile
 
 import cv2
 import numpy as np
@@ -926,32 +928,88 @@ def cut_groups(groups: list[list[Staff]], cuts: "tuple[int, ...] | list[int]"
 _TESS = {"path": shutil.which("tesseract"), "runner": None, "id": None}
 
 
+# (PNG, arguments of tesseract) -> its output, for the lines that ocr_ahead has read
+_AHEAD: dict = {}
+
+
+def _ocr_gray(img: np.ndarray) -> np.ndarray:
+    """_ocr_gray -> the image that the OCR reads: ink 0, paper 255, 20 px of paper on each side"""
+    return np.where(np.pad(img, 20, constant_values=False), 0, 255).astype(np.uint8)
+
+
+def _ocr_job(gray: np.ndarray, digits: bool) -> tuple[bytes, tuple[str, ...]] | None:
+    """_ocr_job -> (PNG, arguments of tesseract) of one line, None when the image gives no PNG"""
+    ok, png = cv2.imencode(".png", gray)
+    if not ok:
+        return None
+    langs = "eng" if digits else TUNE["ocr_languages"]       # digits: the same reading in every language
+    return png.tobytes(), ("--psm", "7", *(("-l", langs) if langs != "eng" else ()),
+                           *(("-c", "tessedit_char_whitelist=0123456789") if digits else ()))
+
+
+def ocr_ahead(crops: list, digits: bool = False) -> None:
+    """ocr_ahead <list of bool ink crops>: reads the lines with one tesseract process (a list file), so that ocr_line
+    finds their texts. tesseract needs about 0.12 s to start and 0.02 s for a line.
+
+    It only saves time: ocr_line looks for the same image and arguments, and starts one process for a line that is not
+    there. So a caller may give lines that it does not read later. With a runner of a pack, without tesseract, and with
+    fewer than two lines it does nothing. After any fault (no exit code 0, a timeout, a wrong number of texts) it keeps
+    nothing. ocr_forget empties the store."""
+    if _TESS.get("runner") is not None or _TESS["path"] is None:
+        return
+    jobs = [_ocr_job(_ocr_gray(img), digits) for img in crops if img.size and img.any()]
+    jobs = [j for j in dict.fromkeys(jobs) if j is not None and j not in _AHEAD]
+    if len(jobs) < 2:
+        return
+    try:
+        with tempfile.TemporaryDirectory(prefix="partitor-ocr-") as d:
+            names = [os.path.join(d, f"{i}.png") for i in range(len(jobs))]
+            for name, (png, _) in zip(names, jobs):
+                with open(name, "wb") as f:
+                    f.write(png)
+            with open(os.path.join(d, "lines.txt"), "w", encoding="utf-8", newline="\n") as f:
+                f.write("\n".join(names) + "\n")
+            r = subprocess.run([_TESS["path"], f.name, "stdout", *jobs[0][1]], capture_output=True,
+                               timeout=30 + 5 * len(jobs))
+    except (OSError, subprocess.TimeoutExpired):
+        return
+    # A form feed stands between two pages, or after each one. An image that tesseract cannot read ends the run with
+    # exit code 1, so with code 0 no text is missing and the texts have the order of the list.
+    texts = r.stdout.split(b"\f")
+    if len(texts) == len(jobs) + 1 and not texts[-1].strip():
+        texts.pop()
+    if r.returncode == 0 and len(texts) == len(jobs):
+        _AHEAD.update(zip(jobs, texts))
+
+
+def ocr_forget() -> None:
+    """ocr_forget: empties the store of ocr_ahead (at the start and the end of a page)"""
+    _AHEAD.clear()
+
+
 def ocr_line(img: np.ndarray, digits: bool = False) -> str:
     """ocr_line <bool ink crop> -> text (one line), '' when no OCR is there or it reads
     nothing. digits: read 0-9 only (bar numbers). With a runner of a pack (_TESS["runner"]),
-    the runner reads the gray image; else tesseract reads it as PNG on stdin (--psm 7)."""
+    the runner reads the gray image; else tesseract reads it as PNG on stdin (--psm 7), or
+    ocr_ahead has read it before."""
     runner = _TESS.get("runner")
     if (runner is None and _TESS["path"] is None) or img.size == 0 or not img.any():
         return ""
-    pad = np.pad(img, 20, constant_values=False)
-    gray = np.where(pad, 0, 255).astype(np.uint8)
-    langs = "eng" if digits else TUNE["ocr_languages"]       # digits: the same reading in every language
+    gray = _ocr_gray(img)
     if runner is not None:
+        langs = "eng" if digits else TUNE["ocr_languages"]   # digits: the same reading in every language
         got = runner(gray, bool(digits)) if langs == "eng" else runner(gray, bool(digits), langs)
         return re.sub(r"\s+", " ", str(got)).strip()
-    ok, png = cv2.imencode(".png", gray)
-    if not ok:
+    job = _ocr_job(gray, digits)
+    if job is None:
         return ""
-    try:
-        cmd = [_TESS["path"], "stdin", "stdout", "--psm", "7"]
-        if langs != "eng":
-            cmd += ["-l", langs]
-        if digits:
-            cmd += ["-c", "tessedit_char_whitelist=0123456789"]
-        r = subprocess.run(cmd, input=png.tobytes(), capture_output=True, timeout=30)
-    except (OSError, subprocess.TimeoutExpired):
-        return ""
-    return re.sub(r"\s+", " ", r.stdout.decode("utf-8", "replace")).strip()
+    out = _AHEAD.get(job)
+    if out is None:
+        try:
+            out = subprocess.run([_TESS["path"], "stdin", "stdout", *job[1]], input=job[0], capture_output=True, timeout=30).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            return ""
+    return re.sub(r"\s+", " ", out.decode("utf-8", "replace")).strip()
 
 
 # Matched against fold_accents(text): write the words without accents.
@@ -988,6 +1046,11 @@ def is_cue_text(txt: str) -> bool:
                         or bool(re.fullmatch(r"\d{1,4}", t)))
 
 
+def doubled(crop: np.ndarray) -> np.ndarray:
+    """doubled <bool ink crop> -> the crop at double size: small print, for the OCR"""
+    return cv2.resize(crop.astype(np.uint8), None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST) > 0
+
+
 def read_text(page: pymupdf.Page, rect_px: tuple[int, int, int, int], dpi: int,
               crop: np.ndarray, vector_text: bool, scale_up: bool = False) -> str:
     """read_text -> text of a region: the PDF text layer when the page has
@@ -996,10 +1059,7 @@ def read_text(page: pymupdf.Page, rect_px: tuple[int, int, int, int], dpi: int,
         t = text_in_rect(page, rect_px, dpi)
         if t.strip():
             return t
-    if scale_up:
-        crop = cv2.resize(crop.astype(np.uint8), None, fx=2, fy=2,
-                          interpolation=cv2.INTER_NEAREST) > 0
-    return ocr_line(crop)
+    return ocr_line(doubled(crop) if scale_up else crop)
 
 
 def text_in_rect(page: pymupdf.Page, rect_px: tuple[int, int, int, int],

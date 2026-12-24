@@ -2178,6 +2178,14 @@ Policy of the maintainer (keep it):
   languages are not just English) instead; the runner reads one line, with only 0-9 when `digits` is true. `stagecache.tesseract_id`
   is then `runner <ocr_id>`, so the cache key changes with the OCR engine. `cmd_detect` warns
   "tesseract not found" only when there is neither a program nor a runner.
+- **One tesseract process for a group of lines** (1.7.5). tesseract needs about 0.12 s to start and 0.02 s to read a line. So
+  each loop of `ownership` that reads lines of text (heading rows, staff names, bar numbers, labels above a staff) first
+  collects its lines and gives them to `vision.ocr_ahead`: one tesseract process reads them all, from a list file. The loop
+  then calls `ocr_line` as before, which finds the text in a store (`vision._AHEAD`; the key is the PNG and the arguments of
+  tesseract). A line that is not in the store gets its own process. So `ocr_ahead` changes the time only: a wrong exit code,
+  a timeout, or a wrong number of texts leaves the store empty. `analyse_page` empties the store at its start and its end. With
+  a runner, `ocr_ahead` does nothing. The text of a line is the same in both ways: 0 differences on 526 lines of
+  real pages with tesseract 5.3.4 (143 of them with `eng+deu+ita`), and on 383 of them with 5.5.0.
 - **Question protocol (the engine API for screens).** Every question of the engine goes through
   `console.ask` (and `console.yes`). Its keywords describe the question: `key` (a stable id such
   as `new.pages`), `kind` (`console.KINDS`: text, yesno, choice, menu, range, part), `choices`

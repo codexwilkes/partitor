@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 import pymupdf
 
-from . import config, tempo
+from . import config, tempo, vision
 from .accel import components, label_mask, morph_ex
 from .clef import clef_signature, ledger_counts, note_steps, staff_ext
 from .config import (
@@ -258,6 +258,19 @@ def detect_barlines(owner: np.ndarray, conn: np.ndarray, ink: np.ndarray,
             if len({i for _, i in cl_}) == len(idxs) and xc > x0 + DOTTED_MIN_SP * sp:
                 maybe_out.append(int(round(xc)))
     return out
+
+
+def _box_of(members, stats: np.ndarray) -> tuple[int, int, int, int]:
+    """_box_of -> (x0, y0, x1, y1) of a group of components"""
+    return (int(min(stats[c][0] for c in members)), int(min(stats[c][1] for c in members)),
+            int(max(stats[c][0] + stats[c][2] for c in members)), int(max(stats[c][1] + stats[c][3] for c in members)))
+
+
+def _read_ahead(labels: np.ndarray, lines: list, digits: bool = False) -> None:
+    """_read_ahead <label image> <[((x0, y0, x1, y1), components)]>: gives the lines of text that the next loop reads to
+    vision.ocr_ahead, as the crops that the loop makes: with vision.read_text at double size, digits at their own."""
+    crops = [label_mask(labels[y0:y1, x0:x1], members) for (x0, y0, x1, y1), members in lines]
+    vision.ocr_ahead(crops if digits else [vision.doubled(c) for c in crops], digits)
 
 
 def _mark_barnum(owner: np.ndarray, labels: np.ndarray, stats: np.ndarray, members) -> None:
@@ -552,12 +565,16 @@ def head_rows(page: pymupdf.Page, dpi: int, ink: np.ndarray, groups: list, stats
     boxes = [(int(min(stats[c][0] for c in m)), int(min(stats[c][1] for c in m)),
               int(max(stats[c][0] + stats[c][2] for c in m)),
               int(max(stats[c][1] + stats[c][3] for c in m))) for m in groups]
+    if not (vector_text or ocr):
+        return []
+    lines_ = [(_row_box(boxes, row), [c for i in row for c in groups[i]]) for row in text_rows(boxes, sp)]
+    lines_ = [(b, m) for b, m in lines_ if 0.7 * sp <= b[3] - b[1] <= 4.0 * sp]
+    if not vector_text:
+        _read_ahead(labels, lines_)
     out = []
-    for row in text_rows(boxes, sp):
-        gx0, gy0, gx1, gy1 = box = _row_box(boxes, row)
-        if not 0.7 * sp <= gy1 - gy0 <= 4.0 * sp or not (vector_text or ocr):
-            continue
-        crop = label_mask(labels[gy0:gy1, gx0:gx1], [c for i in row for c in groups[i]])
+    for box, members in lines_:
+        gx0, gy0, gx1, gy1 = box
+        crop = label_mask(labels[gy0:gy1, gx0:gx1], members)
         text = " ".join(read_text(page, box, dpi, crop, vector_text, scale_up=True).split())
         if text:
             out.append((*box, text))
@@ -1036,6 +1053,7 @@ def _staff_labels(page: pymupdf.Page, dpi: int, labels: np.ndarray, stats: np.nd
     #    bracket pieces stay out of the OCR. A bracket reaches below and above the
     #    letters: a piece up to 3.2 sp high and 4 sp wide is text too (P-086: "[I]"
     #    printed as one piece 2.9 sp high was never read).
+    names: dict[int, list] = {}                    # staff index -> its first three lines of text, (box, components)
     for si, comps in label_boxes.items():
         textish = [c for c in comps if (stats[c][3] < 2.6 * sp or
                                         (stats[c][3] < 3.2 * sp and stats[c][2] < 4 * sp))
@@ -1044,14 +1062,12 @@ def _staff_labels(page: pymupdf.Page, dpi: int, labels: np.ndarray, stats: np.nd
                    and stats[c][4] >= 0.03 * sp * sp]   # no line pieces, no dots
         lines_ = group_components(textish, stats, sp)
         lines_.sort(key=lambda m: min(stats[c][1] for c in m))
+        names[si] = [(b, m) for m in lines_[:3] for b in [_box_of(m, stats)] if b[2] - b[0] >= 1.2 * sp]
+    if not vector_text:
+        _read_ahead(labels, [line for lines_ in names.values() for line in lines_])
+    for si, lines_ in names.items():
         parts_txt = []
-        for m in lines_[:3]:
-            gx0 = int(min(stats[c][0] for c in m))
-            gy0 = int(min(stats[c][1] for c in m))
-            gx1 = int(max(stats[c][0] + stats[c][2] for c in m))
-            gy1 = int(max(stats[c][1] + stats[c][3] for c in m))
-            if gx1 - gx0 < 1.2 * sp:
-                continue
+        for (gx0, gy0, gx1, gy1), m in lines_:
             crop = label_mask(labels[gy0:gy1, gx0:gx1], m)
             t_ = read_text(page, (gx0, gy0, gx1, gy1), dpi, crop, vector_text, scale_up=True)
             if not re.search(r"[A-Za-zÀ-ÿ]{2}", t_):
@@ -1098,20 +1114,22 @@ def _bar_numbers(res: PageResult, g: int, grp: list, page: pymupdf.Page, dpi: in
     zone_y0, zone_y1 = top.top - BARNUM_ZONE_SP * sp, top.top - 0.2 * sp
     cand = _barnum_candidates(n, stats, top, zone_y0, zone_y1, sp)
     cset = set(cand)
+    numbers = []                            # (box, components, word of the text layer or None)
     for members in group_components(cand, stats, 0.4 * sp):
-        gx0 = int(min(stats[c][0] for c in members))
-        gy0 = int(min(stats[c][1] for c in members))
-        gx1 = int(max(stats[c][0] + stats[c][2] for c in members))
-        gy1 = int(max(stats[c][1] + stats[c][3] for c in members))
-        if gx1 - gx0 > 4 * sp or len(members) > 3:
+        box = _box_of(members, stats)
+        if box[2] - box[0] > 4 * sp or len(members) > 3:
             continue
         wd = None
         if vector_text:                     # the whole printed number of the text layer
-            wd = digit_word_at(num_words, (gx0, gy0, gx1, gy1), dpi, page.rect.width)
+            wd = digit_word_at(num_words, box, dpi, page.rect.width)
         # part of a word ("Violin." reads as "io" -> "10"): other ink on
         # the same row within 0.8 sp (a text-layer number is not part of a word)
-        if wd is None and _in_word(n, stats, members, cset, (gx0, gy0, gx1, gy1), sp):
+        if wd is None and _in_word(n, stats, members, cset, box, sp):
             continue
+        numbers.append((box, members, wd))
+    if ocr and not vector_text:
+        _read_ahead(labels, [(box, members) for box, members, _ in numbers], digits=True)
+    for (gx0, gy0, gx1, gy1), members, wd in numbers:
         txt = ""
         if vector_text:
             if wd is not None:
@@ -1601,6 +1619,7 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
     The safety gate results are in PageResult.gate. joins: staff numbers on
     this page after which the operator says no system ends (join_groups); a negative number is a
     staff after which a system ends (cut_groups, `system_cuts`)."""
+    vision.ocr_forget()
     ink, skew, dmax, thick, gap, tracks = prepare(page, dpi, blank)
     sp = float(thick + gap)
     h, w = ink.shape
@@ -1738,14 +1757,12 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
         cand, cand_staff = _labels_above(n, stats, lab_owner, staves, sp)
         taken = set()
         label_cuts: list[tuple[int, int, int, int]] = []
-        for members in group_components(cand, stats, sp):
-            gx0 = int(min(stats[c][0] for c in members))
-            gy0 = int(min(stats[c][1] for c in members))
-            gx1 = int(max(stats[c][0] + stats[c][2] for c in members))
-            gy1 = int(max(stats[c][1] + stats[c][3] for c in members))
+        lines_ = [(_box_of(m, stats), m) for m in group_components(cand, stats, sp)]
+        lines_ = [(b, m) for b, m in lines_ if b[0] <= staves[cand_staff[m[0]]].x0 + 6 * sp and b[2] - b[0] >= 2 * sp]
+        if not vector_text:
+            _read_ahead(labels, lines_)
+        for (gx0, gy0, gx1, gy1), members in lines_:
             ib = cand_staff[members[0]]
-            if gx0 > staves[ib].x0 + 6 * sp or gx1 - gx0 < 2 * sp:
-                continue
             crop = label_mask(labels[gy0:gy1, gx0:gx1], members)
             txt = read_text(page, (gx0, gy0, gx1, gy1), dpi, crop, vector_text,
                             scale_up=True)
@@ -1987,6 +2004,7 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
 
     _gate_discards(res, ink, thick, sp)
     _finish_discard(res)
+    vision.ocr_forget()
     return res
 
 
