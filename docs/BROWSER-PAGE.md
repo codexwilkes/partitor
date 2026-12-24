@@ -150,7 +150,8 @@ While the engine works, **Stop** stands at the end of the status line (a questio
   answer the engine refuses keeps the form open with its error. **Save names** and **Make the
   group** say "Names saved." or "Group saved." when the form comes back. A new group with only a name, or
   only ticks, says what is missing. A field of a part in focus frames the first staff of that part
-  on the proof (so does the problem "Staff N has no name"). The typed commands stay under **For
+  on the proof (so does the problem "Staff N has no name"). **Stop for now** under **Part names** and under the two ambitus
+  questions of a new score stops (`q`; `STOP_FORMS`); in the other forms **Done**, **Cancel**, or **Keep it as it is** leaves the step. The typed commands stay under **For
   experts: type a partitor command**.
 - Forms in place of typed answers (0.50.0):
   - **Lowest note** or **highest note** of a part (`ambitus.check`, 0.63.0): one doubtful side at a

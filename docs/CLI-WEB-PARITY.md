@@ -213,7 +213,7 @@ test of the question table does not see a missing option.
 | M03 | Back to the system before | `b` (`back`) | Yes | **Back to the system before** |
 | M04 | This system and the one below are one system | `j` (`join-below`) | Yes | **Join with the system below** |
 | M05 | Leave the whole system out | `d` (`drop-system`) | Yes | **Leave the whole system out** |
-| M06 | Stop; what is saved stays | `q` (`COMMON` `stop`) | Yes | **Stop for now** |
+| M06 | Stop; what is saved stays | `q` (`COMMON` `stop`) | Yes | **Stop for now** (also under **Part names** and the ambitus questions of a new score) |
 
 ### 3.2 Part names (`parts.names`)
 

@@ -813,8 +813,9 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
     def test_musician_page_yes_no_has_no_letters_and_stop_comes_last(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         self.assertIn('said.replace(/\\s*\\[[yn]\\/[yn]\\]\\s*$/i, "")', html)
-        self.assertIn('if (yn || menu) { const s = button("Stop", stopHere);', html)
-        self.assertIn('    $("qch").append(s); }', html)                          # after the choices
+        self.assertIn('if (yn || menu) $("qch").append(stopButton("Stop"));', html)
+        self.assertLess(html.index('$("qch").replaceChildren(...(q ? q.choices : [])'),
+                        html.index('$("qch").append(stopButton("Stop"));'))                # after the choices
 
     def test_musician_page_says_when_a_page_comes_from_the_saved_analysis(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")

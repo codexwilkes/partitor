@@ -8,6 +8,13 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.7.2 — 2026-12-23
+
+A button to stop on each form of the web app. No change of output.
+
+### Fixed
+- Web app: the forms **Part names** and the two ambitus questions of a new score had no button to stop, but the guide says that each question has one. They have **Stop for now** now. What partitor saved stays, and **Continue** on the card goes on.
+
 ## 1.7.1 — 2026-12-23
 
 The speed figures of 1.7.0 in the help and the documents. No change of the program.

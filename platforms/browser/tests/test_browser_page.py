@@ -1216,13 +1216,33 @@ class StopPageTests(unittest.TestCase):
         """Its exit code is 0, so the page said "Finished: reading the score." (1.6.0). A new command and one more
         question clear the mark: only a Stop that ends the command counts."""
         self.assertIn('function stopHere() { stopped = true; answer("q"); }', self.js)
-        for at in ('$("stop").onclick = stopHere;', 'button("Stop", stopHere)', 'button("Stop for now", stopHere)'):
+        for at in ('$("stop").onclick = stopHere;', "const s = button(text, stopHere);", 'stopButton("Stop")', 'stopButton("Stop for now")'):
             self.assertIn(at, self.js)
         self.assertNotIn('() => answer("q")', self.js)                    # no Stop without the mark
         self.assertIn("stopped = true;", self.part('$("halt").onclick', "// The files were of two builds"))
         self.assertIn("stopped = false;", self.part("function start(", "let menuKey"))
         ask = self.part("function showQuestion(", "const yn = q &&")
         self.assertLess(ask.index("answer(auto.shift().answer); return; }"), ask.index("stopped = false;"))   # an automatic answer is not a question
+
+    def test_every_form_has_a_way_to_stop(self):
+        """A form hides the row with the Stop of a typed answer. Part names and the two ambitus questions of a new score had no
+        Stop at all (before 1.7.2). Each other form has a button that leaves the step, as a stop does."""
+        table = self.part('const FORMS = {', "const form = q && q.data && FORMS[q.key];")
+        forms = dict(re.findall(r'"([a-z_.]+)": \[.*?, (\w+Form)\]', table))
+        self.assertEqual(len(forms), table.count("Form]"))
+        m = re.search(r"const STOP_FORMS = new Set\((\[.*?\])\);", self.js)
+        stops = set(json.loads(m.group(1)))
+        leave = {"groups.change": "Done", "ambitus.part": "Done", "item.set": "Cancel", "plan.option": "Keep it as it is",
+                 "short.part": "Done", "cues.cue": "Done", "pages.move": "Done"}
+        self.assertEqual(stops, {"parts.names", "ambitus.check", "ambitus.unread"})
+        self.assertEqual(set(forms), stops | set(leave))                     # a new form must choose one of the two
+        for key, text in leave.items():
+            body = self.js[self.js.index(f"function {forms[key]}("):]
+            self.assertIn(f'button("{text}"', body[:body.index("\n}\n")], key)
+        ask = self.part("function showQuestion(", 'const gap = q && q.key === "bars.remove_barline"')
+        self.assertIn('if (STOP_FORMS.has(q.key)) $("form").append(row(stopButton("Stop for now")));', ask)
+        self.assertLess(ask.index('$("form").replaceChildren('), ask.index("STOP_FORMS.has(q.key)"))
+        self.assertIn('stopButton("Stop for now")', self.part("function systemForm(", "function barForms("))
 
     def test_a_stopped_command_leaves_no_resume_offer(self):
         done = self.part("  if (d.done) {", "const next = afterDone")

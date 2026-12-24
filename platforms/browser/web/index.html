@@ -1300,6 +1300,9 @@ function start(msg, label) {
 let menuKey = "", itemFolder = "", afterDone = null, lastLabel = "", formSaved = "";
 let stopped = false;                              // the last act of the user in this command was a Stop: at a question its exit code is 0
 function stopHere() { stopped = true; answer("q"); }
+function stopButton(text) { const s = button(text, stopHere); s.title = "Stop this step. What partitor saved stays."; return s; }
+// The forms that a new score asks and whose own buttons do not stop. In the other forms Done, Cancel, or Close leaves the step.
+const STOP_FORMS = new Set(["parts.names", "ambitus.check", "ambitus.unread"]);
 function answer(text) {
   if (lastQ && lastQ.key === "item.menu") menuKey = text.trim().split(" ")[0].toLowerCase();
   if (lastQ && lastQ.key === "new.build" && /^n/i.test(text.trim())) afterDone = {open: lastQ.item};
@@ -1360,8 +1363,7 @@ function showQuestion(q, context) {
     return b;
   }));
   if (q && q.key === "new.pages") $("qch").append(...piecesButtons(q.data));   // Q9: the pieces of the PDF
-  if (yn || menu) { const s = button("Stop", stopHere); s.title = "Stop this step. What partitor saved stays.";
-    $("qch").append(s); }
+  if (yn || menu) $("qch").append(stopButton("Stop"));
   const bars = q && q.key === "bars.menu" && q.data;
   const sys = q && q.key === "parts.staff_numbers" && q.data;
   const FORMS = {"parts.names": ["Part names", namesForm], "groups.change": ["Groups", groupsForm],
@@ -1374,6 +1376,7 @@ function showQuestion(q, context) {
   $("qrow").hidden = !!(bars || sys || form || yn || menu);
   $("form").replaceChildren(...(form ? form[1](q.data) : [])); formSaved = "";
   if (form) { $("qt").textContent = typeof form[0] === "function" ? form[0](q.data) : form[0]; $("qnotes").replaceChildren(); $("qch").replaceChildren();
+    if (STOP_FORMS.has(q.key)) $("form").append(row(stopButton("Stop for now")));
     const all = el("details"); all.append(el("summary", "For experts: type a partitor command"), $("qc").cloneNode(true));
     all.lastChild.removeAttribute("id"); all.lastChild.className = "cmds";
     const cmd = el("input"); cmd.type = "text"; cmd.setAttribute("aria-label", "Command");
@@ -1529,7 +1532,7 @@ function systemForm(d) {
   if (d.join) other.push(button("Join with the system below", () => sendAnswer("parts.staff_numbers", "join-below", "j")));
   other.push(button("Leave the whole system out", () => {
     if (confirm(`Leave ${places(d.system)} out of every part?`)) sendAnswer("parts.staff_numbers", "drop-system", "d"); }));
-  other.push(button("Stop for now", stopHere));
+  other.push(stopButton("Stop for now"));
   return [...out, box, row(use), row(...other)].filter(Boolean);
 }
 function barForms(d) {

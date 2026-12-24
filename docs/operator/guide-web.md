@@ -57,7 +57,7 @@ To analyse again, open the piece, then **All commands** and **Analyse the score 
 
 ## Edit: names, choices, layout {#edit eyebrow="Stage 3"}
 
-The questions come in order. Each answer is saved at once. Nothing is built. Choose **Stop** to stop. Later, **Continue** on the card of the piece goes on.
+The questions come in order. Each answer is saved at once. Nothing is built. Choose **Stop** or **Stop for now** to stop. Later, **Continue** on the card of the piece goes on.
 
 ### Title and composer
 
