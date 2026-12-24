@@ -408,6 +408,8 @@ class BuildTests(unittest.TestCase):
             self.assertNotIn(bb.BUILD_MARK, page, name)
             self.assertIn(f'new Worker("worker.js?v={info["token"]}" + workerQuery)', page)
         self.assertRegex(info["token"], r"^[0-9a-f]{12}$")
+        self.assertIn(f'const BUILD = "{info["token"]}";', (out / "worker.js").read_text(encoding="utf-8"))
+        self.assertEqual(info["engine"], hashlib.sha256((out / "engine.zip").read_bytes()).hexdigest())   # worker.js, fetchEngine
         self.assertEqual(info["version"], (ROOT / "VERSION").read_text(encoding="utf-8").strip())
         self.assertIn("github.com/codexwilkes/partitor", (out / "SOURCE.txt").read_text(encoding="utf-8"))
         self.assertIn("tessdata 1: MIT", (out / "THIRD-PARTY.txt").read_text(encoding="utf-8"))

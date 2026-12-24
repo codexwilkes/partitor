@@ -136,6 +136,9 @@ class AheadTests(unittest.TestCase):
         self.assertEqual([s[1] for s in self.sent], [2, 3])
         a.release()
         self.assertFalse(a.data)
+        with self.analysed():                        # the question is back (the answer `pieces`): the work goes on
+            self.assertTrue(a.step())
+        self.assertTrue(a.data)
 
     def test_clear_forgets_the_pages(self):
         a = self.make()
@@ -186,6 +189,10 @@ class NewTests(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
 
+    def worker_functions(self, work: bool) -> dict:
+        """worker_functions -> more functions of the worker for the module js (test_browser_pool.py)."""
+        return {}
+
     def new(self, name, *pages, work=True, during=None):
         """new -> (item folder as {file: content}, log, the pages sent late). pages: the answers to the page question.
         during: a page number (from 1): the answer comes while that page is analysed ahead (None: when nothing is left)."""
@@ -222,6 +229,7 @@ class NewTests(unittest.TestCase):
         js.partitorAsk, js.partitorEvent = ask, lambda kind, data: None
         js.partitorAnswered = lambda: box["text"]
         js.partitorKernels = object()
+        js.__dict__.update(self.worker_functions(work))
         out = io.StringIO()
         with mock.patch.dict(sys.modules, {"js": js}), mock.patch.object(pack, "LIBRARY", str(lib)), \
                 mock.patch.object(pack, "morph", lambda: in_page), \
@@ -306,6 +314,7 @@ class NewTests(unittest.TestCase):
         self.assertEqual(self.asked.count("new.pages"), 2)
         self.assertEqual(len(seen), 1)
         self.assertIn("analysis cache: 3 of 3 page(s) found", log)
+        self.assertNotIn("work ahead stopped", log)
 
     def test_ctrl_c_during_the_work_ahead_stops_after_the_question(self):
         with mock.patch.object(ahead.Ahead, "step", side_effect=KeyboardInterrupt):

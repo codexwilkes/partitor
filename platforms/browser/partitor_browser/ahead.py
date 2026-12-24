@@ -16,6 +16,7 @@ An answer that comes during a page: the page is finished when the answer holds i
 (poll, called by the kernel and OCR functions of the pack, raises Leave). No output changes: only the time."""
 from __future__ import annotations
 
+import contextlib
 import shutil
 from pathlib import Path
 from typing import Callable
@@ -49,6 +50,7 @@ class Ahead:
         self.data = self.pdf.read_bytes()        # `new` moves the file while pictures are left
         self.doc = None
         self.cache = None
+        self.score = None                        # the table of both workers (pool.Score), None with one worker
         self.picture = PICTURES
         self.page = 0
         self.busy = False                        # a page is in work, and no answer was seen yet
@@ -57,6 +59,8 @@ class Ahead:
     def _open(self):
         if self.doc is None:
             import pymupdf
+            if not self.data:                    # released, and the question is back (the answer `pieces`): the file is still there
+                self.data = self.pdf.read_bytes()
             self.doc = pymupdf.open(stream=self.data, filetype="pdf")
         return self.doc
 
@@ -71,44 +75,67 @@ class Ahead:
         return self.picture < doc.page_count
 
     def release(self) -> None:
-        """release: the score is not needed any more (the memory of a large PDF)."""
-        self.data, self.doc, self.analyse = b"", None, False
+        """release: the score is not needed now (the memory of a large PDF); _open reads it again."""
+        self.data, self.doc = b"", None
 
     def step(self) -> bool:
-        """step: one score picture, or the analysis of one page. -> True while there is work left."""
+        """step: one score picture, or the analysis of one page. -> True while there is work left. The first step starts the
+        second worker for the score (pool.begin), when the browser may have one: it takes pages meanwhile."""
         doc = self._open()
+        if self.analyse and self.cache is None:
+            self._begin(doc.page_count)
         if self.picture < doc.page_count:
             self.pictures(1)
             return True
-        if not self.analyse or self.page >= doc.page_count:
+        pno = self._take(doc.page_count) if self.analyse else None
+        if pno is None:
             return False
+        self.page = pno
         try:
-            self._analyse(self.page)
-        except Leave:
-            return False
+            self._analyse(pno)
+        except BaseException as e:
+            if self.score is not None:
+                self.score.free(pno)
+            if isinstance(e, Leave):
+                return False
+            raise
         self.page += 1
-        return self.page < doc.page_count
+        return self.score is not None or self.page < doc.page_count
 
-    def _analyse(self, pno: int) -> None:
+    def _take(self, count: int) -> "int | None":
+        """_take -> the next page for this worker, or None when every page is done or in work at the other one."""
+        if self.score is None:
+            return self.page if self.page < count else None
+        if self.score.over:
+            return None
+        if len(self.score.wanted) != count:            # an answer (`pieces`) left pages out, and the question is back
+            self.score.want(range(count))
+        self.score.collect(self.folder)
+        return self.score.next()
+
+    def _begin(self, count: int) -> None:
+        """_begin: the cache of the pages ahead, and the score at the second worker."""
         import hashlib
 
-        from partitor import analysis, build, config, stagecache
+        from partitor import stagecache
+        from partitor_browser import pool
         if not stagecache.cache_enabled():
             self.analyse = False
             return
-        kept = dict(config.TUNE)
-        try:
-            build.analysis_settings({}, warn=False)
-            if self.cache is None:
-                sha = hashlib.sha256(self.data).hexdigest()
-                self.cache = stagecache.StageCache(self.folder, sha, DPI, True, stagecache.environment_id())
-                stagecache.AHEAD[sha] = self.folder
+        sha = hashlib.sha256(self.data).hexdigest()
+        self.cache = stagecache.StageCache(self.folder, sha, DPI, True, stagecache.environment_id())
+        stagecache.AHEAD[sha] = self.folder
+        with _settings():
+            self.score = pool.begin(self.cache, lambda: self.data, count, DPI, {})
+
+    def _analyse(self, pno: int) -> None:
+        from partitor import analysis
+        with _settings():
             self.busy = True
-            analysis.analyse_one(self._open(), pno, DPI, 0, cache=self.cache)
-        finally:
-            self.busy = False
-            config.TUNE.clear()
-            config.TUNE.update(kept)
+            try:
+                analysis.analyse_one(self._open(), pno, DPI, 0, cache=self.cache)
+            finally:
+                self.busy = False
 
     def poll(self) -> None:
         """poll: when the answer is there, raise Leave if it leaves out the page in work; else say which page is in
@@ -120,9 +147,24 @@ class Ahead:
             return
         self.busy = False                        # one answer, one decision
         want = asked(text, self._open().page_count)
+        if self.score is not None:
+            self.score.want(want)                # the other worker leaves its page too when the answer leaves it out
         if self.page not in want:
             raise Leave
         self.tell("analysis", {"page": self.page + 1, "step": want.index(self.page) + 1, "steps": len(want), "saved": False})
+
+
+@contextlib.contextmanager
+def _settings():
+    """_settings: config.TUNE as `detect` sets it for a new score, and back."""
+    from partitor import build, config
+    kept = dict(config.TUNE)
+    try:
+        build.analysis_settings({}, warn=False)
+        yield
+    finally:
+        config.TUNE.clear()
+        config.TUNE.update(kept)
 
 
 def asked(text: str, count: int) -> list[int]:

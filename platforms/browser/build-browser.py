@@ -8,7 +8,7 @@
 Steps: read manifest.json (URL, version, sha256 and licence of each download), fetch each file
 into the cache (once), check its sha256 and stop on a mismatch, copy or unpack it into dist/,
 build engine.zip from lib/ and share/ of the working tree and the pack package
-partitor_browser, copy web/ (worker.js, ocr-bridge.js, ask.js, journal.js, help-search.js, onetab.js, index.html, dev.html,
+partitor_browser, copy web/ (worker.js, ocr-bridge.js, ask.js, journal.js, pool.js, help-search.js, onetab.js, index.html, dev.html,
 and MiniSearch and the fonts of the page from web/vendor/), and write
 _headers (the cross-origin isolation headers), _redirects (/dev opens dev.html), build.json,
 SOURCE.txt and THIRD-PARTY.txt.
@@ -39,7 +39,7 @@ MAX_FILE = 25 * 1024 * 1024                        # Cloudflare Pages: 25 MiB a 
 # SharedArrayBuffer (the engine's questions, worker.js) needs cross-origin isolation.
 HEADERS = {"Cross-Origin-Opener-Policy": "same-origin",
            "Cross-Origin-Embedder-Policy": "require-corp"}
-WEB_FILES = ("worker.js", "ocr-bridge.js", "kernels.js", "ask.js", "journal.js", "help-search.js", "onetab.js", "index.html", "dev.html")
+WEB_FILES = ("worker.js", "ocr-bridge.js", "kernels.js", "ask.js", "journal.js", "pool.js", "help-search.js", "onetab.js", "index.html", "dev.html")
 # MiniSearch, unchanged in web/vendor/ (NOTICE): the help search of the page (help-search.js).
 VENDOR_FILES = ("minisearch.js", "LICENSE-minisearch.txt")
 # The type of partitor.ca, unchanged in web/vendor/ (NOTICE): 5 woff2 files of @fontsource 5.3.0
@@ -307,7 +307,7 @@ def git_commit(root: Path) -> tuple[str, bool]:
 
 def third_party_text(items: list[dict]) -> str:
     lines = ["Files in this folder that partitor did not write (platforms/browser/manifest.json).",
-             "partitor itself (engine.zip, worker.js, ocr-bridge.js, ask.js, journal.js, help-search.js, onetab.js, index.html,",
+             "partitor itself (engine.zip, worker.js, ocr-bridge.js, ask.js, journal.js, pool.js, help-search.js, onetab.js, index.html,",
              "dev.html): AGPL-3.0-or-later,",
              "see LICENSE and NOTICE. The fonts in engine.zip (share/fonts): SIL Open Font License 1.1.",
              "minisearch.js: MiniSearch 7.2.0, MIT (LICENSE-minisearch.txt; https://github.com/lucaong/minisearch),",
@@ -380,7 +380,8 @@ def build(root: Path, cache: Path, out: Path, manifest: Path, pyc: bool = True, 
         names.append(KERNELS_WASM)
         print(f"{KERNELS_WASM}: {(out / KERNELS_WASM).stat().st_size} bytes")
     token = build_token(out)
-    for name in PAGES:
+    engine = hashlib.sha256((out / "engine.zip").read_bytes()).hexdigest()
+    for name in (*PAGES, "worker.js"):
         page = out / name
         page.write_text(page.read_text(encoding="utf-8").replace(BUILD_MARK, token), encoding="utf-8",
                         newline="\n")
@@ -390,7 +391,7 @@ def build(root: Path, cache: Path, out: Path, manifest: Path, pyc: bool = True, 
     version = (root / "VERSION").read_text(encoding="utf-8").strip()
     info = {"version": version, "commit": commit, "dirty": dirty, "pymupdf": pymupdf,
             "heavy": [it["file"] for it in items if it["id"] in ("numpy", "opencv-python", "pymupdf")],
-            "kernels": kernels}
+            "kernels": kernels, "engine": engine}     # engine, token: the worker checks that all files are of one build
     if pyc_info:                  # the Python the .pyc files were compiled with: the worker unpacks site-pyc.zip only for it
         info.update({"python": pyc_info["python"], "pyc_tag": pyc_info["cache_tag"]})
     (out / "build.json").write_text(json.dumps({**info, "token": token}, indent=1) + "\n",

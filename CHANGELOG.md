@@ -8,10 +8,21 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+### Added
+- Web app: two workers analyse the pages of a score of 3 pages or more, on a computer with 8 GB of memory or more and 8 processor threads or more, in a browser that tells the page both numbers (Chrome, Edge). A second Web Worker (the helper) takes the next free page. The item is the same bytes with one worker and with two. A helper that fails or is silent costs time only: the first worker does its pages. `?workers=1` and `?workers=2` in the address switch it off and on.
+- Hook `page_pool` (hook API 10): a platform that cannot fork can analyse the pages before the page loop of `detect` and `build`. Linux: `None`, no change.
+
 ### Changed
+- Help, "Is the web app slower than partitor on Linux?": the figures of 1.6.0, and the two workers.
 - Docs: speed figures of 1.6.0 on the server, 12-page scan: the web engine 69.8 s (102.3 s with 1.3.0), Linux 118.1 s with 1 job and 59.7 s with 4 jobs. The factor for a browser without WebAssembly SIMD is no longer given as a number: it was measured with 1.3.0 only.
 
 ### Fixed
+- Web app: a page that opens in the moment when a new version goes online could get files of two versions, and then fail in any way. The worker now compares the build token and the sum of `engine.zip` before it starts the engine, and the page loads again (three times at most).
+- Web app: after **Stop** at a question the page said "Finished". It says "Stopped" now.
+- Web app: the choice of one piece of a PDF with several pieces ended the work ahead with `(work ahead stopped: EmptyFileError)` in the Log (since 1.6.0). The analysis was right, but later than possible.
+- Web app: the progress bar does not go back to page 1 for pages that come from the saved analysis.
+- Help, "Is there a Windows version?": the link goes to the Windows section of the download page.
+- Test `test_journal` (`TerminalTest`): on a busy computer the test sent its keys before the program asked. It now looks whether the program waits for input.
 - `platforms/browser/README.md`: the first visit downloads about 58 MiB (it said 56 MiB; the compiled standard library of 1.5.0 adds 1.7 MiB).
 
 ## 1.6.0 — 2026-12-23

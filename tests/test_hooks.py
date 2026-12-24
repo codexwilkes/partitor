@@ -115,11 +115,15 @@ class InstallTests(unittest.TestCase):
         self.assertIn(f"needs API {hooks.API}", str(cm.exception))
         self.assertIsNone(hooks.PACK)
 
-    def test_api_9_names_the_ocr_question_fork_and_kernel_hooks(self):
-        self.assertEqual(hooks.API, 9)
+    def test_api_10_names_the_ocr_question_fork_kernel_and_pool_hooks(self):
+        self.assertEqual(hooks.API, 10)
         for name in ("ocr_runner", "ocr_id", "ocr_langs", "ask_handler", "event_handler", "can_fork",
-                     "morph", "rotate", "warp_y", "dewarp", "components", "binarize", "divide", "clef_screen"):
+                     "morph", "rotate", "warp_y", "dewarp", "components", "binarize", "divide", "clef_screen", "page_pool"):
             self.assertIn(name, hooks.HOOKS)
+
+    def test_there_is_no_page_pool_on_linux(self):
+        """Linux has worker processes (fork): detect and build do not change there."""
+        self.assertIsNone(hooks.page_pool())
 
     def test_kernel_hooks_are_none_on_linux(self):
         for name in ("morph", "rotate", "warp_y", "dewarp", "components", "binarize", "divide", "clef_screen"):
@@ -134,7 +138,7 @@ class InstallTests(unittest.TestCase):
         pack.API = 2
         with self.assertRaises(hooks.PackError) as cm:
             hooks.install(pack)
-        self.assertIn("has API 2; this partitor needs API 9", str(cm.exception))
+        self.assertIn(f"has API 2; this partitor needs API {hooks.API}", str(cm.exception))
         self.assertIsNone(hooks.PACK)
 
     def test_unknown_hook_name_is_refused(self):

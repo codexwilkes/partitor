@@ -15,6 +15,8 @@
 // as the page starts it: the worker's work ahead (entry.idle_step) runs while the page question waits, and its answer
 // comes after MS milliseconds. Prints "PROOF <title> <page has a picture ...>", "PAGE <title> <index> <first byte>",
 // "LATE <ms>" (how long the answer waited for the work ahead) and "AFTER <s>" (from there to the first proof).
+// PARTITOR_TWO=1: two workers (web/pool.js): the helper is a thread (node-helper.mjs). "ready" waits until it is loaded before the
+// command starts; "dies": it ends in the middle of its first page. Prints "HELPER <pages that it did>".
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
@@ -70,6 +72,26 @@ if (process.env.PARTITOR_STOP_AT) {
     if (k === kind && ++seen === Number(nth)) { console.log("STOP"); intr[0] = 2; }
   };
 }
+let helper = null, helped = [];
+if (process.env.PARTITOR_TWO) {
+  const { Worker } = await import("node:worker_threads");
+  const pool = path.join(import.meta.dirname, "..", "web", "pool.js");
+  const { POOL, poolMain } = createRequire(import.meta.url)(pool);
+  let ctl = null;
+  const main = poolMain((m, transfer) => {         // as onHelper of web/index.html
+    if (!m.helper.start) return;
+    helper = new Worker(path.join(import.meta.dirname, "node-helper.mjs"), { workerData: { dist, engine, pool } });
+    helper.postMessage(m.helper.start, transfer);
+    ctl = m.helper.start.ctl;
+  });
+  const take = main.take;
+  main.take = p => { const b = take(p); if (b !== undefined) helped.push(p + 1); return b; };
+  globalThis.partitorPool = main;
+  if (process.env.PARTITOR_TWO !== "1") {
+    main.hold();
+    while (Atomics.load(ctl, POOL.STATE) === POOL.LOADING) await new Promise(ok => setTimeout(ok, 50));
+  }
+}
 if (process.env.PARTITOR_LIBRARY) {
   py.globals.set("LIB", process.env.PARTITOR_LIBRARY);
   py.runPython(`import os; os.environ["PARTITOR_LIBRARY"] = LIB`);
@@ -101,4 +123,5 @@ if (process.env.PARTITOR_AHEAD) {
 } else rc = entry.run(...args);
 if (process.env.PARTITOR_STATS) console.log(`CLEFSTATS ${py.runPython("import json; from partitor import accel; json.dumps(accel.CLEF_SCREEN)")}`);
 console.log(`OCR ${JSON.stringify(globalThis.partitorOcrStats())}`);
+if (process.env.PARTITOR_TWO) { console.log(`HELPER ${JSON.stringify(helped)}`); if (helper) await helper.terminate(); }
 console.log(`RC ${rc}`);

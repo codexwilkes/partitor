@@ -200,6 +200,59 @@ class NodeQuestionTests(unittest.TestCase):
             self.assertRegex(got["ahead"], r"analysis cache: [123] of 3 page\(s\) found")
         self.assertEqual(got["plain item"], got["ahead item"])
 
+    def test_two_workers_give_the_same_item_also_when_the_helper_dies(self):
+        """web/pool.js with a real second Pyodide (a thread, node-helper.mjs): the same record and the same names in the
+        stage cache as one worker; the helper did at least one page. A helper that ends in the middle of a page costs time only."""
+        if "kernels" not in json.loads((DIST / "build.json").read_text(encoding="utf-8")):
+            self.skipTest("the build has no kernels: one worker only")
+        sys.path.insert(0, str(ROOT / "tests"))
+        try:
+            import support
+        finally:
+            sys.path.remove(str(ROOT / "tests"))
+        import pymupdf
+        bb = sys.modules.get("partitor_build_browser")
+        if bb is None:
+            spec = importlib.util.spec_from_file_location("partitor_build_browser", PACK / "build-browser.py")
+            bb = importlib.util.module_from_spec(spec)
+            sys.modules["partitor_build_browser"] = bb
+            spec.loader.exec_module(bb)
+        work = Path(tempfile.mkdtemp(prefix="browser-two-"))
+        self.addCleanup(shutil.rmtree, work, True)
+        bb.write_engine_zip(ROOT, work / "engine.zip")
+        support.make_score_pdf(str(work / "one.pdf"), systems=2)
+        support.rasterize(str(work / "one.pdf"), str(work / "scan.pdf"))
+        with pymupdf.open() as d, pymupdf.open(work / "scan.pdf") as one:
+            for _ in range(4):
+                d.insert_pdf(one)
+            for i, page in enumerate(d):                                 # pages that differ: no page is done by another's entry
+                page.draw_line((20, 20 + 3 * i), (40, 20 + 3 * i))
+            d.save(work / "s.pdf")
+        env = {k: v for k, v in os.environ.items() if k not in ("PARTITOR_LIBRARY", "PARTITOR_TWO")}
+        got = {}
+        for name, two in (("one", {}), ("ready", {"PARTITOR_TWO": "ready"}), ("dies", {"PARTITOR_TWO": "dies"})):
+            lib = work / name / "lib"
+            (lib / "inbox").mkdir(parents=True)
+            (lib / "library").mkdir()
+            shutil.copy(work / "s.pdf", lib / "inbox")
+            answers = {"new.title": "T", "new.composer": "C", "parts.names": "A,T,B", "new.build": "n"}
+            r = subprocess.run([NODE, str(PACK / "tests" / "node-run.mjs"), str(DIST), str(work / "engine.zip"),
+                                str(work / name), "new", "s.pdf"], capture_output=True, text=True, timeout=600,
+                               env=dict(env, PARTITOR_ANSWERS=json.dumps(answers), PARTITOR_AHEAD="0", **two))
+            self.assertEqual(r.stdout.splitlines()[-1], "RC 0", r.stdout[-3000:] + r.stderr[-2000:])
+            item = next((lib / "library").iterdir())
+            got[name] = {f.name: f.read_bytes() for f in item.glob("*-score.yaml")}, sorted(
+                f.name for f in (item / "cache").glob("*.pcache"))
+            helped = [json.loads(ln[7:]) for ln in r.stdout.splitlines() if ln.startswith("HELPER ")]
+            self.assertEqual(len(helped), 1 if two else 0)
+            if name == "ready":
+                self.assertGreaterEqual(len(helped[0]), 1, r.stdout[-3000:] + r.stderr[-2000:])
+            if name == "dies":
+                self.assertEqual(helped, [[]])
+        self.assertEqual(len(got["one"][1]), 4)
+        self.assertEqual(got["one"], got["ready"])
+        self.assertEqual(got["one"], got["dies"])
+
 
 @unittest.skipIf(_skip_reason(), _skip_reason())
 class NodePageTests(unittest.TestCase):

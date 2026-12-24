@@ -18,7 +18,7 @@ Ubuntu LTS with systemd and the web app are supported. Windows and macOS: best e
 
 asked: Windows; run on my PC; installer for Windows; exe
 
-Yes, as a console build with an installer, best effort, not supported. The [Download page](https://partitor.ca/download/#windows) lists its limits.
+Yes, as a console build with an installer, best effort, not supported. The [Download page](https://partitor.ca/download/terminal/#windows) lists its limits.
 
 ## Can I use partitor in a web browser? {#general.browser}
 
@@ -30,20 +30,20 @@ Yes, at [app.partitor.ca](https://app.partitor.ca/). It runs partitor inside the
 
 asked: web slow; browser slower than Linux; why so slow; how long does it take; speed; more cores; phone; Stop; faster than Linux
 
-The web app runs the same partitor as Linux, inside your browser. With one core it is about as fast as Linux with one job. Linux is faster when it runs several jobs.
+No. The web app runs the same partitor as Linux, inside your browser. In our test it was faster than Linux with one job. Linux with 4 jobs was a little faster than the web app that analyses one page after another.
 
-- **One core.** A web page cannot start extra analysis jobs. The web app analyses the pages one after another on one processor core, and extra cores do not help. Linux can run several jobs at once (4 is usual on a server).
-- **No SIMD in the image library.** The image library of the web app handles one pixel at a time. partitor's own SIMD code does the heaviest image steps. A browser without WebAssembly SIMD takes about 3 times as long.
+- **Two pages at once, on a large computer.** With 8 GB of memory or more and 8 processor threads or more, Chrome and Edge analyse two pages at the same time. Other browsers do not tell the web app how much memory the computer has, so there it analyses one page after another. Linux can run more jobs (4 is usual on a server).
+- **WebAssembly SIMD.** partitor's own code does the heaviest image steps with SIMD (one instruction for many pixels). A browser without it takes several times as long.
 
 Test on a small server (Intel i3-N300), 12-page scan:
 
 | Where | Time |
 |---|---|
-| Web app, one core | about 1¾ minutes |
+| Web app, one page after another | about 1 minute 10 seconds |
 | Linux, 1 job | about 2 minutes |
 | Linux, 4 jobs | about 1 minute |
 
-So the web app takes about 0.9 times as long as Linux with one job, and about 1.7 times as long as Linux with 4 jobs. Safari and phones are not measured. Keep the tab open while partitor works. <b>Stop</b> ends the current step and keeps what is done. For many long scans, use Linux. [How it works in the browser](https://partitor.ca/architecture/browser/) has the other limits.
+Two pages at once are not measured on this server yet. Safari and phones are not measured. Keep the tab open while partitor works. <b>Stop</b> ends the current step and keeps what is done. For many long scans, use Linux. [How it works in the browser](https://partitor.ca/architecture/browser/) has the other limits.
 
 ## What do the steps at the top of a piece mean? {#web.steps}
 

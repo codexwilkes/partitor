@@ -80,7 +80,7 @@ page since 0.60.0. Section 9 gives each gap with its rows.
 | C04 | Next and previous page of the library menu | menu answers `+`, `-` (`library.menu` `next-page`, `previous-page`) | N/A | The page shows every piece on one screen. |
 | C05 | List the items, or those that match words | `partitor list [words]` | Yes | The cards of **Your pieces**, and **Find a piece** for words (the fields of `item_matches`). G11. |
 | C06 | New score: the wizard for a PDF of the inbox | `partitor new [n]`, menu answer `n` (`library.menu` `new`; `new.pdf` `number`) | Yes | **New score from a PDF…**: the file picker puts the PDF in the inbox of the browser and starts `new` for it. |
-| C07 | Worker processes | `partitor new --jobs`, `partitor rebuild --jobs`, `partitor detect --jobs`, `partitor build --jobs` | N/A | WebAssembly cannot fork. The browser runs one job (the pack's `can_fork` hook says no; `entry.run` sets `PARTITOR_JOBS=1`). |
+| C07 | Worker processes | `partitor new --jobs`, `partitor rebuild --jobs`, `partitor detect --jobs`, `partitor build --jobs` | N/A | WebAssembly cannot fork. The browser runs one job (the pack's `can_fork` hook says no; `entry.run` sets `PARTITOR_JOBS=1`). On a large computer the page has a second worker by itself (B07). |
 | C08 | One item: status, parts, settings, what is not built | `partitor show ID`, menu key `v` | Yes | **Review the settings** (under **All commands**). The text shows under "partitor wrote". |
 | C09 | One item: the open problems, worst first, with their fixes | `partitor check ID`, menu key `o` | Yes | The problems lead the screen of the piece (`data.problems` of `item.menu`), one card at a time, with **Why**, **Check** and the fixes as buttons. |
 | C10 | The problem list as JSON | `partitor check ID --json` | N/A | Output for scripts. The page reads the same list as data. |
@@ -391,7 +391,7 @@ layout key as a list (a choice), a number field with its range, or a text field 
 | B04 | One command at a time on an item (item lock) | `fcntl` lock of the item | Yes | One tab of the browser runs partitor (the Web Lock `partitor-library`, `web/onetab.js`): a second tab waits, and **Use this tab anyway** moves partitor to it (the first tab stops as at a close). Without Web Locks the page starts as before. G3. |
 | B05 | The time of an analysis before it starts; progress a page | the text before a step; the progress text | Yes | The time before a step, on the card ("Build parts: …"), and "Analysing page n of N" with a bar. |
 | B06 | The page cache (pages analysed before) | `cache/` of the item | Yes | The same cache, at most 150 MiB; **Save zip** leaves it out. |
-| B07 | Speed | parallel workers | Partial | On the 12-page scan on a server (1.6.0): about 0.6 times the time of native with one job, and about 1.2 times the time of native with 4 jobs (`docs/BROWSER-INTERNALS.md`); the web runs one job. |
+| B07 | Speed | parallel workers | Partial | On the 12-page scan on a server (1.6.0): about 0.6 times the time of native with one job, and about 1.2 times the time of native with 4 jobs (`docs/BROWSER-INTERNALS.md`), measured with one worker. Two workers at most, only with 8 GB of memory and 8 processor threads or more, and only where the browser tells both (Chrome, Edge). |
 | B08 | Copy an item folder; open it on another computer | copy the folder | Yes | **Save zip** and **Open a saved zip**; **Open a folder…** opens an item folder (also one of a Linux library). G17. **Save zip** leaves out the list of changes (`<id>-history.jsonl`, 0.58.0). |
 | B09 | Open an item that a newer partitor saved | a warning; unknown settings stay in the file | Yes | The page shows the warning of the engine when it opens the zip. |
 | B10 | Say that a new analysis finds more on a piece | a note before the item menu (`record.analyse_note`) | Yes | Above the problems of the item menu (`item.menu` data `notes`, with the warning that a newer partitor saved the piece). No version gives the note today (`record.DERIVED_SINCE` is empty). G18. |
@@ -417,7 +417,7 @@ need them (the operator's rule: the same functions, another way of work).
 ## 8 Differences by design
 
 - **One job, no fork.** WebAssembly cannot fork: `--jobs`, `PARTITOR_JOBS` and the parallel
-  workers do not apply (C07, E05, B07).
+  processes do not apply (C07, E05). A second Web Worker does a part of the pages on a large computer (B07).
 - **No install and no Linux sandbox.** The browser is the sandbox; the tools in `bin/` and their
   settings do not apply (C20, E01 to E03, E14).
 - **The library is the browser storage.** No local folder, no NAS; **Save zip** keeps a copy

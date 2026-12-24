@@ -183,6 +183,7 @@ function onWorker({data: d}) {
     $("s").textContent = "Question: answer in the blue box."; $("pg").hidden = true;   // the next analysis shows it again
     showChoices(d.question);
     $("a").value = ""; $("a").focus(); $("log").scrollTop = $("log").scrollHeight; }
+  if (d.mixed) { $("s").textContent = "The files are of two builds: a new version went online a moment ago. Reload this page."; working(false); }
   if (d.error) { $("s").textContent = "Failed: " + d.error; $("q").hidden = true; $("log").textContent = logText; $("log").hidden = false; busy(false); working(false); }
   if (d.done) {
     $("pg").hidden = true;

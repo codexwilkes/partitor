@@ -315,6 +315,7 @@ systems, parts and bar numbers that partitor found.</p><div id="proof"></div></a
 </div>
 <script data-probe>self.partitorSyntaxOk = class { static { } };  // Safari before 16.4 cannot read this line (class static block); Pyodide needs it</script>
 <script src="ask.js?v=__BUILD__"></script>
+<script src="pool.js?v=__BUILD__"></script>
 <script src="onetab.js?v=__BUILD__"></script>
 <script src="minisearch.js?v=__BUILD__"></script>
 <script src="help-search.js?v=__BUILD__"></script>
@@ -1290,13 +1291,15 @@ function start(msg, label) {
   resume = msg.line !== undefined || msg.args ? {label: label || "Working…", msg, answers: []}
          : msg.pdf ? {label: `New score: ${msg.name}`, msg: null, answers: []} : null;
   if (resume) remember({...resume, label: resume.label.replace(/…$/, "")});
-  lastLabel = label || ""; menuKey = ""; running = true; setBusy(true); $("dl").hidden = true; $("pg").hidden = true; t0 = Date.now(); working(true, label || "Working…");
+  lastLabel = label || ""; menuKey = ""; stopped = false; running = true; setBusy(true); $("dl").hidden = true; $("pg").hidden = true; t0 = Date.now(); working(true, label || "Working…");
   halt(true); w.postMessage(msg);
 }
 // What the page does after an answer, for the next screen: menuKey is the key sent to the item
 // menu (r: a build, so the next menu says it and offers the download); afterDone runs when the
 // command ends ({open: id}: the item menu of that piece; {msg, label}: one more command).
 let menuKey = "", itemFolder = "", afterDone = null, lastLabel = "", formSaved = "";
+let stopped = false;                              // the last act of the user in this command was a Stop: at a question its exit code is 0
+function stopHere() { stopped = true; answer("q"); }
 function answer(text) {
   if (lastQ && lastQ.key === "item.menu") menuKey = text.trim().split(" ")[0].toLowerCase();
   if (lastQ && lastQ.key === "new.build" && /^n/i.test(text.trim())) afterDone = {open: lastQ.item};
@@ -1326,6 +1329,7 @@ function showQuestion(q, context) {
   if (auto.length && q && auto[0].key === q.key && (auto[0].prompt === undefined || auto[0].prompt === q.prompt)) {
     answer(auto.shift().answer); return; }
   if (auto.length && auto[0].prompt !== undefined) auto = [];   // resume: a question that differs stops the stored answers
+  stopped = false;                                // a Stop that leads to one more question did not end the command
   const piece = q && q.item && (info || []).find(x => x.id === q.item);     // the status names the piece (B5)
   working(false, piece && piece.title ? `${piece.title}: partitor asks` : "partitor asks"); $("pg").hidden = true; halt(false);
   const yn = q && q.kind === "yesno", menu = q && q.kind === "menu" && q.choices.length;
@@ -1356,7 +1360,7 @@ function showQuestion(q, context) {
     return b;
   }));
   if (q && q.key === "new.pages") $("qch").append(...piecesButtons(q.data));   // Q9: the pieces of the PDF
-  if (yn || menu) { const s = button("Stop", () => answer("q")); s.title = "Stop this step. What partitor saved stays.";
+  if (yn || menu) { const s = button("Stop", stopHere); s.title = "Stop this step. What partitor saved stays.";
     $("qch").append(s); }
   const bars = q && q.key === "bars.menu" && q.data;
   const sys = q && q.key === "parts.staff_numbers" && q.data;
@@ -1525,7 +1529,7 @@ function systemForm(d) {
   if (d.join) other.push(button("Join with the system below", () => sendAnswer("parts.staff_numbers", "join-below", "j")));
   other.push(button("Leave the whole system out", () => {
     if (confirm(`Leave ${places(d.system)} out of every part?`)) sendAnswer("parts.staff_numbers", "drop-system", "d"); }));
-  other.push(button("Stop for now", () => answer("q")));
+  other.push(button("Stop for now", stopHere));
   return [...out, box, row(use), row(...other)].filter(Boolean);
 }
 function barForms(d) {
@@ -1604,14 +1608,26 @@ function barNumberForms(d) {
   return out;
 }
 $("q").onsubmit = e => { e.preventDefault(); sendAnswer(lastQ ? lastQ.key : "", "box", $("a").value); };
-$("stop").onclick = () => answer("q");
+$("stop").onclick = stopHere;
 $("qback").onclick = () => answer("<");                 // P-406: the engine takes the last answer of the wizard back
 // Stop while the engine works (G2). At a question the form has its own Stop (the answer q). A call
 // into a library (OpenCV, PyMuPDF, Tesseract) ends first, so the status says "Stopping…" until then.
 function halt(show) { $("halt").hidden = !show; $("halt").disabled = false; }
-$("halt").onclick = () => { Atomics.store(intr, 0, 2); $("halt").disabled = true;
+$("halt").onclick = () => { stopped = true; Atomics.store(intr, 0, 2); $("halt").disabled = true;
   working(true, "Stopping… A step that runs now ends first."); };
 
+// The files were of two builds (worker.js, MixedBuild): a new version went online a moment ago. The page loads again, three
+// times at most; nothing is lost, because no command ran yet.
+const LOADS = "partitor-loads";
+function keepLoads(n) { try { if (n) sessionStorage.setItem(LOADS, String(n)); else sessionStorage.removeItem(LOADS); return true; } catch (e) { return false; } }
+function loadAgain() {
+  let n = 3;
+  try { n = Number(sessionStorage.getItem(LOADS)) || 0; } catch (e) { /* storage off: no automatic load */ }
+  const again = n < 3 && keepLoads(n + 1);
+  working(again, again ? "A new version of partitor went online. This page loads again…"
+                       : "A new version of partitor went online a moment ago. Reload this page in a minute.");
+  if (again) setTimeout(() => location.reload(), 3000); else $("status").classList.add("stop");
+}
 function onWorker({data: d}) {
   if (d.out !== undefined) {
     const l = $("log"), atEnd = l.scrollTop + l.clientHeight >= l.scrollHeight - 24;
@@ -1620,15 +1636,18 @@ function onWorker({data: d}) {
   if (d.proof) showProof(d.proof);
   if (d.proofPage) showPage(d.proofPage);
   if (d.partView) viewerShow(d.partView);
+  if (d.helper) onHelper(d.helper);
+  if (d.mixed) loadAgain();
   if (d.event) {
     const {kind, data} = d.event;
-    if (kind === "analysis") { $("pg").max = data.steps; $("pg").value = data.step - 0.5; $("pg").hidden = false;
+    if (kind === "analysis") { const pg = $("pg"); pg.max = data.steps;      // a page that is read again does not move the bar back
+      pg.value = data.saved && !pg.hidden ? Math.max(pg.value, data.step - 0.5) : data.step - 0.5; pg.hidden = false;
       $("s").textContent = data.saved ? `Page ${data.step} of ${data.steps}: from the saved analysis…`
                                       : `Analysing page ${data.step} of ${data.steps}…`; }
     if (kind === "stage") { $("pg").hidden = true; $("s").textContent = `${data.text}…`; }
     if (kind === "item") itemFolder = data.folder;
   }
-  if (d.ready) { $("ver").textContent = d.version || "?"; setBusy(false); showList(d.info); showLogo(d.logo); working(false, "Ready. Start with a new score, or continue a piece.");
+  if (d.ready) { keepLoads(0); $("ver").textContent = d.version || "?"; setBusy(false); showList(d.info); showLogo(d.logo); working(false, "Ready. Start with a new score, or continue a piece.");
     const rec = stored(); if (rec) offerResume(rec, d.recovered); }
   if (d.ask !== undefined) showQuestion(d.question, d.context);
   if (d.error) { resume = null; remember(null); running = false; afterDone = null; halt(false); setMarks([]); $("q").hidden = true; $("logbox").open = true; auto = []; setBusy(false); working(false, "Something went wrong: " + d.error);
@@ -1636,10 +1655,10 @@ function onWorker({data: d}) {
   if (d.done) {
     halt(false); resume = null; remember(null); running = false; $("q").hidden = true; $("pg").hidden = true; auto = []; setMarks([]);
     setBusy(false); showList(d.info);
-    working(false, d.done.rc === STOPPED ? "Stopped. What partitor saved before stays; a build that stops leaves the parts as they were."
+    working(false, d.done.rc === STOPPED || (stopped && !d.done.rc) ? "Stopped. What partitor saved before stays; a build that stops leaves the parts as they were."
       : d.done.rc ? "Stopped. The Log below shows what partitor wrote."
       : lastLabel ? `Finished: ${lastLabel[0].toLowerCase()}${lastLabel.slice(1).replace(/…$/, "")}.` : "Finished.");
-    if (d.done.rc) $("status").classList.add("stop");
+    if (d.done.rc || stopped) $("status").classList.add("stop");
     if (d.done.rc && d.done.rc !== STOPPED && !d.importError && !d.logoError) $("logbox").open = true;
     if ("logo" in d) { showLogo(d.logo); $("s").textContent = d.logoError ? "Not used: " + d.logoError
       : d.logo ? "Logo saved. The next build puts it on the parts." : "Logo removed."; }
@@ -1672,7 +1691,33 @@ function startWorker() {
   showSnapshot();
   const workerQuery = /[?&]kernels=0(&|$)/.test(location.search) ? "&kernels=0" : "";   // ?kernels=0: no kernels.wasm (timing)
   w = new Worker("worker.js?v=__BUILD__" + workerQuery);       // build-browser.py puts its build token here
-  w.onmessage = onWorker; w.postMessage({sab, intr});
+  w.onmessage = onWorker; w.postMessage({sab, intr, two: TWO_WORKERS});
+}
+// The helper: a second worker that analyses pages at the same time (pool.js). The main worker asks for it, but the page
+// starts and ends it: the main worker is blocked while a command runs. It needs a second Pyodide, so only a computer
+// with 8 GB of memory and 8 logical cores has one. Safari and Firefox do not tell the memory: one worker there.
+// ?workers=1: never; ?workers=2: always (for tests).
+const workersAsked = (/[?&]workers=([12])(&|$)/.exec(location.search) || [])[1];
+const TWO_WORKERS = workersAsked ? workersAsked === "2" : navigator.deviceMemory >= 8 && navigator.hardwareConcurrency >= 8;
+const HELPER_IDLE_MS = 20000;                     // a helper without work ends after this time: it holds about 1 GB
+let helper = null, helperTimer = null;
+function endHelper() {
+  clearTimeout(helperTimer);
+  if (helper) { Atomics.store(helper.ctl, POOL.LEASE, POOL.ENDED); helper.worker.terminate(); }
+  helper = null;
+}
+function onHelper(d) {
+  clearTimeout(helperTimer);
+  if (d.start) {
+    endHelper();
+    const ctl = d.start.ctl, worker = new Worker("worker.js?v=__BUILD__&helper=1");
+    worker.onerror = () => Atomics.store(ctl, POOL.STATE, POOL.FAILED);
+    worker.postMessage({helper: d.start}, [d.start.port]);
+    helper = {worker, ctl};
+  }
+  if (d.idle) helperTimer = setTimeout(() => {    // not when the main worker holds it again (pool.js, hold)
+    if (helper && Atomics.compareExchange(helper.ctl, POOL.LEASE, POOL.FREE_LEASE, POOL.ENDED) === POOL.FREE_LEASE) endHelper();
+  }, HELPER_IDLE_MS);
 }
 // One tab only (G3, onetab.js): a second tab does not start the engine; it offers to take the
 // library from the other tab, which then stops its engine as at a close of the tab.
@@ -1682,7 +1727,7 @@ partitorOneTab({start: startWorker, log: logLine,
     ask2("partitor is open in another tab of this browser. Two tabs can overwrite each other's work, so this tab waits. "
       + "Use the other tab, or use this one: the other tab then stops.",
       [["Use this tab anyway", () => { t0 = Date.now(); working(true, "Loading partitor…"); useAnyway(); }]], false); },
-  lost: () => { if (w) w.terminate(); w = null; running = false; auto = []; halt(false); setBusy(true);
+  lost: () => { if (w) w.terminate(); w = null; endHelper(); running = false; auto = []; halt(false); setBusy(true);
     $("q").hidden = true; $("pick").hidden = true; $("pg").hidden = true;
     working(false, "partitor is open in another tab now, so it stopped here. Reload this tab to use partitor here.");
     $("status").classList.add("stop"); }});

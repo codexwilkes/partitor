@@ -843,7 +843,8 @@ as many as the memory cap holds at about 36 bytes per pixel of the largest page
 plus 0.1 GB per worker (A4 at 400 dpi: 0.6 GB; a ledger page: 1.1 GB), plus 2 GB for the
 main process). `--jobs 1` runs in one process, page by page. A system without fork (Windows, or
 the browser by its `can_fork` hook) always runs one job; it gives one `jobs:` warning when more than
-one job was asked (`--jobs` or `PARTITOR_JOBS` above 1) (§12.6).
+one job was asked (`--jobs` or `PARTITOR_JOBS` above 1) (§12.6). On a large computer the browser has a second worker of its
+own for the pages (the hook `page_pool`, §12.6); that is not a job.
 
 - **Same output.** Parallel and single-process runs give the same
   `layout.yaml`, preview files, system ids, titles, check counts and printed
@@ -1991,7 +1992,7 @@ A diagnostic record of one CLI run, for the operator who wants to hand over what
 ### 12.6 Platform seam (`hooks`) and platform packs
 
 Linux is the product. Windows and macOS are best effort; the web browser
-(`platforms/browser/`) is supported, on one core. Work for them must not change, slow or block Linux, and
+(`platforms/browser/`) is supported. Work for them must not change, slow or block Linux, and
 people who improve them must not need to change the core.
 
 Policy of the maintainer (keep it):
@@ -2041,11 +2042,20 @@ Policy of the maintainer (keep it):
     `_gate_discards` tests only those), `_paint_owners` cuts at the system window once a system (1.5.0; before, once a staff), the preview colours come from one table
     of the owner codes (`analysis._owner_colours`), and `vision._hwindow` gives a bool image to the morph hook as its
     bytes. `tests/test_exact_speed.py` keeps the old code as reference functions and compares on edge values.
+  - Two workers in the browser (hook `page_pool`, output unchanged). `build.cmd_detect` (one job) and `build.cmd_build` call the
+    hook before their page loop with the pages of the loop. It analyses the pages that the stage cache lacks and puts their
+    entries there; the loop then reads them, and analyses each page that is still missing. So the hook can change the time only.
+    The browser gives a function when its page allows a second Web Worker (8 GB of memory and 8 processor threads or more). The two
+    workers take pages from one table in shared memory (`web/pool.js`). The second one (the helper) gives back the cache file of the page. The
+    name of that file is the hash of every input (§12.4); the first worker sends the name that it expects, and the helper gives
+    nothing under another name. Only two workers: each needs its own Pyodide (about 1 GB). On the server (12-page scan, 1.6.0,
+    a Node trial) two workers were 1.63 times as fast as one, three 1.99 times, and four 2.24 times. Details:
+    `docs/BROWSER-INTERNALS.md`, "Two workers".
   - Kernels of the browser (1.2.0, output unchanged). OpenCV in Pyodide has no SIMD, so a few heavy pixel steps took most of the
     analysis time (two ellipse morphologies of the clef window, the resampling of deskew and dewarp, the horizontal windows of
     the line mask, and 19,000 Gaussian blurs of the clef search). `kernels/` holds our own Rust code for them, built to one
     WebAssembly file with simd128 (`kernels.wasm`, about 71 KB; C ABI, no state, no threads). The engine reaches it through eight
-    hooks (API 9): `morph`, `rotate`, `warp_y`, `clef_screen`, since 1.3.0 `dewarp` and `components`, and since 1.5.0
+    hooks: `morph`, `rotate`, `warp_y`, `clef_screen`, since 1.3.0 `dewarp` and `components`, and since 1.5.0
     `binarize` and `divide`. Each hook gives a
     function or `None` (Linux: `None`); the
     function may answer `None` for an input it does not take. `cli_main.apply_pack` puts the functions into `accel.ACCEL`
@@ -2124,10 +2134,11 @@ Policy of the maintainer (keep it):
   `default_library`, `locked_hint`, `setup_hint` (the hint when the library folder lacks `inbox/`
   or `library/`; Linux: `partitor-init`), `ask_handler` and `event_handler` (the question
   protocol, below; Linux: `None`), `can_fork` (worker processes may be forked; Linux: `os.fork`
-  exists; the browser: no), and the kernel hooks `morph`, `rotate`, `warp_y`, `dewarp`, `components`, `binarize`, `divide` and `clef_screen` (a function that does one heavy
+  exists; the browser: no), `page_pool` (analyse the pages of a score before the page loop, with other workers than
+  forked processes; Linux: `None`; see "Two workers in the browser" below), and the kernel hooks `morph`, `rotate`, `warp_y`, `dewarp`, `components`, `binarize`, `divide` and `clef_screen` (a function that does one heavy
   pixel operation for the platform, or `None`; Linux: `None`; see "Kernels of the browser" below) (`hooks.HOOKS`). `hooks.API` is the version of this list
   (2 since `setup_hint`, 3 since `ocr_runner` and `ocr_id`, 4 since `ask_handler` and
-  `event_handler`, 5 since `can_fork`, 6 since `ocr_langs`, 7 since the kernel hooks, 8 since `dewarp` and `components`, 9 since `binarize` and `divide`); a new hook raises it. `hooks` imports
+  `event_handler`, 5 since `can_fork`, 6 since `ocr_langs`, 7 since the kernel hooks, 8 since `dewarp` and `components`, 9 since `binarize` and `divide`, 10 since `page_pool`); a new hook raises it. `hooks` imports
   nothing from the package. Callers use `hooks.NAME` (rule R1: `install` rebinds the names).
 - **Platform packs.** A pack is a package in `platforms/<os>/` (Windows: `partitor_windows`;
   the web browser: `partitor_browser` in `platforms/browser/`). It

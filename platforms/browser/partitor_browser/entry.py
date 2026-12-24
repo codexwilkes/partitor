@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 from partitor import cli_main, hooks, library
-from partitor_browser import ahead, pack, page
+from partitor_browser import ahead, pack, page, pool
 
 
 def run(*args: str) -> int:
@@ -212,6 +212,7 @@ def after_command() -> str:
     if _ahead is not None:
         _ahead = None
         ahead.clear()
+    pool.close()
     page.prune_cache(_library())
     if _watcher is not None:
         try:

@@ -9,7 +9,7 @@ developer test page. The short guide is `platforms/browser/README.md`; the music
 
 ## How it works
 
-One core, no fork (`docs/DESIGN.md` §12.6). The browser runs the same `lib/partitor/` as Linux,
+One job, no fork (`docs/DESIGN.md` §12.6); on a large computer a second worker helps with the pages ("Two workers"). The browser runs the same `lib/partitor/` as Linux,
 from `engine.zip`. This pack only sets the hooks and makes the page. Linux is primary: a core
 change for the browser keeps the Linux output equal, and core code does not assume a 64-bit
 native integer (WebAssembly has 32 bits).
@@ -19,6 +19,7 @@ native integer (WebAssembly has 32 bits).
 | `partitor_browser/pack.py` | The hooks: OCR through `js.partitorOcr`, `ocr_id` from `js.partitorOcrVersion`, library `/partitor`, a fixed memory value (2 GiB; the page cannot read free memory, and the value only caps the job count), no console set-up, the setup hint; the question protocol: `ask_handler` sends each question as JSON to `js.partitorAsk`, `event_handler` sends each event to `js.partitorEvent` (`BEFORE_ASK` and `ON_EVENT`: the entry's proof column). |
 | `partitor_browser/entry.py` | `run(*args)`: sets `PARTITOR_JOBS=1`, calls `hooks.install(pack)`, runs one command, returns the exit code. `warm()`: one step of the warm-up (see "Start-up"). |
 | `partitor_browser/ahead.py` | The work ahead while the page question of `new` waits: the other score pictures, then the page analysis (see "Work while the page question waits"). |
+| `partitor_browser/pool.py`, `partitor_browser/helper.py`, `web/pool.js` | Two workers for the pages of one score: the side of the main worker, the side of the helper, and their shared memory (see "Two workers"). |
 | `web/worker.js` | The Web Worker: loads Pyodide, PyYAML and `engine.zip`, says ready, then loads numpy, OpenCV, PyMuPDF (with their `.pyc` from `site-pyc.zip`) and the OCR (English) in the background (see "Start-up"); mounts the library at `/partitor` (IDBFS; not `/lib`, which hides the packages of Pyodide); waits for the page's answer (`SharedArrayBuffer` and `Atomics.wait`) to a question as data (`partitorAsk`), or to `input()` without it; passes the engine's events to the page (`partitorEvent`); gives the page's stop byte to Pyodide (`setInterruptBuffer`). |
 | `web/ocr-bridge.js` | Loads the WebAssembly Tesseract and gives `partitorOcr(bytes, width, height, digits)`: one line (page segmentation mode 7), digits 0-9 for bar numbers, as `tesseract --psm 7` on Linux. English is loaded at start; another language comes through `opts.loadLang(lang)` (synchronous) on first use. |
 | `mkpyc.mjs` | Run by `build-browser.py` in Node: compiles the `.pyc` files of the engine and of the packages with Pyodide (`engine-pyc.zip`, `site-pyc.zip`, `pyc-info.json`). |
@@ -40,12 +41,17 @@ build writes them to `dist/_headers` (the format of Cloudflare Pages); `serve.py
 All files come from the same origin. The site root (`/`) serves `index.html`; `dist/_redirects`
 sends `/dev` to `dev.html`. The pages have `Cache-Control: no-cache`, and they load `worker.js`, `ocr-bridge.js`, `build.json`
 and `engine.zip` with `?v=<build token>` (a hash of these files, in `build.json`): after an
-upload, the browser cannot keep using an old worker with a new page.
+upload, the browser cannot keep using an old worker with a new page. For a moment after an upload the host can still give files of
+two builds under the new address. So the worker compares the token of its address (from the page), its own token, the token of `build.json`, and
+the sha256 of `engine.zip` (`build.json`: `engine`) before it unpacks the engine. When they differ it sends `{mixed: true}`, and the
+musician page loads again after 3 s, three times at most (counted in `sessionStorage`), then it asks for a reload. Checked in
+Chromium with another `engine.zip` beside the page.
 
 
 ## Limits in detail
 
-- **One core.** The analysis uses one processor core, so its time depends on the speed of one core. OpenCV in Pyodide has
+- **One core for a page.** The analysis of a page uses one processor core, so its time depends on the speed of one core. All figures
+  here are with one worker ("Two workers" is below). OpenCV in Pyodide has
   no SIMD and runs one thread. Since 0.45.5 the line openings use numpy with the same pixels. Since 1.2.0 partitor's own kernels
   (`kernels.wasm`, SIMD) do the heaviest steps (`docs/DESIGN.md` §12.6). Wall time of `detect` in Node on a laptop with an Intel
   i7-10610U, Pyodide 0.29.5, one core, runs alternated, equal output in all:
@@ -85,6 +91,25 @@ upload, the browser cannot keep using an old worker with a new page.
   most 4 GiB; a browser may give a tab less.
 - **One job.** WebAssembly cannot fork. The pack's hook `can_fork` says no, and the entry point sets
   `PARTITOR_JOBS=1`. `--jobs` above 1 runs one job and gives one `jobs:` warning.
+- **Two workers.** On a computer with 8 GB of memory or more and 8 processor threads or more, `index.html` allows a second Web Worker,
+  the helper (`navigator.deviceMemory`, `navigator.hardwareConcurrency`; Safari and Firefox do not have the first, so they have one worker;
+  `?workers=1` never, `?workers=2` always; `dev.html` has one). It is `worker.js` with `helper=1`: the same files, without library, journal,
+  and questions.
+  - Start and end: the main worker asks for the helper at the page question of a score of 3 pages or more, or before `detect` or `build`
+    analyses 3 pages or more. The page starts it, because the main worker is blocked while a command runs, and ends it 20 s after its
+    last work: it holds about 1 GB.
+  - Work: `web/pool.js` holds a table in shared memory, one row a page. A worker takes a page with `Atomics.compareExchange`, so each page
+    is analysed once. The helper puts the cache file of the page (`docs/DESIGN.md` §12.4) into one of 4 slots of 8 MB, and the main worker
+    writes it into the cache. The name of the file is the hash of every input; the helper gives nothing for a page whose name is not the one
+    that the main worker expects. The page loop of the engine then reads the entries, so the item is the same with one worker and with two.
+  - Trouble: a helper that did not start, failed, or gave no sign for 15 s costs time only. The main worker does its pages. **Stop**, and an
+    answer that leaves out the page of the helper, end its work at its next kernel or OCR call.
+  - Measured with the build that became 1.7.0, Chromium, laptop i7-10610U (4 cores, 8 threads), from the answer to the next question: a 6-page scan,
+    answer after 1 s, 33.2 s with two workers and 48.7 s with one. A 12-page scan, answer after 3 s, 3 alternated pairs: 44.9 to
+    64.0 s with two workers (median 60.8 s) and 67.5 to 85.9 s with one (median 69.8 s); two workers were faster in each pair. The gain
+    on a laptop is small for a long score, because it does not keep two busy cores at full speed: a loop without partitor gave two threads 1.95 times the work
+    of one in the first 10 s, and 1.6 times after 30 s. The page loop after the workers takes about 0.6 s a page (it reads the entry and
+    draws the preview). On the server only a Node trial with 1.6.0 (12-page scan, `detect`): 67.5 s with one worker, 41.5 s with two (1.63 times).
 - **OCR can differ from Linux.** tesseract.js-core 6.1.2 contains Tesseract 5.1.0; Ubuntu 24.04 has
   5.3.4 (Ubuntu 26.04 has 5.5.0, not compared yet). The language data is the same file. On a 12-page scan the two read 3 things differently:
   two staff labels and one printed bar number. Check the staff names in the wizard.

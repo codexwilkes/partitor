@@ -16,7 +16,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-API = 9                          # 2: setup_hint; 3: ocr_runner, ocr_id; 4: ask_handler, event_handler; 5: can_fork; 6: ocr_langs; 7: morph, rotate, warp_y, clef_screen; 8: dewarp, components; 9: binarize, divide
+API = 10                         # 2: setup_hint; 3: ocr_runner, ocr_id; 4: ask_handler, event_handler; 5: can_fork; 6: ocr_langs; 7: morph, rotate, warp_y, clef_screen; 8: dewarp, components; 9: binarize, divide; 10: page_pool
 PACK = None                      # the installed pack (a module or object); None on Linux
 
 _GIB = 1 << 30
@@ -98,6 +98,15 @@ def can_fork() -> bool:
     return hasattr(os, "fork")
 
 
+def page_pool():
+    """page_pool -> a function (pdf, dpi, pages, joins, cache), or None. Linux: None. For a platform that cannot
+    fork but has other workers (the web app). detect with one job and build call it before their page loop with the pages
+    of the loop (from 0). It analyses those that the stage cache lacks (cache: stagecache.StageCache) and puts their
+    entries there. It gives nothing back: the page loop then reads the entries, and analyses every page that is still
+    missing. So a pack that does only a part, or nothing, changes the time and not the output."""
+    return None
+
+
 def event_handler():
     """event_handler -> a function (kind, data) that receives the progress and state events of
     console.event (data: a dict of JSON values), or None. Linux: None (no events)."""
@@ -177,7 +186,7 @@ def clef_screen():
 
 
 HOOKS = ("available_memory", "console_init", "tesseract_path", "ocr_runner", "ocr_id", "ocr_langs",
-         "default_library", "locked_hint", "setup_hint", "ask_handler", "event_handler", "can_fork",
+         "default_library", "locked_hint", "setup_hint", "ask_handler", "event_handler", "can_fork", "page_pool",
          "morph", "rotate", "warp_y", "dewarp", "components", "binarize", "divide", "clef_screen")
 _LINUX = {name: globals()[name] for name in HOOKS}
 

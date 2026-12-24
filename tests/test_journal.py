@@ -11,6 +11,7 @@ import json
 import os
 import select
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -301,6 +302,38 @@ class BackUnitTest(unittest.TestCase):
         self.assertNotIsInstance(console.Back(), Exception)                  # an error handler does not swallow it
 
 
+def waits_for_input(pid: int, before: "tuple | None") -> "tuple[bool, tuple | None]":
+    """waits_for_input -> (the process sleeps and used no processor time since `before`, the state for the next call). Linux
+    only: without /proc the answer is always True (the silence of the output must do). A program that works, or that a busy
+    computer does not let run, is in state R (or D for the disk); one that waits for a child process has a child."""
+    try:
+        with open(f"/proc/{pid}/stat", encoding="ascii", errors="replace") as f:
+            field = f.read().rpartition(")")[2].split()
+        with open(f"/proc/{pid}/task/{pid}/children", encoding="ascii") as f:
+            child = bool(f.read().split())
+    except OSError:
+        return True, None
+    now = (field[11], field[12])                          # utime, stime
+    return field[0] == "S" and not child and now == before, now
+
+
+class WaitsForInputTest(unittest.TestCase):
+    @unittest.skipUnless(os.path.exists("/proc/self/stat"), "needs /proc")
+    def test_a_silent_program_that_works_does_not_wait_for_input(self):
+        code = "import time\nprint('x', flush=True)\nt = time.time()\nwhile time.time() - t < 1.5: pass\ninput()"
+        with subprocess.Popen([sys.executable, "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as p:
+            p.stdout.readline()
+            t0, seen, state = time.monotonic(), [], None
+            while time.monotonic() - t0 < 10 and True not in seen:
+                time.sleep(0.2)
+                ok, state = waits_for_input(p.pid, state)
+                seen.append(ok)
+            waited = time.monotonic() - t0
+            p.communicate(b"\n")
+        self.assertTrue(seen[-1])
+        self.assertGreater(waited, 1.3)                   # silent for 1.5 s, but it worked
+
+
 @needs_deps
 @unittest.skipUnless(os.name == "posix", "needs a terminal")
 class TerminalTest(_Wizard):
@@ -315,12 +348,14 @@ class TerminalTest(_Wizard):
         out, done = b"", 0
         limit = time.monotonic() + 240      # no output for 240 s: the program hangs (a busy machine slows it, it does not stop it)
         last = time.monotonic()        # when the output last grew
+        state = None
         try:
             while time.monotonic() < limit:
-                # keys go out when the prompt text is there and the program has stopped writing (it waits
-                # for input): under load the text can come before the program reads, and a Ctrl-C then
+                # keys go out when the prompt text is there, the program has stopped writing, and it sleeps (it waits
+                # for input): under load the text can come long before the program reads, and a Ctrl-C then
                 # would interrupt the step before the answer is kept
-                if script and script[0][0].encode() in out[done:] and time.monotonic() - last >= 0.5:
+                asleep, state = waits_for_input(pid, state)
+                if script and script[0][0].encode() in out[done:] and time.monotonic() - last >= 0.5 and asleep:
                     done = len(out)
                     os.write(fd, script.pop(0)[1])
                 if select.select([fd], [], [], 0.2)[0]:

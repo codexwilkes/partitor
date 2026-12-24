@@ -784,13 +784,18 @@ console.log(JSON.stringify(out));
             self.assertIn(add, self.js[at:self.js.index("throw new Error", at)], text)
         self.assertIn('working(false, "Something went wrong: " + d.error);\n    ' + add, self.js)
         done = self.part("  if (d.done) {", "if (d.done.rc && d.done.rc !== STOPPED && !d.importError && !d.logoError)")
-        self.assertIn("if (d.done.rc) " + add, done)
-        self.assertLess(done.index("working(false, d.done.rc"), done.index("if (d.done.rc) " + add))
+        self.assertIn("if (d.done.rc || stopped) " + add, done)
+        self.assertLess(done.index("working(false, d.done.rc"), done.index("if (d.done.rc || stopped) " + add))
         self.assertIn('$("status").classList.remove("stop");', self.part("function working(on, text)", "working(true);"))
 
     def test_the_progress_bar_shows_half_of_the_step_that_runs(self):
-        self.assertIn('$("pg").value = data.step - 0.5;', self.js)
-        self.assertNotIn('$("pg").value = data.step - 1;', self.js)
+        self.assertIn(": data.step - 0.5; pg.hidden = false;", self.js)
+        self.assertNotIn("data.step - 1;", self.js)
+
+    def test_the_progress_bar_does_not_go_back_for_a_page_from_the_saved_analysis(self):
+        """The two workers count the pages up; the page loop then reads each page again (saved)."""
+        self.assertIn("pg.value = data.saved && !pg.hidden ? Math.max(pg.value, data.step - 0.5) : data.step - 0.5;", self.js)
+        self.assertLess(self.js.index("pg.max = data.steps;"), self.js.index("pg.value = data.saved"))
 
 
 class SplitLineTests(unittest.TestCase):
@@ -1189,7 +1194,7 @@ class StopPageTests(unittest.TestCase):
         self.assertIn('$("halt").disabled = true;', click)
         self.assertIn('"Stopping… A step that runs now ends first."', click)
         self.assertNotIn("confirm(", click)                              # no dialog, as the Stop of a question
-        self.assertIn("w.postMessage({sab, intr});", self.part("function startWorker", "function logLine"))
+        self.assertIn("w.postMessage({sab, intr, two: TWO_WORKERS});", self.part("function startWorker", "function logLine"))
 
     def test_it_shows_while_the_engine_works_and_not_at_a_question(self):
         self.assertIn("halt(true); w.postMessage(msg);", self.part("function start(", "let menuKey"))
@@ -1200,12 +1205,24 @@ class StopPageTests(unittest.TestCase):
 
     def test_a_stop_says_what_stays_and_opens_no_log(self):
         done = self.part("  if (d.done) {", "const next = afterDone")
-        self.assertIn('d.done.rc === STOPPED ? "Stopped. What partitor saved before stays;', done)
+        self.assertIn('d.done.rc === STOPPED || (stopped && !d.done.rc) ? "Stopped. What partitor saved before stays;', done)
         self.assertIn("if (d.done.rc && d.done.rc !== STOPPED && !d.importError && !d.logoError)", done)
         self.assertIn("const STOPPED = 130;", self.js)
         sys.path.insert(0, str(ROOT / "lib"))
         from partitor import cli_main
         self.assertEqual(cli_main.STOPPED_EXIT, 130)
+
+    def test_a_stop_at_a_question_says_stopped_too(self):
+        """Its exit code is 0, so the page said "Finished: reading the score." (1.6.0). A new command and one more
+        question clear the mark: only a Stop that ends the command counts."""
+        self.assertIn('function stopHere() { stopped = true; answer("q"); }', self.js)
+        for at in ('$("stop").onclick = stopHere;', 'button("Stop", stopHere)', 'button("Stop for now", stopHere)'):
+            self.assertIn(at, self.js)
+        self.assertNotIn('() => answer("q")', self.js)                    # no Stop without the mark
+        self.assertIn("stopped = true;", self.part('$("halt").onclick', "// The files were of two builds"))
+        self.assertIn("stopped = false;", self.part("function start(", "let menuKey"))
+        ask = self.part("function showQuestion(", "const yn = q &&")
+        self.assertLess(ask.index("answer(auto.shift().answer); return; }"), ask.index("stopped = false;"))   # an automatic answer is not a question
 
     def test_a_stopped_command_leaves_no_resume_offer(self):
         done = self.part("  if (d.done) {", "const next = afterDone")
@@ -1221,7 +1238,7 @@ class StopPageTests(unittest.TestCase):
         run = self.worker[self.worker.index("onmessage = async"):]
         self.assertLess(run.index("if (intr) intr[0] = 0;"), run.index("rc = entry.run("))
         self.assertEqual(run.count("if (intr) intr[0] = 0;"), 2)
-        self.assertIn("{sab, intr}", self.worker[:self.worker.index('"use strict"')])   # the message list
+        self.assertIn("{sab, intr, two}", self.worker[:self.worker.index('"use strict"')])   # the message list
 
 
 class OneTabTests(unittest.TestCase):
@@ -1526,13 +1543,15 @@ class StartUpTests(unittest.TestCase):
 
     def test_the_worker_says_ready_before_the_heavy_packages(self):
         w = (self.WEB / "worker.js").read_text(encoding="utf-8")
-        self.assertEqual(w.count("loadPackage("), 2)
+        self.assertEqual(w[:w.index("async function helperStart")].count("loadPackage("), 2)    # the helper loads all at once
+        self.assertEqual(w.count("loadPackage("), 3)
         self.assertIn('py.loadPackage(["pyyaml"])', w)              # the list needs only this
         self.assertLess(w.index('py.loadPackage(["pyyaml"])'), w.index("postMessage({ready"))
         self.assertGreater(w.index('py.loadPackage(["numpy"'), w.index("function startHeavy"))
         self.assertIn("startHeavy(py, build, t0, entry);", w)
         self.assertLess(w.index("postMessage({ready"), w.index("startHeavy(py, build, t0, entry);"))
-        self.assertNotIn("setupOcr(", w[:w.index("function startHeavy")])   # OCR starts with the heavy part
+        self.assertEqual(w.count("setupOcr("), 1)                           # in loadOcr
+        self.assertNotIn("await loadOcr()", w[:w.index("function startHeavy")])   # OCR starts with the heavy part
 
     def test_the_worker_warms_up_after_the_start_and_a_waiting_command_goes_first(self):
         """entry.warm runs in tasks of its own (setTimeout) after the page is told that everything is loaded; a failure
@@ -1545,6 +1564,70 @@ class StartUpTests(unittest.TestCase):
         self.assertEqual(fn.count("setTimeout(step, 0)"), 2)                    # the first step, too, is a later task
         self.assertRegex(fn, r"try \{ more = entry\.warm\(\); \} catch \(e\) \{ console\.debug\(")
         self.assertEqual(w.count("entry.warm()"), 1)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_files_of_two_builds_do_not_start_the_engine(self):
+        """For a moment after a new version goes online, the host can give files of two builds. The worker compares the token of its
+        address (from the page), its own token, the token of build.json, and the sum of engine.zip."""
+        w = (self.WEB / "worker.js").read_text(encoding="utf-8")
+        guard = w[w.index("class MixedBuild"):w.index("// The big files start")]
+        code = """
+const self = globalThis, QUERY = new URLSearchParams("?v=new"), V = "?v=new";
+let BUILD = "new", zip = new Uint8Array([1, 2, 3]);
+const fetchBytes = async name => { if (name !== "engine.zip?v=new") throw new Error(name); return zip; };
+""" + guard + """
+const SUM = "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81";     // sha256 of the bytes 1 2 3
+const run = async f => { try { return await f(); } catch (e) { return e instanceof MixedBuild ? "mixed" : String(e); } };
+(async () => {
+  const r = [];
+  r.push(await run(() => oneBuild({token: "new"})) === undefined);
+  r.push(await run(() => oneBuild({token: "old"})));                                   // build.json of the old build
+  BUILD = "old"; r.push(await run(() => oneBuild({token: "new"})));                    // worker.js of the old build
+  r.push((await run(() => fetchEngine({engine: SUM}))).length);
+  zip = new Uint8Array([1, 2, 4]); r.push(await run(() => fetchEngine({engine: SUM})));   // engine.zip of the old build
+  r.push((await run(() => fetchEngine({}))).length);                                   // a build.json without the sum
+  console.log(JSON.stringify(r));
+})();
+"""
+        r = subprocess.run(["node", "-"], input=code, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr[-800:])
+        self.assertEqual(json.loads(r.stdout), [True, "mixed", "mixed", 3, "mixed", 3])
+        start = w[w.index("const ready = "):w.index("ready.catch(")]
+        self.assertLess(start.index("oneBuild(build);"), start.index("prefetch(build);"))       # before the big downloads
+        self.assertIn("await fetchEngine(build)", start)
+        self.assertIn("ready.catch(e => postMessage(e instanceof MixedBuild ? {mixed: true} : {error: String(e)}));", w)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_the_page_loads_again_after_a_mixed_build_but_not_for_ever(self):
+        h = (self.WEB / "index.html").read_text(encoding="utf-8")
+        part = h[h.index('const LOADS = "partitor-loads";'):h.index("function onWorker(")]
+        code = """
+const kept = {}, said = [], red = [];
+let on = true, loads = 0;
+const store = {getItem: k => { if (!on) throw new Error("off"); return kept[k] ?? null; },
+               setItem: (k, v) => { if (!on) throw new Error("off"); kept[k] = v; }, removeItem: k => { delete kept[k]; }};
+Object.defineProperty(globalThis, "sessionStorage", {value: store});
+globalThis.location = {reload: () => { loads++; }};
+const setTimeout = f => f(), working = (busy, text) => said.push([busy, text]);
+const $ = () => ({classList: {add: c => red.push(c)}});
+""" + part + """
+for (let i = 0; i < 5; i++) loadAgain();
+const first = [loads, said.map(s => s[0]), red.length, kept[LOADS]];
+keepLoads(0);
+const cleared = LOADS in kept;
+on = false; loads = 0; loadAgain();
+console.log(JSON.stringify([first, cleared, loads, said.at(-1)[1]]));
+"""
+        r = subprocess.run(["node", "-"], input=code, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr[-800:])
+        first, cleared, loads, text = json.loads(r.stdout)
+        self.assertEqual(first, [3, [True, True, True, False, False], 2, "3"])      # three times, then the user decides
+        self.assertFalse(cleared)
+        self.assertEqual(loads, 0)                                                  # no storage: no count, so no automatic load
+        self.assertIn("Reload this page in a minute", text)
+        self.assertIn("if (d.ready) { keepLoads(0);", h)
+        self.assertIn("if (d.mixed) loadAgain();", h)
+        self.assertIn("if (d.mixed)", (self.WEB / "dev.html").read_text(encoding="utf-8"))
 
     def test_only_the_light_commands_skip_the_wait(self):
         w = (self.WEB / "worker.js").read_text(encoding="utf-8")
@@ -1559,11 +1642,14 @@ class StartUpTests(unittest.TestCase):
     def test_the_worker_reads_english_at_start_and_the_other_languages_on_first_use(self):
         w = (self.WEB / "worker.js").read_text(encoding="utf-8")
         start = w[w.index("function startHeavy"):w.index("const ready = ")]
-        self.assertEqual(start.count('fetchBytes("eng.traineddata")'), 1)
+        self.assertEqual(start.count("await loadOcr()"), 1)
+        ocr = w[w.index("async function loadOcr"):w.index("// The heavy part")]
+        self.assertEqual(w.count('fetchBytes("eng.traineddata")'), 1)
+        self.assertIn('fetchBytes("eng.traineddata")', ocr)
         for lang in ("deu", "lat", "ita", "fra"):
             self.assertNotIn(f'fetchBytes("{lang}', w)                          # no read of them at start-up
         self.assertIn('const OCR_LANGS = ["eng", "deu", "lat", "ita", "fra"];', w)
-        self.assertIn("langs: OCR_LANGS, loadLang", start)
+        self.assertIn("langs: OCR_LANGS, loadLang", ocr)
         self.assertIn("x.open(\"GET\", lang + \".traineddata\", false);", w)    # a synchronous request on the warm cache
         self.assertLess(start.index('mark("ocr ready")'), start.index('fetch(l + ".traineddata", {priority: "low"})'))
         self.assertIn('"eng.traineddata"', w[w.index("const prefetch"):w.index("// The OCR languages")])   # B4

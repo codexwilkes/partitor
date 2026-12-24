@@ -8,7 +8,7 @@
 // needs cross-origin isolation (the headers in _headers). They come as data (the question protocol,
 // DESIGN.md §12.6): the pack's ask_handler calls partitorAsk(question JSON); input() (stdin) stays
 // for a run without it. partitorEvent(kind, data JSON) passes the engine's events to the page.
-// Messages from the page: {sab, intr} once (intr: one byte of shared memory, Pyodide's interrupt buffer:
+// Messages from the page: {sab, intr, two} once (two: true when the browser may have the helper, pool.js; intr: one byte of shared memory, Pyodide's interrupt buffer:
 // the page's Stop writes 2 there while the engine works, and Python stops as at Ctrl-C, exit code 130); then one of {pdf, name} (the file goes to the inbox, then
 // `new` for it), {line} (a command line), {args} (one command), {importItem: {paths, datas},
 // replace}, {exportItem: folder}, {deleteItem: folder}, {partsZip: folder} (the part PDFs as a zip), {focus: folder}
@@ -17,12 +17,17 @@
 // recovered (the label of a command that a reload stopped, its work put back from the journal)},
 // {proof: {title, pages, pdf}} (a page of 0 bytes comes later: {proofPage: {title, index, png}}), {partView: {parts, part, page, pages, marks, known, png} or {error}} (the answer to
 // "\u0000" + JSON {folder, part, page, width} in the answer buffer while a question waits),
+// {mixed: true} (the files are of two builds: a new version went online a moment ago; the page loads again),
+// {helper: {start} or {idle}} (start or end the second worker, pool.js),
 // {done, items, info, zip?, parts?, folder?, importError?, exists?, logo?, logoError?}, {error}. ready and the
 // answer to a logo message carry logo: the bytes of the library logo, or null. info: one dict a
 // piece (title, composer, status, parts) for the musician page (index.html).
 "use strict";
-const V = self.location.search;   // ?v=<build token> (dev.html): no old copy of the files of partitor
-importScripts("pyodide.js", "tesseract-core-simd.js", "ocr-bridge.js" + V, "kernels.js" + V, "ask.js" + V, "journal.js" + V);
+const QUERY = new URLSearchParams(self.location.search);
+const V = QUERY.has("v") ? "?v=" + QUERY.get("v") : "";   // ?v=<build token> (dev.html): no old copy of the files of partitor
+const BUILD = "__BUILD__";                                 // build-browser.py puts its build token here
+const HELPER = QUERY.get("helper") === "1";                // this worker is the helper (pool.js; helperStart below)
+importScripts("pyodide.js", "tesseract-core-simd.js", "ocr-bridge.js" + V, "kernels.js" + V, "ask.js" + V, "journal.js" + V, "pool.js" + V);
 const out = s => postMessage({out: s});
 let sab = null;            // Int32 [0] = flag, [1] = length; bytes from 8: the answer (UTF-8)
 let intr = null;           // Int8 [0]: the interrupt buffer of Pyodide (2 = stop); cleared before and after each command
@@ -113,8 +118,22 @@ self.partitorEvent = (kind, json) => {
 };
 
 // kernels.wasm (kernels/, kernels.js): on when the build has it and the page address has no kernels=0 (for timing).
-const NO_KERNELS = new URLSearchParams(self.location.search).get("kernels") === "0";
+const NO_KERNELS = QUERY.get("kernels") === "0";
 const kernelsWanted = build => build.kernels === true && !NO_KERNELS;
+// For a moment after a new version goes online, the host can give files of two builds. Such a mix can fail in any way, so
+// the start stops when the page, this file, build.json, and engine.zip are not of one build. The page then loads again.
+class MixedBuild extends Error {}
+function oneBuild(build) {
+  if (QUERY.has("v") && !(QUERY.get("v") === BUILD && build.token === BUILD)) throw new MixedBuild("build token");
+}
+async function fetchEngine(build) {
+  const zip = await fetchBytes("engine.zip" + V);
+  if (build.engine && self.crypto && crypto.subtle) {
+    const sum = [...new Uint8Array(await crypto.subtle.digest("SHA-256", zip))].map(b => b.toString(16).padStart(2, "0")).join("");
+    if (sum !== build.engine) throw new MixedBuild("engine.zip");
+  }
+  return zip;
+}
 // The big files start to download at once, at low priority, so they come while Pyodide starts. The
 // HTTP cache keeps them for loadPackage and fetchBytes below. 
 const prefetch = build => {
@@ -168,6 +187,11 @@ function warmUp(entry, mark) {
   };
   setTimeout(step, 0);
 }
+async function loadOcr() {                         // -> the version of Tesseract
+  const trained = {eng: await fetchBytes("eng.traineddata")};          // the other languages load on first use (loadLang)
+  await setupOcr(TesseractCore, trained, {locateFile: f => "./" + f, langs: OCR_LANGS, loadLang});
+  return partitorOcrVersion();
+}
 // The heavy part: numpy, OpenCV, PyMuPDF and Tesseract. The page shows the library without them; every
 // command except the light ones (LIGHT) waits for this (heavyReady).
 let heavyReady = null;
@@ -181,11 +205,8 @@ function startHeavy(py, build, t0, entry) {
     const kernels = await loadKernels(build);
     mark(`kernels ${kernels}`);
     let ocr = "off";
-    try {
-      const trained = {eng: await fetchBytes("eng.traineddata")};      // the other languages load on first use (loadLang)
-      await setupOcr(TesseractCore, trained, {locateFile: f => "./" + f, langs: OCR_LANGS, loadLang});
-      ocr = partitorOcrVersion();
-    } catch (e) { out(`OCR not loaded: ${e}\n`); }
+    try { ocr = await loadOcr(); }
+    catch (e) { out(`OCR not loaded: ${e}\n`); }
     mark("ocr ready");
     postMessage({heavy: {ocr, kernels}});
     warmUp(entry, mark);
@@ -195,10 +216,11 @@ function startHeavy(py, build, t0, entry) {
   heavyReady.catch(e => out(`partitor could not load OpenCV or PyMuPDF: ${e}\n`));
   return heavyReady;
 }
-const ready = (async () => {
+const ready = HELPER ? new Promise(() => {}) : (async () => {
   const t0 = performance.now();
   const mark = name => console.debug(`[start-up] ${name} ${((performance.now() - t0) / 1000).toFixed(2)} s`);
   const build = await (await fetch("build.json" + V)).json();
+  oneBuild(build);
   prefetch(build);
   const py = await loadPyodide({indexURL: "./"});
   mark("pyodide loaded");
@@ -213,7 +235,7 @@ const ready = (async () => {
   }});
   await py.loadPackage(["pyyaml"]);                // the library list needs only this
   mark("pyyaml loaded");
-  py.unpackArchive(await fetchBytes("engine.zip" + V), "zip", {extractDir: "/engine"});
+  py.unpackArchive(await fetchEngine(build), "zip", {extractDir: "/engine"});
   mark("engine unpacked");
   py.FS.mkdirTree("/partitor");
   py.FS.mount(py.FS.filesystems.IDBFS, {}, "/partitor");
@@ -254,11 +276,50 @@ sys.path[:0] = ["/engine/lib", "/engine/platforms/browser"]
   startHeavy(py, build, t0, entry);
   return {py, entry};
 })();
-ready.catch(e => postMessage({error: String(e)}));
+ready.catch(e => postMessage(e instanceof MixedBuild ? {mixed: true} : {error: String(e)}));
+
+// The helper (docs/BROWSER-INTERNALS.md, "Two workers"): the same files, without library, journal and questions. The
+// scores come from the main worker through port; the pages and their results are in shared memory (pool.js).
+async function helperStart({ctl, slots, port}) {
+  let score = null;
+  try {
+    const t0 = performance.now(), build = await (await fetch("build.json" + V)).json();
+    oneBuild(build);
+    const py = await loadPyodide({indexURL: "./"});
+    const quiet = {write: buf => buf.length};
+    py.setStdout(quiet); py.setStderr(quiet);        // the main worker writes the log
+    await py.loadPackage(["pyyaml", "numpy", "opencv-python", "./" + build.pymupdf]);
+    py.unpackArchive(await fetchEngine(build), "zip", {extractDir: "/engine"});
+    py.runPython(`import sys; sys.path[:0] = ["/engine/lib", "/engine/platforms/browser"]`);
+    await unpackSitePyc(py, build);
+    if (await loadKernels(build) !== "ok") throw new Error("no kernels");
+    await loadOcr();
+    const helper = py.pyimport("partitor_browser.helper");
+    helper.setup();
+    port.onmessage = ({data}) => {
+      if (data.score) {
+        score = data.score; poolClear(ctl);
+        try { helper.open_score(score.json, score.pdf); } catch (e) { console.debug(`[helper] score: ${e}`); score = null; }
+        if (score) score.pdf = null;
+      }
+      if (score) poolWork(ctl, slots, score.table, p => {
+        self.partitorHelperLeave = () => poolLeave(ctl, score.table, p);
+        const got = helper.analyse(p);
+        if (got === undefined) return null;
+        const bytes = got.toJs(); got.destroy();
+        return {bytes, seconds: helper.seconds()};
+      });
+    };
+    Atomics.store(ctl, POOL.STATE, POOL.READY);
+    console.debug(`[helper] ready ${((performance.now() - t0) / 1000).toFixed(2)} s`);
+  } catch (e) { console.debug(`[helper] not started: ${e}`); Atomics.store(ctl, POOL.STATE, POOL.FAILED); }
+}
 
 onmessage = async ({data}) => {
+  if (data.helper) { helperStart(data.helper); return; }
   if (data.sab) {
     sab = data.sab;
+    if (data.two) self.partitorPool = poolMain((m, t) => postMessage(m, t || []));
     if (data.intr) { intr = data.intr; ready.then(({py}) => py.setInterruptBuffer(intr), () => {}); }
     return;
   }

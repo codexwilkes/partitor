@@ -15,7 +15,7 @@ import numpy as np
 import pymupdf
 import yaml
 
-from . import VERSION, analysis, config, cueplace, cues, libsettings, lines, parallel, prefixes, record, render, stagecache, vision
+from . import VERSION, analysis, config, cueplace, cues, hooks, libsettings, lines, parallel, prefixes, record, render, stagecache, vision
 from .analysis import (
     check_page, iter_pages, parse_joins, parse_pages, preview_page, write_preview_index,
 )
@@ -127,6 +127,14 @@ def _cache_note(cache: "stagecache.StageCache | None", pages: list[int],
               f"(switch off: {stagecache.CACHE_ENV}=0)")
 
 
+def _pages_first(pdf: Path, dpi: int, pages: list[int], joins: "dict[int, tuple[int, ...]]",
+                 cache: "stagecache.StageCache | None") -> None:
+    """_pages_first: the workers of a platform pack (hooks.page_pool) analyse the pages that the cache lacks. Linux: nothing."""
+    pool = hooks.page_pool()
+    if pool is not None and cache is not None:
+        pool(pdf, dpi, pages, joins, cache)
+
+
 def _font_warning(effect: str = "the parts use a fallback: an ambitus has no clef, rest counts "
                   "and noteheads may be wrong") -> None:
     """_font_warning: one `fonts:` warning when a font file is not found (build, detect, repage)."""
@@ -200,6 +208,7 @@ def cmd_detect(a: argparse.Namespace) -> int:
         return recs, preview_page(res, recs, pdir), res.title, res.composer
 
     if jobs <= 1:
+        _pages_first(pdf, a.dpi, pages, joins, cache)
         # one process, as before 0.4.1 (iter_pages carries the system base)
         results = (page_out(res, recs)
                    for res, recs in iter_pages(pdf, a.dpi, pages, cache=cache, joins=joins))
@@ -719,6 +728,8 @@ def cmd_build(a: argparse.Namespace) -> int:
     if only or jobs > 1:
         _note(f"analysing {len(todo)} of {len(pages)} page(s) with {jobs} worker(s)"
               + (f"; building {', '.join(only)} only" if only else ""))
+    if jobs <= 1:
+        _pages_first(pdf, dpi, todo, joins, cache)
     wdocs: dict[int, "pymupdf.Document"] = {}
 
     def page_task(pno: int):

@@ -484,7 +484,7 @@ class WebFileTests(unittest.TestCase):
         self.assertIn('auto = [{key: "library.menu", form: "open", answer: it.id}, {key: "library.menu", answer: "q"}];', html)
         self.assertIn("if (auto.length && q && auto[0].key === q.key && (auto[0].prompt === undefined || auto[0].prompt === q.prompt)) {", html)
         self.assertIn("answer(auto.shift().answer); return; }", html)
-        self.assertIn('$("stop").onclick = () => answer("q");', html)
+        self.assertIn('$("stop").onclick = stopHere;', html)
         self.assertIn("start({partsZip: it.folder}", html)
         self.assertIn('if (kind === "analysis")', html)
         self.assertIn('$("qt").textContent = menu ? "Choose what to do next:"', html)  # not the bare ">"
@@ -813,7 +813,7 @@ console.log(JSON.stringify({n, label: j.manifest.label, fileCount, old: text("/r
     def test_musician_page_yes_no_has_no_letters_and_stop_comes_last(self):
         html = (self.WEB / "index.html").read_text(encoding="utf-8")
         self.assertIn('said.replace(/\\s*\\[[yn]\\/[yn]\\]\\s*$/i, "")', html)
-        self.assertIn('if (yn || menu) { const s = button("Stop", () => answer("q"));', html)
+        self.assertIn('if (yn || menu) { const s = button("Stop", stopHere);', html)
         self.assertIn('    $("qch").append(s); }', html)                          # after the choices
 
     def test_musician_page_says_when_a_page_comes_from_the_saved_analysis(self):

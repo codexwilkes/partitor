@@ -20,7 +20,8 @@ upload: your scores never leave your computer. The engine is the same as on Linu
 
 ## Limits
 
-- **One core.** The analysis uses one processor core. A 12-page scan took about 1 minute
+- **Two pages at once at most.** Chrome and Edge analyse two pages at the same time on a computer with 8 GB of memory and
+  8 processor threads or more. Otherwise one page comes after another: a 12-page scan then took about 1 minute
   10 seconds on a small server. Linux took about 2 minutes with one job, and about 1 minute with
   4 jobs. Keep the tab open while partitor works. **Stop** ends the current step and keeps
   what is done.
@@ -117,5 +118,4 @@ the `LICENSE-*.txt` files beside them.
 
 ## Not done yet
 
-One set of library versions for Linux and the browser, more than one processor core for a job
-(WebAssembly cannot fork), and tests on Windows (Edge, Chrome, Firefox) and Mac (Safari, Chrome).
+One set of library versions for Linux and the browser, more than two workers for the pages, and tests on Windows (Edge, Chrome, Firefox) and Mac (Safari, Chrome).

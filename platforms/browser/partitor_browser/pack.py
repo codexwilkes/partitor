@@ -13,9 +13,9 @@ kernel hooks give None, and the questions go to input() as on Linux.
 API must equal partitor.hooks.API; HOOKS names the hooks this pack replaces."""
 from __future__ import annotations
 
-API = 9
+API = 10
 HOOKS = ("available_memory", "console_init", "ocr_runner", "ocr_id", "ocr_langs", "default_library", "setup_hint",
-         "ask_handler", "event_handler", "can_fork", "morph", "rotate", "warp_y", "dewarp", "components",
+         "ask_handler", "event_handler", "can_fork", "page_pool", "morph", "rotate", "warp_y", "dewarp", "components",
          "binarize", "divide", "clef_screen")
 LIBRARY = "/partitor"            # the IndexedDB folder (IDBFS) that web/worker.js mounts
 _GIB = 1 << 30
@@ -47,6 +47,12 @@ def can_fork() -> bool:
     """can_fork -> False. Pyodide has os.fork, but a fork cannot work in WebAssembly: the engine runs
     one job, also when --jobs asks for more (it then gives one `jobs:` warning)."""
     return False
+
+
+def page_pool():
+    """page_pool -> pool.analyse, which shares the pages with a second Web Worker; None when the page allows one worker."""
+    from partitor_browser import pool
+    return pool.analyse if pool._js_pool() is not None else None
 
 
 def console_init() -> None:
