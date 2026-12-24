@@ -170,7 +170,7 @@ per-system consistency.
   you can run the engine directly, without the sandbox (steps in the operator guide; best effort,
   not supported; the CI tests run on macOS and a failure there does not block a release).
 - Web browser (<https://app.partitor.ca/>): supported. It analyses one page after
-  another, or two at once on a computer with 8 GB of memory and 8 processor threads or more in Chrome and Edge. With one page after another it is faster than native with one job and slower than native with 4 jobs (its speed depends on the processor; a browser without WebAssembly SIMD runs the code without kernels and takes several times as long), its OCR and some library versions differ from Linux, and the browser can clear
+  another, or two at once on a computer with 8 GB of memory and 8 processor threads or more in Chrome and Edge. On a small server, one page after another was faster than native with one job and slower than native with 4 jobs, and two at once was faster than both (the speed depends on the processor; a browser without WebAssembly SIMD runs the code without kernels and takes several times as long), its OCR and some library versions differ from Linux, and the browser can clear
   its library (`platforms/browser/README.md`).
 - Web browser, **See the parts**: a part with no saved marks (built on Linux, or before 1.0.0-rc.5) is drawn again from
   the saved systems of the item when it is opened. If the item has no saved systems, its pages show without marks.

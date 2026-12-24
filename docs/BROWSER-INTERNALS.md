@@ -50,8 +50,8 @@ Chromium with another `engine.zip` beside the page.
 
 ## Limits in detail
 
-- **One core for a page.** The analysis of a page uses one processor core, so its time depends on the speed of one core. All figures
-  here are with one worker ("Two workers" is below). OpenCV in Pyodide has
+- **One core for a page.** The analysis of a page uses one processor core, so its time depends on the speed of one core. The figures
+  here are with one worker, if they do not say two ("Two workers" is below). OpenCV in Pyodide has
   no SIMD and runs one thread. Since 0.45.5 the line openings use numpy with the same pixels. Since 1.2.0 partitor's own kernels
   (`kernels.wasm`, SIMD) do the heaviest steps (`docs/DESIGN.md` §12.6). Wall time of `detect` in Node on a laptop with an Intel
   i7-10610U, Pyodide 0.29.5, one core, runs alternated, equal output in all:
@@ -67,20 +67,23 @@ Chromium with another `engine.zip` beside the page.
   spreads them). Figures in public text come from one partitor version, measured on a server with `tools/bench-detect.sh`
   (native) and `tools/bench-web.sh` (the web engine; `tools/bench-web-bundle.sh` packs it for a server), with the same scan.
 
-  The 12-page scan on a server (Intel i3-N300, 8 cores), partitor 1.6.0, 3 runs each, one run after the other, load below 1.5
+  The 12-page scan on a server (Intel i3-N300, 8 cores), partitor 1.7.0, 3 runs each, one run after the other, load below 1.5
   at the start:
 
   | Run | Times | Median |
   |---|---|---|
-  | Web engine, Node 20.20.2, kernels on, `detect` | 68.4 to 70.3 s | 69.8 s |
-  | Web engine, whole process (with 2.8 to 3.1 s start-up: Pyodide, packages, OCR) | 71.2 to 73.4 s | |
-  | Native Linux, 1 job | 117.8 to 119.5 s | 118.1 s |
-  | Native Linux, 4 jobs (the usual setting of the server) | 59.6 to 59.7 s | 59.7 s |
+  | Web engine, one worker, Node 20.20.2, kernels on, `detect` | 67.7 to 70.5 s | 70.2 s |
+  | The same, whole process (with 2.8 to 3.1 s start-up: Pyodide, packages, OCR) | 70.5 to 73.6 s | |
+  | Web engine, two workers, `detect` (the helper is loaded before) | 46.2 to 46.3 s | 46.2 s |
+  | The same, whole process (with 6.0 to 6.1 s start-up of both workers) | 52.2 to 52.4 s | |
+  | Native Linux, 1 job | 116.4 to 118.2 s | 118.1 s |
+  | Native Linux, 4 jobs (the usual setting of the server) | 59.9 to 60.7 s | 60.6 s |
 
-  So on this server the web engine takes about 0.6 times the time of native with 1 job, and about 1.2 times the time of
-  native with 4 jobs. The kernels do steps that native still runs in OpenCV and numpy. The `partitor` command gives Tesseract
+  So on this server the web engine with one worker takes about 0.6 times the time of native with 1 job, and about 1.2 times the time of
+  native with 4 jobs. With two workers it takes about 0.4 times and 0.8 times. In the web app the helper loads while the page question waits; an answer
+  that comes at once adds a part of its start. The kernels do steps that native still runs in OpenCV and numpy. The `partitor` command gives Tesseract
   at most two threads (`OMP_THREAD_LIMIT=2`), and `bench-detect.sh` gives no limit: native with the limit takes the same time
-  (118.5 s with 1 job, 59.8 s with 4 jobs). The same server with 1.3.0: the web engine 102.3 s, native 119.3 s and 60.6 s;
+  (1.6.0: 118.5 s with 1 job, 59.8 s with 4 jobs). The same server with 1.6.0: the web engine 69.8 s, native 118.1 s and 59.7 s; with 1.3.0: the web engine 102.3 s, native 119.3 s and 60.6 s;
   with 1.2.1 and 1.2.2 (one engine): the web engine about 170 s, native 137 to 139 s and 67 s.
 
   Without WebAssembly SIMD the hooks give `None` and the code without kernels runs (measured with the kernels off as a
@@ -109,7 +112,7 @@ Chromium with another `engine.zip` beside the page.
     64.0 s with two workers (median 60.8 s) and 67.5 to 85.9 s with one (median 69.8 s); two workers were faster in each pair. The gain
     on a laptop is small for a long score, because it does not keep two busy cores at full speed: a loop without partitor gave two threads 1.95 times the work
     of one in the first 10 s, and 1.6 times after 30 s. The page loop after the workers takes about 0.6 s a page (it reads the entry and
-    draws the preview). On the server only a Node trial with 1.6.0 (12-page scan, `detect`): 67.5 s with one worker, 41.5 s with two (1.63 times).
+    draws the preview). On the server (12-page scan, `detect`, table above): 70.2 s with one worker, 46.2 s with two (1.52 times).
 - **OCR can differ from Linux.** tesseract.js-core 6.1.2 contains Tesseract 5.1.0; Ubuntu 24.04 has
   5.3.4 (Ubuntu 26.04 has 5.5.0, not compared yet). The language data is the same file. On a 12-page scan the two read 3 things differently:
   two staff labels and one printed bar number. Check the staff names in the wizard.

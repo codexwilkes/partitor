@@ -30,7 +30,7 @@ Yes, at [app.partitor.ca](https://app.partitor.ca/). It runs partitor inside the
 
 asked: web slow; browser slower than Linux; why so slow; how long does it take; speed; more cores; phone; Stop; faster than Linux
 
-No. The web app runs the same partitor as Linux, inside your browser. In our test it was faster than Linux with one job. Linux with 4 jobs was a little faster than the web app that analyses one page after another.
+No. The web app runs the same partitor as Linux, inside your browser. In our test it was faster than Linux with one job. On a large computer it analyses two pages at once, and then it was also faster than Linux with 4 jobs.
 
 - **Two pages at once, on a large computer.** With 8 GB of memory or more and 8 processor threads or more, Chrome and Edge analyse two pages at the same time. Other browsers do not tell the web app how much memory the computer has, so there it analyses one page after another. Linux can run more jobs (4 is usual on a server).
 - **WebAssembly SIMD.** partitor's own code does the heaviest image steps with SIMD (one instruction for many pixels). A browser without it takes several times as long.
@@ -39,11 +39,12 @@ Test on a small server (Intel i3-N300), 12-page scan:
 
 | Where | Time |
 |---|---|
+| Web app, two pages at once | about 45 seconds |
 | Web app, one page after another | about 1 minute 10 seconds |
 | Linux, 1 job | about 2 minutes |
 | Linux, 4 jobs | about 1 minute |
 
-Two pages at once are not measured on this server yet. Safari and phones are not measured. Keep the tab open while partitor works. <b>Stop</b> ends the current step and keeps what is done. For many long scans, use Linux. [How it works in the browser](https://partitor.ca/architecture/browser/) has the other limits.
+Safari and phones are not measured. Keep the tab open while partitor works. <b>Stop</b> ends the current step and keeps what is done. For many long scans, use Linux: it needs no open browser tab. [How it works in the browser](https://partitor.ca/architecture/browser/) has the other limits.
 
 ## What do the steps at the top of a piece mean? {#web.steps}
 

@@ -8,6 +8,14 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.7.1 — 2026-12-23
+
+The speed figures of 1.7.0 in the help and the documents. No change of the program.
+
+### Changed
+- Help, "Is the web app slower than partitor on Linux?": the time with two pages at once, about 45 seconds for a 12-page scan on a small server.
+- Docs: speed figures of 1.7.0 on the server, 12-page scan: the web engine 70.2 s with one worker and 46.2 s with two (1.52 times as fast), Linux 118.1 s with 1 job and 60.6 s with 4 jobs.
+
 ## 1.7.0 — 2026-12-23
 
 The web app analyses two pages at once on a large computer, and several fixes. No change of output: the item is the same with one worker and with two.

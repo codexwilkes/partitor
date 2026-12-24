@@ -2048,8 +2048,8 @@ Policy of the maintainer (keep it):
     The browser gives a function when its page allows a second Web Worker (8 GB of memory and 8 processor threads or more). The two
     workers take pages from one table in shared memory (`web/pool.js`). The second one (the helper) gives back the cache file of the page. The
     name of that file is the hash of every input (§12.4); the first worker sends the name that it expects, and the helper gives
-    nothing under another name. Only two workers: each needs its own Pyodide (about 1 GB). On the server (12-page scan, 1.6.0,
-    a Node trial) two workers were 1.63 times as fast as one, three 1.99 times, and four 2.24 times. Details:
+    nothing under another name. Only two workers: each needs its own Pyodide (about 1 GB). On the server (12-page scan, 1.7.0)
+    two workers are 1.52 times as fast as one. In a trial with 1.6.0, without the page loop, two gave 1.63 times, three 1.99 times, and four 2.24 times. Details:
     `docs/BROWSER-INTERNALS.md`, "Two workers".
   - Kernels of the browser (1.2.0, output unchanged). OpenCV in Pyodide has no SIMD, so a few heavy pixel steps took most of the
     analysis time (two ellipse morphologies of the clef window, the resampling of deskew and dewarp, the horizontal windows of

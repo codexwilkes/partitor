@@ -21,9 +21,9 @@ upload: your scores never leave your computer. The engine is the same as on Linu
 ## Limits
 
 - **Two pages at once at most.** Chrome and Edge analyse two pages at the same time on a computer with 8 GB of memory and
-  8 processor threads or more. Otherwise one page comes after another: a 12-page scan then took about 1 minute
-  10 seconds on a small server. Linux took about 2 minutes with one job, and about 1 minute with
-  4 jobs. Keep the tab open while partitor works. **Stop** ends the current step and keeps
+  8 processor threads or more. Otherwise one page comes after another. A 12-page scan on a small server took about
+  45 seconds with two pages at once, and about 1 minute 10 seconds with one page after another. Linux took about
+  2 minutes with one job, and about 1 minute with 4 jobs. Keep the tab open while partitor works. **Stop** ends the current step and keeps
   what is done.
 - **Check the staff names.** The text recognition (OCR) can read a name differently from the Linux
   version. Correct it in the questions.
