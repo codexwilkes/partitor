@@ -8,6 +8,9 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+### Fixed
+- README, "Quick start (Ubuntu)": the command that installs the Rust compiler is short enough to read in full. The package for Ubuntu 24.04 and the download sizes are in the text below it.
+
 ## 1.8.0 — 2026-12-24
 
 Linux can use the Rust kernels of the web app. The parts do not change.

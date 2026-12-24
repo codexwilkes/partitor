@@ -93,8 +93,10 @@ heaviest steps. The output is the same with them and without them. Install the R
 before the last command above; the installer then builds the kernels:
 
 ```bash
-sudo apt install -y cargo   # Ubuntu 26.04: about 700 MB. Ubuntu 24.04: cargo-1.91, about 1.1 GB
+sudo apt install -y cargo
 ```
+
+This is for Ubuntu 26.04 (about 700 MB). On Ubuntu 24.04 the package is `cargo-1.91` (about 1.1 GB).
 
 If partitor is installed already, install the compiler, then run
 `sudo /opt/partitor/bin/partitor-install`. Check it: `sudo partitor --sandbox-check` says

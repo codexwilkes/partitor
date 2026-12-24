@@ -52,7 +52,7 @@ install the compiler, then run `sudo bin/partitor-install`.
    # SMB library: also cifs-utils
    # a score with German, Latin, Italian or French part names or titles (optional):
    sudo apt install tesseract-ocr-deu tesseract-ocr-lat tesseract-ocr-ita tesseract-ocr-fra
-   # faster analysis of scans (optional; Ubuntu 24.04: cargo-1.91): step 8 of the installer
+   # faster analysis of scans (optional; Ubuntu 24.04: cargo-1.91 in place of cargo):
    sudo apt install cargo
    ```
 
