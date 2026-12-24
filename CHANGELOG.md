@@ -8,6 +8,10 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.8.1 — 2026-12-24
+
+A correction of the install text for the optional Rust compiler. No change of the program.
+
 ### Fixed
 - README, "Quick start (Ubuntu)": the command that installs the Rust compiler is short enough to read in full. The package for Ubuntu 24.04 and the download sizes are in the text below it.
 
