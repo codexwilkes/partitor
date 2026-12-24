@@ -6,6 +6,15 @@ Linux is the system of the core (`lib/partitor/`). This folder holds one optiona
 of `kernels/`, which the browser version runs as WebAssembly, built for this computer. They do the heaviest pixel steps of the
 page analysis. The output is the same with them and without them; without them the analysis of a scan is slower.
 
+A 12-page scan on a small server (Intel i3-N300), partitor 1.8.1, median:
+
+| | Without the kernels | With the kernels |
+|---|---|---|
+| 1 job | 43.9 s | 39.8 s |
+| 4 jobs | 21.0 s | 15.8 s |
+
+How it was measured: `docs/BROWSER-INTERNALS.md`.
+
 ## Install
 
 `partitor-install` builds the kernels when it finds `cargo` 1.88 or later. Install cargo first, then run the installer:

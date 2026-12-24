@@ -67,24 +67,41 @@ Chromium with another `engine.zip` beside the page.
   spreads them). Figures in public text come from one partitor version, measured on a server with `tools/bench-detect.sh`
   (native) and `tools/bench-web.sh` (the web engine, `--workers 2` for two workers; `tools/bench-web-bundle.sh` packs it for a server), with the same scan.
 
-  The 12-page scan on a server (Intel i3-N300, 8 cores), partitor 1.7.0, 3 runs each, one run after the other, load below 1.5
-  at the start:
+  The 12-page scan on a server (Intel i3-N300, 8 cores), load below 1.5 at the start. The web engine is 1.8.0 and native is 1.8.1;
+  the two versions have the same program (1.8.1 changed documents only):
 
   | Run | Times | Median |
   |---|---|---|
-  | Web engine, one worker, Node 20.20.2, kernels on, `detect` | 67.7 to 70.5 s | 70.2 s |
-  | The same, whole process (with 2.8 to 3.1 s start-up: Pyodide, packages, OCR) | 70.5 to 73.6 s | |
-  | Web engine, two workers, `detect` (the helper is loaded before) | 46.2 to 46.3 s | 46.2 s |
-  | The same, whole process (with 6.0 to 6.1 s start-up of both workers) | 52.2 to 52.4 s | |
-  | Native Linux, 1 job | 116.4 to 118.2 s | 118.1 s |
-  | Native Linux, 4 jobs (the usual setting of the server) | 59.9 to 60.7 s | 60.6 s |
+  | Web engine, one worker, Node 20.20.2, kernels on, `detect` | 68.1 to 70.4 s | 70.3 s |
+  | The same, whole process (with 2.8 to 3.1 s start-up: Pyodide, packages, OCR) | 70.9 to 73.5 s | |
+  | Web engine, two workers, `detect` (the helper is loaded before) | 45.8 to 46.8 s | 45.8 s |
+  | The same, whole process (with 6.0 to 6.1 s start-up of both workers) | 51.9 to 52.8 s | |
+  | Native Linux, 1 job | 41.9 to 43.9 s | 43.9 s |
+  | Native Linux, 1 job, Rust kernels | 38.1 to 39.8 s | 39.8 s |
+  | Native Linux, 4 jobs (the usual setting of the server) | 19.6 to 23.6 s | 21.0 s |
+  | Native Linux, 4 jobs, Rust kernels | 14.9 to 17.4 s | 15.8 s |
 
-  So on this server the web engine with one worker takes about 0.6 times the time of native with 1 job, and about 1.2 times the time of
-  native with 4 jobs. With two workers it takes about 0.4 times and 0.8 times. In the web app the helper loads while the page question waits; an answer
-  that comes at once adds a part of its start. In 1.7.0 the kernels did steps that native ran in slower OpenCV and numpy code. Since 1.7.4 native has the methods of the kernels in numpy (`npkernels`, `docs/DESIGN.md` §12.6): on the laptop above the 2-page scan takes 15.0 s with one job, before 26.5 to 31.4 s. The server is not measured again yet. The `partitor` command gives Tesseract
-  at most two threads (`OMP_THREAD_LIMIT=2`), and `bench-detect.sh` gives no limit: native with the limit takes the same time
-  (1.6.0: 118.5 s with 1 job, 59.8 s with 4 jobs). The same server with 1.6.0: the web engine 69.8 s, native 118.1 s and 59.7 s; with 1.3.0: the web engine 102.3 s, native 119.3 s and 60.6 s;
-  with 1.2.1 and 1.2.2 (one engine): the web engine about 170 s, native 137 to 139 s and 67 s.
+  The rows with 4 jobs are 6 pairs, with and without the Rust kernels in turn, with a pause of 40 s before each run. The other rows are 3 runs,
+  one after the other. A first series with 4 jobs, 3 runs one after the other, is not in the table, because the times with the Rust kernels
+  were too far apart: 14.2, 19.4, and 23.6 s (without them 23.2 to 25.4 s, median 23.4 s).
+
+  So on this server the web engine with one worker takes 1.6 times the time of native with 1 job, and 3.3 times the time of native with 4 jobs.
+  With two workers it takes about the same time as native with 1 job, and 2.2 times the time of native with 4 jobs. The Rust kernels take 9 % off the time of native
+  with 1 job, and 25 % with 4 jobs. In the web app the helper loads while the page question waits; an answer that comes at once adds a part of its start.
+
+  Until 1.7.3 native did the steps of the kernels in slower OpenCV and numpy code. Since 1.7.4 it has the methods of the
+  kernels in numpy (`npkernels`, `docs/DESIGN.md` §12.6), and since 1.7.5 one Tesseract process reads a group of lines, not one line. Without the Rust kernels it takes
+  0.37 times (1 job) and 0.35 times (4 jobs) the time of 1.7.0. The `partitor` command gives Tesseract at most two threads (`OMP_THREAD_LIMIT=2`), and
+  `bench-detect.sh` gives no limit: with 1.6.0 native with the limit took the same time (118.5 s with 1 job, 59.8 s with 4 jobs).
+
+  The same server with older versions:
+
+  | Version | Web engine, one worker | Web engine, two workers | Native, 1 job | Native, 4 jobs |
+  |---|---|---|---|---|
+  | 1.7.0 | 70.2 s | 46.2 s | 118.1 s | 60.6 s |
+  | 1.6.0 | 69.8 s | - | 118.1 s | 59.7 s |
+  | 1.3.0 | 102.3 s | - | 119.3 s | 60.6 s |
+  | 1.2.1 and 1.2.2 (one engine) | about 170 s | - | 137 to 139 s | 67 s |
 
   Without WebAssembly SIMD the hooks give `None` and the code without kernels runs (measured with the kernels off as a
   stand-in; no browser without SIMD was tested). With 1.6.0 on the laptop, 2 scan pages took 64 s without the kernels, and
@@ -112,7 +129,7 @@ Chromium with another `engine.zip` beside the page.
     64.0 s with two workers (median 60.8 s) and 67.5 to 85.9 s with one (median 69.8 s); two workers were faster in each pair. The gain
     on a laptop is small for a long score, because it does not keep two busy cores at full speed: a loop without partitor gave two threads 1.95 times the work
     of one in the first 10 s, and 1.6 times after 30 s. The page loop after the workers takes about 0.6 s a page (it reads the entry and
-    draws the preview). On the server (12-page scan, `detect`, table above): 70.2 s with one worker, 46.2 s with two (1.52 times).
+    draws the preview). On the server (12-page scan, `detect`, table above): 70.3 s with one worker, 45.8 s with two (1.53 times).
 - **OCR can differ from Linux.** tesseract.js-core 6.1.2 contains Tesseract 5.1.0; Ubuntu 24.04 has
   5.3.4 (Ubuntu 26.04 has 5.5.0, not compared yet). The language data is the same file. On a 12-page scan the two read 3 things differently:
   two staff labels and one printed bar number. Check the staff names in the wizard.

@@ -2071,12 +2071,12 @@ Policy of the maintainer (keep it):
     The browser gives a function when its page allows a second Web Worker (8 GB of memory and 8 processor threads or more). The two
     workers take pages from one table in shared memory (`web/pool.js`). The second one (the helper) gives back the cache file of the page. The
     name of that file is the hash of every input (§12.4); the first worker sends the name that it expects, and the helper gives
-    nothing under another name. Only two workers: each needs its own Pyodide (about 1 GB). On the server (12-page scan, 1.7.0)
-    two workers are 1.52 times as fast as one. In a trial with 1.6.0, without the page loop, two gave 1.63 times, three 1.99 times, and four 2.24 times. Details:
+    nothing under another name. Only two workers: each needs its own Pyodide (about 1 GB). On the server (12-page scan, 1.8.0)
+    two workers are 1.53 times as fast as one. In a trial with 1.6.0, without the page loop, two gave 1.63 times, three 1.99 times, and four 2.24 times. Details:
     `docs/BROWSER-INTERNALS.md`, "Two workers".
   - Rust kernels on Linux (1.8.0, output unchanged). The crate of the browser, built for the computer, does the same steps
-    faster than the numpy forms: the whole analysis was 1.15 times as fast on a 2-page scan with one job, and 1.2 to 1.6 times on a 12-page
-    scan with 4 jobs (laptop, whose speed changes with its heat). One crate, one set of checked functions, two thin loaders:
+    faster than the numpy forms: on the server (12-page scan, 1.8.1) the whole analysis was 1.10 times as fast with one job, and 1.33 times
+    with 4 jobs (`docs/BROWSER-INTERNALS.md`). One crate, one set of checked functions, two thin loaders:
     - `kernelcalls` (level 0, no image package at its top) makes the function of each kernel hook: it checks the input, calls an object with
       eight methods, and gives `None` when the input does not fit or the call raised. The object is `partitorKernels` of `web/kernels.js` in the browser, and
       `partitor_linux.native.Native` (ctypes) on Linux. Each pack says where its object comes from and what a fault does.

@@ -8,6 +8,15 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.8.2 — 2026-12-24
+
+New speed figures for Linux and the web app, measured on a small server. No change of the program.
+
+### Changed
+- Help, "Is the web app slower than partitor on Linux?", and `platforms/browser/README.md`: a 12-page scan takes about 45 seconds on Linux with 1 job and about 20 seconds with 4 jobs (1.7.0: about 2 minutes and about 1 minute). With the optional Rust kernels it takes about 40 seconds and about 16 seconds. The times of the web app stay: about 45 seconds with two pages at once, and about 1 minute 10 seconds with one page after another.
+- README and `platforms/linux/README.md`: the time with and without the Rust kernels.
+- `docs/BROWSER-INTERNALS.md`: the table of the server runs of 1.8.0 and 1.8.1, and a table of the older versions. `docs/CLI-WEB-PARITY.md` (B07), `docs/KNOWN-LIMITS.md`, and `docs/DESIGN.md` §12.6 name the new figures.
+
 ## 1.8.1 — 2026-12-24
 
 A correction of the install text for the optional Rust compiler. No change of the program.

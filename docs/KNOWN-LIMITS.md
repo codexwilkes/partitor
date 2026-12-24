@@ -170,7 +170,7 @@ per-system consistency.
   you can run the engine directly, without the sandbox (steps in the operator guide; best effort,
   not supported; the CI tests run on macOS and a failure there does not block a release).
 - Web browser (<https://app.partitor.ca/>): supported. It analyses one page after
-  another, or two at once on a computer with 8 GB of memory and 8 processor threads or more in Chrome and Edge. On a small server with 1.7.0, one page after another was faster than native with one job and slower than native with 4 jobs, and two at once was faster than both; native is faster since 1.7.4 (the speed depends on the processor; a browser without WebAssembly SIMD runs the code without kernels and takes several times as long), its OCR and some library versions differ from Linux, and the browser can clear
+  another, or two at once on a computer with 8 GB of memory and 8 processor threads or more in Chrome and Edge. On a small server, one page after another took 1.6 times the time of Linux with one job, two at once took about the same time as Linux with one job, and Linux with 4 jobs was the fastest (`docs/BROWSER-INTERNALS.md`; the speed depends on the processor; a browser without WebAssembly SIMD runs the code without kernels and takes several times as long), its OCR and some library versions differ from Linux, and the browser can clear
   its library (`platforms/browser/README.md`).
 - Web browser, **See the parts**: a part with no saved marks (built on Linux, or before 1.0.0-rc.5) is drawn again from
   the saved systems of the item when it is opened. If the item has no saved systems, its pages show without marks.
@@ -179,4 +179,4 @@ Performance: a 70-page score takes minutes to analyse (about 30 minutes on a
 slow mini PC); a build of one piece takes minutes. `detect` and `build` analyse
 the pages in parallel workers (`PARTITOR_JOBS`, `--jobs`; `--jobs 1` = one
 process). The build runs at low priority. The optional Rust kernels make the analysis of scans faster
-(`platforms/linux/README.md`).
+(9 % less time with one job and 25 % with 4 jobs on a small server, `platforms/linux/README.md`).

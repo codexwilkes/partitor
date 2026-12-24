@@ -30,7 +30,7 @@ For a player who wants the defaults (a local library, no questions):
 ```bash
 sudo apt install -y git
 sudo git clone https://github.com/codexwilkes/partitor /opt/partitor
-cd /opt/partitor && sudo git checkout --detach 1.8.1   # a release tag, not main
+cd /opt/partitor && sudo git checkout --detach 1.8.2   # a release tag, not main
 sudo bin/partitor-quick-install
 ```
 
@@ -68,7 +68,7 @@ install the compiler, then run `sudo bin/partitor-install`.
    ```bash
    sudo git clone https://github.com/codexwilkes/partitor /opt/partitor
    cd /opt/partitor
-   sudo git checkout --detach 1.8.1       # a release tag, not main
+   sudo git checkout --detach 1.8.2       # a release tag, not main
    ```
 
 3. Choose the storage (`STORAGE-LOCAL.md` or `STORAGE-SMB.md`).

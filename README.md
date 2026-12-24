@@ -79,7 +79,7 @@ for you. No questions.
 ```bash
 sudo apt install -y git
 sudo git clone https://github.com/codexwilkes/partitor /opt/partitor
-cd /opt/partitor && sudo git checkout --detach 1.8.1
+cd /opt/partitor && sudo git checkout --detach 1.8.2
 sudo bin/partitor-quick-install
 ```
 
@@ -89,8 +89,10 @@ inbox"; partitor asks which staff is which part. The
 [Terminal guide](https://partitor.ca/guide/terminal/) walks through a piece.
 
 **Optional: faster analysis of scans.** partitor can use kernels written in Rust for the
-heaviest steps. The output is the same with them and without them. Install the Rust compiler
-before the last command above; the installer then builds the kernels:
+heaviest steps. The output is the same with them and without them. On a small server
+(Intel i3-N300), a 12-page scan took about 16 seconds with them and about 21 seconds without
+them (4 jobs). Install the Rust compiler before the last command above; the installer then
+builds the kernels:
 
 ```bash
 sudo apt install -y cargo
