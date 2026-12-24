@@ -8,6 +8,10 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.7.0 — 2026-12-23
+
+The web app analyses two pages at once on a large computer, and several fixes. No change of output: the item is the same with one worker and with two.
+
 ### Added
 - Web app: two workers analyse the pages of a score of 3 pages or more, on a computer with 8 GB of memory or more and 8 processor threads or more, in a browser that tells the page both numbers (Chrome, Edge). A second Web Worker (the helper) takes the next free page. The item is the same bytes with one worker and with two. A helper that fails or is silent costs time only: the first worker does its pages. `?workers=1` and `?workers=2` in the address switch it off and on.
 - Hook `page_pool` (hook API 10): a platform that cannot fork can analyse the pages before the page loop of `detect` and `build`. Linux: `None`, no change.

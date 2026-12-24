@@ -79,7 +79,7 @@ for you. No questions.
 ```bash
 sudo apt install -y git
 sudo git clone https://github.com/codexwilkes/partitor /opt/partitor
-cd /opt/partitor && sudo git checkout --detach 1.6.0
+cd /opt/partitor && sudo git checkout --detach 1.7.0
 sudo bin/partitor-quick-install
 ```
 
