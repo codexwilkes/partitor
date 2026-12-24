@@ -167,6 +167,7 @@ flowchart TB
     hooks["hooks"]
     accel["accel"]
     npkernels["npkernels"]
+    kernelcalls["kernelcalls"]
     helptext["helptext"]
     record["record"]
     outfile["outfile"]
@@ -194,13 +195,15 @@ flowchart TB
 Linux is the primary system. The core in `lib/partitor/` has no operating-system checks. The few
 things that differ (free memory, the console, the Tesseract path or another OCR engine, the
 default library folder) are hooks in `lib/partitor/hooks.py` with Linux defaults. A platform pack
-replaces them (`platforms/windows/`, `platforms/browser/`). On Windows and macOS there is no
+replaces them (`platforms/windows/`, `platforms/browser/`, and `platforms/linux/` for the Rust kernels). On Windows and macOS there is no
 wrapper and no sandbox: the engine runs directly, so open only PDFs that you trust. The browser
 pack runs the engine in WebAssembly, inside the browser's sandbox, with the WebAssembly Tesseract
-as its OCR engine. The browser pack also supplies eight kernel hooks: small Rust kernels in WebAssembly
-(`kernels/`) that run the heaviest pixel steps faster. They give the same output. Linux has no kernels:
-the core runs its own code, with the same methods in numpy where numpy has a fast form (`npkernels`). The core asks the light module `accel` for a kernel and runs its own
-code when there is none, or when the kernel cannot take the input.
+as its OCR engine.
+
+Eight hooks are for kernels: small Rust functions (`kernels/`) that run the heaviest pixel steps faster, with the same output.
+The browser pack runs them in WebAssembly. On Linux they are optional: `partitor-install` builds them when `cargo` is installed, and the
+pack in `platforms/linux/` calls them. Both packs use the same checked functions (`kernelcalls`). The core asks the light module `accel` for a kernel. When there is none, or
+when the kernel cannot take the input, the core runs its own code, with the same methods in numpy where numpy has a fast form (`npkernels`).
 
 ```mermaid
 flowchart TB
@@ -208,9 +211,11 @@ flowchart TB
   hooks["lib/partitor/hooks.py: Linux defaults"]
   windows["platforms/windows: replaces the hooks"]
   browser["platforms/browser: replaces the hooks, OCR and kernels in WebAssembly"]
+  linux["platforms/linux: the Rust kernels, optional"]
   core --> hooks
   windows -.->|"installs its hooks"| hooks
   browser -.->|"installs its hooks"| hooks
+  linux -.->|"installs its hooks"| hooks
 ```
 
 ## Contract for the diagrams

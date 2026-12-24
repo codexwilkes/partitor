@@ -30,13 +30,17 @@ For a player who wants the defaults (a local library, no questions):
 ```bash
 sudo apt install -y git
 sudo git clone https://github.com/codexwilkes/partitor /opt/partitor
-cd /opt/partitor && sudo git checkout --detach 1.7.5   # a release tag, not main
+cd /opt/partitor && sudo git checkout --detach 1.8.0   # a release tag, not main
 sudo bin/partitor-quick-install
 ```
 
 `partitor-quick-install` installs the missing apt packages, runs `partitor-init --yes`,
 puts the user who called `sudo` in the group `partitor`, and says what to do next. Options go
 to `partitor-init` (`--library PATH`, `--memory SIZE`). For a NAS (SMB library) use the steps below.
+
+Optional, for faster analysis of scans: install the Rust compiler before the last command, with `sudo apt install -y cargo`
+(Ubuntu 24.04: `cargo-1.91`). The installer then builds the Rust kernels (`platforms/linux/README.md`). You can do this later, too:
+install the compiler, then run `sudo bin/partitor-install`.
 
 ## Steps
 
@@ -48,6 +52,8 @@ to `partitor-init` (`--library PATH`, `--memory SIZE`). For a NAS (SMB library) 
    # SMB library: also cifs-utils
    # a score with German, Latin, Italian or French part names or titles (optional):
    sudo apt install tesseract-ocr-deu tesseract-ocr-lat tesseract-ocr-ita tesseract-ocr-fra
+   # faster analysis of scans (optional; Ubuntu 24.04: cargo-1.91): step 8 of the installer
+   sudo apt install cargo
    ```
 
    Tesseract reads the staff names, the titles and the bar numbers. partitor reads English (`eng`),
@@ -62,7 +68,7 @@ to `partitor-init` (`--library PATH`, `--memory SIZE`). For a NAS (SMB library) 
    ```bash
    sudo git clone https://github.com/codexwilkes/partitor /opt/partitor
    cd /opt/partitor
-   sudo git checkout --detach 1.7.5       # a release tag, not main
+   sudo git checkout --detach 1.8.0       # a release tag, not main
    ```
 
 3. Choose the storage (`STORAGE-LOCAL.md` or `STORAGE-SMB.md`).
@@ -124,10 +130,12 @@ In order (details in the header of `bin/partitor-install`):
 7. Compiles the bytecode of the engine package `lib/partitor` as root (a file
    that has no `.pyc`, or is newer than it). Checks that the user `partitor` can
    read every file of the package; if not, it warns and prints the fix command.
-8. Links `partitor`, `partitor-init` and `partitor-install` in
+8. Optional: builds the Rust kernels with `cargo` 1.88 or later. They make the analysis of scans
+   faster; the output is the same. Without cargo it warns and goes on (`platforms/linux/README.md`).
+9. Links `partitor`, `partitor-init` and `partitor-install` in
    `/usr/local/sbin` to the scripts in `bin/`.
-9. Runs the sandbox self-test.
-10. SMB library: checks `/etc/partitor/smb.cred`, writes the mount and automount
+10. Runs the sandbox self-test.
+11. SMB library: checks `/etc/partitor/smb.cred`, writes the mount and automount
    units, enables the automount, and checks the library as the sandbox user.
 
 `--check` reports without changing anything (exit 1 on a difference).
@@ -141,6 +149,7 @@ run. Keys: `PARTITOR_LIBRARY`, `PARTITOR_SMB_HOST`, `PARTITOR_SMB_SHARE`
 `PARTITOR_CPU_WEIGHT`, `PARTITOR_IO_WEIGHT`, `PARTITOR_RUNTIME_MAX`, `PARTITOR_MENU_RUNTIME_MAX`
 (`SANDBOX.md`); `PARTITOR_LIST_PAGE` (menu items per page, 5-200);
 `PARTITOR_CACHE` (`0` = no page-analysis cache; `SANDBOX.md`);
+`PARTITOR_KERNELS` (`0` = do not build or use the Rust kernels; `SANDBOX.md`; the installer reads it too);
 `PARTITOR_LOG_DIR` (a folder for a text log of each run; `OPERATING.md`);
 `PARTITOR_LOGO` (a PNG file for title and back pages; unset = the file `logo.png` in the
 library folder, if there is one, else no logo). Keep the file outside `/home`, `/root`

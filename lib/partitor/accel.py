@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Nathan Wilkes
-"""Accelerators of the analysis (DESIGN.md §12.6, "Kernels of the browser"): functions that a platform
-pack may give for a few heavy pixel operations. Without a pack every entry is None and the code of the
+"""Accelerators of the analysis (DESIGN.md §12.6, "Rust kernels on Linux" and "Kernels of the browser"): functions that a
+platform pack may give for a few heavy pixel operations. Without a pack every entry is None and the code of the
 analysis runs (cv2, numpy, and the numpy form of a kernel in npkernels).
 
 The modules of the stage-cache hash may not import `hooks`, so `cli_main.apply_pack` copies the

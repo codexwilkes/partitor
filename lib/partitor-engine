@@ -160,4 +160,14 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 from partitor.cli_main import main  # noqa: E402
 
 if __name__ == "__main__":
+    # The Rust kernels, when partitor-install built them (platforms/linux, docs/DESIGN.md §12.6).
+    # Without them, and after any fault here, the engine runs OpenCV and numpy: the same output, slower.
+    root = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+    if os.path.isdir(os.path.join(root, "kernels", "native")):
+        sys.path.insert(1, os.path.join(root, "platforms", "linux"))
+        try:
+            from partitor_linux import install
+            install()
+        except Exception as e:             # noqa: BLE001 - a command never fails because of the kernels
+            print(f"(kernels not used: {type(e).__name__}: {str(e)[:120]}; using OpenCV and numpy)", file=sys.stderr)
     sys.exit(main())

@@ -4,8 +4,9 @@
 
 The core is Linux. The functions here are the Linux behaviour. A platform pack (a package in
 platforms/<os>/, for example partitor_windows) calls install(pack) at its own entry point, before
-cli_main.main(); install replaces these functions with the pack's. The core never imports a pack,
-and on Linux no pack is installed (PACK is None).
+cli_main.main(); install replaces these functions with the pack's. The core never imports a pack.
+On Linux a pack is installed only when the Rust kernels are built (platforms/linux: the kernel hooks,
+morph to clef_screen); else PACK is None.
 
 Rules: this module imports nothing from the package and holds no platform code. Callers use
 `hooks.NAME` (rule R1: install rebinds the names). No module of the stage-cache hash
@@ -17,7 +18,7 @@ import os
 from pathlib import Path
 
 API = 10                         # 2: setup_hint; 3: ocr_runner, ocr_id; 4: ask_handler, event_handler; 5: can_fork; 6: ocr_langs; 7: morph, rotate, warp_y, clef_screen; 8: dewarp, components; 9: binarize, divide; 10: page_pool
-PACK = None                      # the installed pack (a module or object); None on Linux
+PACK = None                      # the installed pack (a module or object); None on Linux without the Rust kernels
 
 _GIB = 1 << 30
 

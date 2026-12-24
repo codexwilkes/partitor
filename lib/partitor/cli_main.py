@@ -366,11 +366,23 @@ def cmd_menu(a: argparse.Namespace) -> int:
                 _warn(f"menu:  no item {k}")
 
 
+def kernels_state() -> str:
+    """kernels_state -> what runs the kernels: 'Rust' when a kernel of the installed pack gives an answer here (in the
+    sandbox: its library can be read and loaded), else 'none' or 'built, but they do not run', with what runs then."""
+    fn = hooks.divide()
+    if fn is not None:
+        import numpy as np
+        if fn(np.full((1, 1), 100, np.uint8), np.full((1, 1), 200, np.uint8)) is not None:
+            return "Rust"
+    return f"{'none' if fn is None else 'built, but they do not run'} (OpenCV and numpy, the same output)"
+
+
 def sandbox_check(library: bool = False) -> int:
     """sandbox_check -> 0 when this process runs as the sandbox expects
     (DESIGN.md §8): not root, no network sockets, read-only system, /root
     hidden, working folder writable; with library: inbox/ and library/ of the
-    library folder writable. One line per item; used by the installer."""
+    library folder writable. The line `kernels` says whether the Rust kernels run; both
+    answers are ok. One line per item; used by the installer."""
     import socket
     import tempfile
     import pwd
@@ -406,6 +418,7 @@ def sandbox_check(library: bool = False) -> int:
                 res.append((f"library {sub_}", f"writable ({d})", True))
             except OSError as e:
                 res.append((f"library {sub_}", f"not writable ({d}: {e.strerror})", False))
+    res.append(("kernels", kernels_state(), True))
     for name, val, good in res:
         print(f"{'ok  ' if good else 'FAIL'} {name}: {val}")
     return 0 if all(g for _, _, g in res) else 1
@@ -506,20 +519,21 @@ def _guarded() -> int:
 
 def apply_pack() -> None:
     """apply_pack: a platform pack is installed (hooks.install, DESIGN.md §12.6): prepare its
-    console and put its values into the core. On Linux no pack is installed and this does not run.
+    console and put its values into the core. On Linux this runs only with the Rust kernels (platforms/linux).
     Values go into module data (vision._TESS: path, runner, id; library.LIBRARY_DEFAULT; console._UI:
     the question and event handlers; accel.ACCEL: the kernel functions), so the
-    modules of the stage-cache hash never import hooks. vision is imported here, not at the top: it loads the
-    image packages, which a light command (--version, list) must not load."""
-    from . import accel, vision
+    modules of the stage-cache hash never import hooks. vision is imported here, not at the top, and only for a pack with
+    its own OCR: it loads the image packages, which a light command (--version, list) must not load."""
+    from . import accel
     hooks.console_init()
-    tess = hooks.tesseract_path()
-    if tess:
-        vision._TESS["path"] = tess
-    runner = hooks.ocr_runner()
-    if runner is not None:
-        vision._TESS["runner"] = runner
-        vision._TESS["id"] = hooks.ocr_id()
+    tess, runner = hooks.tesseract_path(), hooks.ocr_runner()
+    if tess or runner is not None:
+        from . import vision
+        if tess:
+            vision._TESS["path"] = tess
+        if runner is not None:
+            vision._TESS["runner"] = runner
+            vision._TESS["id"] = hooks.ocr_id()
     lib = hooks.default_library()
     if lib:
         library.LIBRARY_DEFAULT = lib

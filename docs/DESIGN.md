@@ -1640,6 +1640,7 @@ the script and in `INSTALL.md`):
 | venv `<repo>/venv` | Create if missing (root-owned, read-only for `partitor`). Make it again (`--clear`) when `python3` is another Python version than the one in `pyvenv.cfg` (0.56.0: a system upgrade). Reinstall the pinned packages when the `requirements.txt` hash or the Python version changes (the stamp holds both). |
 | Bytecode of `lib/partitor` | Compile as root (`python -m compileall --invalidation-mode checked-hash`) when a `.py` file has no `.pyc` or is newer than it. The service user cannot write the read-only tree, so without the files Python compiles every module in memory at each start. `--check` reports a missing or old file. |
 | Package readability | As user `partitor`, every file of `lib/partitor` must be readable and every folder searchable. WARN with the fix command when not. |
+| Rust kernels (optional) | With `cargo` 1.88 or later: `platforms/linux/build-kernels.py` builds `kernels/native/libkernels-<id>.so` when there is none for the current sources (§12.6). No cargo, or a build that fails: WARN with the command, never a FAIL. `PARTITOR_KERNELS=0` in the settings: not built. |
 | Links | `partitor`, `partitor-init`, `partitor-install` in `/usr/local/sbin` -> `<repo>/bin/<name>`. |
 | Logo (optional) | Check `PARTITOR_LOGO` in the settings: WARN when the file is missing, lies where the sandbox cannot see it (`/home`, `/root`, `/run/user`, `/tmp`, `/var/tmp`) or cannot be read by user `partitor`. Check `<library>/logo.png` too, when it exists: WARN when user `partitor` cannot read it (silent when absent). Never a FAIL: without the logo the engine builds as before. |
 | Self-test | `partitor --sandbox-check`: every line must be ok. |
@@ -1749,6 +1750,7 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | 0 | `hooks` | The platform seam: Linux defaults that a platform pack may replace (§12.6) |
 | 0 | `accel` | The kernel functions of a platform pack (`ACCEL`), and `morph_ex` and the shortlist of the clef search (§12.6, 1.2.0) |
 | 0 | `npkernels` | The numpy form of the kernels `rotate`, `dewarp`, `binarize`, and `clef_screen` (§12.6, 1.7.4) |
+| 0 | `kernelcalls` | The checked functions of the kernel hooks on top of the Rust kernels, for the browser pack and the Linux pack (§12.6, 1.8.0) |
 | 0 | `outfile` | Writes of output files with one clear error when permission is denied (§12.6) |
 | 0 | `typography` | Fonts and text measure; cut and fold guides; fold-out assembly text |
 | 0 | `hbars` | The H-bar of a multi-bar rest: its look (`rest_bar`), its drawing, the merged measure |
@@ -2050,7 +2052,7 @@ Policy of the maintainer (keep it):
     answers of the hooks of the same names, and `None` for an input that a form does not take. The caller asks the pack's
     function (`accel.ACCEL`), then the numpy form, then runs its general code (a page smaller than the Sauvola window, two staff
     tracks at one row, staff lines that are not whole rows). So Linux, Windows, macOS, and a browser without SIMD run the same
-    method as the browser with SIMD, and a change of a method has to be made in two places: `kernels/src/lib.rs` and `npkernels`.
+    method as the kernels, and a change of a method has to be made in two places: `kernels/src/lib.rs` and `npkernels`.
     - `rotate` and `dewarp` work on 32 rows at a time (the arrays stay in the processor cache) in 32-bit integers, and skip each
       pixel whose 4 source pixels are white. `vision._sample` is the plain form of the same sampler; it serves the general code and the tests.
     - `binarize` computes the Sauvola window only at the pixels between the Otsu threshold and the paper guard, from whole-number
@@ -2072,13 +2074,30 @@ Policy of the maintainer (keep it):
     nothing under another name. Only two workers: each needs its own Pyodide (about 1 GB). On the server (12-page scan, 1.7.0)
     two workers are 1.52 times as fast as one. In a trial with 1.6.0, without the page loop, two gave 1.63 times, three 1.99 times, and four 2.24 times. Details:
     `docs/BROWSER-INTERNALS.md`, "Two workers".
-  - Kernels of the browser (1.2.0, output unchanged; "Linux" here is the code without a kernel). OpenCV in Pyodide has no SIMD, so a few heavy pixel steps took most of the
+  - Rust kernels on Linux (1.8.0, output unchanged). The crate of the browser, built for the computer, does the same steps
+    faster than the numpy forms: the whole analysis was 1.15 times as fast on a 2-page scan with one job, and 1.2 to 1.6 times on a 12-page
+    scan with 4 jobs (laptop, whose speed changes with its heat). One crate, one set of checked functions, two thin loaders:
+    - `kernelcalls` (level 0, no image package at its top) makes the function of each kernel hook: it checks the input, calls an object with
+      eight methods, and gives `None` when the input does not fit or the call raised. The object is `partitorKernels` of `web/kernels.js` in the browser, and
+      `partitor_linux.native.Native` (ctypes) on Linux. Each pack says where its object comes from and what a fault does.
+    - In the browser a fault in a kernel is an exception. On Linux it ends the process (`panic = "abort"`), so `kernelcalls` lets no input through that
+      could leave an array: type, contiguity, shapes, the index of a clef template, and the size of the matrices.
+    - The library is `kernels/native/libkernels-<id>.so`; `<id>` is made from the sources of the crate, so an old library is never used. `partitor-install`
+      runs `platforms/linux/build-kernels.py` as root: cargo builds a copy of the crate in a temporary folder without network, each kernel is compared with
+      the code of the core on made-up images, and only a library with the same answers is installed. The service user can only read it.
+    - The Rust compiler is a build tool only, and optional: `partitor-install` never fails because of the kernels. The library is not in the repository and not in a
+      release: a binary for each processor and C library would need its own build and trust.
+    - `lib/partitor-engine` installs the pack when the folder `kernels/native` exists; any error there gives one line and the run goes on.
+      `partitor --sandbox-check` names the form that runs. `PARTITOR_KERNELS=0` switches the kernels off. The tests run the launcher with, without, and with a broken library, and
+      compare all files of the output. G0 runs in both forms before a release that changes a kernel, `kernelcalls`, or `npkernels`.
+    - The stage-cache key does not name the form: both give the same bytes.
+  - Kernels of the browser (1.2.0, output unchanged; "Linux" here is the code without a kernel; Linux can use them too since 1.8.0, above). OpenCV in Pyodide has no SIMD, so a few heavy pixel steps took most of the
     analysis time (two ellipse morphologies of the clef window, the resampling of deskew and dewarp, the horizontal windows of
     the line mask, and 19,000 Gaussian blurs of the clef search). `kernels/` holds our own Rust code for them, built to one
     WebAssembly file with simd128 (`kernels.wasm`, about 71 KB; C ABI, no state, no threads). The engine reaches it through eight
     hooks: `morph`, `rotate`, `warp_y`, `clef_screen`, since 1.3.0 `dewarp` and `components`, and since 1.5.0
     `binarize` and `divide`. Each hook gives a
-    function or `None` (Linux: `None`); the
+    function or `None` (Linux without the kernels: `None`); the
     function may answer `None` for an input it does not take. `cli_main.apply_pack` puts the functions into `accel.ACCEL`
     (the modules of the stage-cache hash may not import `hooks`), and `vision._hwindow`, `vision.rotate`, `vision.dewarp`,
     `vision.flatten`, `vision.binarize`, `accel.morph_ex`, `accel.components` and `clef._clef_once` (through `accel.LabelScores`) ask `ACCEL` first and run the
@@ -2157,20 +2176,21 @@ Policy of the maintainer (keep it):
   protocol, below; Linux: `None`), `can_fork` (worker processes may be forked; Linux: `os.fork`
   exists; the browser: no), `page_pool` (analyse the pages of a score before the page loop, with other workers than
   forked processes; Linux: `None`; see "Two workers in the browser" below), and the kernel hooks `morph`, `rotate`, `warp_y`, `dewarp`, `components`, `binarize`, `divide` and `clef_screen` (a function that does one heavy
-  pixel operation for the platform, or `None`; Linux: `None`; see "Kernels of the browser" below) (`hooks.HOOKS`). `hooks.API` is the version of this list
+  pixel operation for the platform, or `None`; Linux: `None` without the pack `partitor_linux`; see "Rust kernels on Linux" and "Kernels of the browser" below) (`hooks.HOOKS`). `hooks.API` is the version of this list
   (2 since `setup_hint`, 3 since `ocr_runner` and `ocr_id`, 4 since `ask_handler` and
   `event_handler`, 5 since `can_fork`, 6 since `ocr_langs`, 7 since the kernel hooks, 8 since `dewarp` and `components`, 9 since `binarize` and `divide`, 10 since `page_pool`); a new hook raises it. `hooks` imports
   nothing from the package. Callers use `hooks.NAME` (rule R1: `install` rebinds the names).
 - **Platform packs.** A pack is a package in `platforms/<os>/` (Windows: `partitor_windows`;
-  the web browser: `partitor_browser` in `platforms/browser/`). It
+  the web browser: `partitor_browser` in `platforms/browser/`; the Rust kernels on Linux: `partitor_linux`). It
   depends on the core; the core never imports it. Its own entry point calls `hooks.install(pack)`,
   then `cli_main.main()`. `install` refuses a pack with another `API` or an unknown hook name. On
-  Linux no pack is installed (`hooks.PACK is None`) and no hook code runs at start.
+  Linux without the Rust kernels no pack is installed (`hooks.PACK is None`) and no hook code runs at start.
 - **Values into the core.** When a pack is installed, `cli_main.apply_pack` calls its
   `console_init` and puts its values into module data: `vision._TESS["path"]`,
   `vision._TESS["runner"]` and `["id"]`, `library.LIBRARY_DEFAULT`, and the functions of the kernel hooks
   into `accel.ACCEL` (a light level 0 module that the analysis modules ask; they may not import `hooks`). A data hook that returns
-  `None` keeps the core value.
+  `None` keeps the core value. `apply_pack` imports `vision` only for a pack with its own OCR, so a light command
+  (`list`) loads no image package on Linux with the kernels.
 - **OCR runner.** `vision.ocr_line` pads the crop and makes the gray image (ink 0, paper 255) on
   every system. Without a runner it sends the image as PNG to the tesseract program (`--psm 7`;
   bar numbers with the digit whitelist), as before; the languages of the text (`ocr_languages`) add `-l eng+deu`, and bar numbers

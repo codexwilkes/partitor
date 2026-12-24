@@ -8,6 +8,18 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.8.0 — 2026-12-24
+
+Linux can use the Rust kernels of the web app. The parts do not change.
+
+### Added
+- Linux: `partitor-install` builds the Rust kernels of the web app for this computer when it finds `cargo` 1.88 or later (`sudo apt install cargo`; Ubuntu 24.04: `cargo-1.91`). They make the analysis of scans faster; the output is the same. They are optional: without cargo the installer gives a `WARN` line, and partitor works as before (`platforms/linux/README.md`; the quick start of the README and `docs/INSTALL.md` name the command).
+- Setting `PARTITOR_KERNELS=0` in `/etc/default/partitor`: do not build or use the kernels.
+- `partitor --sandbox-check` has a line `kernels`: `Rust` when a kernel runs in the sandbox, or `none (OpenCV and numpy, the same output)`.
+
+### Changed
+- For developers: the browser pack and the new Linux pack (`platforms/linux/`) use the same checked functions for the kernel hooks, `lib/partitor/kernelcalls.py` (`docs/DESIGN.md` §12.6). The hook API stays 10.
+
 ## 1.7.5 — 2026-12-24
 
 Linux, Windows, and macOS read the text of a scan faster. The parts do not change.

@@ -96,10 +96,11 @@ class TestPtView(unittest.TestCase):
     def test_no_name_is_defined_in_two_modules(self):
         owners = object.__getattribute__(support.pt, "_owners")
         # A hook of a platform pack may share the name of the engine function it replaces (hooks.rotate and
-        # vision.rotate, 1.2.0), and npkernels holds the numpy form of some hooks under the same names (1.7.4).
+        # vision.rotate, 1.2.0), and npkernels (the numpy form, 1.7.4) and kernelcalls (the functions of the packs,
+        # 1.8.0) use the names of the hooks.
         # `pt.rotate` is then ambiguous and a test uses `vision.rotate`.
-        hook, forms = (importlib.import_module(f"partitor.{m}") for m in ("hooks", "npkernels"))
-        dup = {k: [m for m in v if not (m in (hook, forms) and k in hook.HOOKS)] for k, v in owners.items() if len(v) > 1}
+        same = [importlib.import_module(f"partitor.{m}") for m in ("hooks", "npkernels", "kernelcalls")]
+        dup = {k: [m for m in v if not (m in same and k in same[0].HOOKS)] for k, v in owners.items() if len(v) > 1}
         self.assertEqual({k: v for k, v in dup.items() if len(v) > 1}, {})
 
 

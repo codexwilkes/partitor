@@ -19,3 +19,6 @@ __pycache__/
 
 # Kernels build output (kernels/, platforms/browser/build-browser.py)
 /kernels/target/
+
+# Kernels of this computer (platforms/linux/build-kernels.py)
+/kernels/native/

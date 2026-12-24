@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Nathan Wilkes
-//! Kernels of the browser version of partitor (README.md).
+//! Kernels of partitor, for the browser and for Linux (README.md).
 //!
-//! C ABI, no wasm-bindgen, no state. The caller (platforms/browser/partitor_browser/pack.py, through
-//! web/worker.js) allocates with `alloc`, copies the input in, calls, copies the output out and frees with
-//! `dealloc`. Every pointer must be valid for the sizes given: there is no check (a wrong size traps in
-//! WebAssembly, `panic = "abort"`). The Python side checks dtype, shape and size before it calls.
+//! C ABI, no wasm-bindgen, no state. In the browser the caller (web/kernels.js) allocates with `alloc`, copies the
+//! input in, calls, copies the output out and frees with `dealloc`; on Linux (partitor_linux/native.py) the pointers are
+//! those of the numpy arrays. There is no check: a wrong size traps in WebAssembly and ends the process on Linux
+//! (`panic = "abort"`). lib/partitor/kernelcalls.py checks dtype, shape and size before a call.
 //!
 //! Exact kernels (the same bytes as the Python code or the cv2 call they replace): `morph`, `rotate`, `warp_y`,
 //! `dewarp` and `components` (1.3.0).

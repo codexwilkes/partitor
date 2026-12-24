@@ -328,6 +328,12 @@ class TestWrapper(unittest.TestCase):
         self.assertEqual(r.returncode, 2)
         self.assertIn("absolute", r.stderr)
 
+    def test_kernels_setting_passed_only_when_set(self):
+        self.run_w("--version")
+        self.assertFalse([a for a in self.args() if "PARTITOR_KERNELS" in a])
+        self.run_w("--version", extra={"PARTITOR_KERNELS": "0"})
+        self.assertIn("--setenv=PARTITOR_KERNELS=0", self.args())
+
     def test_logo_passed_only_when_set(self):
         self.make_share()
         self.run_w("list", cwd=self.tmp)
@@ -421,7 +427,8 @@ class SetupFixture(unittest.TestCase):
               "echo \"$last:x:999:999::$STUB_HOME:/usr/sbin/nologin\" > \"$STUB_PASSWD\"\n")
         # python3 inside the venv: does nothing, except `-m compileall DIR`, which logs
         # and writes an empty cpython-312 .pyc for every .py file of DIR, and `-c`, which
-        # prints STUB_PYVER (the Python version; empty: nothing)
+        # prints STUB_PYVER (the Python version; empty: nothing), and build-kernels.py, which logs, prints
+        # STUB_KERNELS (default: "kernels are built") and exits with STUB_KERNELS_RC (default 0)
         self.venv_py = os.path.join(self.tmp, "venv-python3")
         write(self.venv_py,
               "#!/bin/sh\ncase \"$*\" in *compileall*)\n"
@@ -429,7 +436,8 @@ class SetupFixture(unittest.TestCase):
               "  for a; do dir=$a; done\n"
               "  for f in \"$dir\"/*.py; do\n"
               "    mkdir -p \"$dir/__pycache__\"; : > \"$dir/__pycache__/$(basename \"$f\" .py).cpython-312.pyc\"\n"
-              "  done ;;\n-c*) [ -n \"$STUB_PYVER\" ] && echo \"$STUB_PYVER\" ;;\nesac\nexit 0\n")
+              "  done ;;\n*build-kernels.py*)\n  echo \"venv-python3 $*\" >> \"$STUB_LOG\"\n"
+              "  echo \"${STUB_KERNELS:-kernels are built}\"; exit \"${STUB_KERNELS_RC:-0}\" ;;\n-c*) [ -n \"$STUB_PYVER\" ] && echo \"$STUB_PYVER\" ;;\nesac\nexit 0\n")
         # runuser: runs the command as the current user; STUB_LOGO_UNREADABLE makes `test`
         # fail, STUB_PKG_UNREADABLE=PATH makes `find` report PATH as unreadable
         write(os.path.join(self.stubs, "runuser"),
@@ -625,6 +633,53 @@ class TestSetup(SetupFixture):
         r = self.run_s()
         self.assertIn("compiled bytecode of lib/partitor (1 file(s))", r.stdout)
         self.assertIn("compileall", self.calls())
+
+    def kernels(self):
+        path = os.path.join(self.opt, "platforms", "linux", "build-kernels.py")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        write(path, "")
+        return path
+
+    def test_kernels_are_built_by_the_script_with_the_python_of_the_venv(self):
+        path = self.kernels()
+        r = self.run_s(extra={"STUB_KERNELS": "built the kernels: x.so"})
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(f"venv-python3 {path}\n", self.calls())
+        self.assertIn("ok   built the kernels: x.so", r.stdout)
+        os.remove(self.log)
+        r = self.run_s("--check")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(self.calls(), f"venv-python3 {path} --check\n")
+        self.assertIn("ok   kernels are built", r.stdout)
+
+    def test_kernels_never_fail_the_installation(self):
+        self.kernels()
+        for args, rc, text, want in (
+                ((), "4", "kernels are not built: cargo 1.88 or later is missing",
+                 ("WARN kernels are not built: cargo 1.88 or later is missing (optional, for speed)",
+                  "Run: sudo apt install cargo   (Ubuntu 24.04: cargo-1.91) ; then run partitor-install again")),
+                (("--check",), "3", "kernels are not built for the current sources",
+                 ("WARN kernels are not built for the current sources", "Run: sudo ")),
+                (("--dry-run",), "3", "kernels are not built for the current sources",
+                 ("todo kernels are not built for the current sources",)),
+                ((), "1", "kernels are not built: cargo build failed",
+                 ("WARN kernels are not built: cargo build failed", "the same output, slower"))):
+            r = self.run_s(*args, extra={"STUB_KERNELS": text, "STUB_KERNELS_RC": rc})
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            for w in want:
+                self.assertIn(w, r.stdout)
+
+    def test_kernels_are_not_built_when_switched_off_or_without_the_script(self):
+        r = self.run_s()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("WARN kernels not built:", r.stdout)
+        self.kernels()
+        self.configure(smb=False, cred=False, extra="PARTITOR_KERNELS=Off\n")
+        os.remove(self.log)
+        r = self.run_s()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("ok   kernels switched off (PARTITOR_KERNELS=Off)", r.stdout)
+        self.assertNotIn("build-kernels", self.calls())
 
     def test_check_reports_missing_bytecode_and_writes_nothing(self):
         self.run_s()

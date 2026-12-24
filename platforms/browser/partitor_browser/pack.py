@@ -13,10 +13,11 @@ kernel hooks give None, and the questions go to input() as on Linux.
 API must equal partitor.hooks.API; HOOKS names the hooks this pack replaces."""
 from __future__ import annotations
 
+from partitor import kernelcalls
+
 API = 10
 HOOKS = ("available_memory", "console_init", "ocr_runner", "ocr_id", "ocr_langs", "default_library", "setup_hint",
-         "ask_handler", "event_handler", "can_fork", "page_pool", "morph", "rotate", "warp_y", "dewarp", "components",
-         "binarize", "divide", "clef_screen")
+         "ask_handler", "event_handler", "can_fork", "page_pool", *kernelcalls.NAMES)
 LIBRARY = "/partitor"            # the IndexedDB folder (IDBFS) that web/worker.js mounts
 _GIB = 1 << 30
 BEFORE_ASK: list = []            # functions (question) that run before each question (entry: the proof)
@@ -151,10 +152,9 @@ def event_handler():
     return event
 
 
-# ---- the kernels (kernels/, web/kernels.js): morph, rotate, warp_y, dewarp, components, clef_screen ----
+# ---- the kernels (kernels/, web/kernels.js): the functions of partitor.kernelcalls, which the Linux pack has too ----
 # The numpy arrays go to JavaScript as they are (web/kernels.js reads their bytes through getBuffer, 1.3.0), and an
-# image answer is copied into a numpy array made here: one copy each way.
-KERNEL_LIMIT = 1 << 28           # bytes of one array that goes to the module: 256 MiB (wasm32 has 4 GiB at most)
+# image answer is copied into a numpy array made in Python: one copy each way.
 _KERNEL_STATE = {"failed": False}    # a kernel that raised: all kernels stay off for this run (one log line)
 
 
@@ -169,236 +169,20 @@ def _kernels():
     return getattr(js, "partitorKernels", None)
 
 
-def _u8_2d(a, limit: int = KERNEL_LIMIT) -> bool:
-    """_u8_2d -> True when a is a 2-D C-contiguous uint8 numpy array that the kernels take (not empty, inside limit)."""
-    import numpy as np
-    return (isinstance(a, np.ndarray) and a.dtype == np.uint8 and a.ndim == 2 and a.size > 0
-            and a.flags.c_contiguous and a.size <= limit)
-
-
 def _kernel_failed(name: str, e: Exception) -> None:
-    """_kernel_failed: one line in the log, the kernels off; the engine runs the code of Linux from here on."""
+    """_kernel_failed: one line in the log, the kernels off; the engine runs OpenCV and numpy from here on."""
     if not _KERNEL_STATE["failed"]:
         _KERNEL_STATE["failed"] = True
         print(f"(kernel {name} failed: {type(e).__name__}: {str(e)[:120]}; using OpenCV and numpy)")
 
 
-def _c(a, dtype):
-    """_c -> a C-contiguous numpy array of dtype (a itself when it is one)."""
-    import numpy as np
-    return np.ascontiguousarray(a, dtype)
+def _kernel_hook(name: str):
+    """_kernel_hook -> the hook function `name`: it gives the function that calls the kernel, None without kernels."""
+    def hook():
+        return None if _kernels() is None else getattr(kernelcalls, name)(_kernels, _kernel_failed)
+    hook.__name__ = hook.__qualname__ = name
+    hook.__doc__ = f"{name} -> partitor.kernelcalls.{name} on partitorKernels; None without the kernels."
+    return hook
 
 
-def _runs(kernel):
-    """_runs -> the kernel as a flat list of (dy, x0, x1) runs relative to the anchor (cv2's default: the centre,
-    (rows // 2, cols // 2)), or None when a row of the kernel is not one run of ones, or the kernel is empty."""
-    import numpy as np
-    if kernel.ndim != 2 or kernel.size == 0:
-        return None
-    ay, ax = kernel.shape[0] // 2, kernel.shape[1] // 2
-    out: list[int] = []
-    for i in range(kernel.shape[0]):
-        nz = np.flatnonzero(kernel[i])
-        if len(nz) == 0:
-            continue
-        if nz[-1] - nz[0] + 1 != len(nz):
-            return None
-        out += [i - ay, int(nz[0]) - ax, int(nz[-1]) + 1 - ax]
-    return out or None
-
-
-def morph():
-    """morph -> a function (src, mode, kernel) -> uint8 array or None, using partitorKernels.morph; None
-    without the kernels. The function gives None (the engine then calls cv2) for a src that is not a 2-D uint8
-    C-contiguous array, a mode outside 0..3, or a kernel that is not one run of ones in each row."""
-    if _kernels() is None:
-        return None
-
-    def run(src, mode, kernel):
-        k = _kernels()
-        if k is None or not _u8_2d(src) or mode not in (0, 1, 2, 3):
-            return None
-        import numpy as np
-        runs = _runs(np.asarray(kernel))
-        if runs is None:
-            return None
-        out = np.empty_like(src)
-        try:
-            k.morph(src, src.shape[0], src.shape[1], np.array(runs, np.int32), int(mode), out)
-            return out
-        except Exception as e:             # noqa: BLE001 - never fail the analysis because of a kernel
-            _kernel_failed("morph", e)
-            return None
-    return run
-
-
-def rotate():
-    """rotate -> a function (grey, a, b) -> uint8 array or None, using partitorKernels.rotate; None without
-    the kernels. The function gives None for a grey that is not a 2-D uint8 C-contiguous array."""
-    if _kernels() is None:
-        return None
-
-    def run(grey, a, b):
-        k = _kernels()
-        if k is None or not _u8_2d(grey):
-            return None
-        import numpy as np
-        out = np.empty_like(grey)
-        try:
-            k.rotate(grey, grey.shape[0], grey.shape[1], int(a), int(b), out)
-            return out
-        except Exception as e:             # noqa: BLE001
-            _kernel_failed("rotate", e)
-            return None
-    return run
-
-
-def warp_y():
-    """warp_y -> a function (grey, mapy) -> uint8 array or None, using partitorKernels.warpY; None without the
-    kernels. The function gives None unless grey is a 2-D uint8 C-contiguous array and mapy a float32
-    C-contiguous array of the same shape."""
-    if _kernels() is None:
-        return None
-
-    def run(grey, mapy):
-        k = _kernels()
-        import numpy as np
-        if (k is None or not _u8_2d(grey) or not isinstance(mapy, np.ndarray) or mapy.dtype != np.float32
-                or mapy.shape != grey.shape or not mapy.flags.c_contiguous):
-            return None
-        out = np.empty_like(grey)
-        try:
-            k.warpY(grey, grey.shape[0], grey.shape[1], mapy, out)
-            return out
-        except Exception as e:             # noqa: BLE001
-            _kernel_failed("warp_y", e)
-            return None
-    return run
-
-
-def dewarp():
-    """dewarp -> a function (grey, ya, da) -> uint8 array or None, using partitorKernels.dewarp (1.3.0); None
-    without the kernels. The function gives None unless grey is a 2-D uint8 C-contiguous array, ya holds one or
-    more finite, strictly increasing values and da is a finite (len(ya), width) array: then the core runs the
-    np.interp loop and warp_y."""
-    if _kernels() is None:
-        return None
-
-    def run(grey, ya, da):
-        k = _kernels()
-        if k is None or not _u8_2d(grey):
-            return None
-        import numpy as np
-        ya, da = _c(ya, np.float64).ravel(), _c(da, np.float64)
-        if (not len(ya) or da.shape != (len(ya), grey.shape[1]) or not np.isfinite(ya).all()
-                or not np.isfinite(da).all() or (len(ya) > 1 and not (np.diff(ya) > 0).all())
-                or da.nbytes > KERNEL_LIMIT):
-            return None
-        out = np.empty_like(grey)
-        try:
-            k.dewarp(grey, grey.shape[0], grey.shape[1], ya, da, out)
-            return out
-        except Exception as e:             # noqa: BLE001
-            _kernel_failed("dewarp", e)
-            return None
-    return run
-
-
-def components():
-    """components -> a function (src, connectivity) -> (n, labels, stats, centroids) or None, using
-    partitorKernels.components (1.3.0); None without the kernels. The function gives None unless src is a 2-D uint8
-    C-contiguous array whose labels fit KERNEL_LIMIT and connectivity is 8 or 4; then the core calls cv2."""
-    if _kernels() is None:
-        return None
-
-    def run(src, connectivity):
-        k = _kernels()
-        if k is None or not _u8_2d(src, KERNEL_LIMIT // 4) or connectivity not in (8, 4):
-            return None
-        import numpy as np
-        h, w = src.shape
-        labels = np.empty((h, w), np.int32)
-        try:
-            r = k.components(src, h, w, int(connectivity), labels)
-            n = int(r[0])
-            stats = np.frombuffer(r[1].to_py(), np.int32).reshape(n, 5).copy()
-            cents = np.frombuffer(r[2].to_py(), np.float64).reshape(n, 2).copy()
-            return n, labels, stats, cents
-        except Exception as e:             # noqa: BLE001
-            _kernel_failed("components", e)
-            return None
-    return run
-
-
-def binarize():
-    """binarize -> a function (norm, otsu, guard) -> bool array or None, using partitorKernels.binarize; None without
-    the kernels. The function gives None (the engine then runs cv2.boxFilter) unless norm is a 2-D uint8 C-contiguous
-    array with at least 41 rows and columns, the window of vision.sauvola."""
-    if _kernels() is None:
-        return None
-
-    def run(norm, otsu, guard):
-        k = _kernels()
-        if k is None or not _u8_2d(norm) or min(norm.shape) < 41:
-            return None
-        import numpy as np
-        out = np.empty_like(norm)
-        try:
-            k.binarize(norm, norm.shape[0], norm.shape[1], int(otsu), int(guard), out)
-            return out.view(bool)
-        except Exception as e:             # noqa: BLE001
-            _kernel_failed("binarize", e)
-            return None
-    return run
-
-
-def divide():
-    """divide -> a function (grey, bg) -> uint8 array or None, using partitorKernels.divide; None without the
-    kernels. The function gives None unless grey and bg are 2-D uint8 C-contiguous arrays of one shape."""
-    if _kernels() is None:
-        return None
-
-    def run(grey, bg):
-        k = _kernels()
-        if k is None or not _u8_2d(grey) or not _u8_2d(bg) or grey.shape != bg.shape:
-            return None
-        import numpy as np
-        out = np.empty_like(grey)
-        try:
-            k.divide(grey, bg, out)
-            return out
-        except Exception as e:             # noqa: BLE001
-            _kernel_failed("divide", e)
-            return None
-    return run
-
-
-def clef_screen():
-    """clef_screen -> a function (a, lines, colmask, m, taps, templates, cand) -> float64 array or None, using
-    partitorKernels.clefScores; None without the kernels."""
-    if _kernels() is None:
-        return None
-
-    def run(a, lines, colmask, m, taps, templates, cand):
-        k = _kernels()
-        if k is None:
-            return None
-        import numpy as np
-        try:
-            h, w = a.shape
-            if not (lines.shape == colmask.shape == (h, w)) or a.size > KERNEL_LIMIT or not templates or not len(cand):
-                return None
-            meta, bits, off = [], [], 0
-            for ty, tpl in templates:
-                th, tw = tpl.shape
-                meta += [int(ty), th, tw, off]
-                bits.append(np.ascontiguousarray(tpl, np.uint8).ravel())
-                off += th * tw
-            u8 = lambda x: _c(x, np.uint8)     # noqa: E731
-            res = k.clefScores(u8(a), u8(lines), u8(colmask), h, w, int(m), _c(taps, np.float32),
-                               np.array(meta, np.int32), np.concatenate(bits), np.array(cand, np.int32).ravel())
-            return np.frombuffer(res.to_py(), np.float64).copy()
-        except Exception as e:             # noqa: BLE001
-            _kernel_failed("clef_screen", e)
-            return None
-    return run
+morph, rotate, warp_y, dewarp, components, binarize, divide, clef_screen = (_kernel_hook(n) for n in kernelcalls.NAMES)

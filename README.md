@@ -79,7 +79,7 @@ for you. No questions.
 ```bash
 sudo apt install -y git
 sudo git clone https://github.com/codexwilkes/partitor /opt/partitor
-cd /opt/partitor && sudo git checkout --detach 1.7.5
+cd /opt/partitor && sudo git checkout --detach 1.8.0
 sudo bin/partitor-quick-install
 ```
 
@@ -87,6 +87,18 @@ Then log out and log in again. Copy a score PDF into
 `/var/lib/partitor/library/inbox/` and run `sudo partitor`. Choose "new from
 inbox"; partitor asks which staff is which part. The
 [Terminal guide](https://partitor.ca/guide/terminal/) walks through a piece.
+
+**Optional: faster analysis of scans.** partitor can use kernels written in Rust for the
+heaviest steps. The output is the same with them and without them. Install the Rust compiler
+before the last command above; the installer then builds the kernels:
+
+```bash
+sudo apt install -y cargo   # Ubuntu 26.04: about 700 MB. Ubuntu 24.04: cargo-1.91, about 1.1 GB
+```
+
+If partitor is installed already, install the compiler, then run
+`sudo /opt/partitor/bin/partitor-install`. Check it: `sudo partitor --sandbox-check` says
+`kernels: Rust`. More: `platforms/linux/README.md`.
 
 Ubuntu 24.04: the pinned packages install and the tests pass (CPython 3.12.3).
 The installer is not tested there yet.

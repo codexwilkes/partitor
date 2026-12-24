@@ -7,20 +7,26 @@
     lib.components(src, connectivity), lib.binarize(norm, otsu, guard), lib.divide(grey, bg), lib.clef_scores(...)
 
 The tests need `cargo` (CI has it). A computer without it fails the tests with a message: they do not skip, so a
-missing toolchain cannot hide a missing test. `adapter(lib)` gives the hook functions of the browser pack's
-shape, so the same arrays can go through vision, clef and the pack on Linux."""
+missing toolchain cannot hide a missing test. `adapter(lib)` gives the hook functions that both packs make
+(partitor.kernelcalls), so the tests run the code of the Linux pack."""
 from __future__ import annotations
 
-import ctypes
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 CRATE = ROOT / "kernels"
+for _p in (str(ROOT / "platforms" / "linux"), str(ROOT / "lib")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+from partitor import kernelcalls  # noqa: E402
+from partitor_linux import native  # noqa: E402
+
 _LIB: "Native | None" = None
 
 
@@ -52,96 +58,54 @@ def build() -> Path:
 
 
 class Native:
-    """The kernels as Python functions of numpy arrays (what pack.py does with partitorKernels)."""
+    """The kernels as Python functions of numpy arrays that give their answer: the class of the Linux pack
+    (platforms/linux, partitor_linux.native.Native), without the checks of partitor.kernelcalls. `k` is that object."""
 
     def __init__(self, path: Path):
-        self.lib = ctypes.CDLL(str(path))
-        sz, vp = ctypes.c_size_t, ctypes.c_void_p
-        self.lib.morph.argtypes = [vp, vp, sz, sz, vp, sz, ctypes.c_uint32]
-        self.lib.rotate.argtypes = [vp, vp, sz, sz, ctypes.c_int64, ctypes.c_int64]
-        self.lib.warp_y.argtypes = [vp, vp, sz, sz, vp]
-        self.lib.clef_scores.argtypes = [vp, vp, vp, sz, sz, sz, vp, sz, vp, vp, sz, vp, vp]
-        self.lib.dewarp.argtypes = [vp, vp, sz, sz, vp, sz, vp]
-        self.lib.binarize.argtypes = [vp, vp, sz, sz, ctypes.c_int32, ctypes.c_int32]
-        self.lib.divide.argtypes = [vp, vp, vp, sz]
-        for f in (self.lib.morph, self.lib.rotate, self.lib.warp_y, self.lib.dewarp, self.lib.binarize, self.lib.divide,
-                  self.lib.clef_scores):
-            f.restype = None
-        self.lib.components.argtypes = [vp, sz, sz, ctypes.c_uint32, vp]
-        self.lib.components.restype = vp
-        self.lib.dealloc.argtypes = [vp, sz]
-        self.lib.dealloc.restype = None
+        self.k = native.Native(path)
+
+    def _image(self, name: str, page, *args) -> np.ndarray:
+        page = np.ascontiguousarray(page, np.uint8)
+        out = np.zeros_like(page)
+        getattr(self.k, name)(page, page.shape[0], page.shape[1], *args, out)
+        return out
 
     def morph(self, src: np.ndarray, mode: int, runs: list[int]) -> np.ndarray:
-        src = np.ascontiguousarray(src, np.uint8)
-        r = np.array(runs, np.int32)
-        dst = np.zeros_like(src)
-        self.lib.morph(src.ctypes.data, dst.ctypes.data, src.shape[0], src.shape[1], r.ctypes.data, len(runs) // 3, mode)
-        return dst
+        return self._image("morph", src, np.array(runs, np.int32), mode)
 
     def rotate(self, grey: np.ndarray, a: int, b: int) -> np.ndarray:
-        grey = np.ascontiguousarray(grey, np.uint8)
-        dst = np.zeros_like(grey)
-        self.lib.rotate(grey.ctypes.data, dst.ctypes.data, grey.shape[0], grey.shape[1], a, b)
-        return dst
+        return self._image("rotate", grey, a, b)
 
     def warp_y(self, grey: np.ndarray, mapy: np.ndarray) -> np.ndarray:
-        grey = np.ascontiguousarray(grey, np.uint8)
-        mapy = np.ascontiguousarray(mapy, np.float32)
-        dst = np.zeros_like(grey)
-        self.lib.warp_y(grey.ctypes.data, dst.ctypes.data, grey.shape[0], grey.shape[1], mapy.ctypes.data)
-        return dst
+        return self._image("warpY", grey, np.ascontiguousarray(mapy, np.float32))
 
     def dewarp(self, grey: np.ndarray, ya, da) -> np.ndarray:
-        grey = np.ascontiguousarray(grey, np.uint8)
-        ya = np.ascontiguousarray(ya, np.float64).ravel()
-        da = np.ascontiguousarray(da, np.float64)
-        dst = np.zeros_like(grey)
-        self.lib.dewarp(grey.ctypes.data, dst.ctypes.data, grey.shape[0], grey.shape[1], ya.ctypes.data, len(ya),
-                        da.ctypes.data)
-        return dst
+        return self._image("dewarp", grey, np.ascontiguousarray(ya, np.float64).ravel(), np.ascontiguousarray(da, np.float64))
 
     def components(self, src: np.ndarray, connectivity: int = 8) -> tuple:
         src = np.ascontiguousarray(src, np.uint8)
-        h, w = src.shape
-        labels = np.zeros((h, w), np.int32)
-        p = self.lib.components(src.ctypes.data, h, w, connectivity, labels.ctypes.data)
-        n = ctypes.cast(p, ctypes.POINTER(ctypes.c_uint32))[0]
-        raw = ctypes.string_at(p, 8 + 36 * n)
-        self.lib.dealloc(p, 8 + 36 * n)
-        cents = np.frombuffer(raw[8:8 + 16 * n], np.float64).reshape(n, 2).copy()
-        stats = np.frombuffer(raw[8 + 16 * n:], np.int32).reshape(n, 5).copy()
-        return n, labels, stats, cents
+        labels = np.zeros(src.shape, np.int32)
+        n, stats, cents = self.k.components(src, *src.shape, connectivity, labels)
+        return n, labels, np.frombuffer(stats, np.int32).reshape(n, 5).copy(), np.frombuffer(cents, np.float64).reshape(n, 2).copy()
 
     def binarize(self, norm: np.ndarray, otsu: int, guard: int) -> np.ndarray:
-        norm = np.ascontiguousarray(norm, np.uint8)
-        dst = np.zeros_like(norm)
-        self.lib.binarize(norm.ctypes.data, dst.ctypes.data, norm.shape[0], norm.shape[1], otsu, guard)
-        return dst.view(bool)
+        return self._image("binarize", norm, otsu, guard).view(bool)
 
     def divide(self, grey: np.ndarray, bg: np.ndarray) -> np.ndarray:
         grey, bg = np.ascontiguousarray(grey, np.uint8), np.ascontiguousarray(bg, np.uint8)
-        dst = np.zeros_like(grey)
-        self.lib.divide(grey.ctypes.data, bg.ctypes.data, dst.ctypes.data, grey.size)
-        return dst
+        out = np.zeros_like(grey)
+        self.k.divide(grey, bg, out)
+        return out
 
     def clef_scores(self, a, lines, colmask, m, taps, templates, cand) -> np.ndarray:
         a, lines, colmask = (np.ascontiguousarray(x, np.uint8) for x in (a, lines, colmask))
-        h, w = a.shape
-        taps = np.ascontiguousarray(taps, np.float32)
-        meta, bits, off = [], [], 0
+        meta, bits, off = [], [np.zeros(1, np.uint8)], 1
         for ty, tpl in templates:
-            th, tw = tpl.shape
-            meta += [int(ty), th, tw, off]
+            meta += [int(ty), *tpl.shape, off]
             bits.append(np.ascontiguousarray(tpl, np.uint8).ravel())
-            off += th * tw
-        meta = np.array(meta, np.int32)
-        bits = np.concatenate(bits) if bits else np.zeros(1, np.uint8)
-        cd = np.array(cand, np.int32).ravel()
-        out = np.zeros(len(cand), np.float64)
-        self.lib.clef_scores(a.ctypes.data, lines.ctypes.data, colmask.ctypes.data, h, w, m, taps.ctypes.data, len(taps),
-                             meta.ctypes.data, bits.ctypes.data, len(cand), cd.ctypes.data, out.ctypes.data)
-        return out
+            off += tpl.size
+        return self.k.clefScores(a, lines, colmask, *a.shape, m, np.ascontiguousarray(taps, np.float32), np.array(meta, np.int32),
+                                 np.concatenate(bits), np.array(cand, np.int32).ravel())
 
 
 def load() -> Native:
@@ -164,16 +128,8 @@ def runs_of(kernel: np.ndarray) -> list[int]:
 
 
 def adapter(lib: Native) -> dict:
-    """adapter -> the accel.ACCEL functions on top of the native kernels (what apply_pack puts there)."""
-    def morph(src, mode, kernel):
-        if not (isinstance(src, np.ndarray) and src.dtype == np.uint8 and src.ndim == 2 and src.size):
-            return None
-        return lib.morph(src, mode, runs_of(kernel))
-    return {"morph": morph,
-            "rotate": lambda grey, a, b: lib.rotate(grey, a, b),
-            "warp_y": lambda grey, mapy: lib.warp_y(grey, mapy),
-            "dewarp": lambda grey, ya, da: lib.dewarp(grey, ya, da),
-            "components": lambda src, connectivity: lib.components(src, connectivity),
-            "binarize": lambda norm, otsu, guard: lib.binarize(norm, otsu, guard) if min(norm.shape) >= 41 else None,
-            "divide": lambda grey, bg: lib.divide(grey, bg),
-            "clef_screen": lib.clef_scores}
+    """adapter -> the accel.ACCEL functions on top of the native kernels, as the Linux pack makes them (what apply_pack
+    puts there). An exception in a call is an error of the test, not a reason to go on with the code of the core."""
+    def failed(name: str, e: Exception) -> None:
+        raise e
+    return {name: getattr(kernelcalls, name)(lambda: lib.k, failed) for name in kernelcalls.NAMES}

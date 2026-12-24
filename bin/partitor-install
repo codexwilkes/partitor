@@ -36,6 +36,12 @@
 #   6b. Package readability: as the service user, every file in <repo>/lib/partitor
 #      must be readable and every folder searchable. WARN with the fix command
 #      when not (an unreadable module stops every command at the first import).
+#   6c. Rust kernels (optional, for speed; platforms/linux/README.md): when cargo is there,
+#      <repo>/platforms/linux/build-kernels.py builds <repo>/kernels/native/libkernels-<id>.so
+#      as root (no network), compares its output with the code of the engine, and installs it.
+#      Built again only when the sources in <repo>/kernels change. No cargo, or a build that
+#      fails: WARN; the engine then gives the same output, slower. PARTITOR_KERNELS=0 in the
+#      config: not built.
 #   7. Links in /usr/local/sbin: partitor, partitor-init, partitor-install
 #      (each -> <repo>/bin/<name>).
 #   7a. Logo (optional, PARTITOR_LOGO in the config): WARN when the file is
@@ -53,6 +59,7 @@
 #      the same library check. NAS not reachable: WARN.
 #
 # CHANGELOG:
+#   1.8.0 - Step 6c: the Rust kernels, when cargo is installed.
 #   0.6.1 - Step 6b runs from /, so it does not depend on the folder of the caller.
 #   0.6.0 - Step 7b: WARN when the service user cannot read <library>/logo.png.
 #   0.5.0-dev.1 - Steps 6a (bytecode of lib/partitor, checked-hash, as root) and
@@ -350,6 +357,32 @@ if [[ -d "$PKG" ]]; then
     fi
   fi
 fi
+
+# 6c. the Rust kernels (optional): without them the engine gives the same output, slower
+KERNELS="$ROOT/platforms/linux/build-kernels.py"
+kernels_setting="$(cfg PARTITOR_KERNELS)"
+case "${kernels_setting,,}" in
+  0|off|no|false) ok "kernels switched off (PARTITOR_KERNELS=$kernels_setting)" ;;
+  *)
+    if [[ ! -f "$KERNELS" ]]; then
+      warn "kernels not built: $KERNELS not found"
+    elif [[ ! -x "$VENV/bin/python3" ]]; then
+      say "kernels not built (venv missing)"
+    else
+      args=()
+      if (( CHECK )); then args=(--check); fi
+      out="$("$VENV/bin/python3" "$KERNELS" "${args[@]}" 2>&1)" && rc=0 || rc=$?
+      case "$rc" in
+        0) ok "${out:-kernels are built}" ;;
+        3) if (( DRY )); then needs "$out"; else warn "$out"; fi
+           echo "  Run: sudo $ROOT/bin/partitor-install" ;;
+        4) warn "$out (optional, for speed)"
+           echo "  Run: sudo apt install cargo   (Ubuntu 24.04: cargo-1.91) ; then run partitor-install again" ;;
+        *) warn "$out"
+           echo "  The engine runs without them: the same output, slower. See platforms/linux/README.md" ;;
+      esac
+    fi ;;
+esac
 
 # 7. links: partitor (wrapper), partitor-init, partitor-install
 for name in partitor partitor-init partitor-install; do

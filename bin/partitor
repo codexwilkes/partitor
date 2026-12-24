@@ -82,6 +82,8 @@
 #                                         (unset: logo.png in the library, if any)
 #   PARTITOR_CACHE        (default on)    0 = do not keep or use the page-analysis cache
 #                                         (cache/ in the item folder)
+#   PARTITOR_KERNELS      (default on)    0 = do not use the Rust kernels that partitor-install built
+#                                         (platforms/linux/README.md): the same output, slower
 #   PARTITOR_LOG_DIR      (default none)  absolute folder (not below /home: ProtectHome) that user
 #                                         partitor can write; letters, digits and . _ / - only (as the
 #                                         library path); each run writes run-<date>-<time>-<pid>.log
@@ -124,6 +126,7 @@ PARTITOR_LIBRARY="/var/lib/partitor/library"
 PARTITOR_SMB_HOST=""
 PARTITOR_LOGO="${PARTITOR_LOGO:-}"
 PARTITOR_CACHE="${PARTITOR_CACHE:-}"
+PARTITOR_KERNELS="${PARTITOR_KERNELS:-}"
 LOG_DIR_ENV="${PARTITOR_LOG_DIR:-}"
 PARTITOR_LOG_DIR=""
 LIBRARY_TIMEOUT=20
@@ -264,6 +267,7 @@ exec "$RUN" --quiet --collect --wait "$mode" \
   --setenv=PARTITOR_COLOR="$color" --setenv=PYTHONUNBUFFERED=1 \
   ${PARTITOR_LOGO:+--setenv=PARTITOR_LOGO="$PARTITOR_LOGO"} \
   ${PARTITOR_CACHE:+--setenv=PARTITOR_CACHE="$PARTITOR_CACHE"} \
+  ${PARTITOR_KERNELS:+--setenv=PARTITOR_KERNELS="$PARTITOR_KERNELS"} \
   ${PARTITOR_LOG_DIR:+--setenv=PARTITOR_LOG_DIR="$PARTITOR_LOG_DIR"} \
   -p ProtectSystem=strict -p ProtectHome=yes -p PrivateTmp=yes \
   -p PrivateDevices=yes -p PrivateNetwork=yes -p NoNewPrivileges=yes \

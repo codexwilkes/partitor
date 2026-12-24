@@ -53,13 +53,13 @@ not change; a row that goes away keeps its ID with the status of the time.
 
 | Status | Rows |
 |---|---|
-| Yes | 186 |
+| Yes | 187 |
 | Typed | 2 |
 | Partial | 4 |
 | No | 0 |
 | Dev | 10 |
 | N/A | 25 |
-| Total | 227 |
+| Total | 228 |
 
 The counts are of the rows of sections 1 to 6. Section 7 lists 9 functions of the web app only.
 
@@ -380,6 +380,7 @@ layout key as a list (a choice), a number field with its range, or a text field 
 | E12 | Pieces on one page of the library menu | `PARTITOR_LIST_PAGE` | N/A | The page shows every piece (C04). |
 | E13 | Run the engine as root (tests) | `PARTITOR_ALLOW_ROOT` | N/A | No root in a browser. |
 | E14 | Settings of the wrapper and the installers | `PARTITOR_CPU_WEIGHT`, `PARTITOR_IO_WEIGHT`, `PARTITOR_RUNTIME_MAX`, `PARTITOR_MENU_RUNTIME_MAX`, `PARTITOR_SMB_HOST`, `PARTITOR_SMB_SHARE`, `PARTITOR_NAS`, `PARTITOR_SHARE`, `PARTITOR_CRED_OWNER`, `PARTITOR_DEFAULTS`, `PARTITOR_ENGINE`, `PARTITOR_INIT`, `PARTITOR_INSTALL`, `PARTITOR_WRAPPER`, `PARTITOR_PREFIX`, `PARTITOR_ROOT`, `PARTITOR_STATE`, `PARTITOR_SVC_USER`, `PARTITOR_RUNUSER`, `PARTITOR_SYSTEMD_RUN`, `PARTITOR_SYSTEMCTL`, `PARTITOR_MEMINFO`, `PARTITOR_SKIP_SELFTEST`, `PARTITOR_TEST_NONROOT` | N/A | Linux tools only (E01 to E03). |
+| E15 | Turn the Rust kernels off | `PARTITOR_KERNELS` | Yes | On Linux the kernels are optional (`platforms/linux/README.md`). In the web app they are on; `?kernels=0` in the address turns them off. The output is the same. |
 
 ## 6 How the engine works and what it makes
 
