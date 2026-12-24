@@ -1710,8 +1710,10 @@ lists what a run would change (exit 0).
   `tools/bench-detect.sh [--jobs N] [--runs N] SCAN.pdf` measures the page analysis (`detect`) of one scan:
   one job by default (the web app runs one), an empty cache, a header with version, CPU and scan hash, and one
   tab-separated row per run. Compare figures of the same version, scan and jobs only.
-  `tools/bench-web.sh [--node PATH] [--runs N] SCAN.pdf` measures `detect` of the web engine (Pyodide in Node, one core)
-  in the same output shape, and `tools/bench-web-bundle.sh OUT.tgz` packs the built web files and the runner for a computer
+  `tools/bench-web.sh [--node PATH] [--runs N] [--workers 1|2] SCAN.pdf` measures `detect` of the web engine (Pyodide in Node)
+  in the same output shape, with one worker (the default, one core) or with two (§12.6). The header and the fourth field of a
+  row give the workers, and a run with two workers in which the helper did no page is a failed run.
+  `tools/bench-web-bundle.sh OUT.tgz` packs the built web files and the runner with its helper for a computer
   without a clone of the repository (Node 20 is downloaded and checked when it is missing).
 - `tests/test_ci.py` fails when the number of discovered tests falls below
   `MIN_TESTS`. Raise that number with every step that adds tests.

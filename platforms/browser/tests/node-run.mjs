@@ -16,7 +16,8 @@
 // comes after MS milliseconds. Prints "PROOF <title> <page has a picture ...>", "PAGE <title> <index> <first byte>",
 // "LATE <ms>" (how long the answer waited for the work ahead) and "AFTER <s>" (from there to the first proof).
 // PARTITOR_TWO=1: two workers (web/pool.js): the helper is a thread (node-helper.mjs). "ready" waits until it is loaded before the
-// command starts; "dies": it ends in the middle of its first page. Prints "HELPER <pages that it did>".
+// command starts; "dies": it ends in the middle of its first page. Prints "HELPER <pages that it did>". pool.js is the one of web/
+// (the working tree); in a bundle of tools/bench-web-bundle.sh, with dist/ beside this file, it is the one of DIST.
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
@@ -75,7 +76,8 @@ if (process.env.PARTITOR_STOP_AT) {
 let helper = null, helped = [];
 if (process.env.PARTITOR_TWO) {
   const { Worker } = await import("node:worker_threads");
-  const pool = path.join(import.meta.dirname, "..", "web", "pool.js");
+  const bundle = fs.existsSync(path.join(import.meta.dirname, "dist", "build.json"));   // the same test as tools/bench-web.sh
+  const pool = bundle ? path.join(path.resolve(dist), "pool.js") : path.join(import.meta.dirname, "..", "web", "pool.js");
   const { POOL, poolMain } = createRequire(import.meta.url)(pool);
   let ctl = null;
   const main = poolMain((m, transfer) => {         // as onHelper of web/index.html

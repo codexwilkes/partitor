@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Nathan Wilkes
 // The helper of node-run.mjs (PARTITOR_TWO): a worker thread that does what helperStart of web/worker.js does in the browser,
-// with the files of DIST and the engine of ENGINE_ZIP.
+// with the files of DIST and the engine of ENGINE_ZIP. tools/bench-web-bundle.sh packs it for a measurement with two workers.
 import { createRequire } from "node:module";
 import { parentPort, workerData } from "node:worker_threads";
 import fs from "node:fs";

@@ -65,7 +65,7 @@ Chromium with another `engine.zip` beside the page.
   the 12-page scan 290 s with 1.2.5 and 178 s with 1.3.0 (one run each); native Linux, one job, about 37 s and 35 s for
   the 2-page scan. The laptop figures show the gain of each version; they are not public figures (other load on the laptop
   spreads them). Figures in public text come from one partitor version, measured on a server with `tools/bench-detect.sh`
-  (native) and `tools/bench-web.sh` (the web engine; `tools/bench-web-bundle.sh` packs it for a server), with the same scan.
+  (native) and `tools/bench-web.sh` (the web engine, `--workers 2` for two workers; `tools/bench-web-bundle.sh` packs it for a server), with the same scan.
 
   The 12-page scan on a server (Intel i3-N300, 8 cores), partitor 1.7.0, 3 runs each, one run after the other, load below 1.5
   at the start:

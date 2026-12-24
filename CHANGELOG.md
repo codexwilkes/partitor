@@ -8,6 +8,17 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.7.3 — 2026-12-24
+
+A fix of a measuring tool for developers. No change of the program or its output.
+
+### Added
+- `tools/bench-web.sh --workers 1|2`: the speed of the web engine with one worker (the default) or with two. The header has a line `# workers:`, the fourth field of a row gives the workers (it was always 1), and with two workers each `# run` line names the pages that the helper did. `PARTITOR_TWO=ready` in the environment still works; the option wins.
+
+### Fixed
+- `tools/bench-web-bundle.sh`: a bundle can measure two workers. Before, it stopped with "Cannot find module": the helper of the runner was not packed, and the runner looked for `pool.js` outside the folder of the bundle. The script also stops when a file for two workers is missing.
+- `tools/bench-web.sh`: with two workers, a helper that did no page is a failed run with a message. Before, the time of one worker came out as the time of two. A scan with fewer than 3 pages uses one worker by design; the message says so.
+
 ## 1.7.2 — 2026-12-23
 
 A button to stop on each form of the web app. No change of output.
