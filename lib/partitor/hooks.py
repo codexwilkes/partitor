@@ -126,8 +126,8 @@ def morph():
 
 
 def rotate():
-    """rotate -> a function (grey, a, b) -> array or None, or None. Linux: None, which keeps the numpy code of
-    vision.rotate. grey is a 2-D uint8 array, a and b the integers round(cos * 2**30) and round(sin * 2**30) of
+    """rotate -> a function (grey, a, b) -> array or None, or None. Linux: None, which keeps the numpy form,
+    npkernels.rotate. grey is a 2-D uint8 array, a and b the integers round(cos * 2**30) and round(sin * 2**30) of
     the angle. The function gives the rotated image with the integer bilinear sampler of vision._sample (the same
     bytes), or None for an input it does not take."""
     return None
@@ -142,8 +142,8 @@ def warp_y():
 
 
 def dewarp():
-    """dewarp -> a function (grey, ya, da) -> array or None, or None (1.3.0). Linux: None, which keeps the np.interp
-    loop and the resampling of vision.dewarp. grey is a 2-D uint8 array, ya the float64 rows of the tracks in
+    """dewarp -> a function (grey, ya, da) -> array or None, or None (1.3.0). Linux: None, which keeps the numpy form,
+    npkernels.dewarp. grey is a 2-D uint8 array, ya the float64 rows of the tracks in
     increasing order, da a float64 array (len(ya), width): the displacement of each track per column. The function
     gives the image that vision.dewarp makes from them (source row y + np.interp(y, ya, da[:, x]) as float32, then
     the sampler of warp_y: the same bytes), or None for an input it does not take."""
@@ -161,7 +161,7 @@ def components():
 
 def binarize():
     """binarize -> a function (norm, otsu, guard) -> bool array or None, or None. Linux: None, which keeps the
-    cv2.boxFilter code of vision.binarize. norm is a 2-D uint8 array (the flattened grey), otsu and guard whole numbers.
+    numpy form, npkernels.binarize. norm is a 2-D uint8 array (the flattened grey), otsu and guard whole numbers.
     The function gives (norm < otsu) | (vision.sauvola(norm) & (norm < guard)): the same bytes as a C-contiguous,
     writable bool array, or None for an input it does not take."""
     return None
@@ -177,7 +177,7 @@ def divide():
 
 def clef_screen():
     """clef_screen -> a function (a, lines, colmask, m, taps, templates, cand) -> float64 array or None, or None.
-    Linux: None, which keeps the loop over all candidates in clef._clef_once. The arrays a, lines, colmask are
+    Linux: None, which keeps the numpy form, npkernels.clef_screen. The arrays a, lines, colmask are
     2-D 0/1 images of one staff start, m the shift margin in columns, taps the float32 Gaussian taps, templates a
     list of (ty, glyph) with a 2-D bool glyph, cand a list of (template index, tx). The function gives an
     approximate score of each candidate (normalised cross-correlation, error far below accel.CLEF_SCREEN_EPS), or

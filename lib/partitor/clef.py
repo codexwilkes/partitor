@@ -1082,6 +1082,8 @@ def _clef_once(owner: np.ndarray, line_px: np.ndarray, st: Staff,
     tails and taller old C clefs no longer mislead."""
     import cv2
     import numpy as np
+
+    from . import npkernels
     b = clef_blob(owner, line_px, st, idx, sp, thick)
     if b is None:
         return "?", -1.0
@@ -1132,7 +1134,7 @@ def _clef_once(owner: np.ndarray, line_px: np.ndarray, st: Staff,
         den = float(np.sqrt((bT * bT).sum()) * nA)
         return float((bA * bT).sum()) / den if den > 0 else 0.0
 
-    scores = accel.LabelScores(plan, exact, (A, lines, colmask, m, sig))
+    scores = accel.LabelScores(plan, exact, (A, lines, colmask, m, sig), npkernels.clef_screen)
     try:
         return _clef_choice(b, scores, st, sp, rows)
     except accel.Untrusted:

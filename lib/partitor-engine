@@ -154,6 +154,9 @@ import sys
 # The package sits next to this file. The explicit path keeps `python3 -I` and a start
 # through a symlink working (neither puts this folder on the path by itself).
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+# One BLAS thread, before numpy is loaded: threads make the small matrix products of the clef
+# search slower (partitor.npkernels), above all with several jobs. A value of the operator stays.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 from partitor.cli_main import main  # noqa: E402
 
 if __name__ == "__main__":

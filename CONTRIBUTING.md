@@ -150,6 +150,7 @@ name. The modules and their import levels (`tools/modules.txt`):
 | 0 | `record` | The item record across versions: stamp, migrations, known keys |
 | 0 | `hooks` | Platform seam (Linux defaults) |
 | 0 | `accel` | Kernel functions of a platform pack (`ACCEL`), `morph_ex`, the clef shortlist |
+| 0 | `npkernels` | The numpy form of the kernels `rotate`, `dewarp`, `binarize`, `clef_screen` |
 | 0 | `outfile` | Output writes, clear error |
 | 0 | `typography` | Fonts, text measure |
 | 0 | `hbars` | H-bar of a multi-bar rest: look, drawing, merged measure |

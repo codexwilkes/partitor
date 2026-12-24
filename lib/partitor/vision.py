@@ -12,10 +12,12 @@ import cv2
 import numpy as np
 import pymupdf
 
+from . import npkernels
 from .accel import ACCEL, morph_ex
 from .config import DEWARP_MIN_PX, MAX_SKEW_DEG, PAPER_GUARD, TRACK_BANDS, TUNE
 from .mapping import _NUMERALS, fold_accents
 from .model import Staff
+from .npkernels import COEF_BITS, SUB_BITS
 
 
 # =============================================================================
@@ -71,7 +73,10 @@ def binarize(norm: np.ndarray) -> np.ndarray:
         out = fast(norm, int(otsu), PAPER_GUARD)      # otsu of a uint8 image is a whole number
         if out is not None:
             return out
-    glob = norm < otsu
+    out = npkernels.binarize(norm, int(otsu), PAPER_GUARD)
+    if out is not None:
+        return out
+    glob = norm < otsu                              # a page smaller than the window
     loc = sauvola(norm) & (norm < PAPER_GUARD)
     return glob | loc
 
@@ -98,8 +103,7 @@ def estimate_skew(ink: np.ndarray) -> float:
 # OpenCV version and in WebAssembly. cv2.warpAffine and cv2.remap are not bit-exact: OpenCV 4.11
 # and 5.0 differ by up to 5 grey levels on 6% of a deskewed page, and the SIMD and the plain path
 # of one build differ too; a clef read on a near tie then changed (DESIGN.md §12.6).
-SUB_BITS = 10                  # source positions in 1/1024 px
-_COEF_BITS = 30                # cos and sin of the deskew angle, rounded to 2^-30
+# The numpy code that does it fast is in npkernels; _sample is the plain form of it.
 _STRIP = 256                   # rows a step: bounded memory (WebAssembly)
 
 
@@ -124,30 +128,17 @@ def _sample(grey: np.ndarray, X: np.ndarray, Y: np.ndarray) -> np.ndarray:
 def rotate(grey: np.ndarray, deg: float) -> np.ndarray:
     """rotate <grey> <deg> -> grey turned by deg about the image centre
     (counter-clockwise for deg > 0, the sense of cv2.getRotationMatrix2D),
-    bilinear, white outside. Integer arithmetic (see SUB_BITS)."""
+    bilinear, white outside. Integer arithmetic (npkernels.rotate)."""
     if abs(deg) < 0.05:
         return grey
-    h, w = grey.shape
-    a = round(math.cos(math.radians(deg)) * (1 << _COEF_BITS))
-    b = round(math.sin(math.radians(deg)) * (1 << _COEF_BITS))
+    a = round(math.cos(math.radians(deg)) * (1 << COEF_BITS))
+    b = round(math.sin(math.radians(deg)) * (1 << COEF_BITS))
     fast = ACCEL["rotate"]                          # a platform kernel: the same bytes (hooks.rotate)
     if fast is not None:
         got = fast(grey, a, b)
         if got is not None:
             return got
-    # source of the target pixel (x, y), centre c = (w/2, h/2), in doubled
-    # coordinates (2x - w) so that a half-pixel centre stays exact:
-    # sx = a(x - cx) - b(y - cy) + cx,  sy = b(x - cx) + a(y - cy) + cy
-    sh = _COEF_BITS + 1 - SUB_BITS
-    half = 1 << (sh - 1)
-    dx = 2 * np.arange(w, dtype=np.int64) - w
-    out = np.empty_like(grey)
-    for y0 in range(0, h, _STRIP):
-        dy = 2 * np.arange(y0, min(h, y0 + _STRIP), dtype=np.int64)[:, None] - h
-        X = (a * dx[None, :] - b * dy + (w << _COEF_BITS) + half) >> sh
-        Y = (b * dx[None, :] + a * dy + (h << _COEF_BITS) + half) >> sh
-        out[y0:y0 + dy.shape[0]] = _sample(grey, X, Y)
-    return out
+    return npkernels.rotate(grey, a, b)
 
 
 def run_lengths(ink: np.ndarray) -> tuple[int, int]:
@@ -325,12 +316,15 @@ def dewarp(grey: np.ndarray, tracks: list, w: int, h: int
     dmax = float(np.abs(Da).max())
     if dmax < DEWARP_MIN_PX:
         return grey, 0.0
-    fast = ACCEL["dewarp"]                          # a platform kernel: the loop below and warp_y (hooks.dewarp)
+    fast = ACCEL["dewarp"]                          # a platform kernel: all of what follows (hooks.dewarp)
     if fast is not None:
         got = fast(grey, Ya, Da)
         if got is not None:
             return got, dmax
-    rows = np.arange(h, dtype=np.float32)
+    got = npkernels.dewarp(grey, Ya, Da)
+    if got is not None:
+        return got, dmax
+    rows = np.arange(h, dtype=np.float32)           # two tracks at one row: np.interp decides
     mapy = np.empty((h, w), np.float32)
     for x in range(w):
         mapy[:, x] = rows + np.interp(rows, Ya, Da[:, x])

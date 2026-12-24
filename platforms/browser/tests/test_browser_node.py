@@ -501,6 +501,14 @@ class NodeEngineTests(unittest.TestCase):
         "test_exact_speed.TestSourceHash.test_same_imports_for_every_module",
         "test_exact_speed.TestSourceHash.test_same_module_list_and_hash",
         "test_exact_speed.TestSourceHash.test_tricky_syntax",
+        # the numpy form of the kernels (1.7.4): a browser without SIMD runs it, with the numpy and the cv2 of Pyodide
+        "test_exact_speed.TestNumpyKernels.test_binarize",
+        "test_exact_speed.TestNumpyKernels.test_binarize_leaves_a_page_smaller_than_the_window",
+        "test_exact_speed.TestNumpyKernels.test_dewarp",
+        "test_exact_speed.TestNumpyKernels.test_dewarp_takes_only_finite_rows_that_increase",
+        "test_exact_speed.TestNumpyKernels.test_rotate",
+        "test_exact_speed.TestNumpyKernels.test_rotate_of_a_white_and_of_a_black_page",
+        "test_exact_speed.TestNumpyKernels.test_vision_dewarp_of_two_tracks_at_one_row_is_the_loop",
     )
 
     def test_justify_tests_pass_in_32_bit_webassembly(self):

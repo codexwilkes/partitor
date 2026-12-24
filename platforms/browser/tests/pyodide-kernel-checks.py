@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Nathan Wilkes
 """Run inside Pyodide by node-kernels.mjs (test_browser_node.py): the browser pack's kernel hooks, with the real
-kernels.wasm behind js.partitorKernels, against cv2 4.11 and the numpy code of vision on random arrays. Prints one
+kernels.wasm behind js.partitorKernels, against cv2 4.11 and the numpy code of vision and npkernels on random arrays; the
+clef search with the kernel and with the numpy form against the full search. Prints one
 JSON object of counts: {"checked": {...}, "bad": {...}}."""
 import json
 import math
@@ -9,7 +10,7 @@ import math
 import cv2
 import numpy as np
 
-from partitor import accel, clef, hooks, vision
+from partitor import accel, clef, hooks, npkernels, vision
 from partitor_browser import pack
 from partitor.model import Staff
 
@@ -17,7 +18,7 @@ hooks.install(pack)
 fast = {n: getattr(hooks, n)() for n in ("morph", "rotate", "warp_y", "dewarp", "components", "binarize", "divide", "clef_screen")}
 assert all(f is not None for f in fast.values()), fast
 rng = np.random.default_rng(1234)
-checked = {"morph": 0, "rect": 0, "rotate": 0, "warp_y": 0, "dewarp": 0, "components": 0, "binarize": 0, "divide": 0, "hwindow": 0, "clef_calls": 0}
+checked = {"morph": 0, "rect": 0, "rotate": 0, "warp_y": 0, "dewarp": 0, "components": 0, "binarize": 0, "divide": 0, "hwindow": 0, "clef_calls": 0, "clef_numpy": 0}
 bad = {k: 0 for k in checked}
 
 for h, w in ((1, 1), (5, 9), (47, 61), (120, 200)):
@@ -177,7 +178,14 @@ for i, (kind, line) in enumerate((("G", 2), ("F", 4), ("C", 3), ("G", 2), ("C", 
     sp = (14, 18, 22, 27, 31, 36)[i]
     owner, line_px, st, sp, thick = staff_start(kind, line, sp)
     accel.ACCEL.update({k: None for k in accel.ACCEL})
-    want = clef._clef_once(owner, line_px, st, 0, sp, thick)
+    form, npkernels.clef_screen = npkernels.clef_screen, lambda *a: None
+    want = clef._clef_once(owner, line_px, st, 0, sp, thick)       # no approximate scores: every candidate
+    npkernels.clef_screen = form
+    if accel.CLEF_SCREEN["calls"] != 2 * i:
+        bad["clef_numpy"] += 1
+    checked["clef_numpy"] += 1
+    if clef._clef_once(owner, line_px, st, 0, sp, thick) != want or accel.CLEF_SCREEN["calls"] != 2 * i + 1:
+        bad["clef_numpy"] += 1
     accel.ACCEL["clef_screen"] = fast["clef_screen"]
     got = clef._clef_once(owner, line_px, st, 0, sp, thick)
     checked["clef_calls"] += 1

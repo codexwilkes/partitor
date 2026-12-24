@@ -30,12 +30,12 @@ Yes, at [app.partitor.ca](https://app.partitor.ca/). It runs partitor inside the
 
 asked: web slow; browser slower than Linux; why so slow; how long does it take; speed; more cores; phone; Stop; faster than Linux
 
-No. The web app runs the same partitor as Linux, inside your browser. In our test it was faster than Linux with one job. On a large computer it analyses two pages at once, and then it was also faster than Linux with 4 jobs.
+Usually, yes. The web app runs the same partitor as Linux, inside your browser. But Linux can use more processor cores at the same time, and it became faster in December 2026.
 
 - **Two pages at once, on a large computer.** With 8 GB of memory or more and 8 processor threads or more, Chrome and Edge analyse two pages at the same time. Other browsers do not tell the web app how much memory the computer has, so there it analyses one page after another. Linux can run more jobs (4 is usual on a server).
 - **WebAssembly SIMD.** partitor's own code does the heaviest image steps with SIMD (one instruction for many pixels). A browser without it takes several times as long.
 
-Test on a small server (Intel i3-N300), 12-page scan:
+Test on a small server (Intel i3-N300), 12-page scan, before Linux became faster in December 2026:
 
 | Where | Time |
 |---|---|

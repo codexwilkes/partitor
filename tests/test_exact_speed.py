@@ -12,7 +12,9 @@ from __future__ import annotations
 import ast
 import copy
 import hashlib
+import math
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -28,7 +30,7 @@ from support import LIB  # noqa: E402
 
 if LIB not in sys.path:
     sys.path.insert(0, LIB)
-from partitor import accel, analysis, ownership, stagecache, vision  # noqa: E402
+from partitor import accel, analysis, npkernels, ownership, stagecache, vision  # noqa: E402
 from partitor.config import (  # noqa: E402
     BAND_MARGIN, BARNUM_ZONE_SP, BRACKET_MAX_SP, BRACKET_ZONE_SP, D_BARNUM, D_BRACKET, D_EDGE, D_LABEL, D_NOISE,
     DISCARD_NAMES, GATE_CLASSES, LABEL_ABOVE_SP, OWN_DISCARD, OWN_HEADER_BASE, OWN_NONE, THIN_VERTICAL_SP,
@@ -678,6 +680,172 @@ class TestHwindowViews(unittest.TestCase):
             accel.ACCEL["morph"] = old
         self.assertTrue(any(view for _, view in seen))
         self.assertTrue(all(dt == np.uint8 for dt, _ in seen))
+
+
+# ---- 1.7.4: rotate, dewarp and binarize of npkernels against the code of vision in 1.7.3
+def ref_rotate(grey, a, b):
+    """the loop of vision.rotate: 256 rows a step, int64"""
+    h, w = grey.shape
+    sh = 30 + 1 - vision.SUB_BITS
+    half = 1 << (sh - 1)
+    dx = 2 * np.arange(w, dtype=np.int64) - w
+    out = np.empty_like(grey)
+    for y0 in range(0, h, 256):
+        dy = 2 * np.arange(y0, min(h, y0 + 256), dtype=np.int64)[:, None] - h
+        X = (a * dx[None, :] - b * dy + (w << 30) + half) >> sh
+        Y = (b * dx[None, :] + a * dy + (h << 30) + half) >> sh
+        out[y0:y0 + dy.shape[0]] = vision._sample(grey, X, Y)
+    return out
+
+
+def ref_dewarp(grey, ya, da):
+    """the loop of vision.dewarp: np.interp for each column, then the samples"""
+    h, w = grey.shape
+    rows = np.arange(h, dtype=np.float32)
+    mapy = np.empty((h, w), np.float32)
+    for x in range(w):
+        mapy[:, x] = rows + np.interp(rows, ya, da[:, x])
+    X = np.arange(w, dtype=np.int64)[None, :] << vision.SUB_BITS
+    out = np.empty_like(grey)
+    for y0 in range(0, h, 256):
+        Y = np.rint(mapy[y0:y0 + 256].astype(np.float64) * (1 << vision.SUB_BITS)).astype(np.int64)
+        out[y0:y0 + Y.shape[0]] = vision._sample(grey, np.broadcast_to(X, Y.shape), Y)
+    return out
+
+
+def ref_binarize(norm, otsu, guard):
+    """the last lines of vision.binarize: the Sauvola window of the whole page"""
+    return (norm < otsu) | (vision.sauvola(norm) & (norm < guard))
+
+
+class TestNumpyKernels(unittest.TestCase):
+    """npkernels.rotate, dewarp and binarize: the bytes of the code before 1.7.4 (the reference functions)."""
+
+    def pages(self, seed, n, low=1, high=200):
+        """n pages: noise, print on white paper, and print on grey paper; sizes low to high, and around the step of 32 rows"""
+        rng = np.random.default_rng(seed)
+        for i in range(n):
+            h, w = (int(v) for v in rng.integers(low, high, 2))
+            if i % 4 == 0:
+                h = max(low, int(rng.choice([31, 32, 33, 63, 64, 65, 96])))
+            page = np.full((h, w), 255, np.uint8)
+            if i % 3 == 0:
+                page = rng.integers(0, 256, (h, w), np.uint8)
+            else:
+                for _ in range(10):
+                    y, x = int(rng.integers(0, h)), int(rng.integers(0, w))
+                    page[y:y + int(rng.integers(1, 9)), x:x + int(rng.integers(1, 50))] = rng.integers(0, 255)
+                if i % 3 == 2:
+                    page = np.minimum(page, rng.integers(225, 256, (h, w), np.uint8))
+                page = cv2.blur(page, (3, 3)) if min(h, w) > 3 else page
+            yield rng, page
+
+    def same(self, got, want, *what):
+        self.assertEqual((got.dtype, got.shape), (want.dtype, want.shape), what)
+        self.assertEqual(got.tobytes(), want.tobytes(), what)
+
+    def test_rotate(self):
+        for i, (rng, page) in enumerate(self.pages(31, 120)):
+            deg = (0.05, -0.05, 1.3, -2.9, 45.0, 90.0, 180.0, -7.0)[i % 8] if i % 2 else float(rng.uniform(-3, 3))
+            a, b = (round(f(math.radians(deg)) * (1 << 30)) for f in (math.cos, math.sin))
+            self.same(npkernels.rotate(page, a, b), ref_rotate(page, a, b), page.shape, deg)
+
+    def test_rotate_of_a_white_and_of_a_black_page(self):
+        a, b = (round(f(math.radians(1.7)) * (1 << 30)) for f in (math.cos, math.sin))
+        for grey in (0, 255):
+            page = np.full((70, 90), grey, np.uint8)
+            self.same(npkernels.rotate(page, a, b), ref_rotate(page, a, b), grey)
+        self.assertTrue((npkernels.rotate(page, a, b) == 255).all())
+
+    def test_dewarp(self):
+        for i, (rng, page) in enumerate(self.pages(32, 160)):
+            h, w = page.shape
+            n = i % 5 + 1
+            if i % 2:                              # rows of tracks on whole numbers: a row exactly on a track
+                ya = np.sort(rng.choice(np.arange(-4, h + 12), n, replace=False)).astype(np.float64)
+            else:
+                ya = np.sort(rng.uniform(-5, h + 5, n))
+            amp = (0.4, 3.0, 25.0, 400.0)[i % 4]   # 400: far outside the page
+            da = np.array([amp * np.sin(np.arange(w) / rng.uniform(9, 90) + rng.uniform(0, 6)) for _ in range(n)])
+            self.assertTrue((np.diff(ya) > 0).all())
+            self.same(npkernels.dewarp(page, ya, da), ref_dewarp(page, ya, da), page.shape, n, amp)
+
+    def test_dewarp_takes_only_finite_rows_that_increase(self):
+        page = np.zeros((40, 30), np.uint8)
+        flat = np.zeros((2, 30))
+        for ya in ([5.0, 5.0], [9.0, 5.0], [5.0, float("nan")], [5.0, float("inf")]):
+            self.assertIsNone(npkernels.dewarp(page, np.array(ya), flat), ya)
+        self.assertIsNone(npkernels.dewarp(page, np.array([5.0, 9.0]), flat + float("nan")))
+        self.assertIsNone(npkernels.dewarp(page, np.zeros(0), flat[:0]))
+
+    def test_vision_dewarp_of_two_tracks_at_one_row_is_the_loop(self):
+        rng = np.random.default_rng(33)
+        page = rng.integers(0, 256, (90, 80), np.uint8)
+        fits = [40 + 5 * np.sin(np.arange(80) / 9.0), 40 + 5 * np.sin(np.arange(80) / 9.0)]
+        with mock.patch.object(vision, "track_fit", lambda t, w: fits[t]):
+            got, dmax = vision.dewarp(page, [0, 1], 80, 90)
+        mean = float(np.mean(fits[0]))
+        self.same(got, ref_dewarp(page, np.array([mean, mean]), np.array([f - mean for f in fits])))
+        self.assertGreater(dmax, 4)
+
+    def test_binarize(self):
+        for i, (rng, page) in enumerate(self.pages(34, 150, low=41, high=170)):
+            otsu = int(cv2.threshold(page, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[0])
+            for o, guard in ((otsu, vision.PAPER_GUARD), (int(rng.integers(0, 256)), 230), (240, 230), (0, 256), (0, 0)):
+                self.same(npkernels.binarize(page, o, guard), ref_binarize(page, o, guard), page.shape, o, guard)
+
+    def test_binarize_leaves_a_page_smaller_than_the_window(self):
+        page = np.random.default_rng(35).integers(0, 256, (90, 90), np.uint8)
+        for shape in ((40, 90), (90, 40), (40, 40), (1, 1)):
+            small = page[:shape[0], :shape[1]].copy()
+            self.assertIsNone(npkernels.binarize(small, 128, 230))
+            otsu = int(cv2.threshold(small, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[0])
+            with mock.patch.dict(accel.ACCEL, {k: None for k in accel.ACCEL}):
+                self.same(vision.binarize(small), ref_binarize(small, otsu, vision.PAPER_GUARD), shape)
+        for shape in ((41, 41), (41, 90), (42, 60)):
+            part = page[:shape[0], :shape[1]].copy()
+            self.same(npkernels.binarize(part, 128, 230), ref_binarize(part, 128, 230), shape)
+
+    def test_vision_asks_the_numpy_form_with_the_arguments_of_the_hook(self):
+        page = cv2.blur(np.random.default_rng(36).integers(0, 256, (80, 70), np.uint8), (5, 5))
+        asked = []
+
+        def spy(name):
+            real = getattr(npkernels, name)
+            return mock.patch.object(npkernels, name, lambda *a: (asked.append((name, a[1:])), real(*a))[1])
+        with mock.patch.dict(accel.ACCEL, {k: None for k in accel.ACCEL}), spy("rotate"), spy("binarize"):
+            vision.rotate(page, 1.0)
+            vision.binarize(page)
+        otsu = int(cv2.threshold(page, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[0])
+        self.assertEqual(asked, [("rotate", (round(math.cos(math.radians(1)) * (1 << 30)), round(math.sin(math.radians(1)) * (1 << 30)))),
+                                 ("binarize", (otsu, vision.PAPER_GUARD))])
+
+
+class TestOneBlasThread(unittest.TestCase):
+    """1.7.4: the entry points set OPENBLAS_NUM_THREADS=1 before numpy is loaded; a value of the operator stays."""
+
+    CODE = """import os, runpy, sys
+seen = []
+class Watch:
+    def find_spec(self, name, path=None, target=None):
+        if name in ("numpy", "partitor.cli_main"):
+            seen.append(os.environ.get("OPENBLAS_NUM_THREADS"))
+sys.meta_path.insert(0, Watch())
+runpy.run_path(sys.argv[1], run_name="not_main")
+print(seen[0], os.environ["OPENBLAS_NUM_THREADS"])"""
+
+    def run_entry(self, path, **env):
+        clean = {k: v for k, v in os.environ.items() if k != "OPENBLAS_NUM_THREADS"}
+        root = Path(LIB).parent
+        clean["PYTHONPATH"] = os.pathsep.join([LIB, str(root / "platforms" / "windows")])
+        r = subprocess.run([sys.executable, "-c", self.CODE, str(root / path)], capture_output=True, text=True, env={**clean, **env})
+        self.assertEqual(r.returncode, 0, r.stderr[-1500:])
+        return r.stdout.split()
+
+    def test_each_entry_point(self):
+        for path in ("lib/partitor-engine", "lib/partitor/__main__.py", "platforms/windows/partitor_windows/__main__.py"):
+            self.assertEqual(self.run_entry(path), ["1", "1"], path)
+            self.assertEqual(self.run_entry(path, OPENBLAS_NUM_THREADS="3"), ["3", "3"], path)
 
 
 if __name__ == "__main__":

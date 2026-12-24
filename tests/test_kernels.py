@@ -3,9 +3,9 @@
 """Tests of the kernels (kernels/, DESIGN.md §12.6 "Kernels of the browser") and of the engine call sites that use them.
 
 The Rust crate is built for this computer (tests/kernels_lib.py, needs cargo: no skip) and called through the same
-functions that apply_pack puts into accel.ACCEL. Every exact kernel is compared with the code of Linux (cv2 and the
-numpy code of vision) on random and edge arrays; the clef screening is compared with the full search of
-clef._clef_once on synthetic staff starts (real Bravura templates), bit for bit."""
+functions that apply_pack puts into accel.ACCEL. Every exact kernel is compared with the code of the core (cv2, vision
+and npkernels) on random and edge arrays; the clef screening, in both forms (Rust and npkernels), is compared with the
+full search of clef._clef_once on synthetic staff starts (real Bravura templates), bit for bit."""
 from __future__ import annotations
 
 import math
@@ -26,7 +26,7 @@ import kernels_lib  # noqa: E402
 
 if LIB not in sys.path:
     sys.path.insert(0, LIB)
-from partitor import accel, clef, vision  # noqa: E402
+from partitor import accel, clef, npkernels, vision  # noqa: E402
 from partitor.model import Staff  # noqa: E402
 
 CV = {0: cv2.MORPH_ERODE, 1: cv2.MORPH_DILATE, 2: cv2.MORPH_OPEN, 3: cv2.MORPH_CLOSE}
@@ -412,30 +412,52 @@ class TestClefShortlist(unittest.TestCase):
             kind, line = self.CASES[i % len(self.CASES)]
             yield staff_start(rng, kind, line, int(rng.integers(12, 41)))
 
-    def run_once(self, call, screen):
-        with ForceAccel(clef_screen=screen):
+    def run_once(self, call, screen, form=None):
+        """one clef search with the platform function screen and the numpy form `form`; both None: the full search"""
+        with ForceAccel(clef_screen=screen), mock.patch.object(npkernels, "clef_screen", form or (lambda *a: None)):
             return clef._clef_once(*call[:3], 0, call[3], call[4])
 
     def test_choice_equals_the_full_search_on_200_calls(self):
-        native = lib().clef_scores
-        made = []
-        real = accel.LabelScores
+        self.choice_equals_the_full_search(dict(screen=lib().clef_scores))
 
-        def watch(plan, exact, args):
-            made.append((plan, exact, args, real(plan, exact, args)))      # the last one: the scores
-            return made[-1][3]
+    def test_the_numpy_form_gives_the_choice_of_the_full_search_on_200_calls(self):
+        self.choice_equals_the_full_search(dict(screen=None, form=npkernels.clef_screen))
+
+    FULL: list = []            # (call, its answer, its label scores) of 200 full searches: slow, so both forms use one set
+
+    def full_searches(self):
+        if not self.FULL:
+            made = []
+            real = accel.LabelScores
+
+            def watch(*a):
+                made.append((a[0], real(*a)))
+                return made[-1][1]
+            with mock.patch.object(accel, "LabelScores", watch):
+                for call in self.calls(200, 11):
+                    want = self.run_once(call, None)
+                    plan, full = made.pop()
+                    table = sorted(full._got.items())
+                    self.assertEqual([i for i, _ in table], list(range(len(plan))))     # every candidate was computed
+                    per, best, label = choose(plan, table)
+                    self.assertEqual(full.best(), (best, label))
+                    self.FULL.append((call, want, per, (best, label)))
+            self.setUp()
+        return self.FULL
+
+    def choice_equals_the_full_search(self, forms):
+        real, made = accel.LabelScores, []
         labels = [f"{k}{n}" for k, n in clef.CLEF_CANDIDATES]
+        searches = self.full_searches()
+
+        def watch(*a):
+            made.append(real(*a))
+            return made[-1]
         with mock.patch.object(accel, "LabelScores", watch):
-            for call in self.calls(200, 11):
-                want = self.run_once(call, None)
-                full = made.pop()
-                table = sorted(full[3]._got.items())                            # what Linux computed: every candidate
-                self.assertEqual([i for i, _ in table], list(range(len(full[0]))))
-                per, best, label = choose(full[0], table)
-                self.assertEqual(full[3].best(), (best, label))
-                self.assertEqual(self.run_once(call, native), want)
-                scores = made.pop()[3]
-                self.assertEqual(scores.best(), (best, label))                  # bit for bit
+            for call, want, per, best in searches:
+                self.assertEqual(self.run_once(call, **forms), want)
+                scores = made.pop()
+                self.assertEqual(scores.best(), best)                           # bit for bit
                 self.assertEqual({k: scores.get(k, None) for k in labels}, {k: per.get(k) for k in labels})
         c = accel.CLEF_SCREEN
         self.assertEqual((c["calls"], c["fallbacks"]), (200, 0))
@@ -443,12 +465,49 @@ class TestClefShortlist(unittest.TestCase):
         self.assertLess(c["exact"], 0.25 * c["candidates"])                      # with every label asked for
 
     def test_the_shortlist_is_a_small_part_of_the_candidates(self):
-        native = lib().clef_scores
-        for call in self.calls(20, 12):
-            self.run_once(call, native)
-        c = accel.CLEF_SCREEN
-        self.assertGreater(c["candidates"], 0)
-        self.assertLess(c["exact"], 0.05 * c["candidates"])                      # only the labels that can win
+        for screen, form in ((lib().clef_scores, None), (None, npkernels.clef_screen)):
+            self.setUp()
+            for call in self.calls(20, 12):
+                self.run_once(call, screen, form)
+            c = accel.CLEF_SCREEN
+            self.assertGreater(c["candidates"], 0)
+            self.assertLess(c["exact"], 0.05 * c["candidates"])                  # only the labels that can win
+
+    def test_the_core_uses_the_numpy_form_without_a_pack_and_after_a_pack_that_gives_none(self):
+        for screen in (None, lambda *a: None, lambda *a: [0.5]):                 # [0.5]: a wrong number of scores
+            self.setUp()
+            for call in self.calls(4, 21):
+                with ForceAccel(clef_screen=screen):
+                    got = clef._clef_once(*call[:3], 0, call[3], call[4])
+                self.assertEqual(got, self.run_once(call, None))
+            self.assertEqual((accel.CLEF_SCREEN["calls"], accel.CLEF_SCREEN["fallbacks"]), (4, 0))
+
+    def test_the_two_forms_give_the_same_scores(self):
+        native, form, seen = lib().clef_scores, npkernels.clef_screen, []
+
+        def both(*a):
+            seen.append(float(np.abs(np.asarray(native(*a)) - form(*a)).max()))
+            return None
+        for call in self.calls(40, 22):
+            self.run_once(call, both)
+        self.assertEqual(len(seen), 40)
+        self.assertLess(max(seen), 5e-6)                                         # the limit of the core is 2.5e-4
+
+    def test_the_numpy_form_does_not_take_other_lines_or_masks(self):
+        got = []
+        for call in self.calls(3, 23):
+            self.run_once(call, lambda *a: got.append(a))
+        self.assertEqual(len(got), 3)
+        for a, lines, colmask, m, taps, templates, cand in got:
+            args = (m, taps, templates, cand)
+            self.assertEqual(len(npkernels.clef_screen(a, lines, colmask, *args)), len(cand))
+            y, x = np.argwhere(lines)[0]
+            holed, spot = lines.copy(), colmask.copy()
+            holed[y, x], spot[0, m] = False, False
+            self.assertIsNone(npkernels.clef_screen(a, holed, colmask, *args))   # a staff line that is not a whole row
+            self.assertIsNone(npkernels.clef_screen(a, lines, spot, *args))      # a mask that is not whole columns
+            self.assertIsNone(npkernels.clef_screen(a, lines, colmask, a.shape[1] // 2 + 1, taps, templates, cand))
+            self.assertIsNone(npkernels.clef_screen(a, lines, colmask, m, taps, templates, []))
 
     def test_wrong_scores_start_the_safety_net_and_the_result_is_the_full_search(self):
         native = lib().clef_scores
@@ -456,13 +515,12 @@ class TestClefShortlist(unittest.TestCase):
         def biased(*a):
             return native(*a) + 0.01
         for call in self.calls(12, 13):
-            with ForceAccel():
-                want = self.run_once(call, None)
+            want = self.run_once(call, None)
             before = accel.CLEF_SCREEN["fallbacks"]
             self.assertEqual(self.run_once(call, biased), want)
             self.assertEqual(accel.CLEF_SCREEN["fallbacks"], before + 1)
 
-    def test_no_scores_leave_the_loop_of_linux(self):
+    def test_no_scores_leave_the_full_search(self):
         for call in self.calls(6, 14):
             want = self.run_once(call, None)
             self.assertEqual(self.run_once(call, lambda *a: None), want)
@@ -490,7 +548,7 @@ class TestClefShortlist(unittest.TestCase):
         def exact(cand):
             done.append(cand[3])
             return table[cand[3]]
-        with mock.patch.object(accel, "_screen_scores", lambda plan, args: approx):
+        with mock.patch.object(accel, "_screen_scores", lambda plan, args, screen: approx):
             return accel.LabelScores(plan, exact, ()), done
 
     def test_label_scores_equal_the_loop_over_all_candidates(self):

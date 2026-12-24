@@ -81,7 +81,7 @@ Chromium with another `engine.zip` beside the page.
 
   So on this server the web engine with one worker takes about 0.6 times the time of native with 1 job, and about 1.2 times the time of
   native with 4 jobs. With two workers it takes about 0.4 times and 0.8 times. In the web app the helper loads while the page question waits; an answer
-  that comes at once adds a part of its start. The kernels do steps that native still runs in OpenCV and numpy. The `partitor` command gives Tesseract
+  that comes at once adds a part of its start. In 1.7.0 the kernels did steps that native ran in slower OpenCV and numpy code. Since 1.7.4 native has the methods of the kernels in numpy (`npkernels`, `docs/DESIGN.md` §12.6): on the laptop above the 2-page scan takes 15.0 s with one job, before 26.5 to 31.4 s. The server is not measured again yet. The `partitor` command gives Tesseract
   at most two threads (`OMP_THREAD_LIMIT=2`), and `bench-detect.sh` gives no limit: native with the limit takes the same time
   (1.6.0: 118.5 s with 1 job, 59.8 s with 4 jobs). The same server with 1.6.0: the web engine 69.8 s, native 118.1 s and 59.7 s; with 1.3.0: the web engine 102.3 s, native 119.3 s and 60.6 s;
   with 1.2.1 and 1.2.2 (one engine): the web engine about 170 s, native 137 to 139 s and 67 s.

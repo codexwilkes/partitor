@@ -267,6 +267,7 @@ def run(root: Path, jobs: int, shard: tuple[int, int] | None = None, record: Pat
 
 
 def main(argv: list[str] | None = None) -> int:
+    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")       # for the workers, as the entry points of the engine do
     ap = argparse.ArgumentParser(description="Run the unit tests in N processes.")
     ap.add_argument("--jobs", type=int, default=4, help="processes (default 4)")
     ap.add_argument("--root", default=str(Path(__file__).resolve().parent.parent),

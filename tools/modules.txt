@@ -13,6 +13,7 @@
 0 model       *
 0 hooks       test_hooks.py
 0 accel       test_kernels.py,test_hooks.py,test_exact_speed.py
+0 npkernels   test_exact_speed.py,test_kernels.py
 0 helptext    test_helptext.py,test_checks.py
 0 record      test_record.py,test_library.py
 0 outfile     test_hooks.py,test_record.py,test_render.py

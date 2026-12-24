@@ -8,6 +8,18 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.7.4 — 2026-12-24
+
+Linux, Windows, and macOS analyse scanned pages faster. The parts do not change.
+
+### Changed
+- The page analysis is faster: a 2-page scan with one job took about half the time on a laptop. The program now uses the methods of the web app's compiled steps in plain numpy: straightening a page, finding the ink, and the search for the clefs. The output is the same. A browser without WebAssembly SIMD gains too.
+- The memory peak of an analysis is lower (507 MB instead of 660 MB for that scan).
+- After the update partitor analyses the pages of each piece once more, when you open or build it. Your answers and edits stay.
+
+### Added
+- For developers: the module `npkernels`, the numpy form of the kernels `rotate`, `dewarp`, `binarize`, and `clef_screen` (`docs/DESIGN.md` §12.6). The engine sets `OPENBLAS_NUM_THREADS=1` when it is not set.
+
 ## 1.7.3 — 2026-12-24
 
 A fix of a measuring tool for developers. No change of the program or its output.

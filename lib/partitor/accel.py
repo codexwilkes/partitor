@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Nathan Wilkes
 """Accelerators of the analysis (DESIGN.md §12.6, "Kernels of the browser"): functions that a platform
-pack may give for a few heavy pixel operations. On Linux every entry is None and the code of the
-analysis runs as it always did (cv2, numpy).
+pack may give for a few heavy pixel operations. Without a pack every entry is None and the code of the
+analysis runs (cv2, numpy, and the numpy form of a kernel in npkernels).
 
 The modules of the stage-cache hash may not import `hooks`, so `cli_main.apply_pack` copies the
 functions of the hooks `morph`, `rotate`, `warp_y`, `dewarp`, `components`, `binarize`, `divide` and `clef_screen`
@@ -67,15 +67,16 @@ def label_mask(lab, ids):
     return lut[lab]
 
 
-CLEF_SCREEN_EPS = 1e-3     # a platform's approximate score may miss the exact one by this much (A3)
+CLEF_SCREEN_EPS = 1e-3     # an approximate score may miss the exact one by this much (A3)
 CLEF_SCREEN: dict = {"calls": 0, "candidates": 0, "exact": 0, "fallbacks": 0, "max_error": 0.0}   # counters (diagnosis)
 
 
-def _screen_scores(plan: list, args: tuple):
-    """_screen_scores -> the approximate score of each candidate of plan from the platform's clef_screen
-    function (hooks.clef_screen), a list of floats, or None without the function or when it gives none."""
-    fn = ACCEL["clef_screen"]
-    if fn is None or not plan:
+def _screen_scores(plan: list, args: tuple, screen):
+    """_screen_scores -> the approximate score of each candidate of plan, a list of floats, from the platform's
+    clef_screen function (hooks.clef_screen); without one, or when it gives none, from screen (the numpy form,
+    npkernels.clef_screen, or None). None when neither gives scores."""
+    fns = [fn for fn in (ACCEL["clef_screen"], screen) if fn is not None]
+    if not fns or not plan:
         return None
     import numpy as np
     import cv2
@@ -91,10 +92,11 @@ def _screen_scores(plan: list, args: tuple):
             index[key] = len(templates)
             templates.append((ty, tpl))
         cand.append((index[key], tx))
-    got = fn(A, lines, colmask, m, taps, templates, cand)
-    if got is None or len(got) != len(plan):
-        return None
-    return [float(v) for v in got]
+    for fn in fns:
+        got = fn(A, lines, colmask, m, taps, templates, cand)
+        if got is not None and len(got) == len(plan):
+            return [float(v) for v in got]
+    return None
 
 
 def _label(cand: tuple) -> str:
@@ -122,7 +124,7 @@ def _shortlist(plan: list, approx: list) -> list[int]:
 
 
 class Untrusted(Exception):
-    """An exact score differs from the platform's approximate one by more than CLEF_SCREEN_EPS / 4: the approximate
+    """An exact score differs from the approximate one by more than CLEF_SCREEN_EPS / 4: the approximate
     scores of this call are not to be used (LabelScores.all_exact)."""
 
 
@@ -130,15 +132,16 @@ class LabelScores:
     """The exact scores of one clef search, by label. best() gives the best score and its label, get(label, default)
     the best score of one label, as a loop over all candidates of the plan would (bit for bit).
 
-    Without a platform function best() computes every candidate, as Linux always did. With one, a score is computed when
+    screen: the numpy form of the platform's clef_screen (npkernels.clef_screen), used when the platform gives none.
+    Without approximate scores best() computes every candidate. With them, a score is computed when
     it is asked for, and only for the candidates that can win: in a label its shortlist, for best() the labels
     whose approximate maximum is within CLEF_SCREEN_EPS of the best one (or that hold a score that cannot be ranked).
     Each computed score checks its approximation; a miss raises Untrusted."""
 
-    def __init__(self, plan: list, exact, screen_args: tuple) -> None:
+    def __init__(self, plan: list, exact, screen_args: tuple, screen=None) -> None:
         self._plan, self._exact = plan, exact
         self._got: dict[int, float] = {}                 # plan index -> exact score
-        self._approx = _screen_scores(plan, screen_args)
+        self._approx = _screen_scores(plan, screen_args, screen)
         self._counted = self._approx is not None
         if self._counted:
             CLEF_SCREEN["calls"] += 1

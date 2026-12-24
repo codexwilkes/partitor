@@ -166,6 +166,7 @@ flowchart TB
     model["model"]
     hooks["hooks"]
     accel["accel"]
+    npkernels["npkernels"]
     helptext["helptext"]
     record["record"]
     outfile["outfile"]
@@ -197,8 +198,8 @@ replaces them (`platforms/windows/`, `platforms/browser/`). On Windows and macOS
 wrapper and no sandbox: the engine runs directly, so open only PDFs that you trust. The browser
 pack runs the engine in WebAssembly, inside the browser's sandbox, with the WebAssembly Tesseract
 as its OCR engine. The browser pack also supplies eight kernel hooks: small Rust kernels in WebAssembly
-(`kernels/`) that run the heaviest pixel steps faster. They give the same output. Linux has no kernels,
-so the core runs its own code. The core asks the light module `accel` for a kernel and runs its own
+(`kernels/`) that run the heaviest pixel steps faster. They give the same output. Linux has no kernels:
+the core runs its own code, with the same methods in numpy where numpy has a fast form (`npkernels`). The core asks the light module `accel` for a kernel and runs its own
 code when there is none, or when the kernel cannot take the input.
 
 ```mermaid

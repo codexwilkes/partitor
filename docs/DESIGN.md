@@ -1748,6 +1748,7 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | 0 | `record` | The item record across versions: stamp, migrations, the known keys (§12.10) |
 | 0 | `hooks` | The platform seam: Linux defaults that a platform pack may replace (§12.6) |
 | 0 | `accel` | The kernel functions of a platform pack (`ACCEL`), and `morph_ex` and the shortlist of the clef search (§12.6, 1.2.0) |
+| 0 | `npkernels` | The numpy form of the kernels `rotate`, `dewarp`, `binarize`, and `clef_screen` (§12.6, 1.7.4) |
 | 0 | `outfile` | Writes of output files with one clear error when permission is denied (§12.6) |
 | 0 | `typography` | Fonts and text measure; cut and fold guides; fold-out assembly text |
 | 0 | `hbars` | The H-bar of a multi-bar rest: its look (`rest_bar`), its drawing, the merged measure |
@@ -2044,6 +2045,24 @@ Policy of the maintainer (keep it):
     `_gate_discards` tests only those), `_paint_owners` cuts at the system window once a system (1.5.0; before, once a staff), the preview colours come from one table
     of the owner codes (`analysis._owner_colours`), and `vision._hwindow` gives a bool image to the morph hook as its
     bytes. `tests/test_exact_speed.py` keeps the old code as reference functions and compares on edge values.
+  - Two forms of a kernel (1.7.4, output unchanged; Linux gains). The methods that make the kernels fast (next items) do not
+    need Rust. `npkernels` holds the numpy form of `rotate`, `dewarp`, `binarize`, and `clef_screen`: the arguments and the
+    answers of the hooks of the same names, and `None` for an input that a form does not take. The caller asks the pack's
+    function (`accel.ACCEL`), then the numpy form, then runs its general code (a page smaller than the Sauvola window, two staff
+    tracks at one row, staff lines that are not whole rows). So Linux, Windows, macOS, and a browser without SIMD run the same
+    method as the browser with SIMD, and a change of a method has to be made in two places: `kernels/src/lib.rs` and `npkernels`.
+    - `rotate` and `dewarp` work on 32 rows at a time (the arrays stay in the processor cache) in 32-bit integers, and skip each
+      pixel whose 4 source pixels are white. `vision._sample` is the plain form of the same sampler; it serves the general code and the tests.
+    - `binarize` computes the Sauvola window only at the pixels between the Otsu threshold and the paper guard, from whole-number
+      window sums of cv2 (`boxFilter` and `sqrBoxFilter` without the division).
+    - `clef_screen` uses matrix products in float32. Its scores are approximate (error 7.0e-7 at most on 545 real calls) and only
+      choose the candidates that cv2 computes. The other three use no matrix product: BLAS may add in another order on another computer.
+    - OpenBLAS starts a thread for each processor core for these small products. That is slower (11 ms against 7 ms for a clef search on a quiet
+      laptop), and the processes of several jobs then compete for the cores. The entry points
+      (`lib/partitor-engine`, `python -m partitor`, the Windows pack) set `OPENBLAS_NUM_THREADS=1` before numpy is loaded; a value of the operator stays.
+    - `components` and the morphology have no numpy form: none is faster than cv2. `divide` keeps its float code, which is fast on Linux.
+    - `tests/test_exact_speed.py` compares the exact forms with the code of 1.7.3 (reference functions), natively and in Pyodide. `tests/test_kernels.py`
+      compares the two forms with each other and both clef screens with the full search. The main G0 set does no clef search: the real-page set does.
   - Two workers in the browser (hook `page_pool`, output unchanged). `build.cmd_detect` (one job) and `build.cmd_build` call the
     hook before their page loop with the pages of the loop. It analyses the pages that the stage cache lacks and puts their
     entries there; the loop then reads them, and analyses each page that is still missing. So the hook can change the time only.
@@ -2053,7 +2072,7 @@ Policy of the maintainer (keep it):
     nothing under another name. Only two workers: each needs its own Pyodide (about 1 GB). On the server (12-page scan, 1.7.0)
     two workers are 1.52 times as fast as one. In a trial with 1.6.0, without the page loop, two gave 1.63 times, three 1.99 times, and four 2.24 times. Details:
     `docs/BROWSER-INTERNALS.md`, "Two workers".
-  - Kernels of the browser (1.2.0, output unchanged). OpenCV in Pyodide has no SIMD, so a few heavy pixel steps took most of the
+  - Kernels of the browser (1.2.0, output unchanged; "Linux" here is the code without a kernel). OpenCV in Pyodide has no SIMD, so a few heavy pixel steps took most of the
     analysis time (two ellipse morphologies of the clef window, the resampling of deskew and dewarp, the horizontal windows of
     the line mask, and 19,000 Gaussian blurs of the clef search). `kernels/` holds our own Rust code for them, built to one
     WebAssembly file with simd128 (`kernels.wasm`, about 71 KB; C ABI, no state, no threads). The engine reaches it through eight
@@ -2096,7 +2115,7 @@ Policy of the maintainer (keep it):
       ink is a sum of one image (`V' a H`) over the mask, and the length of `B(T)` is a quadratic form of the glyph columns,
       whose matrix does not depend on the shift, so it is computed once per template (`kernels/src/lib.rs`, `clef_scores`). This needs
       staff lines that are whole rows and a mask of whole columns, as `_clef_once` makes them; for any other input the scores are
-      NaN and cv2 computes every candidate.
+      NaN (the numpy form gives `None`) and cv2 computes every candidate.
     - `accel.LabelScores` gives the choice its exact scores, computed with cv2 when they are asked for. For the best score of a
       label (kind and staff line) it takes every candidate whose approximate score is within `CLEF_SCREEN_EPS` (1e-3) of the
       label's approximate maximum, and every candidate whose score is not finite or below 1e-9. For the best of all it takes

@@ -4,10 +4,12 @@
 
 From a source tree:  set PYTHONPATH=lib;platforms\\windows  then  py -3.12 -m partitor_windows
 partitor.exe (build-windows.py) starts here too."""
+import os
 import sys
 
-from partitor import cli_main, hooks
-from partitor_windows import pack
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")       # before numpy, as in lib/partitor-engine
+from partitor import cli_main, hooks  # noqa: E402
+from partitor_windows import pack  # noqa: E402
 
 
 def main() -> int:
