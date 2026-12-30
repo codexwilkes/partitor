@@ -16,7 +16,7 @@ import yaml
 from . import VERSION, answers, journal
 from .cli_bars import confirm_bar_rules
 from .cli_common import _cmd_step, _item_or_die, _lib_or_die, locks_item, note_time, saved
-from . import cli_parts
+from . import cli_parts, outfile
 from .cli_parts import choose_maps, confirm_ambitus, rename_parts, set_cut, set_drop, set_join
 from .config import (
     PART_LAYOUT_KEY, SCORE_FILE, SKIP_KEY, composer_surname, make_slug,
@@ -247,7 +247,7 @@ def _resume_once(item: Path, j: dict, jobs: int | None) -> "int | object":
     """_resume_once -> the exit code of one run of the questions on the journal j, or _BACK."""
     head, start = j["head"], time.monotonic()
     with item_lock(item):
-        item_file(item, SCORE_FILE).write_text(head["start"], encoding="utf-8", newline="\n")
+        outfile.write_text(item_file(item, SCORE_FILE), head["start"])
         hist = item_file(item, HISTORY_NAME)
         if hist.is_file():
             os.truncate(hist, min(hist.stat().st_size, int(head.get("history") or 0)))

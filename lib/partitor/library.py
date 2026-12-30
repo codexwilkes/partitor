@@ -348,14 +348,10 @@ def save_item(item: Path, data: dict, what: str = "", before: dict | None = None
     if text is not None and (fmt := record.format_in_text(text)) < record.FORMAT:
         keep = dst.with_name(record.copy_name(dst.name, fmt))
         if not keep.exists():                     # the only way back: never overwritten
-            keep.write_text(text, encoding="utf-8", newline="\n")
-    tmp = dst.with_name(dst.name + ".tmp")
-    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-        f.write(ITEM_HELP + LAYOUT_HELP + yaml.safe_dump(
-            record.stamped(data, analysed), sort_keys=False, allow_unicode=True,
-            default_flow_style=None, width=100))
-        outfile.sync(f)                       # on the disk before the rename (0.56.0)
-    os.replace(tmp, dst)
+            outfile.write_text(keep, text)
+    outfile.write_text(dst, ITEM_HELP + LAYOUT_HELP + yaml.safe_dump(
+        record.stamped(data, analysed), sort_keys=False, allow_unicode=True,
+        default_flow_style=None, width=100))
     if old is not None:
         history.record(item_file(item, HISTORY_NAME), old, data, what)
 

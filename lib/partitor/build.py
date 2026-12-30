@@ -15,7 +15,7 @@ import numpy as np
 import pymupdf
 import yaml
 
-from . import VERSION, analysis, config, cueplace, cues, hooks, libsettings, lines, parallel, prefixes, record, render, stagecache, vision
+from . import VERSION, analysis, config, cueplace, cues, hooks, libsettings, lines, outfile, parallel, prefixes, record, render, stagecache, vision
 from .analysis import (
     check_page, iter_pages, parse_joins, parse_pages, preview_page, write_preview_index,
 )
@@ -361,9 +361,9 @@ def cmd_detect(a: argparse.Namespace) -> int:
     else:
         lay = analysis.layout_record(pdf, a, pages, titles, composers, names, bar_rules, rules_status,
                              entries, sysrecs, sys_joins, sys_cuts, old_data)
-        lay_path.write_text(LAYOUT_HELP + yaml.safe_dump(
+        outfile.write_text(lay_path, LAYOUT_HELP + yaml.safe_dump(
             lay, sort_keys=False, allow_unicode=True, default_flow_style=None,
-            width=100), encoding="utf-8", newline="\n")
+            width=100))
         _ok(f"layout:   {lay_path}")
         if unresolved:
             _warn(f"map:  {len(unresolved)} system(s) uncertain: "

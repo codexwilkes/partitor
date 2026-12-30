@@ -26,6 +26,8 @@ from support import LIB, console, make_score_pdf, needs_deps, pt, setUpModule, t
 
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 
+from partitor import outfile  # noqa: E402
+
 GIVEN = {"new.title": "Test Chorale", "new.composer": "J. H. Schein", "new.composer_short": "Schein",
          "parts.names": "A,T,B", "new.build": "n"}
 
@@ -172,6 +174,21 @@ class ResumeTest(_Wizard):
         self.assertEqual(asked[0], "new.composer")
         self.assertIn("The saved answer to question 2 does not fit now (1 answer kept).", out)
         self.assertEqual(len(path.read_text().splitlines()), 2)
+
+    def test_a_write_that_fails_keeps_the_score_file(self):
+        # score.yaml was written in place by an analysis and by a resume: a full disk cut it
+        self.new(stop_after=4)
+        item = self.item()
+        iid = pt.load_item(item)["id"]
+        score = pt.item_file(item, pt.SCORE_FILE)
+        before = score.read_bytes()
+        full = mock.patch.object(outfile, "sync", side_effect=OSError(28, "No space left on device"))
+        with full, self.assertRaises(OSError):
+            self.run_(pt.cmd_rebuild, argparse.Namespace(id=iid, parts=[], jobs=None, build=False))
+        self.assertEqual(score.read_bytes(), before)
+        with full, self.assertRaises(OSError):
+            self.run_(pt.run_detect, item, None, "T", "C D")
+        self.assertEqual(score.read_bytes(), before)
 
     def test_a_change_by_a_command_ends_the_resume(self):
         self.new(stop_after=4)

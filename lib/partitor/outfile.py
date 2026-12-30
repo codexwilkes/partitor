@@ -28,6 +28,18 @@ def sync(f) -> None:
         pass
 
 
+def write_text(path, text: str) -> None:
+    """write_text: write a text file (UTF-8, newline \\n) under a temporary name, then rename it. A full disk, a
+    stop or a crash leaves the old file or the new one, never a part of it. For each file with work of the
+    operator in it."""
+    path = Path(path)
+    tmp = path.with_name(path.name + ".tmp")
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+        sync(f)                               # on the disk before the rename (0.56.0)
+    os.replace(tmp, path)
+
+
 def replace_file(src, dst) -> None:
     """replace_file: os.replace(src, dst); PermissionError becomes WriteDenied."""
     try:

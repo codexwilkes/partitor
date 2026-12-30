@@ -1751,7 +1751,7 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | 0 | `accel` | The kernel functions of a platform pack (`ACCEL`), and `morph_ex` and the shortlist of the clef search (§12.6, 1.2.0) |
 | 0 | `npkernels` | The numpy form of the kernels `rotate`, `dewarp`, `binarize`, and `clef_screen` (§12.6, 1.7.4) |
 | 0 | `kernelcalls` | The checked functions of the kernel hooks on top of the Rust kernels, for the browser pack and the Linux pack (§12.6, 1.8.0) |
-| 0 | `outfile` | Writes of output files with one clear error when permission is denied (§12.6) |
+| 0 | `outfile` | Writes of output files with one clear error when permission is denied, and of text files that a stop cannot cut (§12.6) |
 | 0 | `typography` | Fonts and text measure; cut and fold guides; fold-out assembly text |
 | 0 | `hbars` | The H-bar of a multi-bar rest: its look (`rest_bar`), its drawing, the merged measure |
 | 0 | `mapping` | Staff label to part map, accent folding (`fold_accents`); `reference_key` (0.48.0) |
@@ -2324,7 +2324,8 @@ Policy of the maintainer (keep it):
   denied": the file name, or the folder when the part set moves. No retry. `cli_main._guarded` prints
   one `ERROR:` line and the hint of the platform (`hooks.locked_hint`). Linux: a folder without
   write access; Windows also: a file open in a PDF viewer.
-- **Text files** are written with `newline="\n"`: LF on every system.
+- **Text files** are written with `newline="\n"`: LF on every system. `score.yaml` and its copy of an older format go through
+  `outfile.write_text`: a temporary file, then a rename, so a full disk or a crash leaves the old file or the new one.
 - **File names.** `slugify` gives ASCII letters, digits and hyphens, and part and item names start
   with a number, so no forbidden character and no Windows reserved name reaches a file name.
 - **Checks.** `tests/test_hooks.py` checks these rules on the source. The pack tests

@@ -531,6 +531,16 @@ class BoundaryTests(unittest.TestCase):
 
 
 class OutfileTests(unittest.TestCase):
+    def test_write_text_leaves_the_old_file_when_the_write_fails(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td, "x-score.yaml")
+            outfile.write_text(p, "title: é\nkept: 1\n")
+            self.assertEqual(p.read_bytes(), "title: é\nkept: 1\n".encode())
+            with mock.patch.object(outfile, "sync", side_effect=OSError(28, "No space left on device")):
+                with self.assertRaises(OSError):
+                    outfile.write_text(p, "title: b\n")
+            self.assertEqual(p.read_text(encoding="utf-8"), "title: é\nkept: 1\n")
+
     def test_replace_file_moves_a_file(self):
         with tempfile.TemporaryDirectory() as td:
             a, b = Path(td, "a"), Path(td, "b")
@@ -602,7 +612,7 @@ class TextFileNewlineTests(unittest.TestCase):
     def test_every_write_text_sets_newline(self):
         for path in sorted(PKG.glob("*.py")):
             code = path.read_text(encoding="utf-8")
-            for m in re.finditer(r"(?<!\btw)\.write_text\(", code):      # not the TextWriter of pymupdf (clef._clef_template)
+            for m in re.finditer(r"(?<!\btw)(?<!\boutfile)\.write_text\(", code):      # not the TextWriter of pymupdf (clef._clef_template)
                 depth, i = 1, m.end()
                 while depth:
                     depth += {"(": 1, ")": -1}.get(code[i], 0)
@@ -614,6 +624,8 @@ class TextFileNewlineTests(unittest.TestCase):
             p = Path(td, "a.yaml")
             p.write_text("a: 1\nb: 2\n", encoding="utf-8", newline="\n")
             self.assertEqual(p.read_bytes(), b"a: 1\nb: 2\n")
+            outfile.write_text(p, "c: 3\nd: 4\n")                    # the writer of the files with work in them
+            self.assertEqual(p.read_bytes(), b"c: 3\nd: 4\n")
 
 
 @needs_deps

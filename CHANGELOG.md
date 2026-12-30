@@ -11,6 +11,7 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 ### Fixed
 - `rebuild ID PART...` with only some parts: a part no longer loses a tempo mark or a title that another part of the same build prints above its own staff.
 - `rebuild ID PART...` with only some parts: the rest of a part keeps the new time signature after a double or final barline, as in a build of all parts.
+- A full disk or a crash while partitor writes `score.yaml` in an analysis, or when it continues an unfinished `new`, no longer cuts the file. The old file stays, with all your answers.
 
 ## 1.8.2 — 2026-12-24
 
