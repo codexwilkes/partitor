@@ -316,7 +316,13 @@ def import_zip(lib: Path, data: bytes, replace: bool = False) -> str:
         infos = [i for i in z.infolist() if not i.is_dir()]
         if sum(i.file_size for i in infos) > MAX_IMPORT:
             raise ItemImportError(f"the item is larger than {MAX_IMPORT >> 20} MiB")
-        return import_files(lib, [(i.filename, z.read(i)) for i in infos], replace)
+        files = []
+        for i in infos:
+            try:
+                files.append((i.filename, z.read(i)))
+            except Exception as e:             # noqa: BLE001 - damaged, a password, a packing method of no Python
+                raise ItemImportError(f"cannot read {i.filename} in the zip: {e}") from None
+    return import_files(lib, files, replace)
 
 
 def split_line(line: str) -> list[str]:

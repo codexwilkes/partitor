@@ -319,6 +319,33 @@ class ExportImportTests(Tmp):
             with self.assertRaises(page.ItemImportError):
                 page.import_files(self.lib, [("2026-12-0001-score.yaml", b"y" * 11)])
 
+    def test_a_damaged_or_locked_zip_is_refused_with_its_reason(self):
+        """Only the end of the zip was checked: the other errors came out as "Something went wrong"."""
+        name = "2026-12-0005-x/2026-12-0005-score.yaml"
+
+        def made(method=zipfile.ZIP_STORED):
+            b = io.BytesIO()
+            with zipfile.ZipFile(b, "w", method) as z:
+                z.writestr(name, "title: T\n" * 30)
+            return bytearray(b.getvalue())
+
+        def put(data, local, central, value):              # a field of both headers of the entry
+            c = data.find(b"PK\x01\x02")
+            data[local:local + 2] = data[c + central:c + central + 2] = value.to_bytes(2, "little")
+            return data
+        crc = made()
+        crc[crc.find(b"title: T")] ^= 1
+        packed = made(zipfile.ZIP_DEFLATED)
+        packed[30 + len(name):36 + len(name)] = b"\xff" * 6
+        for data, words in ((crc, "CRC"), (packed, "decompressing"),
+                            (put(made(), 6, 8, 1), "password"), (put(made(), 8, 10, 99), "compression")):
+            with self.assertRaises(page.ItemImportError) as cm:
+                page.import_zip(self.lib, bytes(data))
+            self.assertIn(f"cannot read {name} in the zip: ", str(cm.exception))
+            self.assertIn(words, str(cm.exception))
+        self.assertEqual(page.item_folders(self.lib), [])
+        self.assertEqual(page.import_zip(self.lib, bytes(made())), "2026-12-0005-x")
+
     def test_not_a_zip(self):
         with self.assertRaises(page.ItemImportError):
             page.import_zip(self.lib, b"not a zip")
