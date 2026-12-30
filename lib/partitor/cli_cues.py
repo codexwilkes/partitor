@@ -10,7 +10,7 @@ import time
 from . import answers, cues
 from .cli_common import _item_or_die, locks_item, saved
 from .console import Abort, DIM, RST, YLW, _die, _head, _note, _ok, _warn, ask
-from .library import load_item, mark_pending, part_names, save_item
+from .library import build_names, load_item, mark_pending, part_names, save_item
 
 LONG_REST_BARS = 6
 
@@ -27,10 +27,17 @@ def _targets(data: dict) -> list[str]:
     return part_names(data)
 
 
+def _numbered(data: dict) -> list[tuple[int, str]]:
+    """_numbered -> (number, name) of the targets: the numbers of the part files (build_names), as for
+    `rebuild`: a part that is not extracted keeps its number and is not in the list."""
+    names = _targets(data)
+    return [(n, nm) for n, nm in build_names(data) if nm in names]
+
+
 def _find_target(data: dict, word: str) -> str | None:
     names = _targets(data)
-    if word.isdigit() and 1 <= int(word) <= len(names):
-        return names[int(word) - 1]
+    if word.isdigit():
+        return dict(_numbered(data)).get(int(word))
     hit = [n for n in names if n.lower() == word.lower()]
     return hit[0] if hit else None
 
@@ -132,11 +139,11 @@ def cmd_cues(a: argparse.Namespace) -> int:
     try:
         while target is None:
             _head(f"Cues: {data.get('id')}")
-            for i, n in enumerate(names, 1):
+            for i, n in _numbered(data):
                 c = len((data.get("cues") or {}).get(n) or [])
                 print(f"  {i}  {n}" + (f"   {c} cue(s)" if c else ""))
             v = ask("part for the cues (Enter = done)", "", key="cues.part", kind="part", item=data.get("id"),
-                    choices=[(str(i), n) for i, n in enumerate(names, 1)])
+                    choices=[(str(i), n) for i, n in _numbered(data)])
             if not v:
                 break
             target = _find_target(data, v)

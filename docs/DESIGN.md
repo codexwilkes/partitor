@@ -2535,7 +2535,7 @@ optional; `label: ""` shows no name; `size` is a factor of the staff, 0.3 to 1; 
 `cues.parse_cues` reads it; an entry that is wrong is left out and named in a warning. A key that is no part or group is ignored at build and dropped by `cli_cues.prune_cues` when the menu opens. `analyse` again keeps
 the key when the part names are the same and says so (the bars are read by number: look at them again);
 else it says that they were dropped. Set with the menu key `u` (`partitor cues ID [PART]`) or
-`partitor cue ID LINE... --parts LIST`; the line is `VOICE=BARS [noclef] [nolabel] [size=N] [label=T] [anchor=N] [fit] [sync=N] [align=N]`
+`partitor cue ID LINE... --parts LIST` (a number is the number of the part file, as for `rebuild`); the line is `VOICE=BARS [noclef] [nolabel] [size=N] [label=T] [anchor=N] [fit] [sync=N] [align=N]`
 or `"word"=BAR` (`cues.parse_cue_line`). Saved, not built: `pending` names `PART:cues`.
 
 **Rules.**

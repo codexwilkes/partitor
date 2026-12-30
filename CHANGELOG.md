@@ -15,6 +15,7 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 - After a crash or a full disk, the list of changes (`<id>-history.jsonl`) and the answers of an unfinished `new` go on in a new line. The first change or answer after the crash was lost, and a damaged byte in the list stopped the menu of the piece.
 - Cues: when you rename a part or join two parts, their cues get the new name. Before, the next build left them out and `partitor cues` dropped them.
 - `partitor parts`: keeping one staff of a part (`N/k`), a new answer for a system, and a rename followed by `q` mark the piece as changed, so that you see that it must be built again.
+- `cue --parts 4` and the part list of `cues` took the number of a part without counting the parts that are not extracted, so the cue could go to another part. The number is the number of the part file now, as in every other command.
 
 ## 1.8.2 — 2026-12-24
 

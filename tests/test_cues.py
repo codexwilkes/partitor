@@ -1108,6 +1108,18 @@ class TestCueCommands(unittest.TestCase):
                                         "Tenore I Voce": [{"src": "Canto", "bars": [97, 98]}]})
         self.assertEqual(sorted(data["pending"]), ["Bass:cues", "Tenore I Voce:cues"])
 
+    def test_a_number_is_the_number_of_the_part_file(self):
+        """A part that is not extracted keeps its number (as for rebuild): --parts 4 is part 4."""
+        data = pt.load_item(self.item)
+        pt.save_item(self.item, {**data, "skip": [PARTS[1]]})
+        self.run_cmd(cli_cues.cmd_cue, lines=["1=97"], parts="4")
+        self.assertEqual(list(pt.load_item(self.item)["cues"]), [PARTS[3]])
+        _, out = self.run_cmd(cli_cues.cmd_cues, ["4", "1=99", "", ""], part=None)
+        self.assertEqual({n: len(c) for n, c in pt.load_item(self.item)["cues"].items()}, {PARTS[3]: 2})
+        self.assertRegex(out, rf"(?m)^ *4 +{PARTS[3]}")
+        with self.assertRaises(SystemExit):
+            self.run_cmd(cli_cues.cmd_cue, lines=["1=97"], parts="2")             # not extracted
+
     def test_the_same_line_twice_changes_nothing(self):
         self.run_cmd(cli_cues.cmd_cue, lines=["1=97"], parts="Bass")
         _, out = self.run_cmd(cli_cues.cmd_cue, lines=["1=97"], parts="Bass")
