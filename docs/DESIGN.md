@@ -2494,8 +2494,8 @@ operator answered comes back as the suggestion of a system still uncertain (as b
 
 **Derived keys.** `record.DERIVED_SINCE` names a derived key and the version whose analysis
 first writes it. When `analysed_by` is older, the item menu says once per command that an
-analysis again gives it. The list is empty: the derived keys of before 0.38.0 cannot be told
-apart from an empty result.
+analysis again gives it. The list has `ledger` (0.63.0). The derived keys of before 0.38.0 are not in it: they
+cannot be told apart from an empty result.
 
 **Tests.** `tests/test_record.py`: the corpus in `tests/data/items/` (the oldest shape and one
 file per release that adds keys) is loaded, checked, built and saved with every key kept; a
