@@ -438,6 +438,13 @@ class TestClefsAndSpacing(unittest.TestCase):
                                             sysm(3, "G2", [0, 2])]}
         self.assertEqual(pt.refresh_ambitus(data)["T"]["range"], "F3-G4")
 
+    def test_the_clefs_of_a_part_on_two_staves_are_smoothed_staff_by_staff(self):
+        read = [["G2", "F4"], ["G2", "F4"], ["F4", "F4"], ["G2", "F4"]]          # system 3: one misread
+        data = {"systems": [{"id": f"p1.s{i}", "map": ["Solo", "Piano", "Piano"], "clefs": ["G2", *c],
+                             "steps": [None] * 3} for i, c in enumerate(read, 1)]}
+        self.assertEqual([it[0] for it in pt.part_clef_seq(data, "Piano")], ["G2", "F4"] * 4)
+        self.assertEqual([it[2:] for it in pt.part_clef_seq(data, "Piano")][:3], [["p1.s1", 1], ["p1.s1", 2], ["p1.s2", 1]])
+
     def _four_heads_staff(self):
         sp, thick = 20.0, 2
         owner = np.full((600, 1400), pt.OWN_NONE, np.int32)

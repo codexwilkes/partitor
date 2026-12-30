@@ -260,26 +260,30 @@ def part_clef_steps(data: dict, part: str) -> tuple[str | None, list[int]]:
 
 def part_clef_seq(data: dict, part: str) -> list[list]:
     """part_clef_seq -> [[clef (smoothed), steps, system id, staff], ...]
-    of a part in score order (see part_clef_steps)."""
+    of a part in score order (see part_clef_steps). A clef is smoothed against the same staff of
+    the part in the other systems (a part on two staves: treble with treble, bass with bass)."""
     seq = []
+    lanes: dict[int, list[int]] = {}          # n-th staff of the part in its system -> places in seq
     for e in data.get("systems") or []:
         steps = e.get("steps") or []
         clefs = e.get("clefs") or []
-        for k, x in enumerate(e.get("map") or []):
-            if x == part:
-                seq.append([clefs[k] if k < len(clefs) else "?",
-                            steps[k] if k < len(steps) else None, e["id"], k])
-    cl = [it[0] for it in seq]
-    n_ = len(cl)
-    for i, c in enumerate(cl):
-        if 0 < i < n_ - 1:
-            a_, b_ = cl[i - 1], cl[i + 1]
-            if a_ == b_ and a_ in CLEF_BOTTOM and c != a_:
-                seq[i][0] = a_
-        elif n_ >= 4:                         # an end: the next three agree
-            nxt = cl[1:4] if i == 0 else cl[-4:-1]
-            if len(set(nxt)) == 1 and nxt[0] in CLEF_BOTTOM and c != nxt[0]:
-                seq[i][0] = nxt[0]
+        mine = [k for k, x in enumerate(e.get("map") or []) if x == part]
+        for nth, k in enumerate(mine):
+            lanes.setdefault(nth, []).append(len(seq))
+            seq.append([clefs[k] if k < len(clefs) else "?",
+                        steps[k] if k < len(steps) else None, e["id"], k])
+    for lane in lanes.values():
+        cl = [seq[j][0] for j in lane]
+        n_ = len(cl)
+        for i, c in enumerate(cl):
+            if 0 < i < n_ - 1:
+                a_, b_ = cl[i - 1], cl[i + 1]
+                if a_ == b_ and a_ in CLEF_BOTTOM and c != a_:
+                    seq[lane[i]][0] = a_
+            elif n_ >= 4:                     # an end: the next three agree
+                nxt = cl[1:4] if i == 0 else cl[-4:-1]
+                if len(set(nxt)) == 1 and nxt[0] in CLEF_BOTTOM and c != nxt[0]:
+                    seq[lane[i]][0] = nxt[0]
     return seq
 
 

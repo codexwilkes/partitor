@@ -789,7 +789,7 @@ Ordered by priority. Items 1-3 come before the layout features in §4.2.
     - Steps are stored per staff (`systems[].steps`: [lowest, highest] above
       the bottom line). The part's range follows its maps and clefs. Clefs are
       smoothed along the part first: a clef unlike both neighbouring systems,
-      which agree, takes theirs; a part with G8 on a quarter or more of its
+      which agree, takes theirs (a part on two staves: each staff on its own); a part with G8 on a quarter or more of its
       staves is G8 where G2 was read. Accidentals are not read: letter names
       only. In a tall blob (chord) a run of rows below the first counts as a
       head only if its widest row has 0.75 or more of the ink of the

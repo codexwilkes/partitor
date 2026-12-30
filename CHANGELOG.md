@@ -9,7 +9,10 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 ## [Unreleased]
 
 ### Changed
-- Docs, after a check of every page against 1.8.3: `docs/KNOWN-LIMITS.md` names two limits (the range of a part on two staves with two clefs, a fingering 5 above the top staff) and no longer says that a new piece prints no ambitus. `docs/DESIGN.md` says that cues follow a rename, which printed numbers count inside a system, and how the text of turned pages is read. Small additions in `docs/INSTALL.md`, `docs/OPERATING.md`, and the advanced guides.
+- Docs, after a check of every page against 1.8.3: `docs/KNOWN-LIMITS.md` names one more limit (a fingering 5 above the top staff) and no longer says that a new piece prints no ambitus. `docs/DESIGN.md` says that cues follow a rename, which printed numbers count inside a system, and how the text of turned pages is read. Small additions in `docs/INSTALL.md`, `docs/OPERATING.md`, and the advanced guides.
+
+### Fixed
+- The ambitus of a part on two staves (piano, harp): the clefs of its staves were mixed up, so its lowest and highest notes could be wrong. The next change that you save in the piece corrects the range.
 
 ## 1.8.3 — 2026-12-30
 

@@ -95,8 +95,7 @@ counted.
 Measured with the checks (three benchmark scores, the operator strikes only what
 is not a note): every range printed was right. Three scores are a small sample.
 
-A part on two staves with two clefs (piano, harp): the clef of one staff can be taken for a misread of the
-other, so the range can be wrong. Type the range (menu `k`). A continuo part (organ, harpsichord) prints no range
+A continuo part (organ, harpsichord) prints no range
 read from the notes unless you set it to `on`.
 
 The operator is the defence. The proof rings each extreme in green with its bar
