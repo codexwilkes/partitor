@@ -8,6 +8,9 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+### Fixed
+- `rebuild ID PART...` with only some parts: a part no longer loses a tempo mark or a title that another part of the same build prints above its own staff.
+
 ## 1.8.2 — 2026-12-24
 
 New speed figures for Linux and the web app, measured on a small server. No change of the program.

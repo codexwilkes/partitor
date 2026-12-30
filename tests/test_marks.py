@@ -206,6 +206,23 @@ class PartsTest(unittest.TestCase):
         strips = load_lines(next((item / "lines").glob(f"*{part}*.lines")))["strips"]
         return [s for s in strips if s.tempo_x]
 
+    def test_a_build_of_some_parts_keeps_the_mark_of_the_others(self):
+        # the Tenor prints the mark itself and is built first: the Bass keeps the one of the system header
+        def extra(pg, tops):
+            for t in tops[:2]:
+                pg.insert_text((112, t - 9), "Allegro", fontsize=7)
+        make_score_pdf(str(self.share / "inbox" / "two.pdf"), title="", extra=extra)
+        item, data, out = self.new()
+
+        def ink():
+            return {p: [int(s.hdr.sum()) for s in self.marked(item, p)] for p in ("Tenor", "Bass")}
+        full = ink()
+        self.assertTrue(all(full["Bass"]), out)
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            pt._engine_step(pt.cmd_rebuild, argparse.Namespace(id=data["id"], build=False, parts=["Tenor", "Bass"],
+                                                               jobs=None))
+        self.assertEqual(ink(), full)
+
     def test_every_part_has_the_mark_once(self):
         self.score("double")
         item, data, out = self.new()

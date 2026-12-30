@@ -12,7 +12,7 @@ import numpy as np
 from .config import D_HEADER, OWN_HEADER_BASE
 from .console import _warn
 from .model import PageResult, RestRun, Strip
-from .strips import MarkInk, mark_ink, stamp_mark, text_ink
+from .strips import MarkInk, mark_ink, owner_boxes, stamp_mark, text_ink
 
 
 def system_tempo(res: PageResult, srec: dict, stored: dict, marks: list) -> list:
@@ -87,6 +87,7 @@ def header_twins(res: PageResult, srec: dict, idx: list, gsys: int) -> list:
 def own_copy_only(res: PageResult, srec: dict, idx: list, gsys: int, inks: list):
     """own_copy_only: while the line of a part is cut, a mark or a text that stands in the system
     header and above the part's own staff too is taken out of the header: the part prints it once."""
+    owner_boxes(res.owner)          # the boxes of the page are kept for every part: made with the header whole
     head = OWN_HEADER_BASE + gsys
     taken = []
     for m, ink in inks:
