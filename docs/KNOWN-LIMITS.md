@@ -21,7 +21,7 @@ result. The proof PDF (`<id>-proof.pdf`) is the place to look first.
 | Step | State | Known failures |
 |---|---|---|
 | Staves, systems | good | Page curl moves staff ends. |
-| Barlines, bar count | good | A bar number that touches a cue bracket is not read. A barline with a time or mensuration sign close beside it is counted when the sign is nearly the same on every staff (2 or more) of the system; else (one staff, a sign that differs, a poor scan) it is uncertain: it is counted only when a later printed number requires it (and the number of such lines fits), or when you add it. With no later printed number it stays out; the exception is the barline before a warning sign at the end of a system, which is always counted. A page header is taken as a header, not a movement title, when it begins or ends with a number that is its page number in the PDF or that has an item near an outer edge of the page. A header with no number can still be read as a title. The count is checked against printed numbers; a mismatch goes to review. A movement with a pickup or incipit is checked too (since 0.61.4), counting the first bar as bar 0 when the printed numbers do; a movement with a split bar is checked with the bar that completes the split counted as the bar before it. |
+| Barlines, bar count | good | A bar number that touches a cue bracket is not read. A fingering 5 above the top staff can be read as a bar number (a fingering 0 is not, 1.8.3). A barline with a time or mensuration sign close beside it is counted when the sign is nearly the same on every staff (2 or more) of the system; else (one staff, a sign that differs, a poor scan) it is uncertain: it is counted only when a later printed number requires it (and the number of such lines fits), or when you add it. With no later printed number it stays out; the exception is the barline before a warning sign at the end of a system, which is always counted. A page header is taken as a header, not a movement title, when it begins or ends with a number that is its page number in the PDF or that has an item near an outer edge of the page. A header with no number can still be read as a title. The count is checked against printed numbers; a mismatch goes to review. A movement with a pickup or incipit is checked too (since 0.61.4), counting the first bar as bar 0 when the printed numbers do; a movement with a split bar is checked with the bar that completes the split counted as the bar before it. |
 | Footer, page edge | good | Marks more than 1 sp past the staff end stay (they could be real). |
 | Clefs | about 97 % on real scans | A rare clef (G1, C2, C5, F3, F5) can be read for a common one. G8 is sometimes missed (an 8 that does not touch the clef's curl or sits under it is found, also under a clef that starts late; a faded or very small one may not be; one that touches the top of the clef of the staff below is found when it is a clear 8, 1.0.2); a missed 8 shows the part in G2, with the notes at the same staff positions. Part mapping treats G2 and G8 as the same clef. Where a scan curl bends the lines at the staff start, the clef is read against the lines traced to the start (0.61.8). A start that curves strongly inside the clef itself can still be read one line off (G2 as G1, F4 as F3). |
 | OCR | English by default | Tesseract reads the staff names and the titles with its English data. For German, Latin, Italian or French set `ocr_languages` (`partitor set ocr_languages=eng,deu`; the language package must be installed; the Windows setup has all five). A name can still be misread. Correct it by hand (`p` in the item menu). |
@@ -93,8 +93,11 @@ beyond D1 and C7 on a treble staff (the same distance on other clefs) are not
 counted.
 
 Measured with the checks (three benchmark scores, the operator strikes only what
-is not a note): every range printed was right. Three scores are a small sample,
-and a new piece still prints no ambitus read from the notes.
+is not a note): every range printed was right. Three scores are a small sample.
+
+A part on two staves with two clefs (piano, harp): the clef of one staff can be taken for a misread of the
+other, so the range can be wrong. Type the range (menu `k`). A continuo part (organ, harpsichord) prints no range
+read from the notes unless you set it to `on`.
 
 The operator is the defence. The proof rings each extreme in green with its bar
 and page. For a doubtful side (0.63.0) it rings the first two notes in doubt

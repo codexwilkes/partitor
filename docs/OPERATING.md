@@ -119,7 +119,7 @@ the real numbers.
 
 An interrupted build leaves the previous `parts/` set in place; a build that
 stopped during the swap is recovered at the next run. Ctrl-C prints one line,
-`stopped (Ctrl-C)`, and the exit code is 130.
+`stopped (Ctrl-C)`, and the exit code is 130. A closed terminal stops the run in the same way.
 
 The last line of a command is its verdict. After a build with warnings it says
 `OK with N warning(s)` and lists them again; read them before you print.

@@ -128,7 +128,7 @@ In order (details in the header of `bin/partitor-install`):
    when the file changes. After a system upgrade to another Python version, it makes
    the venv again and installs the packages for the new Python.
 7. Compiles the bytecode of the engine package `lib/partitor` as root (a file
-   that has no `.pyc`, or is newer than it). Checks that the user `partitor` can
+   that has no `.pyc` of the Python in the venv, or is newer than it). Checks that the user `partitor` can
    read every file of the package; if not, it warns and prints the fix command.
 8. Optional: builds the Rust kernels with `cargo` 1.88 or later. They make the analysis of scans
    faster; the output is the same. Without cargo it warns and goes on (`platforms/linux/README.md`).

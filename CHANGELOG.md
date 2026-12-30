@@ -8,6 +8,9 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+### Changed
+- Docs, after a check of every page against 1.8.3: `docs/KNOWN-LIMITS.md` names two limits (the range of a part on two staves with two clefs, a fingering 5 above the top staff) and no longer says that a new piece prints no ambitus. `docs/DESIGN.md` says that cues follow a rename, which printed numbers count inside a system, and how the text of turned pages is read. Small additions in `docs/INSTALL.md`, `docs/OPERATING.md`, and the advanced guides.
+
 ## 1.8.3 — 2026-12-30
 
 Fixes from a full review of the code (PATCH: no new command, option, key, or file). Most parts stay the same. A part can change when you build only some of the parts, when a part on two staves stands in a group score, at a cue or a joined rest, and when the PDF has turned pages or a fingering 0 above the staff.

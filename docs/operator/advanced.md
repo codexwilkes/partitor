@@ -92,7 +92,7 @@ A cue is a small staff of another voice above a rest, or a word. Nothing is adde
 | `"Canto"=97` | the word, at bar 97 |
 | `d 2` | takes cue 2 away |
 
-Cues kept under a part or group name that no longer exists are dropped when you open the cue menu, with a message.
+When you rename a part or join two parts, their cues get the new name. Cues kept under a part or group name that no longer exists are dropped when you open the cue menu, with a message.
 
 Options after the bars:
 

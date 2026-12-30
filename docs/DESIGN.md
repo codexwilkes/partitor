@@ -335,7 +335,10 @@ notehead, slur or word goes whole to one owner.
      of a small number stand more than 0.4 sp apart, so "10" was read "1"). Only words in a text font count
      (`ownership.text_digit_words`: a music font encodes noteheads as digits). A second pass takes the text-layer
      numbers no component group read: up to 8 sp above the top line (and below the staff above), from 3 sp left
-     of the staff start, or beside line 1 when the number starts left of the staff.
+     of the staff start, or beside line 1 when the number starts left of the staff. PyMuPDF gives the text of a
+     page before its `/Rotate`: `vision.layer_words` and `drawn_box` turn the boxes to the drawn page (1.8.3).
+   - A number inside a system, after the staff start, counts only when it is a multiple of 5 and not 0 (1.8.3:
+     a 0 is a fingering, an open string): printed numbers stand every 5 or 10 bars there, the rest is a misread.
    - Weak barlines: `ownership.detect_barlines(weak_out=...)` reports the barlines kept without a stroke
      through a gap (evidence C) and not found by evidence B on every staff of the system at one x: stems,
      digits or a clef edge at one x on several staves pass the other tests. A barline drawn per staff
@@ -1475,7 +1478,9 @@ Details:
   `e`, `c`, `l` take a part (`l Trombones`) or ask for one (Enter = all). A part number is the number in the part file
   name; a part that is not extracted keeps its number. Build options on the command line
   win. A rename in `parts` moves the part's layout with it, and a rename or a join keeps the part
-  in its groups (0.8.80); the ambitus of a part, also one set by hand, follows a rename (0.8.81).
+  in its groups (0.8.80); the ambitus of a part, also one set by hand, follows a rename (0.8.81); the cues
+  of a part, and those that take their music from it, follow a rename and a join (1.8.3). A cue of a part
+  from itself after a join is dropped, with a message.
 - Item menu: a key is the first letter of the word in its menu text, in three
   sections. Edit: `t` title/composer, `p` part names, `b` bar numbers, `g` groups,
   `k` ambitus (parts numbered with their range; LOW-HIGH, auto, off, on, or

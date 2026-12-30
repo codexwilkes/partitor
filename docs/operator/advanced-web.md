@@ -78,7 +78,7 @@ A cue is a small staff of another voice above a rest, or a word. Nothing is adde
 2. Choose the part that gets the cue. The form **Cues of** the part shows its **Long rests**.
 3. Under **Add a cue**, choose **Cue from the part**, give the bars, then **Add the cue**. **Cue in these bars** at a long rest fills the bars.
 
-**Remove** takes a cue away. For a word, choose **a word (such as Tutti)** in the list. To give other parts the same cue, tick them under **Also for these parts**.
+**Remove** takes a cue away. For a word, choose **a word (such as Tutti)** in the list. To give other parts the same cue, tick them under **Also for these parts**. When you rename a part or join two parts, their cues get the new name.
 
 | Option | Does |
 |---|---|
