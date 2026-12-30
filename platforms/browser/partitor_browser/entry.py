@@ -205,16 +205,18 @@ def _focus(args) -> None:
         return
 
 
-def after_command() -> str:
+def after_command(draw: bool = True) -> str:
     """after_command -> JSON {items, info}: the item folders, and a dict a piece for the musician
-    page (page.item_info); a changed proof goes to post first. The work ahead of the command ends."""
+    page (page.item_info); a changed proof goes to post first. The work ahead of the command ends.
+    draw=False: PyMuPDF is not loaded yet (the start, a light command), so no proof is looked for:
+    a check that cannot draw would mark the newest proof as shown."""
     global _ahead
     if _ahead is not None:
         _ahead = None
         ahead.clear()
     pool.close()
     page.prune_cache(_library())
-    if _watcher is not None:
+    if draw and _watcher is not None:
         try:
             got = _watcher.check()
             if got is not None:

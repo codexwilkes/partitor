@@ -194,7 +194,7 @@ async function loadOcr() {                         // -> the version of Tesserac
 }
 // The heavy part: numpy, OpenCV, PyMuPDF and Tesseract. The page shows the library without them; every
 // command except the light ones (LIGHT) waits for this (heavyReady).
-let heavyReady = null;
+let heavyReady = null, heavyDone = false;
 function startHeavy(py, build, t0, entry) {
   const mark = name => console.debug(`[start-up] ${name} ${((performance.now() - t0) / 1000).toFixed(2)} s`);
   return heavyReady = (async () => {
@@ -208,6 +208,7 @@ function startHeavy(py, build, t0, entry) {
     try { ocr = await loadOcr(); }
     catch (e) { out(`OCR not loaded: ${e}\n`); }
     mark("ocr ready");
+    heavyDone = true;
     postMessage({heavy: {ocr, kernels}});
     warmUp(entry, mark);
     for (const l of OCR_LANGS.slice(1)) fetch(l + ".traineddata", {priority: "low"}).then(r => r.arrayBuffer(), () => {});   // warm the HTTP cache only; no byte is kept
@@ -269,7 +270,7 @@ sys.path[:0] = ["/engine/lib", "/engine/platforms/browser"]
     postMessage({proof: {title, pages: p, pdf: d, clean: c}},      // an empty page: its picture comes as proofPage
       [...p.filter(x => x.length).map(x => x.buffer), d.buffer, ...c.map(x => x.buffer)]);
   }, (title, index, png) => { const b = png.toJs(); postMessage({proofPage: {title, index, png: b}}, [b.buffer]); });
-  const lib = JSON.parse(entry.after_command());
+  const lib = JSON.parse(entry.after_command(false));     // no PyMuPDF yet: no proof
   mark("entry imported, ready");
   postMessage({ready: ((performance.now() - t0) / 1000).toFixed(1), ocr: "loading", version: build.version,
                items: lib.items, info: lib.info, logo: logoNow(entry), recovered});
@@ -325,7 +326,7 @@ onmessage = async ({data}) => {
   }
   try {
     const {py, entry} = await ready;
-    if (!(data.exportItem || data.deleteItem || data.focus)) await heavyReady;   // LIGHT: these three need neither OpenCV nor PyMuPDF
+    if (!(data.exportItem || data.deleteItem)) await heavyReady;   // LIGHT: these two need neither OpenCV nor PyMuPDF
     const t = performance.now();
     const res = {};
     let rc = 0, transfer = [];
@@ -368,7 +369,7 @@ onmessage = async ({data}) => {
     if (intr) intr[0] = 0;
     await sync(py, false);
     jclear();                                     // IndexedDB has the work now; a stopped command too (no resume offer)
-    const lib = JSON.parse(entry.after_command());
+    const lib = JSON.parse(entry.after_command(heavyDone));
     res.items = lib.items; res.info = lib.info;
     res.done = {rc, secs: ((performance.now() - t) / 1000).toFixed(1),
       ocr: typeof partitorOcrStats === "function" ? partitorOcrStats() : null,

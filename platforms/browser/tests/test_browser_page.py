@@ -837,6 +837,17 @@ class EntryPageTests(Tmp):
             self.assertEqual([i["folder"] for i in got["info"]], ["2026-12-0001-a"])
         self.assertEqual([s[0] for s in self.sent], ["Proof: 2026-12-0001-a"])
 
+    def test_the_start_without_the_packages_leaves_the_newest_proof_to_show(self):
+        """The start looked for a proof before PyMuPDF was there: the newest one counted as shown,
+        and Show proof of that piece sent nothing."""
+        a = self.item("2026-12-0001-a")
+        for _ in range(2):                                             # the start, then a light command (Save zip)
+            self.assertEqual(json.loads(entry.after_command(False))["items"], [a.name])
+        self.assertEqual(self.sent, [])
+        entry.focus_item(a.name)                                       # Show proof, the packages are loaded
+        entry.after_command(True)
+        self.assertEqual([s[0] for s in self.sent], [f"Proof: {a.name}"])
+
     def test_run_line(self):
         with mock.patch.object(entry, "run", return_value=0) as run:
             self.assertEqual(entry.run_line("partitor rebuild 0001"), 0)
@@ -1694,7 +1705,10 @@ console.log(JSON.stringify([first, cleared, loads, said.at(-1)[1]]));
         w = (self.WEB / "worker.js").read_text(encoding="utf-8")
         m = re.search(r"if \(!\(([^)]*)\)\) await heavyReady;", w)
         self.assertIsNotNone(m)
-        self.assertEqual(sorted(re.findall(r"data\.(\w+)", m.group(1))), ["deleteItem", "exportItem", "focus"])
+        self.assertEqual(sorted(re.findall(r"data\.(\w+)", m.group(1))), ["deleteItem", "exportItem"])
+        self.assertIn("entry.after_command(false)", w[w.index("const ready = "):w.index("startHeavy(py, build, t0, entry);")])
+        self.assertIn("entry.after_command(heavyDone)", w[w.index("onmessage = async"):])
+        self.assertLess(w.index("await loadOcr(); }\n    catch"), w.index("heavyDone = true;"))
 
     def test_the_worker_starts_the_big_downloads_at_once(self):
         w = (self.WEB / "worker.js").read_text(encoding="utf-8")

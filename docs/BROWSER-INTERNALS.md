@@ -159,7 +159,7 @@ Chromium with another `engine.zip` beside the page.
   OpenCV, PyMuPDF and the English OCR data in the background. Headless Chromium from localhost (no network time), laptop i7-10610U, the
   build before the compiled standard library and the build with it alternated, 3 runs each: ready 3.8 to 4.7 s before, 1.4 to 1.5 s
   now; all loaded 6.7 to 7.2 s before, 3.9 to 4.1 s now. Every command except the library list waits for that load (`heavyReady`). The library list (list,
-  delete, Save zip, Show proof) needs none of it. The page keeps the list of the last visit in `localStorage` (`partitor-app-list`, a
+  delete, Save zip) needs none of it; Show proof waits, as PyMuPDF draws the pages, and no proof is looked for before that. The page keeps the list of the last visit in `localStorage` (`partitor-app-list`, a
   copy; the library stays in IndexedDB) and shows it, with the buttons off, until the worker says ready; a list of another build is
   not shown. The big files start to download at once, at low priority.
   The Python standard library is the compiled one that the Pyodide project publishes for the same release (`python_stdlib.zip` with
