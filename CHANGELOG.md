@@ -17,6 +17,7 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 - `partitor parts`: keeping one staff of a part (`N/k`), a new answer for a system, and a rename followed by `q` mark the piece as changed, so that you see that it must be built again.
 - `cue --parts 4` and the part list of `cues` took the number of a part without counting the parts that are not extracted, so the cue could go to another part. The number is the number of the part file now, as in every other command.
 - Menu: the line `* = work pending` stands under the list when a piece on the screen has the mark. It looked at the first page only, also when another page was shown, and not at the recent pieces.
+- One score.yaml that is not UTF-8 or holds no keys stopped `partitor list` and the menu, so no other piece could be reached. The piece is shown as `score.yaml cannot be read`, and a command on it names the file and the reason.
 
 ## 1.8.2 — 2026-12-24
 

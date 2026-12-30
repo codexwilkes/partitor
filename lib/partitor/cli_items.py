@@ -30,7 +30,7 @@ from .library import (
     folder_name, id_order, inbox_pdfs, item_dirs, item_file, item_id, item_line, item_lock, item_status,
     keep_other_parts, library_logo, library_root, load_item, mark_pending, merge_item_keys,
     next_id, parse_parts, part_layout, part_pins, recover_parts, save_item, save_key,
-    selection_help, set_pins, suggest_meta, swap_parts,
+    selection_help, set_pins, suggest_meta, swap_parts, unread_line,
 )
 from .proof import annotate_proof, proof_from_preview
 from .checks import problems
@@ -303,7 +303,7 @@ def cmd_list(a: argparse.Namespace) -> int:
         try:
             print(f"  {item_line(d, load_item(d))}")
         except (OSError, yaml.YAMLError):
-            print(f"  {d.name} · (no score.yaml)")
+            print(f"  {unread_line(d)}")
     return 0
 
 

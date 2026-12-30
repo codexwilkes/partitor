@@ -1493,6 +1493,35 @@ class TestLibrary(unittest.TestCase):
         self.assertEqual(left, [])
         return out.getvalue().split("partitor " + pt.VERSION)[1:]
 
+    def test_a_damaged_score_file_does_not_stop_the_list_or_the_menu(self):
+        """Not UTF-8, no YAML, or no keys: the piece is shown as such, the others stay in reach."""
+        from partitor import cli_main, library
+        lib = self.share / "library"
+        for n, raw in ((1, b"title: caf\xe9\n"), (2, b"title: [a\n"), (3, b"- a\n- b\n"), (4, None), (5, b"title: Good\n")):
+            d = lib / f"2026-11-{n:04d}-x"
+            d.mkdir()
+            if raw is not None:
+                (d / f"2026-11-{n:04d}-score.yaml").write_bytes(raw)
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, {"PARTITOR_LIBRARY": str(self.share)}), contextlib.redirect_stdout(out):
+            self.assertEqual(pt.cmd_list(argparse.Namespace(words=[])), 0)
+            self.assertEqual(pt.cmd_list(argparse.Namespace(words=["good"])), 0)
+        text = out.getvalue()
+        for n, want in ((1, "score.yaml cannot be read"), (2, "score.yaml cannot be read"),
+                        (3, "score.yaml cannot be read"), (4, "no score.yaml")):
+            self.assertIn(f"2026-11-{n:04d}-x · ({want})", text)
+        self.assertEqual(text.count("Good"), 2)
+        draws = self.library_menu("2026-3", "/good", "q")
+        self.assertEqual(len(draws), 3)
+        self.assertIn("2026-11-0003-score.yaml cannot be read: no keys in it", draws[0])
+        self.assertIn("Good", draws[2])
+        self.assertEqual(library.work_mark(lib / "2026-11-0001-x"), "*")
+        err = io.StringIO()
+        with mock.patch.object(cli_main, "_main", lambda: library.load_item(lib / "2026-11-0001-x")), \
+                contextlib.redirect_stderr(err), self.assertRaises(SystemExit):
+            cli_main._guarded()
+        self.assertIn("2026-11-0001-score.yaml cannot be read", err.getvalue())
+
     def test_menu_legend_of_the_star_follows_the_rows_shown(self):
         """The legend looked at page 1 only, on every page."""
         for n in range(1, 8):                              # page 1: 7 to 3, page 2: 2 and 1

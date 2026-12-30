@@ -304,14 +304,29 @@ def piece_tag(composer: str, title: str) -> str:
     return "-".join(sur + word) or "piece"
 
 
+class ScoreFileError(yaml.YAMLError):
+    """The score.yaml of an item is there and cannot be used: not UTF-8, no YAML, or no keys."""
+
+
 def load_item(item: Path) -> dict:
     """load_item -> score.yaml of an item. A missing id comes from the
     folder name (a failed detect left score.yaml without item keys; the
-    menu showed "2026-10-", operator request 2026-10-25)."""
-    data = config.yaml_load(item_file(item, SCORE_FILE).read_text(encoding="utf-8")) or {}
+    menu showed "2026-10-", operator request 2026-10-25). A damaged file: ScoreFileError."""
+    f = item_file(item, SCORE_FILE)
+    try:
+        data = config.yaml_load(f.read_text(encoding="utf-8")) or {}
+    except (UnicodeDecodeError, yaml.YAMLError) as e:
+        raise ScoreFileError(f"{f.name} cannot be read: {' '.join(str(e).split())}") from e
+    if not isinstance(data, dict):
+        raise ScoreFileError(f"{f.name} cannot be read: no keys in it")
     if not data.get("id") and ITEM_RE.match(item.name):
         data["id"] = item_id(item)
     return record.upgrade(data)        # an older format: the migrations, in memory (0.38.0)
+
+
+def unread_line(item: Path) -> str:
+    """unread_line -> the row of the list for an item that load_item could not read."""
+    return f"{item.name} · ({'score.yaml cannot be read' if item_file(item, SCORE_FILE).is_file() else 'no score.yaml'})"
 
 
 def record_notice(item: Path, data: dict | None = None) -> str:

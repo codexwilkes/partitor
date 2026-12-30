@@ -2471,7 +2471,9 @@ lower `format` than the data had.
 `written_by`, gives one warning per command when the command opens the item (`_item_or_die`,
 the item menu; the browser also on Open folder and Open zip), through the normal warning path:
 "record: ID was saved by partitor X; this is Y. Settings it does not know are kept but not
-used. Update partitor for the same result." Then the command goes on.
+used. Update partitor for the same result." Then the command goes on. A file that is not UTF-8, no
+YAML, or without keys gives `library.ScoreFileError`: the list and the menu show the piece as
+"score.yaml cannot be read" and go on; a command on it stops with the file name and the reason.
 
 **Keys a version does not know** stay at every save: the whole data is written back, an
 analysis again keeps every top-level key that is not in `record.KNOWN_KEYS` and every key of

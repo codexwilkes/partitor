@@ -295,11 +295,17 @@ def cmd_menu(a: argparse.Namespace) -> int:
     def line(key: str, d: Path) -> str:
         data = data_of(d)
         if data is None:
-            return f"  *{key:>7}  {d.name} · (no score.yaml)"
+            return f"  *{key:>7}  {library.unread_line(d)}"
         try:
             return f"  {work_mark(d, data)}{key:>7}  {item_line(d, data)}"
         except (OSError, yaml.YAMLError):
-            return f"  *{key:>7}  {d.name} · (no score.yaml)"
+            return f"  *{key:>7}  {library.unread_line(d)}"
+
+    def open_item(d: Path) -> None:
+        try:
+            item_menu(d)
+        except library.ScoreFileError as e:     # damaged: the other pieces stay in reach
+            _warn(f"menu:  {e}")
 
     while True:
         seen.clear()                        # another command may have changed an item
@@ -358,11 +364,11 @@ def cmd_menu(a: argparse.Namespace) -> int:
         if len(k) == 1 and k.upper() in RECENT_KEYS and recent:
             i_ = RECENT_KEYS.index(k.upper())
             if i_ < len(recent):
-                item_menu(recent[i_])
+                open_item(recent[i_])
             continue
         if k:
             try:
-                item_menu(find_item(lib, k))      # 12, 2025-14, 2026-10-0012
+                open_item(find_item(lib, k))      # 12, 2025-14, 2026-10-0012
             except ValueError:
                 _warn(f"menu:  no item {k}")
 
@@ -512,6 +518,8 @@ def _guarded() -> int:
         return _main()
     except outfile.WriteDenied as e:
         _die(str(e), hooks.locked_hint())
+    except library.ScoreFileError as e:
+        _die(str(e), "Put back a good copy of the file, or take the folder out of the library")
     except KeyboardInterrupt:
         print(f"\n{BOLD}{YLW}stopped (Ctrl-C).{RST} A build that stops leaves parts/ as it was; "
               "run the command again.", file=sys.stderr)
