@@ -512,9 +512,11 @@ def apply_cues(strips: list[Strip], starts: list[int | None], specs: list[CueSpe
             for t, m1, m2 in runs:
                 bars = shown_bars(work[t], starts[t] or 0)
                 a = m2 + 1                                      # the anchor: from here the cue is not matched to the part
-                if anchor is not None and m1 <= anchor <= m2:
+                b1 = bars[find_bar(bars, m1)]
+                merged = b1.rest and (b1.count > 1 or work[t].rest_src is not None)   # bar m1 has no barline of its own yet
+                if anchor is not None and m1 <= anchor <= m2 and not (anchor == m1 and merged):
                     a = anchor
-                elif anchor is None or anchor < m1:
+                elif anchor is None or anchor <= m1:             # (split at m1: the barlines meet there too)
                     a = next((n for n in range(m1, m2 + 1) if not bars[find_bar(bars, n)].rest), m2 + 1)
                 for n in range(m1, a):                          # the bars the cue covers must rest: they become one rest
                     bar = bars[find_bar(bars, n)]

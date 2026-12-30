@@ -2584,7 +2584,8 @@ the names, drawn by `render`); then the layout and the page plan see the lines w
 plan` uses the lines before this, so its estimates do not count the height of a cue.
 
 **Anchor, fit, bars with notes.** The anchor is the bar of the cue whose left barline is pinned to the
-barline of the part (`CueSpec.anchor`; default: the first bar of the cue that the part plays, else none).
+barline of the part (`CueSpec.anchor`; default: the first bar of the cue that the part plays, else none). An anchor on the
+first bar of the cue, inside a joined rest, is as no anchor: the rest is split there, so both barlines meet.
 The bars of the cue before it must be rests of the part and become the piece described above (`cueplace.
 apply_cues`); from the anchor on, the part is not changed. The cue is one picture drawn from the barline
 before its first bar, at the scale of its size, so its anchor barline meets the part's to 2 px. The bar

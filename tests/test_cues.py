@@ -493,6 +493,21 @@ class TestApplyCues(unittest.TestCase):
         s = out[0]
         self.assertEqual((s.bar_nums, s.rest_counts), ([10, 11, 12], [1, 1, 2]))   # only bar 11 was split off
 
+    def test_an_anchor_on_the_first_bar_of_the_cue_splits_the_rest_there(self):
+        from partitor.model import RestRun
+        line = self.line
+        rest = lines.make_rest_strip(line, line, self.pre, RestRun(4, 10), {"rest_bar": "engraved"})
+        for name, self.line in (("rest in a line", line), ("rest line", rest)):
+            with self.subTest(name):
+                drawn = []
+                for kw in ({}, {"anchor": 12}):
+                    out, warns = self.run_cue(12, 13, **kw)
+                    self.assertEqual(warns, [])
+                    s = cueplace.draw_cues([lines.justify(out[0], 900)])[0][0]
+                    self.assertEqual((s.bar_nums, s.rest_counts, len(s.cue_boxes)), ([10, 12], [2, 2], 1))
+                    drawn.append(s)
+                self.assertTrue((drawn[0].img == drawn[1].img).all())
+
     def test_an_anchor_outside_the_cue_is_named(self):
         out, warns = self.run_cue(11, 12, anchor=13)
         self.assertEqual(out[0].cue_todo, [])
