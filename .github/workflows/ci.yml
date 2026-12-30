@@ -57,7 +57,7 @@ jobs:
       - name: Rust toolchain of kernels/ (rustup, minimal profile; the kernel tests build the crate and do not skip)
         run: |
           rustup toolchain install "$(sed -n 's/^channel = "\(.*\)"/\1/p' kernels/rust-toolchain.toml)" --profile minimal -c clippy -t wasm32-unknown-unknown
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
@@ -82,7 +82,7 @@ jobs:
       - name: toolchain (rustup, minimal profile, target wasm32-unknown-unknown)
         run: |
           rustup toolchain install "$(sed -n 's/^channel = "\(.*\)"/\1/p' kernels/rust-toolchain.toml)" --profile minimal -c clippy -t wasm32-unknown-unknown
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
