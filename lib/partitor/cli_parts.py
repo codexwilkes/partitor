@@ -32,7 +32,8 @@ def reanalyse(item: Path) -> int:
     """reanalyse -> 0 or 1: detect again and put back the operator's names,
     groups, skip list, ambitus, settings and system joins; previous answers
     become the suggestions of systems still uncertain. No question is asked.
-    A failure is reported and the proof is drawn for it."""
+    A failure is reported and the proof is drawn for it. score.yaml is written once, with the
+    choices in it: a crash, or an analysis that fails, leaves the old file."""
     from .build import run_detect          # lazy: light commands load no image package
     data = load_item(item)
     back = data.get("join_restore")          # a join was taken back: the names from before it
@@ -42,8 +43,9 @@ def reanalyse(item: Path) -> int:
                                 data.get("system_cuts") or [])
     data = regrouped or data
     twice = open_twice(data)
+    new: dict = {}
     rc = run_detect(item, data.get("pages"), data.get("title", ""),
-                    data.get("composer", ""), back["names"] if back else reference_names(data))
+                    data.get("composer", ""), back["names"] if back else reference_names(data), take=new)
     if rc:
         _reset_counts()
         if (item / "preview").is_dir():
@@ -54,7 +56,6 @@ def reanalyse(item: Path) -> int:
     keep = {**data}
     if data.get("built"):
         keep["pending"] = list(data.get("pending") or []) + ["analysed again"]
-    new = load_item(item)
     # the saved names are one for each staff of the reference (reference_names): they fit only
     # that staff count. 0.50.0: the label reference, as detect takes it; a later system with more
     # staves (a choir that starts later) made them "not fit" before
@@ -80,7 +81,7 @@ def reanalyse(item: Path) -> int:
     # the old part list fits the new analysis only with the same staves (else it keeps
     # names that no system uses)
     merge_item_keys(item, keep, again=True,
-                    old_parts=fits or _most_staves(data) == _most_staves(new))
+                    old_parts=fits or _most_staves(data) == _most_staves(new), new=dict(new))
     if twice:                                # a part on two staves after a join: asked, not taken
         save_item(item, reopen_systems(load_item(item), twice))
     if data.get("cues"):

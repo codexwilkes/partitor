@@ -699,13 +699,14 @@ def save_key(item: Path, key: str, value: object) -> None:
 
 
 def merge_item_keys(item: Path, keep: dict, again: bool = False,
-                    old_parts: bool = True) -> dict:
-    """After detect rewrote score.yaml: put back the item keys and settings.
+                    old_parts: bool = True, new: dict | None = None) -> dict:
+    """After detect: put back the item keys and settings, and write score.yaml.
+    new: the record of the analysis (run_detect take); None: detect wrote it to score.yaml.
     again (an analysis again): also the operator's part list, groups, skip
     list and ambitus (when the staves carry the same names), and the
     previous answer as the suggestion of a system still uncertain.
     old_parts False: the old part list does not fit the new staves."""
-    data = load_item(item)
+    data = load_item(item) if new is None else new
     head = {k: keep[k] for k in ("id", "slug", "created") if k in keep}
     data = {**head, **data}
     if keep.get("layout"):

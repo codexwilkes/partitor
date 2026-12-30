@@ -362,9 +362,11 @@ def cmd_detect(a: argparse.Namespace) -> int:
     else:
         lay = analysis.layout_record(pdf, a, pages, titles, composers, names, bar_rules, rules_status,
                              entries, sysrecs, sys_joins, sys_cuts, old_data)
-        outfile.write_text(lay_path, LAYOUT_HELP + yaml.safe_dump(
-            lay, sort_keys=False, allow_unicode=True, default_flow_style=None,
-            width=100))
+        text = yaml.safe_dump(lay, sort_keys=False, allow_unicode=True, default_flow_style=None, width=100)
+        if getattr(a, "take", None) is None:
+            outfile.write_text(lay_path, LAYOUT_HELP + text)
+        else:                                    # an analysis again: the caller writes, with the operator's choices
+            a.take.update(config.yaml_load(text))
         _ok(f"layout:   {lay_path}")
         if unresolved:
             _warn(f"map:  {len(unresolved)} system(s) uncertain: "
@@ -1006,27 +1008,31 @@ def _engine_step(fn, ns: argparse.Namespace) -> int:
 
 
 def run_detect(item: Path, pages: str | None, title: str, composer: str,
-               parts: str = "", jobs: str | None = None) -> int:
-    """Run detect for an item (jobs: workers, a number or auto; None = PARTITOR_JOBS)."""
+               parts: str = "", jobs: str | None = None, take: dict | None = None) -> int:
+    """Run detect for an item (jobs: workers, a number or auto; None = PARTITOR_JOBS). take: a
+    dict that gets the new record; score.yaml is then not written (reanalyse writes it once,
+    with the operator's choices, so that a crash loses none)."""
     ns = argparse.Namespace(pdf=str(item_file(item, "source.pdf")), pages=pages,
                             parts=parts, title=title, subtitle="", composer=composer,
                             dpi=400, out=str(item),
                             page_header_sp=libsettings.default_header_sp(library_root()) or PAGE_HEADER_SP,
-                            force=True, layout_name=score_name(item), jobs=jobs)
+                            force=True, layout_name=score_name(item), jobs=jobs, take=take)
     sf = item_file(item, SCORE_FILE)
     before = load_item(item) if sf.is_file() else {}
     rc = _engine_step(cmd_detect, ns)
     # detect rewrites score.yaml: the item keys go back, also on failure
-    if sf.is_file() and before:
-        data = load_item(item)
+    if sf.is_file() and before and (take is None or take):
+        data = load_item(item) if take is None else dict(take)
         head = {k: before[k] for k in ("id", "slug", "created", "source") if k in before}
         lay_ = dict(data.get("layout") or {})
         keys_ = {k: (before.get("layout") or {})[k] for k in ("ambitus", "tacet")     # the keys of a new piece
                  if (before.get("layout") or {}).get(k) and k not in lay_}            # (ambitus 0.61.0, tacet 1.0.0)
         if keys_:
             data["layout"] = {**lay_, **keys_}
-            save_item(item, {**head, **data})
-        elif any(k not in data for k in head):
+        if take is not None:
+            take.clear()
+            take.update({**head, **data})
+        elif keys_ or any(k not in data for k in head):
             save_item(item, {**head, **data})
     return rc
 

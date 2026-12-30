@@ -313,12 +313,12 @@ class JoinRestoreTest(_Base):
         pt.save_item(self.item, data)
         self.assertEqual(cli_parts.reference_names(data), "A,B,C")
 
-        def detect(item, pages, title, composer, names):     # the analysis takes the names of its reference
+        def detect(item, pages, title, composer, names, take):     # the analysis takes the names of its reference
             d = pt.load_item(item)
             d["parts"] = list(dict.fromkeys(names.split(",")))
             for e in d["systems"]:
                 e["map"] = ["?"] * int(e["staves"])
-            pt.save_item(item, d)
+            take.update(d)
             return 0
         s = self.ask([])
         with mock.patch("partitor.build.run_detect", side_effect=detect), \

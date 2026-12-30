@@ -517,6 +517,43 @@ class TestLatePartReal(unittest.TestCase):
             self.assertIn("map:  p2.s1  (staff 4: 'Gone' is not a part)", out)
             self.assertFalse(list((item / "parts").glob("*.pdf")) if (item / "parts").is_dir() else [])
 
+    def test_an_analysis_again_writes_the_score_once_with_the_choices_in_it(self):
+        """A stop between the write of detect and the write with the operator's choices lost the groups and the cues."""
+        from partitor import outfile
+        with tempfile.TemporaryDirectory() as tmp:
+            item = Path(tmp, "2026-10-0001-c-t")
+            item.mkdir()
+            make_score_pdf(str(item / "2026-10-0001-source.pdf"))
+            pt.save_item(item, {"id": "2026-10-0001", "slug": "c-t", "created": "2026-10-30", "source": "x.pdf"})
+            self.assertEqual(self.answer(pt.run_detect, [], item, None, "T", "C", "A,T,B")[0], 0)
+            pt.save_item(item, {**pt.load_item(item), "groups": {"Low": ["T", "B"]}, "layout": {"gap": 12.0}})
+            f = item / "2026-10-0001-score.yaml"
+            before, seen, source = f.read_bytes(), [], pt.load_item(item)["source"]
+
+            def stopped(*a, **k):                          # a kill after the analysis, before the choices go in
+                seen.append(f.read_bytes())
+                raise KeyboardInterrupt
+            with mock.patch.object(cli_parts, "merge_item_keys", stopped), self.assertRaises(KeyboardInterrupt):
+                self.answer(pt.reanalyse, [], item)
+            self.assertEqual((seen, f.read_bytes()), ([before], before))
+            writes, log = [], item / "2026-10-0001-history.jsonl"
+            entries = log.read_bytes()
+            real = outfile.write_text
+
+            def spy(path, text, *a, **k):
+                writes.append((Path(path).name, "Low" in text))
+                return real(path, text, *a, **k)
+            with mock.patch.object(outfile, "write_text", spy):
+                self.assertEqual(self.answer(pt.reanalyse, [], item)[0], 0)
+            self.assertEqual([w for w in writes if w[0] == f.name], [(f.name, True)])
+            self.assertEqual(log.read_bytes(), entries)     # no choice changed: no entry (1.8.4: "saved: settings")
+            data = pt.load_item(item)
+            self.assertEqual((data["groups"], data["layout"], data["source"]), ({"Low": ["T", "B"]}, {"gap": 12.0}, source))
+            with mock.patch("partitor.build.cmd_detect", lambda ns: 1):     # an analysis that fails changes nothing
+                before = f.read_bytes()
+                self.assertEqual(self.answer(pt.reanalyse, [], item)[0], 1)
+                self.assertEqual(f.read_bytes(), before)
+
 
 class TestLibrary(unittest.TestCase):
     """Library model and CLI (DESIGN.md §2, §3, §6)."""

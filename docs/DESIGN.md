@@ -1363,6 +1363,8 @@ Sections 5.1 to 5.8 keep their numbers.
 
 - Works from a phone over SSH: short prompts, Enter accepts the default, choose
   by number or one letter, **never type a file name**.
+- An analysis again (`reanalyse`) writes `score.yaml` once, with the names, groups, cues, and settings of the operator
+  in it (1.9.0). Before, it wrote the new analysis first and the choices after it: a crash between the two lost them.
 - Every change is a CLI action that writes `score.yaml`, and reports the result
   (pages, staff size, review items). Edits are saved; only a build makes PDFs
   (§6.2 stages).

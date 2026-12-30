@@ -14,6 +14,7 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 ### Fixed
 - A rest line after a double barline: a note or a rest of another staff could be copied to its start as if it were a time signature. Now a sign counts only when it has no stem, is no rest, and stands on at least half of the other staves. More real time signatures are found too, for example a 3/2 close to the barline.
 - A fingering 5 above the top staff was read as the printed bar number 5, and the build stopped with a question about the bar numbers, or counted them wrong. Now a 5 inside a system counts only where bar 5 can be, or when another printed number agrees. A fingering 0 at the start of a system was read as bar number 0 and left out of the part. The fingerings stay in the parts.
+- When partitor analyses a piece again, it writes the score file once, with your part names, groups, cues, and settings in it. Before, a stop at the wrong moment (a crash, no power) could lose them. The history of the piece no longer gets a "saved: settings" line from it when you changed nothing.
 
 ## 1.8.4 — 2026-12-30
 
