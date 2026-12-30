@@ -1482,6 +1482,29 @@ class TestLibrary(unittest.TestCase):
             builtins.input = real_input
         self.assertEqual(out.getvalue().count("https://partitor.ca"), 1)
 
+    def library_menu(self, *answers):
+        """cmd_menu with typed answers. -> the text of each draw."""
+        from partitor import cli_main
+        left, out = list(answers), io.StringIO()
+        with mock.patch.dict(os.environ, {"PARTITOR_LIBRARY": str(self.share), "PARTITOR_LIST_PAGE": "5"}), \
+                mock.patch("builtins.input", lambda prompt="": left.pop(0)), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            self.assertEqual(cli_main.cmd_menu(argparse.Namespace()), 0)
+        self.assertEqual(left, [])
+        return out.getvalue().split("partitor " + pt.VERSION)[1:]
+
+    def test_menu_legend_of_the_star_follows_the_rows_shown(self):
+        """The legend looked at page 1 only, on every page."""
+        for n in range(1, 8):                              # page 1: 7 to 3, page 2: 2 and 1
+            d = self.share / "library" / f"2026-11-{n:04d}-x"
+            d.mkdir()
+            pt.save_item(d, {"id": f"2026-11-{n:04d}", "parts": ["A"], "built": {"parts": []},
+                             "systems": [{"id": "p1.s1", "map": ["?" if n == 1 else "A"]}]})
+        for draw in self.library_menu("+", "-", "q"):
+            star = "\n  * " in draw
+            self.assertEqual(star, "page 2/2" in draw, draw)
+            self.assertEqual("* = work pending" in draw, star, draw)
+
     def test_menu_with_filter_reads_each_item_once_for_a_draw(self):
         self.assertEqual(self.count_menu_loads("/t", "q"), 6)       # a draw before and one after
 

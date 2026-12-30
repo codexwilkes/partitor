@@ -322,14 +322,15 @@ def cmd_menu(a: argparse.Namespace) -> int:
             for ltr, d in zip(RECENT_KEYS, recent):
                 print(line(ltr, d))
             print("  all (newest first):")
-        for d in items[page * size:(page + 1) * size]:
+        shown = items[page * size:(page + 1) * size]
+        for d in shown:
             print(line(menu_key(d, year), d))
         nav = []
         if pages > 1:
             nav.append(f"page {page + 1}/{pages}: + next  - back")
         nav.append("/words filter" + ("  / clears" if words else ""))
         print(f"  n  new from inbox ({waiting} waiting)   {'   '.join(nav)}   q quit"
-              + ("   * = work pending" if any(mark(d) == "*" for d in items[:size]) else ""))
+              + ("   * = work pending" if any(mark(d) == "*" for d in recent + shown) else ""))
         try:
             k = ask(">", "q", key="library.menu", kind="menu").strip()
         except Abort:
