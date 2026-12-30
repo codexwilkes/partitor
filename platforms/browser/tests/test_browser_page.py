@@ -1357,6 +1357,47 @@ class PageControlsTests(unittest.TestCase):
             self.assertIn("if (d.error) out.push(alertText(d.error));", self.part(start, end), start)
         self.assertIn('function alertText(text) { const e = el("p", text); e.setAttribute("role", "alert"); return e; }', self.js)
 
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_done_of_the_ambitus_form_stops_at_a_refused_range(self):
+        """Done sent every range and then Enter: the form closed over the error of the engine."""
+        chain = re.search(r"  if \(auto\.length && auto\[0\]\.chain && .*?answer\(auto\.shift\(\)\.answer\); return; \}",
+                          self.js, re.S).group(0)
+        code = """
+let auto = [], sent = [];
+const el = (tag, text) => ({tag, text, value: "", kids: [], setAttribute() {}, append(...k) { this.kids.push(...k); }, addEventListener() {}});
+const button = (text, onclick) => ({text, onclick}), row = (...k) => ({kids: k}), picker = () => el("select"), alertText = t => ({alert: t});
+const answer = t => sent.push(t), sendAnswer = (key, form, text) => answer(text), frameStaff = () => {}, clefName = c => c;
+""" + self.part("function then(...steps)", "// One answer of a form") + self.part("function partRows(d", "function namesForm(d)") \
+            + self.part("let ranges = {}", "// One doubtful side of a part") + """
+const deep = x => [x, ...(x.kids || []).flatMap(deep)];
+const open = d => { const all = ambitusForm(d).flatMap(deep);
+  return {fields: all.filter(x => x.className === "range"), alert: all.filter(x => x.alert).map(x => x.alert),
+          done: all.find(x => x.text === "Done")}; };
+let form = null;
+function ask(q) { (function (q) {
+""" + chain + """
+  form = q.key === "ambitus.part" ? open(q.data) : null; })(q); }
+const parts = ranges => ranges.map((range, i) => ({number: i + 1, name: "P" + (i + 1), range}));
+const out = [];
+form = open({parts: parts(["C4-C5", "D4-D5", "E4-E5"])});
+form.fields.forEach((f, i) => { f.value = ["C4-F5", "X9", "E4-G5"][i]; });
+form.done.onclick();
+ask({key: "ambitus.value"}); ask({key: "ambitus.part", data: {parts: parts(["C4-F5", "D4-D5", "E4-E5"])}});
+ask({key: "ambitus.value"}); ask({key: "ambitus.part", data: {error: "bad", parts: parts(["C4-F5", "D4-D5", "E4-E5"])}});
+out.push(sent, form.alert, form.fields.map(f => f.value), auto.length);
+sent = []; form.fields[1].value = "D4-F5"; form.done.onclick();
+ask({key: "ambitus.value"}); ask({key: "ambitus.part", data: {parts: []}}); ask({key: "ambitus.value"}); ask({key: "ambitus.part", data: {parts: []}});
+out.push(sent, open({parts: parts(["C4-C5"])}).fields.map(f => f.value));
+console.log(JSON.stringify(out));
+"""
+        r = subprocess.run(["node", "-"], input=code, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr[-800:])
+        sent, alert, fields, left, again, later = json.loads(r.stdout)
+        self.assertEqual(sent, ["1", "C4-F5", "2", "X9"])                 # not on to part 3, and no Enter
+        self.assertEqual((alert, fields, left), (["bad"], ["C4-F5", "X9", "E4-G5"], 0))
+        self.assertEqual(again, ["2", "D4-F5", "3", "E4-G5", ""])         # corrected: the rest, then out
+        self.assertEqual(later, ["C4-C5"])                                # another time: the ranges of the engine
+
     def test_g4_bring_the_first_systems_of_the_next_page_up(self):
         from partitor import answers
         f = self.part("function pagesForm", "// The pieces of the PDF")

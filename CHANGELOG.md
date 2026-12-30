@@ -25,6 +25,7 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 - Cues: a cue with `anchor=` on its own first bar, in a bar where the part rests, was lost or stood over another bar. It now stands over the right bar.
 - The count of a multi-bar rest inside a line keeps its place free also when the staff of a scan is a pixel or two off its measured row: the line above could come down onto the digits, and a tempo mark could stand on them. Such a line can get a little more room.
 - Server, Linux: Ctrl-C, or a closed terminal, stops the run. Before, it ended only the front end: the build went on in the background, held the piece, and replaced `parts/`.
+- Web page, ambitus form: **Done** closed the form when the engine refused a range, with no word. The form stays, with the reason and every range that was typed.
 
 ## 1.8.2 — 2026-12-24
 

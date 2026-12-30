@@ -935,12 +935,14 @@ function groupsForm(d) {
       else if (g === "") answer(""); })));
   return out;
 }
+let ranges = {};                                  // what was typed in the ambitus form: shown again after a refused range
 function ambitusForm(d) {
+  const typed = d.error ? ranges : {};
   const out = [el("p", "The lowest and the highest note of each part (C4-F5; # sharp, b flat). The list beside "
     + "it says how it is set: by hand, read from the notes, or none.")], rows = [];
   if (d.error) out.push(alertText(d.error));          // set refused the range: the form stays (P-590)
   out.push(...partRows(d, p => {
-    const t = el("input"); t.type = "text"; t.className = "range"; t.value = p.range || ""; t.setAttribute("aria-label", `Ambitus of ${p.name}`);
+    const t = el("input"); t.type = "text"; t.className = "range"; t.value = typed[p.name] ?? (p.range || ""); t.setAttribute("aria-label", `Ambitus of ${p.name}`);
     rows.push([p, t]);
     // Q1: how the ambitus is set; a change of the list sets it at once (auto, on, off)
     const how = picker(`How the ambitus of ${p.name} is set`, [["operator", "by hand"], ["auto", "from the notes"],
@@ -952,6 +954,7 @@ function ambitusForm(d) {
         : v === "on" ? {key: "ambitus.value", form: "on", answer: "on"} : {key: "ambitus.value", form: "off", answer: "off"});
       sendAnswer("ambitus.part", "part", String(p.number)); };
     const set = button("Set", () => { if (t.value.trim() && t.value.trim() !== p.range) {
+      ranges = {[p.name]: t.value.trim()};
       then({key: "ambitus.value", form: "range", answer: t.value.trim()}); sendAnswer("ambitus.part", "part", String(p.number)); } });
     const items = [el("span", ` ${p.name}`), t, how, set];
     if (p.doubts && p.doubts.length) items.push(el("small", ` ? ${p.doubts.join("; ")}`));
@@ -961,9 +964,11 @@ function ambitusForm(d) {
   out.push(row(button("Done", () => {                 // Done sets each changed range first, as Set would
     const ch = rows.filter(([p, t]) => t.value.trim() && t.value.trim() !== p.range);
     if (!ch.length) { answer(""); return; }
+    ranges = Object.fromEntries(ch.map(([p, t]) => [p.name, t.value.trim()]));
+    const ok = q => !(q.data && q.data.error);        // a refused range: the form stays, as in saveThenLeave
     then(...ch.flatMap(([p, t], i) => [{key: "ambitus.value", form: "range", answer: t.value.trim()},
-      ...(i + 1 < ch.length ? [{key: "ambitus.part", answer: String(ch[i + 1][0].number)}] : [])]),
-      {key: "ambitus.part", answer: ""});
+      ...(i + 1 < ch.length ? [{key: "ambitus.part", answer: String(ch[i + 1][0].number), ok}] : [])]),
+      {key: "ambitus.part", answer: "", ok});
     sendAnswer("ambitus.part", "part", String(ch[0][0].number)); }, true)));
   return out;
 }
