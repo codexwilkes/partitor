@@ -380,8 +380,9 @@ def rest_box(s: Strip, label: tuple | None = None) -> tuple[float, float, float,
 def rest_boxes(s: Strip, top_only: bool = False) -> list[tuple[float, float, float, float, float, str, str]]:
     """rest_boxes -> the rest_box of every count of a line: the line's own
     (a line that is only a rest) and those of merged bars inside it, one above
-    each staff (top_only: those above the top staff, which the line spacing keeps free)."""
-    labels = [lb for lb in s.rest_labels if not top_only or (len(lb) < 3 or lb[2] == 0)]
+    each staff (top_only: those above the top staff, which the line spacing keeps free; the row of a
+    count is measured from the ink, so a pixel or two off the first line is still the top staff's)."""
+    labels = [lb for lb in s.rest_labels if not top_only or len(lb) < 3 or lb[2] <= 0.5 * s.sp]
     return [b for b in (rest_box(s), *(rest_box(s, lb) for lb in labels)) if b]
 
 

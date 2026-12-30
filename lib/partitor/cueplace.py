@@ -15,7 +15,7 @@ from .cues import CueError, CueImg, CueSpec, crop_cue, cue_size, join_cues, spli
 from .lines import rest_only_bars, staff_end, staff_lines
 from .model import Strip
 from .hbars import REST_BAR_SP, draw_hbar
-from .strips import bar_mark, bar_x, reh_boxes, rest_box
+from .strips import bar_mark, bar_x, reh_boxes, rest_boxes
 
 CUE_BAR_MIN_SP = 4.0              # least width of the bar under a cue, sp (a narrow cue still meets the barline)
 SINGLE_BAR_SP = 10.0              # width of a whole-rest bar made by a split, sp
@@ -219,10 +219,8 @@ def pad_top(s: Strip, n: int) -> Strip:
 
 
 def _count_boxes(s: Strip) -> list[tuple]:
-    """_count_boxes -> the boxes of the counts of multi-bar rests above the top staff (a count a
-    pixel or two off the first line is still the top staff's)."""
-    labels = [lb for lb in s.rest_labels if len(lb) < 3 or lb[2] <= 0.5 * s.sp]
-    return [b for b in (rest_box(s), *(rest_box(s, lb) for lb in labels)) if b]
+    """_count_boxes -> the boxes of the counts of multi-bar rests above the top staff."""
+    return rest_boxes(s, top_only=True)
 
 
 def _no_specks(m: np.ndarray, sp: float) -> np.ndarray:

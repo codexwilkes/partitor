@@ -1804,6 +1804,17 @@ class TestMergeRestBars(unittest.TestCase):
             self.assertGreater(base, t0 - 100 + 40)                     # ... and below the staff above it
         self.assertEqual(len(pt.rest_boxes(out, top_only=True)), 1)     # line spacing keeps only the top one free
 
+    def test_a_count_a_pixel_off_the_top_line_keeps_its_place_free(self):
+        """The row of a count is measured from the ink: on a scan it is often 1 or 2 px off the top line."""
+        import dataclasses
+        s = self.merged(staves=3)
+        want = pt.profiles(s, 400, 4.0)[1]
+        for off in (1, 2, -1):
+            near = dataclasses.replace(s, rest_labels=[(cx, tx, row + off) for cx, tx, row in s.rest_labels])
+            self.assertEqual(len(pt.rest_boxes(near, top_only=True)), 1, off)
+            got = pt.profiles(near, 400, 4.0)[1]
+            self.assertEqual((got < s.staff_top - 10).tolist(), (want < s.staff_top - 10).tolist(), off)
+
     def test_a_count_without_a_row_is_above_the_top_staff(self):
         """Saved lines of 0.8.11 have (x, text) counts."""
         s = self.merged(staves=3)
