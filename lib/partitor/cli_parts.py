@@ -665,6 +665,27 @@ def _place_new_parts(data: dict, m: list[str], made: list[str]) -> None:
 PART_OPS = re.compile(r"^\s*(\d+)\s*(?:(\+)\s*(\d+)|/\s*(\d+|last)|=\s*(.+?))\s*$", re.IGNORECASE)
 
 
+def _move_cues(data: dict, target: dict[str, str]) -> None:
+    """_move_cues: the cues follow a rename or a join (target: old part name -> new), those of the part and
+    those that take their voice from it. A cue of a part from itself (after a join) is dropped."""
+    moved: dict[str, list] = {}
+    for old, mine in data["cues"].items():
+        name = target.get(old, old)
+        own = {name, *((data.get("groups") or {}).get(name) or [])}
+        for c in mine or []:
+            if c.get("src"):
+                c = {**c, "src": target.get(c["src"], c["src"])}
+                if c["src"] in own:
+                    _warn(f"cues:  {name}: {c['src']} cannot cue itself; the cue of bars "
+                          f"{'-'.join(str(b) for b in c['bars'])} is dropped")
+                    continue
+            if c not in moved.setdefault(name, []):
+                moved[name].append(c)
+    data["cues"] = {name: mine for name, mine in moved.items() if mine}
+    if not data["cues"]:
+        data.pop("cues")
+
+
 def apply_part_ops(data: dict, line: str) -> str:
     """apply_part_ops -> '' or an error. One line of operations on the
     parts list, separated by ';', all numbered as the list is now:
@@ -747,6 +768,8 @@ def apply_part_ops(data: dict, line: str) -> str:
             data["groups"] = moved
         else:
             data.pop("groups")
+    if data.get("cues"):
+        _move_cues(data, target)
     amb = data.get("ambitus")
     if amb:                                 # the ambitus (by hand or off) follows a rename;
         gone = {parts[k] for k in join}     # a joined part's entry goes, the target's stays

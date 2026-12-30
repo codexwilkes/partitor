@@ -1286,6 +1286,26 @@ class TestLibrary(unittest.TestCase):
         self.assertEqual([q.key for q in seen], ["parts.names", "parts.staff_numbers"])
         self.assertEqual(pt.load_item(item)["systems"][0]["map"], ["Canto", "Tenore", "Orgel", "Orgel", "Orgel"])
 
+    def test_the_cues_follow_a_part_name(self):
+        def item():
+            return {"parts": ["Alto", "Tenor", "Bass"], "groups": {"Low": ["Tenor", "Bass"]}, "systems": [],
+                    "cues": {"Alto": [{"src": "Tenor", "bars": [3, 4]}, {"text": "Canto", "bar": 9}],
+                             "Tenor": [{"src": "Alto", "bars": [5, 6], "clef": False}],
+                             "Low": [{"src": "Alto", "bars": [7, 8]}]}}
+        d = item()
+        self.assertEqual(pt.apply_part_ops(d, "1=Viola"), "")
+        self.assertEqual(d["cues"], {"Viola": [{"src": "Tenor", "bars": [3, 4]}, {"text": "Canto", "bar": 9}],
+                                     "Tenor": [{"src": "Viola", "bars": [5, 6], "clef": False}],
+                                     "Low": [{"src": "Viola", "bars": [7, 8]}]})
+        d = item()
+        self.assertEqual(pt.apply_part_ops(d, "1=Tenor; 2=Alto"), "")
+        self.assertEqual((d["cues"]["Tenor"][0]["src"], d["cues"]["Alto"][0]["src"]), ("Alto", "Tenor"))
+        d, out = item(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            self.assertEqual(pt.apply_part_ops(d, "2+1"), "")             # Tenor into Alto
+        self.assertEqual(d["cues"], {"Alto": [{"text": "Canto", "bar": 9}]})
+        self.assertIn("Alto cannot cue itself; the cue of bars 3-4 is dropped", out.getvalue())
+
     def test_rename_to_a_group_name_or_to_a_question_mark_is_refused(self):
         data = {"parts": ["A", "B"], "groups": {"Low": ["A", "B"]}, "systems": []}
         self.assertEqual(pt.apply_part_ops(data, "1=Low"), "Low is a group name")

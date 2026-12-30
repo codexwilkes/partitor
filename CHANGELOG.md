@@ -13,6 +13,7 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 - `rebuild ID PART...` with only some parts: the rest of a part keeps the new time signature after a double or final barline, as in a build of all parts.
 - A full disk or a crash while partitor writes `score.yaml` in an analysis, or when it continues an unfinished `new`, no longer cuts the file. The old file stays, with all your answers.
 - After a crash or a full disk, the list of changes (`<id>-history.jsonl`) and the answers of an unfinished `new` go on in a new line. The first change or answer after the crash was lost, and a damaged byte in the list stopped the menu of the piece.
+- Cues: when you rename a part or join two parts, their cues get the new name. Before, the next build left them out and `partitor cues` dropped them.
 
 ## 1.8.2 — 2026-12-24
 
