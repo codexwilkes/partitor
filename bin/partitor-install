@@ -314,7 +314,8 @@ fi
 # 6a. bytecode of the package (lib/partitor), compiled as root. The tree is read-only for
 # the service user (ProtectSystem=strict), so Python cannot write __pycache__ at run
 # time. checked-hash: the .pyc is checked against the source at import, so a stale file
-# is never wrong, only slow. Compile when a .py has no .pyc or is newer than its .pyc.
+# is never wrong, only slow. Compile when a .py has no .pyc or is newer than its .pyc:
+# the .pyc of the Python in the venv (its cache tag); an upgrade of Python leaves the old ones.
 PKG="$ROOT/lib/partitor"
 if [[ ! -d "$PKG" ]]; then
   bad "package folder missing: $PKG"
@@ -322,9 +323,10 @@ elif [[ ! -x "$VENV/bin/python3" ]]; then
   say "bytecode not compiled (venv missing)"
 else
   stale=()
+  tag="$("$VENV/bin/python3" -c 'import sys; print(sys.implementation.cache_tag)' 2>/dev/null || true)"
   for f in "$PKG"/*.py; do
-    pyc=("$PKG/__pycache__/$(basename "$f" .py)".*.pyc)
-    if [[ ! -e "${pyc[0]}" || "$f" -nt "${pyc[0]}" ]]; then
+    pyc="$PKG/__pycache__/$(basename "$f" .py).$tag.pyc"
+    if [[ ! -e "$pyc" || "$f" -nt "$pyc" ]]; then
       stale+=("$(basename "$f")")
     fi
   done

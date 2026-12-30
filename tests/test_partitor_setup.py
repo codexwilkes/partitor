@@ -530,7 +530,7 @@ class SetupFixture(unittest.TestCase):
               "for a; do last=$a; done\n"
               "echo \"$last:x:999:999::$STUB_HOME:/usr/sbin/nologin\" > \"$STUB_PASSWD\"\n")
         # python3 inside the venv: does nothing, except `-m compileall DIR`, which logs
-        # and writes an empty cpython-312 .pyc for every .py file of DIR, and `-c`, which
+        # and writes an empty .pyc (tag STUB_CACHE_TAG, else cpython-312) for every .py file of DIR, and `-c`, which
         # prints STUB_PYVER (the Python version; empty: nothing), and build-kernels.py, which logs, prints
         # STUB_KERNELS (default: "kernels are built") and exits with STUB_KERNELS_RC (default 0)
         self.venv_py = os.path.join(self.tmp, "venv-python3")
@@ -539,9 +539,9 @@ class SetupFixture(unittest.TestCase):
               "  echo \"venv-python3 $*\" >> \"$STUB_LOG\"\n"
               "  for a; do dir=$a; done\n"
               "  for f in \"$dir\"/*.py; do\n"
-              "    mkdir -p \"$dir/__pycache__\"; : > \"$dir/__pycache__/$(basename \"$f\" .py).cpython-312.pyc\"\n"
+              "    mkdir -p \"$dir/__pycache__\"; : > \"$dir/__pycache__/$(basename \"$f\" .py).${STUB_CACHE_TAG:-cpython-312}.pyc\"\n"
               "  done ;;\n*build-kernels.py*)\n  echo \"venv-python3 $*\" >> \"$STUB_LOG\"\n"
-              "  echo \"${STUB_KERNELS:-kernels are built}\"; exit \"${STUB_KERNELS_RC:-0}\" ;;\n-c*) [ -n \"$STUB_PYVER\" ] && echo \"$STUB_PYVER\" ;;\nesac\nexit 0\n")
+              "  echo \"${STUB_KERNELS:-kernels are built}\"; exit \"${STUB_KERNELS_RC:-0}\" ;;\n*cache_tag*) echo \"${STUB_CACHE_TAG:-cpython-312}\" ;;\n-c*) [ -n \"$STUB_PYVER\" ] && echo \"$STUB_PYVER\" ;;\nesac\nexit 0\n")
         # runuser: runs the command as the current user; STUB_LOGO_UNREADABLE makes `test`
         # fail, STUB_PKG_UNREADABLE=PATH makes `find` report PATH as unreadable
         write(os.path.join(self.stubs, "runuser"),
@@ -727,6 +727,23 @@ class TestSetup(SetupFixture):
         r = self.run_s()
         self.assertIn("ok   bytecode of lib/partitor is current", r.stdout)
         self.assertEqual(self.calls(), "")                  # a second run compiles nothing
+
+    def test_bytecode_of_another_python_does_not_count(self):
+        """After an upgrade of Python the old .pyc files counted as current, and the package was
+        compiled at each start; after a change of a source each run compiled again, for ever."""
+        self.run_s()                                        # cpython-312
+        new = {"STUB_CACHE_TAG": "cpython-314"}
+        r = self.run_s("--check", extra=new)
+        self.assertRegex(r.stdout, "bytecode of lib/partitor missing or older than the source: .*console.py")
+        r = self.run_s(extra=new)
+        self.assertIn("compiled bytecode of lib/partitor (2 file(s))", r.stdout)
+        src = os.path.join(self.pkg, "console.py")
+        later = os.stat(src).st_mtime + 60
+        os.utime(src, (later, later))
+        self.run_s(extra=new)
+        os.utime(os.path.join(self.pkg, "__pycache__", "console.cpython-314.pyc"), (later + 1, later + 1))
+        for args in ((), ("--check",)):
+            self.assertIn("ok   bytecode of lib/partitor is current", self.run_s(*args, extra=new).stdout)
 
     def test_changed_source_is_compiled_again(self):
         self.run_s()
