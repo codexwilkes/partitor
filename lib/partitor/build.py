@@ -707,12 +707,15 @@ def cmd_build(a: argparse.Namespace) -> int:
 
     def needs_page(pno: int) -> bool:
         """A part-only build analyses a page only when a wanted part has a
-        staff on it or a movement starts on it (the title is read from the
-        page). Every other page gives multi-bar rests, from the layout."""
+        staff on it, a movement starts on it (the title is read from the
+        page), or it has a mark that a rest copies: a tempo mark, or the time
+        signature after a final or double barline inside a system. Every other
+        page gives multi-bar rests, from the layout."""
         if not only:
             return True
         for sid in ids_by_page.get(pno, []):
-            if lay_sys[sid].get("restart") or sid in mvt_starts or tempo_at.get(sid) or any(x in consumers for x in sysmaps[sid]):
+            if lay_sys[sid].get("restart") or sid in mvt_starts or tempo_at.get(sid) or any(x in consumers for x in sysmaps[sid]) \
+                    or section_cuts(eff_of.get(sid, lay_sys[sid]), span.get(sid, 0)):
                 return True
         return False
 

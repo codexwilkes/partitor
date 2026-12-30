@@ -223,6 +223,35 @@ class PartsTest(unittest.TestCase):
                                                                jobs=None))
         self.assertEqual(ink(), full)
 
+    def test_a_build_of_one_part_keeps_the_time_signature_of_its_rest(self):
+        # page 2 has no staff of the Tenor; after bar 2 a double barline and a C on the first staff
+        import pymupdf
+        from partitor.lines import load_lines
+
+        def signature(pg, tops):
+            for x in (416.5, 420):
+                pg.draw_line((x, tops[0]), (x, tops[1] + 4 * SP), width=0.8)
+            y = tops[0] + 2 * SP
+            for a, b in (((434, y - SP), (434, y + SP)), ((434, y - SP), (440, y - SP)), ((434, y + SP), (440, y + SP))):
+                pg.draw_line(a, b, width=1.4)
+        one, two = str(self.share / "1.pdf"), str(self.share / "2.pdf")
+        make_score_pdf(one, systems=1, title="")
+        make_score_pdf(two, systems=1, staves=2, labels=("Alto", "Bass"), title="", lyrics=False, dot=False,
+                       extra=signature, quiet={(0, 0)})
+        with pymupdf.open(one) as doc, pymupdf.open(two) as more:
+            doc.insert_pdf(more)
+            doc.save(str(self.share / "inbox" / "two.pdf"))
+        item, data, out = self.new()
+
+        def signatures():
+            strips = load_lines(next((item / "lines").glob("*Tenor*.lines")))["strips"]
+            return [s.rest_src[2].timesig is not None for s in strips if s.rest_src is not None]
+        full = signatures()
+        self.assertIn(True, full, out)
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            pt._engine_step(pt.cmd_rebuild, argparse.Namespace(id=data["id"], build=False, parts=["Tenor"], jobs=None))
+        self.assertEqual(signatures(), full)
+
     def test_every_part_has_the_mark_once(self):
         self.score("double")
         item, data, out = self.new()
