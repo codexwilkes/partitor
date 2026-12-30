@@ -68,11 +68,11 @@ Columns:
 | `groups` | map name -> list of part | no group scores | ≤0.4.0 | input | |
 | `skip` | list of part | every part extracted | ≤0.4.0 | input | parts not extracted (`SKIP_KEY`) |
 | `ambitus` | map part -> map | `from: auto` per part | ≤0.4.0 | mixed | see [ambitus](#ambitus) |
-| `cues` | map part or group -> list | no cues | 0.11.0 | input | `{src, bars: [a, b], clef, label, size}` or `{text, bar}` (`cues.parse_cues`) |
+| `cues` | map part or group -> list | no cues | 0.11.0 | input | `{src, bars: [a, b], clef, label, size, anchor, fit, sync, align}` (`align`: 0.18.0) or `{text, bar}` (`cues.parse_cues`) |
 | `systems_drop` | list of sid | no system left out | 0.8.63 | input | |
 | `title_asked` | list of sid | the title-drop question is asked | 0.8.64 | state | asked once per analysis; an analysis resets it |
 | `join_undo` | list of map | a join cannot be taken back with its names | 0.20.2 | input | per join: `cut`, `names`, and copies of `parts`, `groups`, `skip`, `cues`, `ambitus` |
-| `join_restore` | map | nothing to restore | 0.20.2 | input | one `join_undo` entry that waits for the next analysis |
+| `join_restore` | map | nothing to restore | 0.20.2 | input | one `join_undo` entry that waits for the next analysis; `kept: true` (1.0.0): an older join, its names and settings stay |
 | `ledger` | list `[accepted, loose]` | no ledger health: the lowest and highest notes are used as read | 0.63.0 | derived | noteheads on ledger lines in the piece: accepted by the ledger test, and all heads outside the staff (`clef.ledger_health`) |
 | `ambitus_ledger_ok` | bool | false | 0.63.0 | input | the operator said to use the ranges as read, although the ledger health fails (`ambitus.unread`, answer `keep`) |
 
@@ -199,7 +199,7 @@ Written by each build (`build.run_build`, `cli_items` repage). Kind: derived.
 `built.parts[]`: `part`, `file`, `pages`, `content_pages`, `title_page`, `reflow` (not written since 0.39.0), `width_mm`,
 `staff_mm`, `staff_max_mm`, `gap`, `turns`, `bad_turns` (≤0.4.0); `large` (≤0.4.0),
 `large_flaps` (0.8.36); `foldout`, `foldouts` (0.8.5), `assemble` (0.8.10), `flaps` (0.8.12);
-`group` (≤0.4.0); `pins_dropped` (a build flag; removed before the save).
+`group` (≤0.4.0); `tacet` (the numbers of the movements with the word Tacet), `movements` (1.0.0); `pins_dropped` (a build flag; removed before the save).
 
 ## Library settings (`settings.yaml`)
 
