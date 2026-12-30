@@ -66,6 +66,17 @@ class JournalTest(unittest.TestCase):
             fh.write('{"q":"new.comp')
         self.assertEqual(len(self.journal.load(self.item)["answers"]), 1)
 
+    def test_an_answer_after_a_cut_line_is_kept(self):
+        j = self.journal
+        j.begin(self.item, {"start": "id: x\n"})
+        j.answer("new.title", "A", "a")
+        with open(self.item / "journal.jsonl", "a") as fh:
+            fh.write('{"q":"new.comp')
+        j.close()
+        j.resume(self.item, j.load(self.item))
+        j.answer("new.composer", "Bach", "b")
+        self.assertEqual([e["a"] for e in j.load(self.item)["answers"]], ["A", "Bach"])
+
     def test_a_save_outside_the_wizard_removes_the_journal(self):
         self.journal.begin(self.item, {"start": "id: x\n"})
         self.journal.saved_outside(self.item)               # the wizard itself: kept

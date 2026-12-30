@@ -72,6 +72,7 @@ def resume(item: Path, j: dict) -> None:
     """resume: the answers of a loaded journal are given to the next questions."""
     _J.update(path=Path(item) / NAME, queue=list(j["answers"]), done=0, skipped=None,
               said=not j["answers"], head=j["head"], kept=[])
+    _write("w", "".join(_entry(x) for x in [j["head"], *j["answers"]]))     # without a line that was cut
 
 
 def replay(key: str | None, fp: str) -> tuple[str | None, str]:

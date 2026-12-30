@@ -90,6 +90,15 @@ class FileTest(unittest.TestCase):
                          [(1, 1, "0.34.0"), (1, 2, "0.34.0")])
         self.assertEqual(lines[1]["what"], "back 1")
 
+    def test_a_damaged_line_loses_itself_only(self):
+        p = self.path
+        for i, title in enumerate(("A", "B\u2028C", "D"), 1):
+            self.assertEqual(pt.record(p, {"title": "x"}, {"title": title}), i)
+        p.write_bytes(p.read_bytes()[:-9])                        # entry 3 was cut
+        self.assertEqual(pt.record(p, {"title": "x"}, {"title": "E"}), 3)
+        p.write_bytes(p.read_bytes().replace(b'"A"', b'"\xe9"'))
+        self.assertEqual([e["changes"][0]["after"] for e in pt.read_history(p)], ["B\u2028C", "E"])
+
     def test_a_line_of_another_format_or_broken_is_left_out(self):
         self.path.write_text('{"format": 2, "n": 1}\nnot json\n{"format": 1, "n": 5, "changes": []}\n',
                              encoding="utf-8")

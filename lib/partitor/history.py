@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import time
 from pathlib import Path
 
@@ -50,18 +51,28 @@ def read_history(path: Path) -> list[dict]:
     """read_history -> the entries of a history file, oldest first; [] without a file. A line of
     another format or that does not parse is left out."""
     try:
-        text = path.read_text(encoding="utf-8")
+        raw = path.read_bytes()
     except OSError:
         return []
     out = []
-    for ln in text.splitlines():
+    for ln in raw.split(b"\n"):               # not splitlines of the text: a title can hold U+2028
         try:
-            e = json.loads(ln)
+            e = json.loads(ln.decode("utf-8"))
         except ValueError:
             continue
         if isinstance(e, dict) and e.get("format") == HISTORY_FORMAT:
             out.append(e)
     return out
+
+
+def _cut(path: Path) -> bool:
+    """_cut -> the last line of the file has no end (a full disk or a crash cut its write)."""
+    try:
+        with open(path, "rb") as fh:
+            fh.seek(-1, os.SEEK_END)
+            return fh.read(1) != b"\n"
+    except OSError:                            # no file, or an empty one
+        return False
 
 
 def record(path: Path, old: dict, new: dict, what: str = "", version: str = VERSION) -> int:
@@ -73,8 +84,9 @@ def record(path: Path, old: dict, new: dict, what: str = "", version: str = VERS
     n = (entries[-1]["n"] + 1) if entries else 1
     entry = {"format": HISTORY_FORMAT, "n": n, "time": time.strftime("%Y-%m-%d %H:%M:%S"),
              "version": version, "what": what, "changes": ch}
+    cut = _cut(path)
     with open(path, "a", encoding="utf-8", newline="\n") as fh:
-        fh.write(json.dumps(entry, ensure_ascii=False, separators=(",", ":")) + "\n")
+        fh.write("\n" * cut + json.dumps(entry, ensure_ascii=False, separators=(",", ":")) + "\n")
     return n
 
 
