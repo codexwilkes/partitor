@@ -2153,8 +2153,10 @@ def merge_sizes(a: PageResult, b: PageResult, sys_base: int,
     thickness (Staff.sp, Staff.thick). A system of b joins the system of a
     just above it when it stands nearer to it than to the next one (the
     organ staves under the instrument staves); the barlines of that system
-    are a's. Owner pixels of b fill what a left empty. joins: the
-    operator's system joins, counted on the merged staves."""
+    are a's. When a cut (`system_cuts`) divides a system, what stands above it (tempo marks,
+    printed bar numbers, a movement start, header text) stays with the upper half. Owner
+    pixels of b fill what a left empty. joins: the operator's system joins and cuts, counted
+    on the merged staves."""
     for st in b.staves:
         st.sp, st.thick = b.sp, b.thick
     order = sorted([(st.top, 0, st) for st in a.staves] + [(st.top, 1, st) for st in b.staves],
@@ -2206,22 +2208,34 @@ def merge_sizes(a: PageResult, b: PageResult, sys_base: int,
                      a.ink_px + b.ink_px, a.title or b.title, a.composer or b.composer, True)
     sysmap_a: dict[int, int] = {}
     sysmap_b: dict[int, int] = {}
+    old_staves = {(id(r_), g_[0].system): list(g_) for r_, gs_ in ((a, ga), (b, gb)) for g_ in gs_}
+    was_b = [g_[0].system for g_ in gb]
+    done: set[tuple[int, int]] = set()             # the sources whose upper part is placed
     for k, gr in enumerate(groups):
         gsys = sys_base + k
         for st in gr:
             st.system = gsys
+        new_src = {(id(src_res), old) for src_res, old in srcs[k]} - done
+        done |= new_src
         for src_res, old in srcs[k]:
-            (sysmap_a if src_res is a else sysmap_b)[old] = gsys
+            (sysmap_a if src_res is a else sysmap_b).setdefault(old, gsys)
         first = srcs[k][0]
-        for fld in ("barlines", "anchors", "num_boxes", "mensur", "repeats", "weak", "maybe",
-                    "tempo", "tempo_own", "ends"):
+        upper = ("anchors", "num_boxes", "tempo") if (id(first[0]), first[1]) in new_src else ()
+        for fld in ("barlines", "mensur", "repeats", "weak", "maybe", "ends", *upper):
             d = getattr(first[0], fld).get(first[1])
             if d is not None:
                 getattr(res, fld)[gsys] = d
+        own = first[0].tempo_own.get(first[1])
+        if upper and own is not None:              # positions in the old system -> in the merged one
+            was = old_staves[(id(first[0]), first[1])]
+            at = {id(st): n for n, st in enumerate(gr)}
+            res.tempo_own[gsys] = [[at[id(was[p])] for p in ps if id(was[p]) in at] for ps in own]
         if any(old in src_res.courtesy for src_res, old in srcs[k]):
             res.courtesy.add(gsys)
-        if any(old in src_res.restart for src_res, old in srcs[k]):
+        if any(old in src_res.restart and (id(src_res), old) in new_src for src_res, old in srcs[k]):
             res.restart.add(gsys)
+    for j in paired:                               # b's own header text: to the system that has its staves now
+        sysmap_b.setdefault(was_b[j], gb[j][0].system)
     res.systems = groups
     res.head_rows = list(a.head_rows)
     # owner: b fills what a left empty; staff and header codes are renumbered

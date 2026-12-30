@@ -549,6 +549,44 @@ class TestMixedStaffSizes(unittest.TestCase):
         self.assertGreater(stp.sp, 1.3 * res.sp)
         self.assertEqual(pt.make_strip(res, [0], pt.OWN_HEADER_BASE + res.staves[0].system).sp, res.sp)
 
+    def result(self, rows, sp):
+        """A PageResult of one pass: one system of staves at `rows`, header ink above it in row 2."""
+        from partitor.model import Staff
+        sts = [Staff(0, k, [float(y + n * sp) for n in range(5)], 10, 90, system=7) for k, y in enumerate(rows)]
+        res = pt.PageResult(0, (400, 100), float(sp), 1, 0.0, 0.0, sts, [sts], np.full((400, 100), -1, np.int32))
+        res.owner[2, 10:90] = pt.OWN_HEADER_BASE + 7
+        res.barlines[7], res.anchors[7], res.num_boxes[7] = [50, 90], [(50, 5, False)], [(50, 1, 54, 4)]
+        res.tempo[7], res.tempo_own[7] = [(10, 1, 30, 4, "Allegro")], [[1, 2]]
+        res.restart.add(7)
+        return res
+
+    def test_a_cut_leaves_what_stands_above_the_system_with_the_upper_half(self):
+        a, b = self.result([20, 60, 100, 140], 4), self.result([200, 260], 8)
+        b.owner[:] = -1
+        res = pt.merge_sizes(a, b, 0, (-2,))
+        self.assertEqual([len(g) for g in res.systems], [2, 4])
+        self.assertEqual((sorted(res.tempo), sorted(res.anchors), sorted(res.num_boxes)), ([0], [0], [0]))
+        self.assertEqual(res.restart, {0})
+        self.assertEqual(res.barlines, {0: [50, 90], 1: [50, 90]})             # one row of music: both halves have them
+        self.assertEqual(set(res.owner[2, 10:90].tolist()), {pt.OWN_HEADER_BASE})
+        self.assertEqual(res.tempo_own, {0: [[1]]})                           # staff 3 is in the other half
+
+    def test_text_over_the_larger_staves_goes_to_them_not_to_the_first_system(self):
+        a, b = self.result([20, 60], 4), self.result([200, 260], 8)
+        b.owner[:] = -1
+        a.tempo_own[7] = b.tempo_own[7] = [[1]]
+        b.owner[185, 20:40] = pt.OWN_HEADER_BASE + 7                          # as "Organo" over the organ staves
+        res = pt.merge_sizes(a, b, 3)                                         # 3 systems on the pages before
+        self.assertEqual([len(g) for g in res.systems], [4])
+        self.assertEqual(set(res.owner[185, 20:40].tolist()), {2})
+
+    def test_a_staff_of_the_other_size_above_moves_the_staves_that_print_a_tempo_mark(self):
+        a, b = self.result([60, 100, 140], 4), self.result([10], 8)
+        b.owner[:] = -1
+        res = pt.merge_sizes(a, b, 0, (1,))                                   # the large staff is joined to the system below
+        self.assertEqual([len(g) for g in res.systems], [4])
+        self.assertEqual(res.tempo_own, {0: [[2, 3]]})
+
     def test_one_size_page_is_the_plain_analysis(self):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "s.pdf")
