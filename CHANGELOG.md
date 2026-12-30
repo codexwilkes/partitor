@@ -36,6 +36,7 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 - `partitor-install`: after an upgrade of Python the bytecode of the old version counted as current, so each command compiled the package again. The check takes the files of the Python in the venv only.
 - `deploy-browser.sh --help` left out its last lines (`--dry-run` and the exit codes).
 - `THIRD-PARTY.txt` of the web page did not name `kernels.js`, `kernels.wasm`, `help.json`, and `site-pyc.zip`.
+- `tools/bench-web.sh --workers 2` stopped with a TypeError on Node 20.0 to 20.10, which it accepts.
 
 ## 1.8.2 — 2026-12-24
 

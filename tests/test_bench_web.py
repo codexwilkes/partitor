@@ -15,6 +15,7 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
@@ -289,22 +290,28 @@ class TestBenchWebBundle(Base):
         self.assertEqual(r.returncode, 1)
         self.assertIn("build-browser.py", r.stderr)
 
+    def test_the_runner_needs_no_newer_node_than_the_check_asks_for(self):
+        """import.meta.dirname came with Node 20.11; bench-web.sh takes each Node 20."""
+        for f in sorted(Path(ROOT, "platforms", "browser").glob("**/*.mjs")):
+            if "node_modules" not in f.parts and "dist" not in f.parts:
+                self.assertNotRegex(f.read_text(encoding="utf-8"), r"import\.meta\.(dirname|filename)", f.name)
+
     def test_usage_error(self):
         for args in ([], ["a.tgz", "b.tgz"], ["--x"]):
             with self.subTest(args=args):
                 self.assertEqual(self.run_b(*args).returncode, 2)
 
 
-def _node_with_dirname() -> "str | None":
-    """_node_with_dirname -> node when it knows import.meta.dirname (20.11 or later), as node-run.mjs needs it, else None."""
+def _node_20() -> "str | None":
+    """_node_20 -> node when it is 20 or later, as bench-web.sh asks for it, else None."""
     node = shutil.which("node")
     if node is None:
         return None
-    m = re.match(r"v(\d+)\.(\d+)\.", subprocess.run([node, "--version"], capture_output=True, text=True).stdout)
-    return node if m and (int(m[1]), int(m[2])) >= (20, 11) else None
+    m = re.match(r"v(\d+)\.", subprocess.run([node, "--version"], capture_output=True, text=True).stdout)
+    return node if m and int(m[1]) >= 20 else None
 
 
-NODE = _node_with_dirname()
+NODE = _node_20()
 
 # a Pyodide that takes every call; the engine command gives RC 0
 PYODIDE = """
@@ -318,7 +325,7 @@ module.exports = { POOL: {}, poolMain: () => ({ take: () => undefined, hold: () 
 """
 
 
-@unittest.skipIf(NODE is None, "no node 20.11 or later on PATH")
+@unittest.skipIf(NODE is None, "no node 20 or later on PATH")
 class TestPoolOfTheRunner(unittest.TestCase):
     """Which pool.js the real node-run.mjs loads. PARTITOR_TWO=1: no helper starts, because the stub asks for none."""
 

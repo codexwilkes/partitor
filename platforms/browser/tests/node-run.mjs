@@ -21,6 +21,7 @@
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { unpackSitePyc } from "./site-pyc.mjs";
 
 const [dist, engine, work, ...args] = process.argv.slice(2);
@@ -73,16 +74,17 @@ if (process.env.PARTITOR_STOP_AT) {
     if (k === kind && ++seen === Number(nth)) { console.log("STOP"); intr[0] = 2; }
   };
 }
+const HERE = path.dirname(fileURLToPath(import.meta.url));     // the short name of it needs Node 20.11
 let helper = null, helped = [];
 if (process.env.PARTITOR_TWO) {
   const { Worker } = await import("node:worker_threads");
-  const bundle = fs.existsSync(path.join(import.meta.dirname, "dist", "build.json"));   // the same test as tools/bench-web.sh
-  const pool = bundle ? path.join(path.resolve(dist), "pool.js") : path.join(import.meta.dirname, "..", "web", "pool.js");
+  const bundle = fs.existsSync(path.join(HERE, "dist", "build.json"));   // the same test as tools/bench-web.sh
+  const pool = bundle ? path.join(path.resolve(dist), "pool.js") : path.join(HERE, "..", "web", "pool.js");
   const { POOL, poolMain } = createRequire(import.meta.url)(pool);
   let ctl = null;
   const main = poolMain((m, transfer) => {         // as onHelper of web/index.html
     if (!m.helper.start) return;
-    helper = new Worker(path.join(import.meta.dirname, "node-helper.mjs"), { workerData: { dist, engine, pool } });
+    helper = new Worker(path.join(HERE, "node-helper.mjs"), { workerData: { dist, engine, pool } });
     helper.postMessage(m.helper.start, transfer);
     ctl = m.helper.start.ctl;
   });
