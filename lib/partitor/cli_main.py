@@ -460,13 +460,27 @@ def plan_args(argv: list[str]) -> argparse.Namespace:
     return plan_parser().parse_args(argv)
 
 
+def group_words(words: list[str]) -> list[str]:
+    """group_words -> the words of a menu answer, each `--group` with the text up to the next option
+    as one value: `--group High voices=1, 2` (a name may have a space; the page sends it as it is).
+    No shell rules: the ' of "Viola d'amore" is a letter. Quotes around the whole value go."""
+    out: list[str] = []
+    for w in words:
+        if out and out[-1].startswith("--group=") and not w.startswith("--"):
+            out[-1] += w if out[-1] == "--group=" else f" {w}"
+        else:
+            out.append("--group=" if w == "--group" else w)
+    return [f"--group={w[9:-1]}" if w.startswith(('--group="', "--group='")) and w[-1] == w[8] and len(w) > 9 else w
+            for w in out]
+
+
 def plan_menu(iid: str, words: list[str]) -> dict:
     """plan_menu -> the trial for the next item.menu data (`f --group Name=PARTS`, G7 0.60.0),
     else {}. Item-menu key f (0.49.0): the table as `plan` prints it; for one part named
     (`f PART`), then the question plan.option: a row number sets that option as `plan ID PART N`
     does. A trial group asks no question: nothing is saved, and the page shows its rows (read
     only) with Keep this group. `partitor plan` itself does not ask (G0, scripts)."""
-    a = plan_args([iid, *words])
+    a = plan_args([iid, *group_words(words)])
     a.rows_out, a.left_out, a.strip_out = {}, {}, {}
     if a.group:
         a.trial_out = {}

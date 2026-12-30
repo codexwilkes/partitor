@@ -184,6 +184,19 @@ class PlanOptionTest(_Base):
         self.assertEqual(got, {"groups": [{"name": "T", "keep": "T=1,2", "parts": ["A", "B"],
                                            "options": [self.ROW], "left_out": ""}]})
 
+    def test_f_group_takes_a_name_with_a_space(self):
+        """The page sends the name as it is typed: `f --group High voices=1,2`."""
+        from partitor import cli_items, cli_main
+        calls = []
+        for text, want in (("--group High voices=1,2", ["High voices=1,2"]),
+                           ("--group Viola d'amore=1, 2", ["Viola d'amore=1, 2"]),
+                           ("--group High voices=1,2 --group Low=3", ["High voices=1,2", "Low=3"]),
+                           ('--group "High voices=1,2" --all', ["High voices=1,2"]),
+                           ("--group=T=1,2", ["T=1,2"])):
+            with mock.patch.object(cli_items, "cmd_plan", side_effect=lambda a: calls.append((a.words, a.group)) or 0):
+                self.ask([]).run(lambda text=text: cli_main.plan_menu(self.iid, text.split()))
+            self.assertEqual(calls.pop(), ([], want), text)
+
     def test_a_trial_that_builds_nothing_gives_no_trial(self):
         from partitor import cli_items, cli_main
         got = {"x": 1}
