@@ -1213,6 +1213,15 @@ class TestLibrary(unittest.TestCase):
         self.assertEqual(cli_parts.part_name_error(pt.load_item(item), "Canto", own="Canto"), "")
         self.assertEqual(pt.load_item(item)["parts"], ["Canto", "Tenore", "Orgel"])
 
+    def test_choose_maps_a_new_part_is_not_named_dash(self):
+        """ "-" stands for a staff that is left out: as a name it dropped the staff without a word."""
+        item = self.late_item()
+        res, out, seen = self.choose(item, ["n", "-", ""])
+        self.assertIn("- is not a name", out)
+        self.assertEqual([q.data["error"] for q in seen if q.key == "parts.new_name"], ["", "- is not a name"])
+        self.assertEqual(pt.load_item(item)["parts"], ["Canto", "Tenore", "Orgel"])
+        self.assertEqual(cli_parts.part_name_error(pt.load_item(item), "-", own="Canto"), "- is not a name")
+
     def test_choose_maps_an_unused_new_part_is_gone_when_the_answer_is_saved(self):
         item = self.late_item()
         self.choose(item, ["n", "Chor I", "1 2 3 3 3"])

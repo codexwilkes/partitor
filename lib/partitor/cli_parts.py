@@ -347,13 +347,13 @@ def show_parts(data: dict, new: list[str] | None = None) -> None:
 
 def part_name_error(data: dict, name: str, own: str | None = None) -> str:
     """part_name_error -> '' when name is good for a part (a new part, or a rename of the part
-    own), else the reason: not empty, not ?, not the name of another part or of a group (two
+    own), else the reason: not empty, not ? or -, not the name of another part or of a group (two
     outputs would have one name; 0.48.0)."""
     name = (name or "").strip()
     if not name:
         return "a part needs a name"
-    if name == "?":
-        return "? is not a name"
+    if name in ("?", "-"):                  # in the maps: not named yet, a staff that is left out
+        return f"{name} is not a name"
     parts = data.get("parts") or []
     if name in parts and name != own:
         return f"{name} is a part already (part {parts.index(name) + 1})"

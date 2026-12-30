@@ -27,6 +27,7 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 - Server, Linux: Ctrl-C, or a closed terminal, stops the run. Before, it ended only the front end: the build went on in the background, held the piece, and replaced `parts/`.
 - Web page, ambitus form: **Done** closed the form when the engine refused a range, with no word. The form stays, with the reason and every range that was typed.
 - Web page: **Show proof** and **Continue** of the newest piece showed no proof after a start of the page, because the start looked for it before the package that draws it was loaded.
+- The name of a new part (answer `n` to the question of a system) can no longer be `-`: that sign stands for a staff that is left out, so the staff was left out without a word.
 
 ## 1.8.2 — 2026-12-24
 
