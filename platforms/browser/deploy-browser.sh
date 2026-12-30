@@ -38,7 +38,7 @@ while (($#)); do
         echo "deploy-browser: --ref needs a tag." >&2; exit 2
       fi
       ref="$2"; shift ;;
-    -h|--help) sed -n '5,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '5,/^set /p' "${BASH_SOURCE[0]}" | sed '$d;s/^# \{0,1\}//'; exit 0 ;;
     *) echo "deploy-browser: unknown option: $1" >&2; exit 2 ;;
   esac
   shift

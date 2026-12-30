@@ -34,6 +34,7 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 - A picture of the check pages that cannot be written stops with the error. Before, the proof had no pages and nothing said why; on Windows, a path with letters outside the code page of the system could do that.
 - Menu answer `f --group NAME=PARTS`, and **Try as a group** of the web page: a group name with a space stopped the trial with "unrecognized arguments".
 - `partitor-install`: after an upgrade of Python the bytecode of the old version counted as current, so each command compiled the package again. The check takes the files of the Python in the venv only.
+- `deploy-browser.sh --help` left out its last lines (`--dry-run` and the exit codes).
 
 ## 1.8.2 — 2026-12-24
 

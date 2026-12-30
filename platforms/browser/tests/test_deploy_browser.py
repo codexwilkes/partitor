@@ -142,6 +142,8 @@ class DeployBrowserTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0)
         self.assertIn("deploy-browser.sh [--dry-run] [--allow-dirty] [--ref TAG]", r.stdout)
         self.assertIn("passed CI", r.stdout)
+        self.assertIn("--dry-run checks the settings and Node", r.stdout)
+        self.assertTrue(r.stdout.rstrip().endswith("Exit codes: 0 ok; 1 a check or a step failed; 2 bad option."), r.stdout)
 
     def test_dry_run_prints_the_commands_and_not_the_token(self):
         r = self.run_script("--dry-run")
