@@ -111,6 +111,8 @@ class StatusTest(unittest.TestCase):
         want = {**{s: str(counts[s]) for s in STATUSES}, "Total": str(sum(counts.values()))}
         got = dict(re.findall(r"^\| (Yes|Typed|Partial|No|Dev|N/A|Total) \| (\d+) \|$", DOC, re.M))
         self.assertEqual(got, want)
+        web_only = len(re.findall(r"^\| W\d+ \|", DOC, re.M))
+        self.assertIn(f"Section 7 lists {web_only} functions of the web app only.", DOC)
 
 
 class InventoryTest(unittest.TestCase):

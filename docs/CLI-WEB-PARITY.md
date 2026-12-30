@@ -61,7 +61,7 @@ not change; a row that goes away keeps its ID with the status of the time.
 | N/A | 25 |
 | Total | 228 |
 
-The counts are of the rows of sections 1 to 6. Section 7 lists 9 functions of the web app only.
+The counts are of the rows of sections 1 to 6. Section 7 lists 10 functions of the web app only.
 
 The commands of the score process are all on the page (0.49.0, "every CLI action of the score
 process on the musician page"; 0.50.0, forms in place of typed answers). The gaps are at the
@@ -126,7 +126,7 @@ page since 0.60.0. Section 9 gives each gap with its rows.
 | C38 | One step smaller | `partitor contract ID [PART]`, menu key `c` | Yes | **Smaller staff**, then the part. |
 | C39 | Settings as key=value, for all parts or one | `partitor set ID key=value`, `"Part:key=value"`, menu key `s` | Yes | The **Settings** form: **Settings for** all parts or one part, a row a key (section 4). |
 | C40 | List the settings with their values and defaults | `partitor set ID` (no pairs) | Yes | The **Settings** form shows each key with its value and its range. |
-| C41 | Cues of one part | `partitor cues ID [PART]`, menu key `u` | Yes | The form **Cues of** the part: its long rests, its cues with **Remove**, and **Add a cue**. Some options are typed only: M46 to M48. |
+| C41 | Cues of one part | `partitor cues ID [PART]`, menu key `u` | Yes | The form **Cues of** the part: its long rests, its cues with **Remove**, and **Add a cue** with every option (M46 to M48 under **More options**). |
 | C42 | The same cue for several parts | `partitor cue ID ENTRY --parts P,Q` | Yes | **Also for these parts** in the cue form. One entry at a time. |
 | C43 | Build after the edit | `--build` of `partitor expand`, `contract`, `bars`, `parts`, `groups`, `meta`, `cues`, `cue`, `set` | Yes | Two steps: the edit, then **Build the parts**. |
 
