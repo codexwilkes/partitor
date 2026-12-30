@@ -240,6 +240,7 @@ def group_strip(res: PageResult, sys_staves: list[int], runs: list[tuple[str, li
         for name, ix in runs:
             stp.staff_labels.append((name, int(round(res.staves[ix[0]].top - t0)) + stp.staff_top,
                                      int(round(res.staves[ix[0]].bottom - t0)) + stp.staff_top))
+        stp.n_staves = len(idx_all)
         return bars(stp, stp.staff_x0 - min(res.staves[i].x0 for i in idx_all))
     # source distance from one staff to the next (top line to top line)
     tops = [res.staves[i].top for i in sys_staves]
@@ -300,6 +301,7 @@ def group_strip(res: PageResult, sys_staves: list[int], runs: list[tuple[str, li
                 marks=[(mx + subs[0][3] - left, t) for mx, t in first_sub.marks],
                 movement=movement, num_mask=num if num.any() else None, line_sp=first_sub.line_sp)
     out.staff_labels = labels_ if labels else []
+    out.n_staves = len(idx_all)
     return bars(out, -left)
 
 
@@ -476,6 +478,13 @@ def _profiles_cached(s: Strip, nbins: int) -> tuple:
     return s._prof                                   # type: ignore[attr-defined]
 
 
+def staff_space(s: Strip) -> float:
+    """staff_space -> the space between the staves of a group line (px, bottom line to top line), for a
+    line with 2 or more staff labels. A part on two staves has one label and two staves (n_staves)."""
+    n = s.n_staves or len(s.staff_labels)
+    return ((s.staff_bottom - s.staff_top) - n * 4 * s.sp) / (n - 1)
+
+
 def pitch_terms(strips: list[Strip], opts: dict) -> list[tuple[float, float, float, bool, float]]:
     """pitch_terms -> per pair of strips the terms of its pitch that do not depend on `gap`
     (0.8.43): (staff height, staff space, the least gap of a group score in px (0: one staff),
@@ -485,14 +494,12 @@ def pitch_terms(strips: list[Strip], opts: dict) -> list[tuple[float, float, flo
     out = []
     for a, b in zip(strips, strips[1:]):
         clear = opts["clearance"]
-        n_st = len(a.staff_labels)
         least = 0.0
-        if n_st > 1:
+        if len(a.staff_labels) > 1:
             # a group score: systems apart by more than their staves (operator request
             # 2026-10-24: two systems almost touched). 1.5 x the space
             # between the staves of the system, at least `gap`; ink 3 sp apart
-            inner = ((a.staff_bottom - a.staff_top) - n_st * 4 * a.sp) / (n_st - 1)
-            least = SYSTEM_GAP_FACTOR * inner
+            least = SYSTEM_GAP_FACTOR * staff_space(a)
             clear = max(clear, SYSTEM_CLEAR_SP)
         _, _, pb = _profiles_cached(a, nb)
         t_own, t_hdr, _ = _profiles_cached(b, nb)

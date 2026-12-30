@@ -21,6 +21,7 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 - The ambitus menu (menu key `k`) takes the lock of the piece, as every command that changes it does. An answer about a doubtful note was saved over a change that a second terminal made in the meantime.
 - Vector scores whose PDF pages are stored turned (`/Rotate`): texts are read from the PDF at the right place. A title could be lost.
 - A fingering 0 (open string) above the first system no longer counts as a printed bar number. It moved the bar numbers of the piece by one to three. Analyse the piece again to correct it.
+- Group scores with a part on two staves (piano, harp): the systems stood too far apart, up to twice the right distance. A new build uses the right gap, so more systems can fit on a page.
 
 ## 1.8.2 — 2026-12-24
 

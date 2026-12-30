@@ -19,7 +19,7 @@ from .lines import line_labels, put_smallcaps, staff_end
 from .model import Strip
 from .turnplan import Boundary, Costs, plan_turns
 from .strips import (
-    REH_PAD, ambitus_width, anchor, bar_mark, bar_x, pitches, reh_boxes, rest_boxes,
+    REH_PAD, ambitus_width, anchor, bar_mark, bar_x, pitches, reh_boxes, rest_boxes, staff_space,
 )
 from .typography import (
     CROP_MARK, CUT_DASHES, FILL_COST, PAGE_COST, REPAGE_FILL, REST_TURN_MIN,
@@ -359,11 +359,8 @@ def page_lines(strips: list[Strip], pit: list[float], k: float, i: int, j: int,
     spreads it between its systems, up to SYSTEM_GAP_LAST."""
     extra = 0.0
     if free is not None and j - i > 1 and len(strips[i].staff_labels) > 1:
-        s0 = strips[i]
-        n_st = len(s0.staff_labels)
-        inner = ((s0.staff_bottom - s0.staff_top) - n_st * 4 * s0.sp) / (n_st - 1)
         extra = max(0.0, min(free / (j - i - 1),
-                             (SYSTEM_GAP_LAST - SYSTEM_GAP_FACTOR) * inner * k))
+                             (SYSTEM_GAP_LAST - SYSTEM_GAP_FACTOR) * staff_space(strips[i]) * k))
     page, y_top = [], 0.0
     for t in range(i, j):
         s = strips[t]

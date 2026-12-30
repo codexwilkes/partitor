@@ -1561,6 +1561,13 @@ class TestGroupGapAndSizeFirst(unittest.TestCase):
         self.assertLess(t2 - t1, u2 - u1)
         self.assertGreaterEqual((t2 - t1) / sp, 4 + 1.0)
 
+    def test_a_group_line_knows_its_staves(self):
+        g = self.grp
+        for gap in (None, 6.0):
+            for runs, want in (([("A", [g[0]]), ("P", [g[1], g[2]])], 3), ([("A", [g[0]]), ("B", [g[2]])], 2)):
+                with self.subTest(gap=gap, staves=want):
+                    self.assertEqual(self.stack(gap, runs=runs).n_staves, want)
+
     def test_no_group_gap_keeps_the_source_distance(self):
         g, res = self.grp, self.res
         a = pt.group_strip(res, g, [("A", [g[0]]), ("B", [g[2]])],

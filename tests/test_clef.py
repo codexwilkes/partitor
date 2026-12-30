@@ -903,6 +903,19 @@ class TestClefsAndSpacing(unittest.TestCase):
         between = p - (240 - 40)                 # bottom line to the next top line
         self.assertGreaterEqual(between, 1.5 * 40)  # inner gap 40 px
 
+    def test_a_part_on_two_staves_does_not_widen_the_gap_of_a_group(self):
+        img = np.zeros((300, 400), bool)
+        voice_piano = pt.Strip(img, 0, 40, 240, 10.0, np.zeros_like(img), n_staves=3)     # 3 staves, 2 names
+        voice_piano.staff_labels = [("Voice", 40, 80), ("Piano", 120, 160)]
+        three = pt.Strip(img, 0, 40, 240, 10.0, np.zeros_like(img))
+        three.staff_labels = [("A", 40, 80), ("B", 120, 160), ("C", 200, 240)]
+        opts = {**pt.LAYOUT_DEFAULTS, "gap": 6.0}
+        self.assertEqual(pt.pitches([voice_piano] * 2, opts), pt.pitches([three] * 2, opts))
+
+        def ys(g):
+            return [y for _, y in render.page_lines([g, g], pt.pitches([g, g], opts), 1.0, 0, 2, free=500.0)]
+        self.assertEqual(ys(voice_piano), ys(three))
+
     def test_group_last_page_spreads_systems(self):
         img = np.zeros((300, 400), bool)
         for t in (40, 120, 200):
