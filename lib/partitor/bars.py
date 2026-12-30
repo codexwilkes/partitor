@@ -125,6 +125,45 @@ def _restarts_by_print(systems: list[dict]) -> set[int]:
     return out
 
 
+def drop_fingerings(sysrecs: list[dict]) -> int:
+    """drop_fingerings: take the number 5 that is a fingering out of the printed numbers (`anchors`) of the
+    records of an analysis, in place; -> how many. A 5 inside a system (its third field is False) is a bar
+    number when another printed number of the movement counts back to the same start, or when its system
+    has no other number and it is near the count: over the 5th bar after a start at bar 1 (or bar 0), or
+    at most one bar off."""
+    doubt = {k: [a for a in r.get("anchors") or [] if a[1] == 5 and len(a) > 2 and not a[2]]
+             for k, r in enumerate(sysrecs)}
+    if not any(doubt.values()):
+        return 0
+    sure = [{**r, "anchors": [a for a in r.get("anchors") or [] if a not in doubt[k]]}
+            for k, r in enumerate(sysrecs)]
+    count = assign_bars(sure)[0]
+    seg_of = {k: seg for seg in _movements(sure) for k in seg}
+    out = 0
+    for k, fives in doubt.items():
+        for a in fives:
+            start = 5 - a[0]                                 # of this system, when the 5 is a bar number
+            shift = {kk: sum(_nbars(sysrecs[i]) for i in range(k, kk)) if kk >= k
+                     else -sum(_nbars(sysrecs[i]) for i in range(kk, k)) for kk in seg_of[k]}
+            near = (k == seg_of[k][0] and start in (0, 1)) or abs(start - count[k]) <= 1
+            if near and not sure[k]["anchors"] or any(
+                    b[1] - b[0] == start + shift[kk] for kk in seg_of[k] for b in sure[kk]["anchors"]):
+                continue
+            sysrecs[k]["anchors"] = [b for b in sysrecs[k]["anchors"] if b != a]
+            out += 1
+    return out
+
+
+def uncounted_boxes(res, gsys: int, entry: dict) -> None:
+    """uncounted_boxes: the box of a 5 that is no printed bar number of the layout entry (drop_fingerings)
+    leaves res.num_boxes, in place: the fingering stays in the parts."""
+    if any(int(a[1]) == 5 for a in entry.get("anchors") or []):
+        return
+    at = {x for x, n, start in res.anchors.get(gsys, []) if n == 5 and not start}
+    if at and res.num_boxes.get(gsys):
+        res.num_boxes[gsys] = [b for b in res.num_boxes[gsys] if (b[0] + b[2]) // 2 not in at]
+
+
 def _split_at(segs: list[list[int]], at: set[int]) -> list[list[int]]:
     """segs with a new run at each index in at."""
     out: list[list[int]] = []

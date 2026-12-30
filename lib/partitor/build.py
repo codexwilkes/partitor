@@ -22,7 +22,7 @@ from .analysis import (
 from .bars import (
     assign_bars, bar_edits_by_system, bar_mismatches, carry_bar_answers, effective_systems,
     edit_said, merge_bar_answers, mismatch_text, section_breaks, section_cuts, recover_barlines, reset_said, stale_edits, stale_reals,
-    propose_bar_rules, renumber, tempo_of,
+    drop_fingerings, propose_bar_rules, renumber, tempo_of, uncounted_boxes,
 )
 from .clef import ambitus_for, refresh_ambitus
 from .config import (D_HEADER, LAYOUT_DEFAULTS, LAYOUT_HELP, LINES_NEW, OWN_HEADER_BASE, PAGE_HEADER_SP, PART_LAYOUT_KEY,
@@ -255,6 +255,7 @@ def cmd_detect(a: argparse.Namespace) -> int:
         _ok(f"systems:  {c} with {n} staves")
     parts = [p.strip() for p in a.parts.split(",") if p.strip()] if a.parts else []
     names, entries = assign_maps(sysrecs, parts)
+    drop_fingerings(sysrecs)
     bars, resync, used = assign_bars(sysrecs)
     analysis.entry_fields(entries, sysrecs, bars)
     drops = page_header_drops([(int(r["page"]), r["id"], r["head_rows"], r["head_frame"])
@@ -577,6 +578,7 @@ def cmd_build(a: argparse.Namespace) -> int:
             gsys = res.staves[srec["staves"][0]].system if res is not None else None
             if res is not None:
                 drop_page_header(res, gsys, lay_sys[srec["id"]].get("head_drop"))
+                uncounted_boxes(res, gsys, lay_sys[srec["id"]])
             tempo_ink = [] if res is None else system_tempo(res, srec, lay_sys[srec["id"]],
                                                             tempo_at.get(srec["id"], []))
             # a part with no staff in this system rests for its bars: a

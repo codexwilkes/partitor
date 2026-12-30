@@ -346,8 +346,12 @@ notehead, slur or word goes whole to one owner.
      numbers no component group read: up to 8 sp above the top line (and below the staff above), from 3 sp left
      of the staff start, or beside line 1 when the number starts left of the staff. PyMuPDF gives the text of a
      page before its `/Rotate`: `vision.layer_words` and `drawn_box` turn the boxes to the drawn page (1.8.3).
-   - A number inside a system, after the staff start, counts only when it is a multiple of 5 and not 0 (1.8.3:
-     a 0 is a fingering, an open string): printed numbers stand every 5 or 10 bars there, the rest is a misread.
+   - A number inside a system, after the staff start, counts only when it is a multiple of 5: printed numbers stand
+     every 5 or 10 bars there, the rest is a misread. A 0 is a fingering (an open string) and never a number (1.8.3;
+     1.9.0 at the staff start too). A 5 inside a system can be a fingering: `bars.drop_fingerings` (1.9.0) keeps it as a
+     number when another printed number of the movement counts back to the same start, or when its system has no
+     other number and it is near the count (over the 5th bar after a start at bar 1 or 0, or at most one bar off).
+     The ink of a fingering stays in the parts (`bars.uncounted_boxes`).
    - Weak barlines: `ownership.detect_barlines(weak_out=...)` reports the barlines kept without a stroke
      through a gap (evidence C) and not found by evidence B on every staff of the system at one x: stems,
      digits or a clef edge at one x on several staves pass the other tests. A barline drawn per staff

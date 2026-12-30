@@ -63,6 +63,46 @@ class TestBarNumbers(unittest.TestCase):
         recs = [self.rec("a", 4), self.rec("b", 3), self.rec("c", 3, [(0, 10, True)])]
         self.assertEqual(pt.assign_bars(recs)[0], [1, 5, 10])
 
+    def dropped(self, *recs):
+        recs = list(recs)
+        n = bars.drop_fingerings(recs)
+        return n, [[a[:2] for a in r["anchors"]] for r in recs], pt.assign_bars(recs)[0]
+
+    def test_a_fingering_five_is_no_bar_number(self):
+        # over bar 2 of the first system: 1.8.4 started the count at bar 4
+        self.assertEqual(self.dropped(self.rec("a", 4, [(1, 5, False)]), self.rec("b", 4)), (1, [[], []], [1, 5]))
+        # over bar 8 (the third of system b), and in a system far behind
+        self.assertEqual(self.dropped(self.rec("a", 5), self.rec("b", 4, [(2, 5, False)])), (1, [[], []], [1, 6]))
+        self.assertEqual(self.dropped(self.rec("a", 5, [(0, 18, True), (3, 5, False)]), self.rec("b", 4)),
+                         (1, [[(0, 18)], []], [1, 6]))
+
+    def test_a_printed_five_stays_a_bar_number(self):
+        self.assertEqual(self.dropped(self.rec("a", 6, [(4, 5, False)]))[0], 0)                    # bar 5
+        self.assertEqual(self.dropped(self.rec("a", 6, [(5, 5, False)])), (0, [[(5, 5)]], [0]))    # an upbeat is bar 0
+        self.assertEqual(self.dropped(self.rec("a", 2), self.rec("b", 3, [(2, 5, False)])),        # one bar off the count
+                         (0, [[], [(2, 5)]], [1, 3]))
+        self.assertEqual(self.dropped(self.rec("a", 4), self.rec("b", 3, [(0, 5, True)]))[0], 0)   # at the staff start
+
+    def test_a_five_that_another_number_agrees_with_stays(self):
+        # two barlines missed before the 5: the 10 five bars behind it says so too
+        recs = [self.rec("a", 4, [(2, 5, False)]), self.rec("b", 4, [(3, 10, False)])]
+        self.assertEqual(self.dropped(*recs), (0, [[(2, 5)], [(3, 10)]], [3, 7]))
+        # the 10 of the next movement does not count
+        recs = [self.rec("a", 4, [(1, 5, False)]), {**self.rec("b", 9, [(3, 12, False)]), "restart": True}]
+        self.assertEqual(self.dropped(*recs)[0], 1)
+
+    def test_the_ink_of_a_fingering_five_stays_in_the_parts(self):
+        def res():
+            return argparse.Namespace(anchors={0: [(304, 5, False), (454, 10, False)], 1: [(60, 5, True)]},
+                                      num_boxes={0: [(300, 178, 308, 192), (450, 178, 458, 192)]})
+        r = res()
+        bars.uncounted_boxes(r, 0, {"anchors": [[3, 10]]})
+        self.assertEqual(r.num_boxes, {0: [(450, 178, 458, 192)]})
+        r = res()
+        bars.uncounted_boxes(r, 0, {"anchors": [[1, 5], [3, 10]]})          # a bar number: replaced by the part's own
+        bars.uncounted_boxes(r, 1, {})
+        self.assertEqual(r.num_boxes, res().num_boxes)
+
     def test_movement_restarts_at_one(self):
         recs = [self.rec("a", 4), self.rec("b", 4), self.rec("c", 3, restart=True)]
         self.assertEqual(pt.assign_bars(recs)[0], [1, 5, 1])
