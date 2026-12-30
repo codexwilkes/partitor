@@ -8,7 +8,9 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
-Six defects fixed, and one new value of a setting (`scale=auto`). A part can change where a rest line follows a double barline, where a fingering 5 or 0 stands above the top staff, and on a page with two staff sizes. All other parts stay the same.
+## 1.9.0 — 2026-12-30
+
+Six defects fixed, and one new value of a setting (`scale=auto`; therefore MINOR). A part can change where a rest line follows a double barline, where a fingering 5 or 0 stands above the top staff, and on a page with two staff sizes. All other parts stay the same.
 
 ### Added
 - `partitor set ID scale=auto` (also for one part: `PART:scale=auto`) takes the setting back to its default, as `pages=auto` does. Before, a scale once set could not be cleared.
