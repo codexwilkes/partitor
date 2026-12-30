@@ -30,6 +30,10 @@ KNOWN_KEYS = frozenset({
     "composer", "composer_short", "parts", "page_header_sp", "bar_rules", "bar_rules_status",
     "systems", "layout", "system_joins", "system_cuts", "built", "pending", "groups", "skip", "ambitus", "cues",
     "systems_drop", "title_asked", "join_undo", "join_restore", "ledger", "ambitus_ledger_ok"})
+# The top-level keys that hold a part name. A new key with a part name goes into one of the two; tests/test_record.py
+# fails for a known key that it does not know, and for a name that a rename or a join leaves behind.
+PART_NAME_KEYS = frozenset({"parts", "skip", "groups", "ambitus", "cues", "systems", "layout"})   # follow: cli_parts.apply_part_ops
+PART_NAME_AS_WAS = frozenset({"built", "pending", "join_undo", "join_restore"})   # what was built or saved then: the old names stay
 # The keys of bar_rules that this version knows; an analysis again keeps every other one.
 BAR_RULES_KEYS = frozenset({"pickup", "split", "fix", "incipit", "marks_add", "marks_drop",
                             "tempo_add", "tempo_drop",

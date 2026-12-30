@@ -295,6 +295,36 @@ class ReferenceTest(unittest.TestCase):
         self.assertEqual({k.split(".", 1)[1] for k in keys if k.startswith("bar_rules.")},
                          set(pt.BAR_RULES_KEYS))
 
+    def test_no_part_name_stays_behind_after_a_rename_or_a_join(self):
+        """The cues (C-029) and the settings of a joined part were forgotten: each key with a part name was
+        moved by hand. SAMPLE needs a value for a new key; one with a part name must follow, or be listed as kept."""
+        from partitor import record
+        with_name = {
+            "parts": ["Alto", "Tenor", "Bass"], "skip": ["Alto"], "groups": {"High": ["Alto", "Tenor"]},
+            "ambitus": {"Alto": {"from": "operator", "range": "G3-C5"}},
+            "cues": {"Alto": [{"src": "Bass", "bars": [1, 2]}], "Bass": [{"src": "Alto", "bars": [3, 4]}]},
+            "systems": [{"id": "p1.s1", "map": ["Alto", "Tenor", "Bass"], "suggest": ["Alto", "Tenor", "Bass"]}],
+            "layout": {"gap": 8, "parts": {"Alto": {"pages": 2}}},
+            "built": {"parts": [{"part": "Alto"}]}, "pending": ["Alto:cues"],
+            "join_undo": [{"cut": "p1:2", "parts": ["Alto"]}], "join_restore": {"parts": ["Alto"]}}
+        plain = set(pt.STAMP_KEYS) | {
+            "id", "slug", "created", "source", "sha256", "dpi", "pages", "title", "subtitle", "composer", "composer_short",
+            "page_header_sp", "bar_rules", "bar_rules_status", "system_joins", "system_cuts", "systems_drop", "title_asked",
+            "ledger", "ambitus_ledger_ok"}
+        self.assertEqual(set(with_name) | plain, set(pt.KNOWN_KEYS), "a new key: does it hold a part name?")
+        self.assertEqual(set(with_name), record.PART_NAME_KEYS | record.PART_NAME_AS_WAS)
+        self.assertFalse(record.PART_NAME_KEYS & record.PART_NAME_AS_WAS)
+        for line, new in (("1=Viola", "Viola"), ("1+2", "Tenor")):
+            data = copy.deepcopy(with_name)
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(pt.apply_part_ops(data, line), "")
+            for key in sorted(record.PART_NAME_KEYS):
+                with self.subTest(line=line, key=key):
+                    self.assertNotIn("Alto", yaml.safe_dump(data.get(key)))
+            self.assertIn(new, data["systems"][0]["map"])
+            for key in record.PART_NAME_AS_WAS:
+                self.assertEqual(data[key], with_name[key])
+
     def test_corpus_keys_are_in_the_reference(self):
         keys, body = reference()
         for f in sorted(CORPUS.glob("*.yaml")):

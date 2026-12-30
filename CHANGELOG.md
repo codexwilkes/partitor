@@ -13,6 +13,7 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ### Fixed
 - The ambitus of a part on two staves (piano, harp): the clefs of its staves were mixed up, so its lowest and highest notes could be wrong. The next change that you save in the piece corrects the range.
+- `partitor parts`: when you join a part to another one, its own layout settings go with it. Before, a part that got the same name later also got those settings.
 
 ## 1.8.3 — 2026-12-30
 

@@ -674,6 +674,17 @@ class TestLibrary(unittest.TestCase):
         self.assertEqual(pt.apply_part_ops(data, "2=Altus"), "")
         self.assertEqual(data["layout"]["parts"], {"Altus": {"short": "Alt."}})
 
+    def test_a_joined_part_leaves_no_settings_for_the_next_part_of_that_name(self):
+        """Alto (2 pages) joined into the Tenor, then the Bass renamed to Alto: it had 2 pages too."""
+        data = {"parts": ["Alto", "Tenor", "Bass"], "layout": {"gap": 8, "parts": {"Alto": {"pages": 2}, "Tenor": {"pages": 3}}},
+                "systems": [{"map": ["Alto", "Tenor", "Bass"]}]}
+        self.assertEqual(pt.apply_part_ops(data, "1+2"), "")
+        self.assertEqual(pt.apply_part_ops(data, "2=Alto"), "")
+        self.assertEqual(data["layout"], {"gap": 8, "parts": {"Tenor": {"pages": 3}}})
+        data = {"parts": ["Alto", "Tenor"], "layout": {"parts": {"Alto": {"pages": 2}}}, "systems": []}
+        self.assertEqual(pt.apply_part_ops(data, "1+2"), "")
+        self.assertEqual(data["layout"], {})
+
     def test_short_menu_sets_and_clears(self):
         item = self.item_with_choice()
         data = pt.load_item(item)

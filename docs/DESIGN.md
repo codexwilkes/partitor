@@ -1480,7 +1480,9 @@ Details:
   win. A rename in `parts` moves the part's layout with it, and a rename or a join keeps the part
   in its groups (0.8.80); the ambitus of a part, also one set by hand, follows a rename (0.8.81); the cues
   of a part, and those that take their music from it, follow a rename and a join (1.8.3). A cue of a part
-  from itself after a join is dropped, with a message.
+  from itself after a join is dropped, with a message. The layout of a joined part goes with it (1.8.4).
+  `PART_NAME_KEYS` in `record.py` lists the keys of `score.yaml` that hold a part name; a test fails when a
+  rename or a join leaves an old name in one of them, or when a new key is in no list (1.8.4).
 - Item menu: a key is the first letter of the word in its menu text, in three
   sections. Edit: `t` title/composer, `p` part names, `b` bar numbers, `g` groups,
   `k` ambitus (parts numbered with their range; LOW-HIGH, auto, off, on, or

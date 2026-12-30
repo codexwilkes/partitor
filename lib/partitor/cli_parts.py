@@ -698,7 +698,7 @@ def apply_part_ops(data: dict, line: str) -> str:
       N/k      part N on two staves: keep only its staff k (from the top;
                N/last = the lowest) in every system, the others are left out
                ('-' in the maps), e.g. the continuo line of an organ part
-    Maps and suggestions follow; nothing changes when one item is bad."""
+    Every key that holds a part name follows (record.PART_NAME_KEYS); nothing changes when one item is bad."""
     parts = list(data.get("parts") or [])
     ren: dict[int, str] = {}
     drop: set[int] = set()
@@ -789,10 +789,11 @@ def apply_part_ops(data: dict, line: str) -> str:
                     if i != keep_i:
                         s_[key][i] = "-"
     pl = (data.get("layout") or {}).get(PART_LAYOUT_KEY)
-    if pl:                                  # per-part layout follows a rename
-        data["layout"][PART_LAYOUT_KEY] = {
-            (new_name[parts.index(n)] if n in parts and parts.index(n) in new_name else n): v
-            for n, v in pl.items()}
+    if pl:                                  # per-part layout follows a rename; a joined part's entry goes
+        gone = {parts[k] for k in join}     # (else a part that gets the name later has it)
+        data["layout"][PART_LAYOUT_KEY] = {target.get(n, n): v for n, v in pl.items() if n not in gone}
+        if not data["layout"][PART_LAYOUT_KEY]:
+            data["layout"].pop(PART_LAYOUT_KEY)
     return ""
 
 
