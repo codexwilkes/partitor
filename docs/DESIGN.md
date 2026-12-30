@@ -2584,7 +2584,8 @@ the end of a line of the part is one cue for each line.
 (`Strip.cue_todo`); `finish_lines` justifies and indents; `cueplace.draw_cues` draws the cues at the final
 width (justify would smear a cue drawn earlier) and adds the rows above the staff (`Strip.cue_labels` holds
 the names, drawn by `render`); then the layout and the page plan see the lines with their cues. `partitor
-plan` uses the lines before this, so its estimates do not count the height of a cue.
+plan` counts the height of the cues too (`partplan.with_drawn_cues`, 0.61.9), at the width of each line before
+justify; a part built before 0.61.9 needs one rebuild for it.
 
 **Anchor, fit, bars with notes.** The anchor is the bar of the cue whose left barline is pinned to the
 barline of the part (`CueSpec.anchor`; default: the first bar of the cue that the part plays, else none). An anchor on the
