@@ -372,6 +372,8 @@ class TestStaffTracking(unittest.TestCase):
             return {"c": c, "bbox": (x, 59.0, x + 4.8, 67.7)}
 
         class Page:
+            rotation = 0
+
             def get_text(self, kind):
                 return {"blocks": [{"lines": [{"spans": [
                     {"font": "Emmentaler-16", "chars": [ch("6", 99.0)]},
@@ -381,6 +383,28 @@ class TestStaffTracking(unittest.TestCase):
         self.assertEqual([w[4] for w in words], ["10"])
         self.assertAlmostEqual(words[0][0], 37.2)
         self.assertAlmostEqual(words[0][2], 46.8)
+
+    def test_the_text_layer_of_a_turned_page_is_read_where_it_is_drawn(self):
+        import cv2
+        import pymupdf
+        from partitor import ownership, vision
+        dpi = 100
+        for turn in (0, 90, 180, 270):
+            with self.subTest(turn=turn), pymupdf.open() as doc:
+                page = doc.new_page(width=300, height=200)
+                page.insert_text((40, 60), "Allegro", fontsize=12)
+                page.insert_text((200, 150), "125", fontsize=12)
+                page.set_rotation(turn)
+                pix = page.get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY)
+                ink = np.frombuffer(pix.samples, np.uint8).reshape(pix.h, pix.w) < 128
+                blobs = cv2.dilate(ink.astype(np.uint8), np.ones((9, 9), np.uint8))
+                boxes = [(x, y, x + w, y + h) for x, y, w, h, _ in cv2.connectedComponentsWithStats(blobs)[2][1:].tolist()]
+                read = {vision.text_in_rect(page, b, dpi): b for b in boxes}
+                self.assertEqual(set(read), {"Allegro", "125"})
+                (x0, y0, x1, y1, text), = ownership.text_digit_words(page)
+                cx, cy = ((x0 + x1) / 2 * dpi / 72, (y0 + y1) / 2 * dpi / 72)
+                bx0, by0, bx1, by1 = read[text]
+                self.assertTrue(bx0 < cx < bx1 and by0 < cy < by1, (cx, cy, read[text]))
 
     def test_a_digit_alone_reads_its_whole_text_layer_number(self):
         # VEC-1 (0.61.4): the digits of a small "10" are 0.9 sp apart, two groups; the clip of

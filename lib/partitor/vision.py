@@ -1062,13 +1062,28 @@ def read_text(page: pymupdf.Page, rect_px: tuple[int, int, int, int], dpi: int,
     return ocr_line(doubled(crop) if scale_up else crop)
 
 
+def drawn_box(page: pymupdf.Page, box: tuple) -> tuple:
+    """drawn_box -> a box of the text layer (points) as it stands on the drawn page: PyMuPDF gives text
+    in the page before its /Rotate, and draws the page turned."""
+    return tuple((pymupdf.Rect(box) * page.rotation_matrix).normalize()) if page.rotation else tuple(box)
+
+
+def layer_words(page: pymupdf.Page, clip: "pymupdf.Rect | None" = None) -> list:
+    """layer_words -> the words of the text layer (page.get_text("words")), their boxes and clip in
+    points of the drawn page (drawn_box)."""
+    if clip is not None and page.rotation:
+        clip = (clip * page.derotation_matrix).normalize()
+    words = page.get_text("words", clip=clip)
+    return [(*drawn_box(page, w[:4]), *w[4:]) for w in words] if page.rotation else words
+
+
 def text_in_rect(page: pymupdf.Page, rect_px: tuple[int, int, int, int],
                  dpi: int) -> str:
     """Text-layer words inside a pixel rectangle (vector pages)."""
     k = 72.0 / dpi
     x0, y0, x1, y1 = rect_px
     r = pymupdf.Rect(x0 * k, y0 * k, x1 * k, y1 * k)
-    words = page.get_text("words", clip=r)
+    words = layer_words(page, r)
     return " ".join(w[4] for w in sorted(words, key=lambda w: (w[5], w[6], w[0])))
 
 

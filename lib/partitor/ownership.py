@@ -22,9 +22,9 @@ from .config import (
 )
 from .model import PageResult, Staff
 from .vision import (
-    binarize, clean_label, clean_title, detect_staves, dewarp, estimate_skew, flatten,
+    binarize, clean_label, clean_title, detect_staves, dewarp, drawn_box, estimate_skew, flatten,
     gap_column_fraction,
-    cut_groups, group_systems, is_cue_text, is_footer_text, join_groups, looks_like_text, ocr_line, split_marks,
+    cut_groups, group_systems, is_cue_text, is_footer_text, join_groups, layer_words, looks_like_text, ocr_line, split_marks,
     read_text, render_page, rotate, rows_with_run, run_lengths, staff_tracks, text_in_rect,
 )
 
@@ -362,8 +362,8 @@ def text_digit_words(page) -> list:
                         continue
                     t = "".join(c["c"] for c in word)
                     if word and re.fullmatch(r"\d{1,3}", t):
-                        out.append((min(c["bbox"][0] for c in word), min(c["bbox"][1] for c in word),
-                                    max(c["bbox"][2] for c in word), max(c["bbox"][3] for c in word), t))
+                        out.append((*drawn_box(page, (min(c["bbox"][0] for c in word), min(c["bbox"][1] for c in word),
+                                                      max(c["bbox"][2] for c in word), max(c["bbox"][3] for c in word))), t))
                     word = []
     return out
 
@@ -1379,7 +1379,7 @@ def _system_marks(res: PageResult, page, dpi: int, ink: np.ndarray, conn: np.nda
     # tempo marks above each system, final barlines, the rows above the first staff
     words_px = None
     if vector_text:
-        words_px = [(*(v * dpi / 72.0 for v in w_[:4]), w_[4]) for w_ in page.get_text("words")]
+        words_px = [(*(v * dpi / 72.0 for v in w_[:4]), w_[4]) for w_ in layer_words(page)]
     both = None                                 # ink | conn, made once (1.2.6; before: once per system)
     for k, grp in enumerate(systems):
         g = staves[0].system + k
@@ -1670,7 +1670,7 @@ def analyse_page(page: pymupdf.Page, pno: int, dpi: int, sys_base: int,
     em = max(3, int(0.004 * max(h, w)))
     # the words of the text layer (px): a letter of a label printed to the page edge is text,
     # not an edge artefact (LBL-1, "ass Trombone")
-    words = [[v * dpi / 72.0 for v in w_[:4]] for w_ in page.get_text("words")] if vector_text else []
+    words = [[v * dpi / 72.0 for v in w_[:4]] for w_ in layer_words(page)] if vector_text else []
     noise_ids, edge_ids = [], []
     for c in range(1, n0):
         x, y, cw, ch, area = st0[c]
