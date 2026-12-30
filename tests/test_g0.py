@@ -312,6 +312,40 @@ class TestG0GuardCases(unittest.TestCase):
         self.assertIn(("fold", ["set", "1", "T:foldouts=on"], "", False), steps)
         self.assertIn("build:hbar-end", cases)
 
+    def test_the_cases_of_1_8_4_run_their_own_steps_on_their_own_fixtures(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        cases = dict(self.g0.build_cases(SimpleNamespace(corpus=None, only=None), Path("fx"), ["engine"]))
+        for case, pdf, steps in (("lib:keyboard", "keyboard.pdf", self.g0.LIB_STEPS_KEYBOARD),
+                                 ("lib:cues", "cues.pdf", self.g0.LIB_STEPS_CUES),
+                                 ("lib:some-parts", "marks.pdf", self.g0.LIB_STEPS_SOME)):
+            with self.subTest(case), mock.patch.object(self.g0, "case_lib", return_value={"ran": 1}) as cl:
+                cases[case]()
+                self.assertEqual(Path(cl.call_args.args[1]).name, pdf)
+                self.assertIs(cl.call_args.args[2], steps)
+                self.assertTrue(steps[-1][3], "the last build is in the golden")
+        with mock.patch.object(self.g0, "case_build", return_value={"ran": 1}) as cb:
+            cases["build:turned"]()
+        self.assertEqual(Path(cb.call_args.args[1]).name, "turned.pdf")
+
+    def test_the_fixtures_of_1_8_4_hold_what_their_cases_need(self):
+        fx = Path(self.tmp, "fx4")
+        tests = self.g0.load_tests(os.path.join(HERE, "support.py"))
+        fx.mkdir()
+        for n in [*self.g0.SYNTH, "long", "scan", "reduced", "fold", "multi"]:
+            (fx / f"{n}.pdf").write_bytes(b"")
+        self.assertEqual(sorted(self.g0.make_fixtures(tests, fx)), ["cues.pdf", "keyboard.pdf", "marks.pdf", "turned.pdf"])
+        with pymupdf.open(fx / "keyboard.pdf") as d:
+            clefs = [w[4] for p in d for w in p.get_text("words") if w[4] in "\ue050\ue062"]
+            self.assertEqual((d.page_count, clefs.count("\ue050"), clefs.count("\ue062")), (2, 8, 4))
+        with pymupdf.open(fx / "marks.pdf") as d:
+            self.assertEqual([p.get_text().count("Allegro") for p in d], [2, 0])
+        with pymupdf.open(fx / "turned.pdf") as d:
+            self.assertEqual((d[0].rotation, tuple(d[0].rect)), (90, (0, 0, 612, 792)))
+            x0, y0, x1, y1 = next(w[:4] for w in d[0].get_text("words") if w[4] == "Allegro")
+            up = (pymupdf.Rect(x0, y0, x1, y1) * d[0].rotation_matrix).normalize()
+            self.assertTrue(105 < up.x0 < 120 and up.width > 2 * up.height, up)      # it shows upright, over the first staff
+
     def test_the_assembly_steps_are_stored_as_text_and_other_txt_files_are_not(self):
         d = Path(self.tmp, "parts")
         d.mkdir()
@@ -326,7 +360,7 @@ class TestG0GuardCases(unittest.TestCase):
         fx = Path(self.tmp, "fx")
         fx.mkdir()
         keep = [f"{n}.pdf" for n in self.g0.SYNTH if n != "hbar-end"] + \
-               ["long.pdf", "scan.pdf", "reduced.pdf", "multi.pdf"]
+               ["long.pdf", "scan.pdf", "reduced.pdf", "multi.pdf", "keyboard.pdf", "marks.pdf", "turned.pdf", "cues.pdf"]
         for n in keep:                               # present: need() does not make them again
             (fx / n).write_bytes(b"")
         made = self.g0.make_fixtures(self.g0.load_tests(os.path.join(HERE, "support.py")), fx)

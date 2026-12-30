@@ -40,14 +40,15 @@ Case groups
             page count, dpi, duplex, large print, bar numbers, title page,
             re-flow, a long score (title page, page turns), a raster scan,
             an H-bar in a stretched line (hbar-end, the 0.39.1 justify fix),
-            and 2 workers (must equal 1 worker: invariant).
+            a page stored turned (turned, 1.8.4), and 2 workers (must equal 1 worker: invariant).
   pieces:*  the `pieces` command on a two-piece PDF.
   help:*    `--help` of the program and of every subcommand (CLI surface).
   lib:*     a scripted library session (new, show, set, rebuild, groups,
             partial rebuild, paper, parts, bars, proof, expand, contract,
             analyse, re-flow, repage, list, rename). Steps and prompts are in
             LIB_STEPS. lib:fold: an 18-page score with foldouts=on for one
-            part; it must make a real fold-out (invariant).
+            part; it must make a real fold-out (invariant). lib:keyboard, lib:cues,
+            lib:some-parts (1.8.4): a part on two staves, cues, a build of some parts.
   corpus:*  optional. DIR/corpus.yaml lists PDFs; a missing PDF or manifest is
             skipped; `check` fails for a skipped case that the golden holds:
               items:
@@ -142,6 +143,29 @@ LIB_STEPS_FOLD = [
     ("rebuild",    ["rebuild", "1"], "\n\n", True),
     ("pages",      ["pages", "1", "T"], "", False),
     ("plan",       ["plan", "1", "T"], "", False),
+]
+# 1.8.4: features that no case had, while the audit of 1.8.2 found 8 wrong outputs in and near them.
+# A keyboard part on two staves (staves 2 and 3 joined) with its ambitus, alone and in a group.
+LIB_STEPS_KEYBOARD = [
+    ("new",        ["new"], "1\n\nKeyboard Song\nJ. H. Schein\n\nA,R,L\n\n\n", False),
+    ("parts",      ["parts", "1"], "3+2; 2=Piano\n\n", False),
+    ("groups",     ["groups", "1"], "Score=1,2\n\n", False),
+    ("rebuild",    ["rebuild", "1"], "\n\n", True),
+]
+# Cues over the rests of the Tenor: notes with an anchor on their first bar, in a joined rest, and a word;
+# then the source of the cue gets another name.
+LIB_STEPS_CUES = [
+    ("new",        ["new"], "1\n\nCue Chorale\nJ. H. Schein\n\nA,T,B\n\n\n", False),
+    ("cue",        ["cue", "1", "1=2-3 anchor=2", '"Bassi"=4', "--parts", "2"], "", False),
+    ("rebuild",    ["rebuild", "1", "T"], "\n\n", True),
+    ("parts",      ["parts", "1"], "1=Viola\n\n", False),
+    ("rebuild2",   ["rebuild", "1", "T"], "\n\n", True),
+]
+# A build of some parts keeps the tempo mark and the time signature that a build of all parts prints.
+LIB_STEPS_SOME = [
+    ("new",        ["new"], "1\n\nMarks Chorale\nJ. H. Schein\n\nA,T,B\n\n\n", True),
+    ("rebuild",    ["rebuild", "1", "T", "B"], "\n\n", True),        # the tempo mark of T also stands in B
+    ("rebuild2",   ["rebuild", "1", "T"], "\n\n", True),             # T has no staff on page 2: the sign comes from there
 ]
 LONG_INVARIANT = ("build:long-jobs2", "build:long-default")     # same output expected
 FOLD_INVARIANT = ("lib:fold", "rebuild:pdf:", "-foldout-sheets.pdf")   # case, key prefix, key end
@@ -413,6 +437,13 @@ def make_fixtures(tests, fx):
             out.insert_pdf(pymupdf.open(tmp))
         out.save(p)
         tmp.unlink()
+    for name, make in (("keyboard", "make_keyboard_pdf"), ("marks", "make_marks_pdf"), ("turned", "make_turned_pdf")):
+        p = need(f"{name}.pdf")
+        if p:
+            getattr(tests, make)(str(p))
+    p = need("cues.pdf")
+    if p:
+        tests.make_score_pdf(str(p), title="Cue Chorale", quiet={(0, 1)}, rest_bars={(1, 1): {0}})
     p = need("multi.pdf")
     if p:
         out = pymupdf.open()
@@ -445,6 +476,10 @@ def build_cases(args, fx, engine_cmd):
     cases.append(("lib:session", lambda: case_lib(engine_cmd, fx / "base.pdf")))
     cases.append(("lib:reduced", lambda: case_lib(engine_cmd, fx / "reduced.pdf", LIB_STEPS_REDUCED)))
     cases.append(("lib:fold", lambda: case_lib(engine_cmd, fx / "fold.pdf", LIB_STEPS_FOLD)))
+    cases.append(("build:turned", lambda: case_build(engine_cmd, fx / "turned.pdf")))
+    cases.append(("lib:keyboard", lambda: case_lib(engine_cmd, fx / "keyboard.pdf", LIB_STEPS_KEYBOARD)))
+    cases.append(("lib:cues", lambda: case_lib(engine_cmd, fx / "cues.pdf", LIB_STEPS_CUES)))
+    cases.append(("lib:some-parts", lambda: case_lib(engine_cmd, fx / "marks.pdf", LIB_STEPS_SOME)))
     if args.corpus:
         man = Path(args.corpus) / "corpus.yaml"
         if man.is_file():

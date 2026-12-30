@@ -1693,7 +1693,10 @@ lists what a run would change (exit 0).
   check after (`--tests tests/support.py`, the default). Two cases guard what no other case
   reaches (0.58.1): `build:hbar-end` (an H-bar in a stretched line, the 0.39.1 justify fix: it
   differs when the fix is taken out) and `lib:fold` (an 18-page score with `foldouts: on` for one
-  part: a real fold-out; an invariant fails when its rebuild writes no `-foldout-sheets.pdf`). The
+  part: a real fold-out; an invariant fails when its rebuild writes no `-foldout-sheets.pdf`). Four cases (1.8.4) cover
+  what the review for 1.8.3 found broken and no case showed: `build:turned` (a page stored turned),
+  `lib:keyboard` (a part on two staves, alone and in a group), `lib:cues` (cues, with a rename), and
+  `lib:some-parts` (a rebuild of two parts of three, then of one). The
   text of a `-assemble.txt` is kept with the YAML text. Goldens depend on the
   package versions, so record and check in the same environment.
   It runs 4 cases at once (`--workers N`), the slow ones first. `--timings` prints the time of

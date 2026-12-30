@@ -284,6 +284,71 @@ def make_late_part_pdf(path):
         doc.save(path)
 
 
+def _join_pdfs(path, *makers):
+    """Write one PDF from pages that make_score_pdf calls draw: each maker takes the path of its page."""
+    with tempfile.TemporaryDirectory() as d, pymupdf.open() as doc:
+        for i, make in enumerate(makers):
+            one = os.path.join(d, f"{i}.pdf")
+            make(one)
+            with pymupdf.open(one) as page:
+                doc.insert_pdf(page)
+        doc.save(path)
+
+
+BRAVURA = str(Path(__file__).resolve().parent.parent / "share" / "fonts" / "Bravura.otf")
+
+
+def make_keyboard_pdf(path):
+    """A voice and a keyboard (G0 lib:keyboard): 2 pages, 2 systems a page, 3 staves with their clefs
+    (G2; G2 and F4 of the keyboard). The highest note of the keyboard, A5, stands once: in the second system."""
+    def clefs(page, tops):
+        for i, top in enumerate(tops):
+            glyph, line = ("\ue062", 4) if i % 3 == 2 else ("\ue050", 2)       # SMuFL fClef, gClef
+            page.insert_text((114, top + (5 - line) * SP), glyph, fontsize=4 * SP, fontname="brav", fontfile=BRAVURA)
+
+    def high_note(page, tops):
+        clefs(page, tops)
+        x, y = 303, tops[4] - SP                                               # one ledger line above the staff
+        page.draw_line((x - 3, y), (x + 10.5, y), width=0.6)
+        page.draw_oval(pymupdf.Rect(x, y - 2.6, x + 7.5, y + 2.6), fill=(0, 0, 0))
+    _join_pdfs(path, lambda p: make_score_pdf(p, labels=("Alto", "", ""), title="Keyboard Song", extra=high_note),
+               lambda p: make_score_pdf(p, labels=(), title="", extra=clefs))
+
+
+def make_marks_pdf(path):
+    """A score for a build of some parts (G0 lib:some-parts): page 1 has a tempo mark over the first two of
+    three staves; page 2 has no staff of the Tenor, and after bar 2 a double barline and a new time signature."""
+    def tempo(page, tops):
+        for t in tops[:2]:
+            page.insert_text((112, t - 9), "Allegro", fontsize=7)
+
+    def signature(page, tops):
+        for x in (416.5, 420):
+            page.draw_line((x, tops[0]), (x, tops[1] + 4 * SP), width=0.8)
+        for top in tops:                                                       # SMuFL timeSigCommon
+            page.insert_text((424, top + 2 * SP), "\ue08a", fontsize=4 * SP, fontname="brav", fontfile=BRAVURA)
+    _join_pdfs(path, lambda p: make_score_pdf(p, systems=1, title="Marks Chorale", extra=tempo),
+               lambda p: make_score_pdf(p, systems=1, staves=2, labels=("Alto", "Bass"), title="", lyrics=False,
+                                        dot=False, extra=signature, quiet={(0, 0)}, rest_bars={(0, 1): {2}}))
+
+
+def make_turned_pdf(path):
+    """A vector score whose page is stored turned (/Rotate 90) and shows upright (G0 build:turned), with a
+    tempo mark, a fingering 0 over bar 2, and the printed bar number 4 of the second system."""
+    def extra(page, tops):
+        page.insert_text((112, tops[0] - 9), "Allegro", fontsize=7)
+        page.insert_text((330, tops[0] - 8), "0", fontsize=7)
+        page.insert_text((112, tops[3] - 4), "4", fontsize=9)
+    with tempfile.TemporaryDirectory() as d:
+        up = os.path.join(d, "up.pdf")
+        make_score_pdf(up, extra=extra)
+        with pymupdf.open(up) as src, pymupdf.open() as doc:
+            page = doc.new_page(width=src[0].rect.height, height=src[0].rect.width)
+            page.show_pdf_page(page.rect, src, 0, rotate=90)
+            page.set_rotation(90)
+            doc.save(path)
+
+
 def rasterize(src, dst, dpi=200, angle=0.0, curve_px=0):
     """Raster copy of a PDF (scan simulation): grey image, optional
     rotation and vertical sine bend, JPEG-free (PNG) for determinism."""
