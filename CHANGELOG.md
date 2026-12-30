@@ -8,6 +8,9 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+### Added
+- `partitor set ID scale=auto` (also for one part: `PART:scale=auto`) takes the setting back to its default, as `pages=auto` does. Before, a scale once set could not be cleared.
+
 ### Changed
 - After the update partitor analyses the pages of each piece once more, when you open or build it. Your answers and edits stay.
 

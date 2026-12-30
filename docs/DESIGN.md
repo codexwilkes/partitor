@@ -127,7 +127,7 @@ text format does not change).
 | `min_staff_mm`, `max_staff_mm` | `5`, `8` | Staff height floor and ceiling in mm (§5.2). |
 | `reflow`, `reflow_offer` | — | Removed in 0.39.0 with re-flow (§4.2 item 2). Read and ignored; `reflow=off` removes the value. |
 | `logo` | `on` | `on` or `off`. Draws the logo on title and back pages (§5.5). Needs a logo: `PARTITOR_LOGO` or `logo.png` in the library folder. |
-| `scale` | none | Staff size factor against the source. Default: automatic (§5.2). |
+| `scale` | none | Staff size factor against the source. Default: automatic (§5.2); `set scale=auto` goes back to it (1.9.0). |
 | `gap` | `normal` | Staff gap step (§5.3). |
 | `group_gap` | `5` | Space between the staves of a group line or of a part on two staves, in staff spaces. Default `source` (§4.3 item 11). |
 | `title_page` | `auto` | `auto` or `off`: the title page of layout `2` (§5.4). |
@@ -141,7 +141,7 @@ text format does not change).
 
 `partitor set` rejects unknown keys and changes nothing (§6.2 lists them). A number key has a range,
 wide on purpose, and a value outside it, or not finite, is refused with the range (0.8.82):
-`gap` and `min_gap` 1-40, `scale` 0.1-4, `min_staff_mm` and `max_staff_mm` 2-15, `bar_raise` 0-10,
+`gap` and `min_gap` 1-40, `scale` 0.1-4 (or `auto`: the default), `min_staff_mm` and `max_staff_mm` 2-15, `bar_raise` 0-10,
 `bar_size` 0.5-6, `gutter` and `binding` 0-50. The margins keep their own check.
 The layout keys are also available per part (`Part:key=value`) where §6.2
 says so.

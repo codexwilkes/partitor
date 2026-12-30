@@ -111,7 +111,7 @@ LAYOUT_HELP = """\
 #   gap: staff spaces between staves, the widest leading (10, 1-40; --gap)
 #   gap_min: smallest leading to save a page turn (7, 1-40; --min-gap)
 #   clearance: least space between ink of two lines, sp (1; --clearance)
-#   scale: largest size, 1 = source size, 0.1-4 (none: up to max_staff_mm; --scale)
+#   scale: largest size, 1 = source size, 0.1-4 (none: up to max_staff_mm, `set scale=auto`; --scale)
 #   max_staff_mm: largest staff height (8, 2-15; --max-staff-mm)
 #   turns: any | rest (any; per part; `repage` sets rest). rest = a page turn
 #     falls only beside a multi-bar rest line (the player rests); a turn

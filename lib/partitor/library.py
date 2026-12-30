@@ -107,7 +107,7 @@ def set_value(key: str, val) -> str:
     """set_value -> a value as `set` takes it; unset pages = auto, other
     unset keys = their default."""
     if val is None:
-        if key == "pages":
+        if key in ("pages", "scale"):
             return "auto"
         if key == "group_gap":
             return "source"
@@ -881,6 +881,8 @@ def apply_set(data: dict, pairs: list[str]) -> list[str]:
             if v not in kind:
                 raise ValueError(f"{k}: one of {', '.join(kind)}")
             val = v
+        elif k == "scale" and v.lower() == "auto":
+            val = None                           # back to the default: as large as max_staff_mm allows
         else:
             val = kind(v)
             if k in SET_RANGES:

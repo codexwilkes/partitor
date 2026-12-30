@@ -1627,6 +1627,14 @@ class TestLibrary(unittest.TestCase):
         self.assertEqual(pt.apply_set(data, ["gap=11"]), ["gap: 10.0 (default) -> 11.0"])
         self.assertEqual(pt.set_name("page_count"), "pages")
 
+    def test_scale_auto_goes_back_to_the_default(self):
+        data = {"parts": ["A"], "layout": {"scale": 1.2, "parts": {"A": {"scale": 0.9}}}}
+        self.assertEqual(pt.apply_set(data, ["A:scale=auto", "scale=AUTO"]), ["A:scale: 0.9 -> auto", "scale: 1.2 -> auto"])
+        self.assertEqual(data["layout"], {})
+        self.assertEqual(pt.apply_set(data, ["scale=1.1"]), ["scale: auto -> 1.1"])
+        with self.assertRaises(ValueError):
+            pt.apply_set(data, ["scale=big"])
+
     def item_with_choice(self):
         item = self.share / "library" / f"{time.localtime().tm_year}-002-y"
         item.mkdir()
