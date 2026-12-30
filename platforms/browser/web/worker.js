@@ -67,6 +67,8 @@ function logoNow(entry) {
   const out = b.toJs(); b.destroy(); return out;
 }
 const sync = (py, populate) => new Promise((ok, no) => py.FS.syncfs(populate, e => e ? no(e) : ok()));
+// after a command, a stopped or a failed one too: IndexedDB has the work now, so no resume offer
+async function keepWork(py) { await sync(py, false); jclear(); }
 
 // waitAnswer(msg) -> the answer of the page to the question in msg, or null without a page.
 function waitAnswer(msg) {
@@ -367,13 +369,16 @@ onmessage = async ({data}) => {
       res.logo = logoNow(entry);
     }
     if (intr) intr[0] = 0;
-    await sync(py, false);
-    jclear();                                     // IndexedDB has the work now; a stopped command too (no resume offer)
+    await keepWork(py);
     const lib = JSON.parse(entry.after_command(heavyDone));
     res.items = lib.items; res.info = lib.info;
     res.done = {rc, secs: ((performance.now() - t) / 1000).toFixed(1),
       ocr: typeof partitorOcrStats === "function" ? partitorOcrStats() : null,
       heapMB: (py._module.HEAPU8.length / 1048576) | 0};
     postMessage(res, transfer);
-  } catch (e) { postMessage({error: String(e).slice(-800)}); }
+  } catch (e) {
+    try { await keepWork((await ready).py); }     // the next command starts the journal again: the work must be stored before
+    catch (e2) { console.debug(`[library] not stored: ${e2}`); }
+    postMessage({error: String(e).slice(-800)});
+  }
 };

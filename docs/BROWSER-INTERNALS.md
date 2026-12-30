@@ -196,8 +196,8 @@ Chromium with another `engine.zip` beside the page.
   and the worker gives it to Pyodide (`setInterruptBuffer`). **Stop** writes 2 there; Python raises
   `KeyboardInterrupt` at its next check, and the engine stops as at Ctrl-C (`stopped (Ctrl-C)`, exit
   code 130). A call into a library (OpenCV, PyMuPDF, Tesseract) ends first, so the page says
-  "Stopping…" until then. A stopped command ends as any command: the worker syncs IndexedDB and clears
-  the journal, so no **Continue where you stopped?** follows. What a stop leaves (checked in Node on a
+  "Stopping…" until then. A stopped command, and one that an error ended, ends as any command: the worker syncs
+  IndexedDB and clears the journal (`keepWork`), so no **Continue where you stopped?** follows. What a stop leaves (checked in Node on a
   3-page score, 0.52.0): during the analysis of `new` or `analyse`, the pages analysed before and an
   unchanged `score.yaml`; during a build, `parts/` as it was (the build writes `parts.new/`). The
   stage cache and `score.yaml` are written to a temporary name and renamed, so a stop leaves no half

@@ -1021,7 +1021,7 @@ class ActionsPageTests(unittest.TestCase):
         self.assertIn("button.danger { color: var(--proof); border-color: var(--proof); }", self.html)
         worker = (ROOT / "platforms" / "browser" / "web" / "worker.js").read_text(encoding="utf-8")
         self.assertIn("entry.delete_item(data.deleteItem)", worker)
-        self.assertLess(worker.index("entry.delete_item"), worker.index("await sync(py, false);\n    jclear();"))
+        self.assertLess(worker.index("entry.delete_item"), worker.index("await keepWork(py);\n"))
 
 
 class TypedFormsPageTests(unittest.TestCase):
@@ -1261,8 +1261,39 @@ class StopPageTests(unittest.TestCase):
         run = self.worker[self.worker.index("onmessage = async"):]
         self.assertIn("rc = entry.run(", run)
         after = run[run.index("rc = entry.run("):]
-        self.assertIn("await sync(py, false);\n    jclear();", after)    # no branch on rc before it
-        self.assertNotIn("if (rc", after[:after.index("jclear();")])
+        self.assertIn("async function keepWork(py) { await sync(py, false); jclear(); }", self.worker)
+        self.assertNotIn("if (rc", after[:after.index("await keepWork(py);")])     # no branch on rc before it
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_a_command_with_an_error_stores_the_work_too(self):
+        """The error skipped the copy into IndexedDB; the next command then emptied the journal, the only other copy."""
+        w = self.worker
+        code = """
+const said = [], did = [];
+let intr = null, sab = null, heavyDone = true, full = false, onmessage;
+const heavyReady = Promise.resolve(), postMessage = m => said.push(m), out = () => {}, jstart = () => did.push("jstart"), jclear = () => did.push("jclear");
+const sync = async () => { did.push("sync"); if (full) throw new Error("no room"); };
+const py = {FS: {}, _module: {HEAPU8: []}};
+const entry = {run: name => { if (name === "bad") throw new Error("boom"); return 0; }, after_command: () => '{"items": [], "info": []}'};
+let ready = Promise.resolve({py, entry});
+""" + "".join(w[w.index(a):w.index(b, w.index(a))] for a, b in (
+            ("async function keepWork", "\n"), ("onmessage = async", "\n};\n"))) + """
+};
+(async () => {
+  const r = [], run = async d => { did.length = said.length = 0; await onmessage({data: d}); r.push([[...did], said.map(m => m.error || "done")]); };
+  await run({args: ["good"]}); await run({args: ["bad"]});
+  full = true; await run({args: ["bad"]});
+  ready = Promise.reject(new Error("no engine")); await run({args: ["good"]});
+  console.log(JSON.stringify(r));
+})();
+"""
+        r = subprocess.run(["node", "-"], input=code, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr[-800:])
+        self.assertEqual(json.loads(r.stdout.splitlines()[-1]), [
+            [["jstart", "sync", "jclear"], ["done"]],
+            [["jstart", "sync", "jclear"], ["Error: boom"]],
+            [["jstart", "sync"], ["Error: boom"]],                       # the storage fails: the journal stays
+            [[], ["Error: no engine"]]])
 
     def test_the_worker_sets_the_buffer_and_clears_it_around_each_command(self):
         self.assertIn("py.setInterruptBuffer(intr)", self.worker)

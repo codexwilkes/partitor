@@ -28,6 +28,7 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 - Web page, ambitus form: **Done** closed the form when the engine refused a range, with no word. The form stays, with the reason and every range that was typed.
 - Web page: **Show proof** and **Continue** of the newest piece showed no proof after a start of the page, because the start looked for it before the package that draws it was loaded.
 - The name of a new part (answer `n` to the question of a system) can no longer be `-`: that sign stands for a staff that is left out, so the staff was left out without a word.
+- Web page: after an unexpected error of a command, a reload during the next command lost the work of the failed one. The library goes into the storage of the browser after an error too.
 
 ## 1.8.2 — 2026-12-24
 
