@@ -8,6 +8,13 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.8.3 — 2026-12-30
+
+Fixes from a full review of the code (PATCH: no new command, option, key, or file). Most parts stay the same. A part can change when you build only some of the parts, when a part on two staves stands in a group score, at a cue or a joined rest, and when the PDF has turned pages or a fingering 0 above the staff.
+
+### Changed
+- After the update partitor analyses the pages of each piece once more, when you open or build it. Your answers and edits stay.
+
 ### Fixed
 - `rebuild ID PART...` with only some parts: a part no longer loses a tempo mark or a title that another part of the same build prints above its own staff.
 - `rebuild ID PART...` with only some parts: the rest of a part keeps the new time signature after a double or final barline, as in a build of all parts.
