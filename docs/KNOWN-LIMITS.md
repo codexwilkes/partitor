@@ -175,8 +175,8 @@ per-system consistency.
 - Web browser, **See the parts**: a part with no saved marks (built on Linux, or before 1.0.0-rc.5) is drawn again from
   the saved systems of the item when it is opened. If the item has no saved systems, its pages show without marks.
 
-Performance: a 70-page score takes minutes to analyse (about 30 minutes on a
-slow mini PC); a build of one piece takes minutes. `detect` and `build` analyse
+Performance: a long score takes minutes to analyse (a scan of 12 pages took 44 s with one job and
+21 s with 4 jobs on a small server, 1.8.1); a build of one piece can take minutes. `detect` and `build` analyse
 the pages in parallel workers (`PARTITOR_JOBS`, `--jobs`; `--jobs 1` = one
 process). The build runs at low priority. The optional Rust kernels make the analysis of scans faster
 (9 % less time with one job and 25 % with 4 jobs on a small server, `platforms/linux/README.md`).
