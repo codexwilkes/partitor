@@ -2459,6 +2459,43 @@ class TestItemLock(unittest.TestCase):
         self.assertIn("item 2026-10-0007 is in use", out.getvalue())
         self.assertEqual(Path(self.item, "2026-10-0007-score.yaml").read_text(encoding="utf-8"), before)
 
+    def menu(self, *answers, look=None):
+        """item_menu with typed answers. look(answer) is called when an answer is taken. -> the output."""
+        left = list(answers)
+
+        def typed(prompt=""):
+            if look:
+                look(left[0])
+            return left.pop(0)
+        out = io.StringIO()
+        with mock.patch("builtins.input", typed), contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            pt.item_menu(self.item)
+        return out.getvalue()
+
+    def test_the_menu_key_k_stops_while_another_command_works_on_the_piece(self):
+        """An answer of the ambitus menu was saved over the change of the command that ran meanwhile."""
+        data = pt.load_item(self.item)
+        pt.save_item(self.item, {**data, "ambitus": {"A": {"range": "C4-F5", "from": "operator"}}})
+        self.holder()
+        out = self.menu("k", "")
+        self.assertIn("2026-10-0007: in use by another partitor command", out)
+        self.assertNotIn("C4-F5", out)
+
+    def test_the_menu_key_k_holds_the_lock_and_reads_the_piece_again(self):
+        data = pt.load_item(self.item)
+        pt.save_item(self.item, {**data, "ambitus": {"A": {"range": "C4-F5", "from": "operator"}}})
+        locks = []
+
+        def look(answer):
+            if answer == "k":                          # another command saves while the menu waits
+                d = pt.load_item(self.item)
+                d["ambitus"]["A"]["range"] = "D4-G5"
+                pt.save_item(self.item, d)
+            locks.append((answer, len(sys.modules["partitor.library"]._LOCKS)))
+        out = self.menu("k", "", "", look=look)
+        self.assertIn("A: D4-G5", out)
+        self.assertEqual(locks, [("k", 0), ("", 1), ("", 0)])
+
     def test_without_locks_on_the_file_system_the_command_goes_on(self):
         lib = sys.modules["partitor.library"]
 

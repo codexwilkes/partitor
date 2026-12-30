@@ -1362,7 +1362,7 @@ Sections 5.1 to 5.8 keep their numbers.
   failed (it keeps no `parts.prev/`); before, a stopped build left a part half written.
 - One command at a time on one item (0.8.38). A command that reads or changes an item (`rebuild`,
   `repage`, `set`, `pages`, `plan`, `parts`, `groups`, `bars`, `meta`, `analyse`, `proof`,
-  `rename`, `reid`, `expand`, `contract`; also each item of `analyse --all`) holds an exclusive
+  `rename`, `reid`, `expand`, `contract`; also each item of `analyse --all`, and the menu key `k`) holds an exclusive
   `flock` on the item folder while it runs (`library.item_lock`, `cli_common.locks_item`). A
   second such command on the same item stops at once with `item ID is in use: another partitor
   command is working on it` and changes nothing; `show` and `list` take no lock. Before, a `set`

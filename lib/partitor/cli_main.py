@@ -177,7 +177,11 @@ def item_menu(item: Path) -> None:
                         step = cmd_expand if k == "e" else cmd_contract
                         step(argparse.Namespace(id=data["id"], build=False, part=part))
                 elif k == "k":
-                    ambitus_menu(data)
+                    try:                          # the menu read the piece before the question
+                        with library.item_lock(item):
+                            ambitus_menu(load_item(item))
+                    except ItemBusy:
+                        _warn(f"{iid}: in use by another partitor command")
                 elif k == "h":
                     short_menu(data)
                 elif k == "s":
