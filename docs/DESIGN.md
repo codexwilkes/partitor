@@ -1605,6 +1605,9 @@ security bugs. So:
   the wrapper sets `PARTITOR_COLOR=1` when its stdout is a terminal (else 0) and
   the engine reads it. The wrapper also sets `PYTHONUNBUFFERED=1` (the pipe would
   block-buffer the output).
+- The engine is a unit of its own (`partitor-run-PID-SECONDS.service`), so a signal at the terminal does not
+  reach it. The wrapper stays until the unit ends: Ctrl-C, a closed terminal, and a stop of the wrapper go to the
+  unit as SIGINT (`systemctl kill`), the engine stops as at Ctrl-C, and its exit code comes back.
 - SMB mode: a dedicated NAS user with access to the one share only, a long
   random password, SMB 3.1.1 with encryption (`seal`), and SMB closed to the
   internet. Credentials are in `/etc/partitor/smb.cred` (0600 root). Never in the

@@ -12,9 +12,11 @@ Run: python3 -m unittest -v tests/test_partitor_setup.py
 """
 import os
 import shutil
+import signal
 import stat
 import subprocess
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -117,6 +119,108 @@ class TestWrapper(unittest.TestCase):
         with open(WRAPPER, encoding="utf-8") as fh:
             txt = fh.read()
         self.assertNotIn('mode="--pty"', txt)
+
+    UNIT = """#!/usr/bin/env python3
+# stands for systemd-run and systemctl: the engine runs in a session of its own, as a unit does
+import os, signal, subprocess, sys, time
+pidfile = os.environ["STUB_LOG"] + ".pid"
+if sys.argv[1] == "kill":
+    with open(os.environ["STUB_LOG"] + ".kill", "a") as f:
+        f.write(" ".join(sys.argv[2:]) + "\\n")
+    try:
+        os.kill(int(open(pidfile).read()), signal.SIGINT)
+    except (OSError, ValueError):
+        sys.exit(1)
+    sys.exit(0)
+time.sleep(float(os.environ.get("STUB_LATE", "0")))
+open(os.environ["STUB_LOG"], "w").write("\\n".join(sys.argv[1:]))
+p = subprocess.Popen(sys.argv[sys.argv.index("--") + 1:], start_new_session=True,
+                     preexec_fn=lambda: signal.signal(signal.SIGINT, signal.default_int_handler))
+time.sleep(0.4)                             # Python is up; systemctl knows the unit from here on
+open(pidfile, "w").write(str(p.pid))
+sys.exit(p.wait())
+"""
+    ENGINE = """#!/usr/bin/env python3
+import sys, time
+try:
+    print("up", flush=True)
+    if sys.argv[1] == "show":
+        sys.exit(7)
+    print("got", input(), flush=True)
+    time.sleep(20)
+    print("FINISHED", flush=True)
+except KeyboardInterrupt:
+    time.sleep(0.2)
+    print("stopped", flush=True)
+    sys.exit(130)
+"""
+
+    def run_signal(self, *args, act=None, extra=None):
+        """The wrapper at a terminal, with an engine in another session; act(terminal, pid) once it is up.
+        -> (output, exit code)."""
+        import pty
+        write(self.stub, self.UNIT)
+        write(self.engine, self.ENGINE)
+        self.make_share()
+        env = dict(os.environ, PARTITOR_TEST_NONROOT="1", PARTITOR_SYSTEMD_RUN=self.stub, PARTITOR_SYSTEMCTL=self.stub,
+                   PARTITOR_ENGINE=self.engine, PARTITOR_STATE=self.state, PARTITOR_MEMINFO=self.meminfo,
+                   PARTITOR_DEFAULTS=os.path.join(self.tmp, "none"), STUB_LOG=self.args_log, PARTITOR_LIBRARY=self.share,
+                   **(extra or {}))
+        pid, fd = pty.fork()
+        if pid == 0:
+            for sig in (signal.SIGINT, signal.SIGHUP):       # as at a login: a job started with & or nohup
+                signal.signal(sig, signal.SIG_DFL)           # ignores them, and bash cannot trap those again
+            os.execvpe("bash", ["bash", WRAPPER, *args], env)
+        out, start, done = b"", time.monotonic(), act is None
+        os.set_blocking(fd, False)
+        try:
+            while time.monotonic() - start < 15:
+                try:
+                    out += os.read(fd, 4096)
+                except BlockingIOError:
+                    pass
+                except OSError:                              # the terminal has no program any more
+                    break
+                if not done and (b"up" in out or extra):
+                    act(fd, pid)
+                    done = True
+                time.sleep(0.02)
+            else:
+                os.kill(pid, signal.SIGKILL)
+        finally:
+            os.close(fd)
+        return out.decode(), os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
+
+    def test_ctrl_c_stops_the_engine_and_gives_its_exit_code(self):
+        """The engine is a unit of systemd: Ctrl-C ended only systemd-run, and the build went on."""
+        def ctrl_c(fd, pid):
+            os.write(fd, b"a line\n")                      # the terminal is the input of the engine
+            time.sleep(0.3)
+            os.write(fd, b"\x03")
+        out, rc = self.run_signal("list", act=ctrl_c)
+        self.assertIn("got a line", out)
+        self.assertTrue(out.rstrip().endswith("stopped"), out)       # the wrapper waits for the last line
+        self.assertEqual(rc, 130)
+        unit = next(a for a in self.args() if a.startswith("--unit="))[7:]
+        with open(self.args_log + ".kill", encoding="utf-8") as fh:
+            self.assertEqual(set(fh.read().splitlines()), {f"--signal=INT {unit}"})     # tried until the unit is there
+
+    def test_a_stop_of_the_wrapper_stops_the_engine_also_while_the_unit_starts(self):
+        for sig, extra in ((signal.SIGTERM, None), (signal.SIGHUP, None), (signal.SIGTERM, {"STUB_LATE": "0.6"})):
+            for f in (".pid", ".kill"):
+                if os.path.exists(self.args_log + f):
+                    os.remove(self.args_log + f)
+
+            def stop(fd, pid, sig=sig, late=extra):
+                time.sleep(0.3 if late else 0)
+                os.kill(pid, sig)
+            out, rc = self.run_signal("list", act=stop, extra=extra)
+            self.assertNotIn("FINISHED", out)
+            self.assertEqual(rc, 130, (sig, extra, out))
+
+    def test_the_exit_code_of_the_engine_comes_back_at_a_terminal(self):
+        out, rc = self.run_signal("show", "1")
+        self.assertEqual((out.strip(), rc), ("up", 7))
 
     def test_refuses_outside_work_folder(self):
         r = self.run_w("detect", "outside.pdf", cwd=self.tmp)

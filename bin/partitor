@@ -93,17 +93,20 @@
 #   terminal. The engine runs through a pipe, never a pty, see 1.0.10; the wrapper
 #   also sets PYTHONUNBUFFERED=1, see 1.0.11.)
 #
+# Ctrl-C stops the engine (exit code 130); so do a closed terminal and a stop of the wrapper.
+#
 # Exit codes: the engine's exit code; 2 = refused (not root, path outside the
 # work folder, engine or systemd-run missing).
 #
 # Test hooks (env): PARTITOR_TEST_NONROOT=1 skips the root check;
-# PARTITOR_SYSTEMD_RUN, PARTITOR_ENGINE (run this program instead of
+# PARTITOR_SYSTEMD_RUN, PARTITOR_SYSTEMCTL, PARTITOR_ENGINE (run this program instead of
 # python + lib/partitor-engine), PARTITOR_STATE, PARTITOR_DEFAULTS,
 # PARTITOR_MEMINFO replace the program and paths.
 
 set -euo pipefail
 
 RUN="${PARTITOR_SYSTEMD_RUN:-systemd-run}"
+SYSTEMCTL="${PARTITOR_SYSTEMCTL:-systemctl}"
 ROOT="$(dirname "$(dirname "$(realpath -- "${BASH_SOURCE[0]}")")")"
 # one version for engine, wrapper and installer: the file VERSION of the repo (the engine
 # reads the same number from lib/partitor/__init__.py; a test checks that both agree)
@@ -258,7 +261,25 @@ fi
 runtime="$PARTITOR_RUNTIME_MAX"
 case "${1:-}" in menu|new) runtime="$PARTITOR_MENU_RUNTIME_MAX" ;; esac
 
-exec "$RUN" --quiet --collect --wait "$mode" \
+# The engine is a unit of its own: a Ctrl-C at the terminal does not reach it. systemd-run runs in the
+# background (bash starts it with SIGINT ignored; the terminal stays its input) and the wrapper waits for it.
+# Ctrl-C, a closed terminal, and a stop of the wrapper go to the unit as SIGINT: the engine stops as at Ctrl-C.
+unit="partitor-run-$$-$EPOCHSECONDS.service"
+runner=""
+signalled=0
+stopped=0
+stop_unit() {
+  signalled=1 stopped=1
+  local _
+  for _ in {1..50}; do                     # the unit may not be there yet
+    "$SYSTEMCTL" kill --signal=INT "$unit" 2>/dev/null && return 0
+    [[ -n "$runner" ]] && ! kill -0 "$runner" 2>/dev/null && return 0
+    sleep 0.1
+  done
+}
+trap stop_unit INT TERM HUP
+
+( trap '' INT HUP; exec "$RUN" --quiet --collect --wait "$mode" --unit="$unit" \
   --uid="$SVC_USER" --gid="$SVC_USER" \
   --working-directory="$cwd" \
   --setenv=HOME="$STATE" --setenv=LANG=C.UTF-8 --setenv=OMP_THREAD_LIMIT=2 \
@@ -279,4 +300,16 @@ exec "$RUN" --quiet --collect --wait "$mode" \
   -p MemoryMax="$PARTITOR_MEMORY_MAX" -p CPUWeight="$PARTITOR_CPU_WEIGHT" \
   -p IOWeight="$PARTITOR_IO_WEIGHT" -p Nice=10 \
   -p RuntimeMaxSec="$runtime" \
-  -- "${CMD[@]}" "$@"
+  -- "${CMD[@]}" "$@" ) <&0 &
+runner=$!
+rc=0
+while :; do                                # a signal ends `wait` before the unit ends: wait again
+  signalled=0
+  code=0
+  wait "$runner" || code=$?
+  (( code == 127 )) || rc=$code            # 127: the end was seen by the wait before
+  (( signalled )) || break
+done
+# a stop before the engine takes signals: for systemd the end by SIGINT is a clean one (0)
+(( stopped && rc == 0 )) && rc=130
+exit "$rc"
