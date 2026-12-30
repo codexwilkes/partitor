@@ -31,6 +31,7 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 - Web page: after an unexpected error of a command, a reload during the next command lost the work of the failed one. The library goes into the storage of the browser after an error too.
 - Web page, **Open a zip**: a zip with a damaged entry, a password, or an unknown packing method is refused with its reason. It gave "Something went wrong".
 - Part viewer of the web page: a cue without a name, or a word at a bar, moved the names of the later cues of the line by one.
+- A picture of the check pages that cannot be written stops with the error. Before, the proof had no pages and nothing said why; on Windows, a path with letters outside the code page of the system could do that.
 
 ## 1.8.2 — 2026-12-24
 

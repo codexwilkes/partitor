@@ -293,7 +293,8 @@ def preview_page(res: PageResult, recs: list[dict], pdir: Path) -> str:
     f = PROOF_H / h
     small = cv2.resize(img, (int(w * f), PROOF_H), interpolation=cv2.INTER_AREA)
     name = f"page-{res.page + 1:02d}.png"
-    cv2.imwrite(str(pdir / name), small)
+    # not cv2.imwrite: it gives False and no error (a full disk; on Windows a path outside the code page)
+    (pdir / name).write_bytes(cv2.imencode(".png", small)[1].tobytes())
     desc = ", ".join(f"{r['id']}: {len(r['staves'])} staves" for r in recs) or "no music"
     rows = "".join(
         f"<li class=g>gate: {html.escape(g)}</li>" for g in res.gate) + "".join(

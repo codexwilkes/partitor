@@ -585,6 +585,21 @@ class TestPreviewColours(unittest.TestCase):
             self.assertEqual(html_a, html_b)
             self.assertEqual((a / "page-01.png").read_bytes(), (b / "page-01.png").read_bytes())
 
+    def test_a_picture_that_cannot_be_written_is_an_error(self):
+        """cv2.imwrite gave False and no error, and the proof had no pages. The bytes are the same."""
+        import cv2
+        staves = staves_for(np.random.default_rng(14), 12.0, 3, x0s=[80, 80, 80], frac=True)
+        res = PageResult(0, (600, 700), 12.0, 2, 0.0, 0.0, staves, [staves], np.zeros((600, 700), np.int32))
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(FileNotFoundError):
+                analysis.preview_page(res, [], Path(d, "none"))
+            there = Path(d, "Zoë Δ")
+            there.mkdir()
+            analysis.preview_page(res, [], there)
+            got = (there / "page-01.png").read_bytes()
+            cv2.imwrite(str(Path(d, "x.png")), cv2.imread(str(there / "page-01.png")))
+            self.assertEqual(got, Path(d, "x.png").read_bytes())
+
 
 class TestSourceHash(unittest.TestCase):
     """stagecache: the import scan and the hash of 1.2.6 equal those of 1.2.5 (D4)."""
