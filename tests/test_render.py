@@ -130,6 +130,26 @@ class TestRendering(unittest.TestCase):
         self.assertAlmostEqual((rest["box"][0] + rest["box"][2]) / 2, (boxes[1][0] + 300 * k) / pw, places=3)
         self.assertLess(rest["box"][1], rest["box"][3])
 
+    def test_part_marks_give_each_cue_its_own_name(self):
+        """The names were taken by their place in the list: a cue without a name moved the later ones."""
+        from partitor import cueplace, cues, render
+        img = np.zeros((160, 900), bool)
+        for k in range(5):
+            img[80 + 10 * k, :] = True
+        line = pt.Strip(img, 0, 80, 120, 10.0, np.zeros_like(img), bars_x=[300, 600, 890], bar_nums=[1, 2, 3])
+        c = np.zeros((60, 120), bool)
+        c[10:50, 5:110] = True
+        cue = cues.CueImg(c, 0, 10.0, 10, (119,))
+        page = pymupdf.open().new_page()
+
+        def names(s):
+            return [m["text"] for m in render.line_marks(page, s, 0, 0, 0.5)]
+        a, _ = cueplace.draw_cue(line, cue, 20, 0.6, "")
+        a, _ = cueplace.draw_cue(a, cue, 320, 0.6, "Alto")
+        self.assertEqual(names(a), ["Cue", "Cue: Alto"])
+        b, _ = cueplace.draw_cue(cueplace.draw_label(line, 20, "Canto"), cue, 320, 0.6, "Alto")
+        self.assertEqual(names(b), ["Cue: Alto"])
+
     def _page_with_two_staves(self):
         """A page 1200 x 900 px: staff 0 at rows 100-140, staff 1 at rows 700-740, a header of
         system 0 above staff 0 and a printed bar number box on staff 0."""

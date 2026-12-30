@@ -30,6 +30,7 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 - The name of a new part (answer `n` to the question of a system) can no longer be `-`: that sign stands for a staff that is left out, so the staff was left out without a word.
 - Web page: after an unexpected error of a command, a reload during the next command lost the work of the failed one. The library goes into the storage of the browser after an error too.
 - Web page, **Open a zip**: a zip with a damaged entry, a password, or an unknown packing method is refused with its reason. It gave "Something went wrong".
+- Part viewer of the web page: a cue without a name, or a word at a bar, moved the names of the later cues of the line by one.
 
 ## 1.8.2 — 2026-12-24
 

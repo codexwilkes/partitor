@@ -823,8 +823,9 @@ def line_marks(page: pymupdf.Page, s: Strip, x: float, y: float, k: float) -> li
         rb = rest_boxes(replace(s, rest_label=lb, rest_labels=[]))[0]
         n = str(lb[1])
         out.append(mark("rest", rb[0], rb[1], rb[2], rb[3], f"{n} bars rest" if n.isdigit() else n))
-    for i, (x0, y0, x1, y1) in enumerate(s.cue_boxes):
-        name = str(s.cue_labels[i][3]) if i < len(s.cue_labels) else ""
+    for x0, y0, x1, y1 in s.cue_boxes:            # its name is the label in the box: a cue may have none, and
+        name = next((str(t) for x_, base, _, t in s.cue_labels    # a word at a bar is a label without a cue
+                     if x0 <= x_ <= x1 and y0 <= base <= y1), "")
         out.append(mark("cue", x0, y0, x1, y1, f"Cue: {name}" if name else "Cue"))
     return out
 
