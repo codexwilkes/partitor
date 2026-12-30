@@ -2318,6 +2318,7 @@ class TestItemLock(unittest.TestCase):
         pt.save_item(self.item, {"id": "2026-10-0007", "slug": "x", "parts": ["A"], "layout": {}})
         self.env = mock.patch.dict(os.environ, {"PARTITOR_LIBRARY": str(self.root)})
         self.env.start()
+        pt._reset_counts()                      # the verdict of `set` is about this test, not an earlier one of the process
 
     def tearDown(self):
         self.env.stop()
