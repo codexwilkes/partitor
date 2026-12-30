@@ -224,20 +224,19 @@ class PartsTest(unittest.TestCase):
         self.assertEqual(ink(), full)
 
     def test_a_build_of_one_part_keeps_the_time_signature_of_its_rest(self):
-        # page 2 has no staff of the Tenor; after bar 2 a double barline and a C on the first staff
+        # page 2 has no staff of the Tenor; after bar 2 a double barline and a C on each staff
         import pymupdf
         from partitor.lines import load_lines
 
         def signature(pg, tops):
             for x in (416.5, 420):
                 pg.draw_line((x, tops[0]), (x, tops[1] + 4 * SP), width=0.8)
-            y = tops[0] + 2 * SP
-            for a, b in (((434, y - SP), (434, y + SP)), ((434, y - SP), (440, y - SP)), ((434, y + SP), (440, y + SP))):
-                pg.draw_line(a, b, width=1.4)
+            for y in (t + 2 * SP for t in tops[:2]):                # a C on both staves
+                pg.draw_sector((439, y), (442.5, y - 3.6), 270, fullSector=False, width=1.4)
         one, two = str(self.share / "1.pdf"), str(self.share / "2.pdf")
         make_score_pdf(one, systems=1, title="")
         make_score_pdf(two, systems=1, staves=2, labels=("Alto", "Bass"), title="", lyrics=False, dot=False,
-                       extra=signature, quiet={(0, 0)})
+                       extra=signature, quiet={(0, 0), (0, 1)})
         with pymupdf.open(one) as doc, pymupdf.open(two) as more:
             doc.insert_pdf(more)
             doc.save(str(self.share / "inbox" / "two.pdf"))
@@ -494,6 +493,84 @@ class TimeSigOnRestLineTest(unittest.TestCase):
     def test_notes_close_behind_are_no_signature(self):
         from partitor.markcopy import timesig_ink
         self.assertIsNone(timesig_ink(self.res(notes=True), 0, 0, 2))
+
+    def staves(self, *kinds, gap=0):
+        """staves -> a system of staves after a double barline; each kind: a time signature ("C", "3/2",
+        "6/8"), "note", "rest4", "rest8" (music font), or "" (nothing). gap: moves the glyph (px)."""
+        import numpy as np
+        import pymupdf
+        from types import SimpleNamespace
+        from partitor.clef import _font
+        sp, font = self.SP, pymupdf.Font(fontfile=_font("music")[1])
+        with pymupdf.open() as doc:
+            pg = doc.new_page(width=700, height=10 * sp * len(kinds))
+            for k, kind in enumerate(kinds):
+                top = (10 * k + 3) * sp
+                for i in range(5):
+                    pg.draw_line((10, top + i * sp), (690, top + i * sp), width=2)
+                for x in (302, 312):
+                    pg.draw_line((x, top), (x, top + 4 * sp), width=4)
+                x = 328 + gap
+                rows = {"C": "\ue08a", "note": "\ue1d5", "rest4": "\ue4e5", "rest8": "\ue4e6", "": ""}.get(kind) \
+                    if "/" not in kind else [chr(0xE080 + int(c)) for c in kind.split("/")]
+                w = pymupdf.TextWriter(pg.rect)
+                for j, text in enumerate(rows):
+                    w.append((x, top + (1 + 2 * j if "/" in kind else 3 if kind == "note" else 2) * sp), text, font=font,
+                             fontsize=4 * sp)
+                w.write_text(pg)
+            px = pg.get_pixmap(colorspace="gray")
+        black = np.frombuffer(px.samples, np.uint8).reshape(px.h, px.stride)[:, :px.w] < 128
+        owner = np.full(black.shape, -1, np.int32)
+        for k in range(len(kinds)):
+            owner[10 * k * sp:10 * (k + 1) * sp][black[10 * k * sp:10 * (k + 1) * sp]] = k
+        return SimpleNamespace(staves=[SimpleNamespace(top=float((10 * k + 3) * sp), bottom=float((10 * k + 7) * sp),
+                                                       sp=float(sp), x0=10, system=0) for k in range(len(kinds))],
+                               owner=owner, barlines={0: [157, 313, 600]}, sp=float(sp))
+
+    def found(self, *kinds, **kw):
+        from partitor.markcopy import timesig_ink
+        res, system = self.staves(*kinds, **kw), list(range(len(kinds)))
+        return [timesig_ink(res, i, 0, 2, system) is not None for i in system]
+
+    def test_a_signature_on_every_staff_is_found(self):
+        for kind in ("C", "3/2", "6/8", "4/4"):
+            self.assertEqual(self.found(kind, kind, kind), [True] * 3, kind)
+
+    def test_a_signature_on_most_staves_is_found_there_only(self):
+        self.assertEqual(self.found("C", "", "C"), [True, False, True])
+
+    def test_a_note_is_no_signature(self):
+        self.assertEqual(self.found("note", "", ""), [False] * 3)
+        self.assertEqual(self.found("note", "note", "note"), [False] * 3)          # the stem says it
+        self.assertEqual(self.found("note"), [False])
+
+    def test_a_glyph_on_one_staff_of_several_is_no_signature(self):
+        self.assertEqual(self.found("C", "", ""), [False] * 3)
+
+    def test_the_rest_of_a_tutti_is_no_signature(self):
+        for kind in ("rest4", "rest8"):
+            self.assertEqual(self.found(kind, kind, kind), [False] * 3, kind)
+
+    def test_a_sign_where_another_staff_has_a_note_is_no_signature(self):
+        self.assertEqual(self.found("C", "C", "note"), [False] * 3)
+
+    def test_a_stem_before_the_glyph_makes_it_a_rest(self):
+        res = self.staves("C", "C", gap=18)
+        from partitor.markcopy import timesig_ink
+        self.assertIsNotNone(timesig_ink(res, 0, 0, 2, [0, 1]))
+        for st in res.staves:                             # a stem that comes down from a note above the staff
+            res.owner[int(st.top):int(st.top) + 40, 330:333] = res.staves.index(st)
+        self.assertIsNone(timesig_ink(res, 0, 0, 2, [0, 1]))
+
+    def test_the_dots_of_a_repeat_sign_are_not_part_of_the_signature(self):
+        from partitor.markcopy import timesig_ink
+        plain = timesig_ink(self.staves("C", "C", gap=18), 0, 0, 2, [0, 1])[0].shape
+        res = self.staves("C", "C", gap=18)
+        for k, st in enumerate(res.staves):
+            for d in (1.5, 2.5):
+                y = int(st.top + d * self.SP)
+                res.owner[y - 4:y + 5, 322:331] = k
+        self.assertEqual(timesig_ink(res, 0, 0, 2, [0, 1])[0].shape, plain)
 
     def test_a_part_without_a_staff_reads_the_system_staves(self):
         from partitor.markcopy import timesig_runs

@@ -8,6 +8,12 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+### Changed
+- After the update partitor analyses the pages of each piece once more, when you open or build it. Your answers and edits stay.
+
+### Fixed
+- A rest line after a double barline: a note or a rest of another staff could be copied to its start as if it were a time signature. Now a sign counts only when it has no stem, is no rest, and stands on at least half of the other staves. More real time signatures are found too, for example a 3/2 close to the barline.
+
 ## 1.8.4 — 2026-12-30
 
 Two fixes for scores with a part on two staves and for joined parts (PATCH: no new command, option, key, or file). All other parts stay the same.

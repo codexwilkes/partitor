@@ -277,6 +277,15 @@ notehead, slur or word goes whole to one owner.
      middle line, with no more ink within 3 staff spaces, is the time signature. It is stamped after the clef and
      key of the rest line and the H-bar starts after it. No such group: no copy. A part with no staff in that
      system reads the staves of the system, top down, until one shows the group.
+     A note or a rest of the staff passed this test (up to 1.8.4 a note could stand on a rest line). Since 1.9.0 a
+     group is no signature when a stem (a stroke of 2.2 sp) stands at its left or right edge, when a stem stands
+     between it and the barline, when fewer than half of the other staves of the system show the same glyph at the
+     same distance from the barline (`on_the_other_staves`: Dice 0.45 or more), when another staff has a stem
+     there instead, or when it is a quarter, eighth, or 16th rest (Dice 0.6 or more with the glyph of Bravura). The
+     two dots of a repeat sign (in the two middle spaces) are left out. The strokes of the barline are at most 0.8 sp
+     apart: a stem behind it is not taken for one. Measured on 301 pages: 86 groups before at 171 double barlines, 27
+     now: 24 signatures, one key change, and 2 at a single barline (a stem behind it was counted as its second stroke by
+     the measurement; the build does not ask there).
    - Letters after a repeat go to the first bar that is not the second half of a split bar: a repeat-sign
      stub and an upbeat that stand together give one letter.
    - Incipit (0.8.59): a first bar that shows the original notation of the

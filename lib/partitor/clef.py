@@ -80,9 +80,12 @@ CLEF_LAST: dict = {}        # idx -> (label, score, margin) of the last page (di
 CLEF_BAR_SPAN = 0.97        # a barline that ends at the staff: ink share of its half window
 
 
+REST_GLYPHS = {"rest4": 0xE4E5, "rest8": 0xE4E6, "rest16": 0xE4E7}     # rests that stand as high as a time signature
+
+
 def _clef_template(kind: str, sp: float, scale: float) -> tuple[np.ndarray, int] | None:
-    """_clef_template -> (bool glyph, row of its reference line) from
-    Bravura at staff space sp (SMuFL: em = 4 sp, the glyph's baseline is
+    """_clef_template -> (bool glyph, row of its reference line) of a clef (CLEF_GLYPHS) or a rest
+    (REST_GLYPHS) from Bravura at staff space sp (SMuFL: em = 4 sp, the glyph's baseline is
     the clef's line); None without the font."""
     import numpy as np
     import pymupdf
@@ -107,7 +110,7 @@ def _clef_template(kind: str, sp: float, scale: float) -> tuple[np.ndarray, int]
     try:
         base = fs * 1.6
         tw = pymupdf.TextWriter(page.rect)
-        tw.append((fs * 0.2, base), chr(CLEF_GLYPHS[kind]), font=_TPL_DOC["font"], fontsize=fs)
+        tw.append((fs * 0.2, base), chr(CLEF_GLYPHS.get(kind) or REST_GLYPHS[kind]), font=_TPL_DOC["font"], fontsize=fs)
         tw.write_text(page)
         pix = page.get_pixmap(dpi=72, colorspace=pymupdf.csGRAY)
     finally:
