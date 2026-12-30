@@ -516,6 +516,14 @@ class BuildTests(unittest.TestCase):
             self.assertIn(f"{family}, SIL OFL 1.1", text)
         self.assertIn("@fontsource 5.3.0", text)
 
+    def test_third_party_names_every_file_of_the_folder(self):
+        """The list of partitor's own files was typed by hand: kernels.js and help.json were not in it."""
+        out = self.build_out()
+        text = (out / "THIRD-PARTY.txt").read_text(encoding="utf-8")
+        made = {"_headers", "_redirects", "build.json", "SOURCE.txt", "THIRD-PARTY.txt"}      # written by the build
+        for name in {p.name for p in out.iterdir()} - made | {bb.KERNELS_WASM, bb.SITE_PYC}:
+            self.assertIn(name, text)
+
     def test_notice_names_the_three_font_families_of_the_page(self):
         notice = (ROOT / "NOTICE").read_text(encoding="utf-8")
         page = notice[notice.index("Fonts of the browser page"):]

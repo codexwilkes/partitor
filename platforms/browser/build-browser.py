@@ -8,7 +8,7 @@
 Steps: read manifest.json (URL, version, sha256 and licence of each download), fetch each file
 into the cache (once), check its sha256 and stop on a mismatch, copy or unpack it into dist/,
 build engine.zip from lib/ and share/ of the working tree and the pack package
-partitor_browser, copy web/ (worker.js, ocr-bridge.js, ask.js, journal.js, pool.js, help-search.js, onetab.js, index.html, dev.html,
+partitor_browser, copy web/ (the page and its scripts, WEB_FILES,
 and MiniSearch and the fonts of the page from web/vendor/), and write
 _headers (the cross-origin isolation headers), _redirects (/dev opens dev.html), build.json,
 SOURCE.txt and THIRD-PARTY.txt.
@@ -28,6 +28,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import textwrap
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -306,9 +307,9 @@ def git_commit(root: Path) -> tuple[str, bool]:
 
 
 def third_party_text(items: list[dict]) -> str:
+    own = ", ".join(("engine.zip", KERNELS_WASM, "help.json", *WEB_FILES))
     lines = ["Files in this folder that partitor did not write (platforms/browser/manifest.json).",
-             "partitor itself (engine.zip, worker.js, ocr-bridge.js, ask.js, journal.js, pool.js, help-search.js, onetab.js, index.html,",
-             "dev.html): AGPL-3.0-or-later,",
+             *textwrap.wrap(f"partitor itself ({own}): AGPL-3.0-or-later,", 118),
              "see LICENSE and NOTICE. The fonts in engine.zip (share/fonts): SIL Open Font License 1.1.",
              "minisearch.js: MiniSearch 7.2.0, MIT (LICENSE-minisearch.txt; https://github.com/lucaong/minisearch),",
              "  from the partitor repository (platforms/browser/web/vendor/), unchanged.",
@@ -320,7 +321,9 @@ def third_party_text(items: list[dict]) -> str:
              "atkinson-hyperlegible-latin-700-normal.woff2: Atkinson Hyperlegible, SIL OFL 1.1",
              "  (LICENSE-atkinson-hyperlegible.txt; Copyright 2020 Braille Institute of America, Inc.)",
              "jetbrains-mono-latin-400-normal.woff2: JetBrains Mono, SIL OFL 1.1 (LICENSE-jetbrains-mono.txt;",
-             "  Copyright 2020 The JetBrains Mono Project Authors)", ""]
+             "  Copyright 2020 The JetBrains Mono Project Authors)",
+             f"{SITE_PYC}: the Python modules of numpy, OpenCV, PyYAML, and PyMuPDF (below), compiled by Pyodide; the",
+             "  licence of each package applies.", ""]
     for it in items:
         names = [it["file"]] if "file" in it else list(it["extract"].values())
         lines += [f"{it['id']} {it['version']}: {it['licence']}", f"  project: {it['project']}",
