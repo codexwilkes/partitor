@@ -1306,6 +1306,24 @@ class TestLibrary(unittest.TestCase):
         self.assertEqual(d["cues"], {"Alto": [{"text": "Canto", "bar": 9}]})
         self.assertIn("Alto cannot cue itself; the cue of bars 3-4 is dropped", out.getvalue())
 
+    def test_partitor_parts_marks_every_change_as_not_built(self):
+        def run(answers, maps):
+            item = self.late_item()
+            data = pt.load_item(item)
+            data["systems"][0].update(map=list(maps), staves=len(maps), why="")
+            data["built"] = {"date": "2026-12-01 10:00", "parts": [{"part": "Canto", "file": "01.pdf", "pages": 1}]}
+            pt.save_item(item, data)
+            self.choose(item, answers, fn=lambda it: cli_parts.cmd_parts(argparse.Namespace(id="2026-005", build=False)))
+            pending = pt.load_item(item).get("pending")
+            shutil.rmtree(item)
+            return pending
+        five = ["Canto", "Tenore", "Orgel", "Orgel", "-"]
+        self.assertEqual(run([""], five), None)
+        self.assertEqual(run(["3/last", ""], five), ["parts"])
+        self.assertEqual(run(["s p7.s1", "", "1 2 3 3 0"], five), None)            # the same answer again
+        self.assertEqual(run(["s p7.s1", "", "1 2 0 3 3"], five), ["parts"])
+        self.assertEqual(run(["2=Altus", "q"], five), ["part names"])
+
     def test_rename_to_a_group_name_or_to_a_question_mark_is_refused(self):
         data = {"parts": ["A", "B"], "groups": {"Low": ["A", "B"]}, "systems": []}
         self.assertEqual(pt.apply_part_ops(data, "1=Low"), "Low is a group name")

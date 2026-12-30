@@ -927,31 +927,34 @@ def cmd_parts(a: argparse.Namespace) -> int:
     start = time.monotonic()
     item = _item_or_die(a.id)
     before = load_item(item)
+
+    def pend() -> bool:
+        """What changed since `before` is marked as not built, also after q: each answer is saved."""
+        data = load_item(item)
+        named = data.get("parts") != before.get("parts") or data.get(SKIP_KEY) != before.get(SKIP_KEY)
+        maps = [[e.get("map") for e in d.get("systems") or []] for d in (before, data)]
+        if named or maps[0] != maps[1]:
+            mark_pending(data, "part names" if named else "parts")
+            save_item(item, data)
+        return named or maps[0] != maps[1]
     try:
         new = rename_parts(item)
     except Abort:
+        pend()
         return 0
     if new:
         _die(f"{len(new)} names for {len(before.get('parts') or [])} parts",
              "Rename with number=name; a different number of parts needs "
              "partitor rebuild after detect (new item).")
     data = load_item(item)
-    named = data.get("parts") != before.get("parts") or data.get(SKIP_KEY) != before.get(SKIP_KEY)
-    if named:
-        mark_pending(data, "part names")
-        save_item(item, data)
+    if data.get("parts") != before.get("parts") or data.get(SKIP_KEY) != before.get(SKIP_KEY):
         _ok(f"parts:  {', '.join(data['parts'])}")
     if open_systems(data):                  # then the systems that need their parts (0.48.0)
         try:
             choose_maps(item)
         except Abort:
             pass
-        after = load_item(item)
-        if after.get("systems") != data.get("systems") or after.get("parts") != data.get("parts"):
-            named = True
-    if not named:
-        return 0
-    return saved(item, a, start)
+    return saved(item, a, start) if pend() else 0
 
 
 def apply_group_op(data: dict, line: str) -> str:
