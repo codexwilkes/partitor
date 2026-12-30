@@ -20,6 +20,7 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 - One score.yaml that is not UTF-8 or holds no keys stopped `partitor list` and the menu, so no other piece could be reached. The piece is shown as `score.yaml cannot be read`, and a command on it names the file and the reason.
 - The ambitus menu (menu key `k`) takes the lock of the piece, as every command that changes it does. An answer about a doubtful note was saved over a change that a second terminal made in the meantime.
 - Vector scores whose PDF pages are stored turned (`/Rotate`): texts are read from the PDF at the right place. A title could be lost.
+- A fingering 0 (open string) above the first system no longer counts as a printed bar number. It moved the bar numbers of the piece by one to three. Analyse the piece again to correct it.
 
 ## 1.8.2 — 2026-12-24
 

@@ -1942,6 +1942,16 @@ class TestAnalysePagePasses(unittest.TestCase):
         self.assertEqual(res.num_boxes, {0: [(300, 178, 308, 192)]})
         self.assertEqual((int(owner[180, 104]), int(owner[180, 304])), (config.D_BARNUM, 0))
 
+    def test_a_zero_over_a_bar_is_a_fingering_and_no_bar_number(self):
+        res, _ = self.numbers(["0", "15"], (300, 178, 8, 14), (450, 178, 8, 14))      # OCR
+        self.assertEqual([a[1] for a in res.anchors[0]], [15])
+        labels, stats = self.comps()
+        res = types.SimpleNamespace(anchors={}, num_boxes={}, barlines={0: [250, 400]})
+        words = [tuple(v * 72.0 / 400 for v in (x, 178, x + 8, 192)) + (t,) for x, t in ((300, "0"), (450, "10"))]
+        ownership._bar_numbers(res, 0, self.staves, None, 400, np.where(labels > 0, 0, config.OWN_NONE), labels, stats,
+                               self.staves, words, self.SP, False)                      # a text layer
+        self.assertEqual([a[1] for a in res.anchors[0]], [10])
+
     def test_repeat_signs_need_dots_and_a_thick_line(self):
         dots = [(280, t + d, 4, 4) for t in (200, 300) for d in (13, 23)]
         labels, stats = self.comps(*dots)

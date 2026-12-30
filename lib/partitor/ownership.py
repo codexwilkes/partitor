@@ -1153,8 +1153,9 @@ def _bar_numbers(res: PageResult, g: int, grp: list, page: pymupdf.Page, dpi: in
         # (printed above the clef or first note)
         at_start = (not bl or xc < bl[0]) and xc < top.x0 + 7 * sp
         # mid-line numbers are printed every 5 or 10 bars; anything
-        # else there is a misread (breath mark, label debris)
-        if not at_start and int(txt) % 5 != 0:
+        # else there is a misread (breath mark, label debris) or
+        # a fingering (0: an open string)
+        if not at_start and (int(txt) % 5 != 0 or int(txt) == 0):
             continue
         res.anchors[g].append((xc, int(txt), at_start))
         if not at_start:
@@ -1178,7 +1179,7 @@ def _bar_numbers(res: PageResult, g: int, grp: list, page: pymupdf.Page, dpi: in
             xc = (bx0 + bx1) // 2
             bl = res.barlines[g]
             at_start = (not bl or xc < bl[0]) and xc < top.x0 + 7 * sp
-            if not at_start and int(w[4]) % 5 != 0:
+            if not at_start and (int(w[4]) % 5 != 0 or int(w[4]) == 0):
                 continue
             seen_words.add(box)
             res.anchors[g].append((xc, int(w[4]), at_start))
