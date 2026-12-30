@@ -1828,7 +1828,8 @@ machine-readable list; `tools/check-modules.py` enforces it.
 | §6 CLI | `cli_*` |
 | §8 security (sandbox check) | `cli_main` |
 
-This map comes from function names and headings. Check it when a module exists.
+This map gives the main modules of a section. A module without a row serves several sections: §12.1 lists
+every module.
 
 ### 12.3 Rules
 
