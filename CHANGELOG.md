@@ -8,12 +8,17 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.8.4 — 2026-12-30
+
+Two fixes for scores with a part on two staves and for joined parts (PATCH: no new command, option, key, or file). All other parts stay the same.
+
 ### Changed
+- After the update partitor analyses the pages of each piece once more, when you open or build it. Your answers and edits stay.
 - Docs, after a check of every page against 1.8.3: `docs/KNOWN-LIMITS.md` names one more limit (a fingering 5 above the top staff) and no longer says that a new piece prints no ambitus. `docs/DESIGN.md` says that cues follow a rename, which printed numbers count inside a system, and how the text of turned pages is read. Small additions in `docs/INSTALL.md`, `docs/OPERATING.md`, and the advanced guides.
 - Tools: the check of the printed pages (`tools/g0_golden.py`) has four more cases: a part on two staves, cues, a build of some parts only, and a page that is stored turned.
 
 ### Fixed
-- The ambitus of a part on two staves (piano, harp): the clefs of its staves were mixed up, so its lowest and highest notes could be wrong. The next change that you save in the piece corrects the range.
+- The ambitus of a part on two staves (piano, harp): the clefs of its staves were mixed up, so its lowest and highest notes could be wrong. The next build of the piece corrects the range. A range that you typed stays.
 - `partitor parts`: when you join a part to another one, its own layout settings go with it. Before, a part that got the same name later also got those settings.
 
 ## 1.8.3 — 2026-12-30
