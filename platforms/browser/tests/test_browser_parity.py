@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Nathan Wilkes
 """Parity of the CLI and the musician page (0.48.0, the guard for the next missed function): every
 question key, menu key, fix target and answer form of the engine has its path on the page
-(web/index.html), and the table "What the page shows for each question" of docs/BROWSER-PAGE.md
+(web/index.html and web/forms.js, the answers of its forms), and the table "What the page shows for each question" of docs/BROWSER-PAGE.md
 says it. Source tests: no browser runs."""
 from __future__ import annotations
 
@@ -20,6 +20,8 @@ sys.path.insert(0, str(ROOT / "lib"))
 from partitor import answers  # noqa: E402
 
 HTML = (HERE.parent / "web" / "index.html").read_text(encoding="utf-8")
+FORMS_JS = (HERE.parent / "web" / "forms.js").read_text(encoding="utf-8")
+PAGE = HTML + FORMS_JS
 README = (HERE.parents[2] / "docs" / "BROWSER-PAGE.md").read_text(encoding="utf-8")
 SHOWS = ("form", "buttons", "yes/no", "text", "auto")
 
@@ -67,13 +69,13 @@ def table() -> dict[str, list[str]]:
 
 def js_object_keys(name: str) -> set[str]:
     """-> the keys of `const NAME = {...}` in the page script (one level; strings or bare words)."""
-    m = re.search(rf"const {name} = \{{(.*?)\}};", HTML, re.S)
+    m = re.search(rf"const {name} = \{{(.*?)\}};", PAGE, re.S)
     assert m, name
     return set(re.findall(r'(?:^|[{,\s])"?([\w.]*)"?:\s', m.group(1)))
 
 
 def page_pairs() -> set[tuple[str, str]]:
-    return {(m[0] or m[2], m[1] or m[3]) for m in PAIR.findall(HTML)}
+    return {(m[0] or m[2], m[1] or m[3]) for m in PAIR.findall(PAGE)}
 
 
 class QuestionTableTest(unittest.TestCase):
@@ -132,9 +134,9 @@ class MenuAndFixTest(unittest.TestCase):
 # P7 (0.49.0): each item-menu key that takes words, and the page path that sends them or asks for
 # them (the engine then asks part.pick, cues.part or layout questions for a key sent alone)
 WORD_KEYS = {
-    "r": 'sendAnswer("item.menu", "with-parts", `${key} ${n.join(" ")}`)',     # Build some parts…
+    "r": '{key: "item.menu", form: "with-parts", answer: `${key} ${numbers.join(" ")}`}',     # Build some parts…
     "x": 'someParts(q, "Page turns where the part rests, some parts…", "x"',
-    "f": 'sendAnswer("item.menu", "plan-table", `f ${part}`)',                  # the fix of turn.playing
+    "f": '{key: "item.menu", form: "plan-table", answer: `f ${plan}`}',          # the fix of turn.playing
     "z": 'sendAnswer("item.menu", "take-back-n", `z ${e.n}`)',                 # History of changes
     "e": 'sendAnswer(q.key, "choice", v)',                                        # then part.pick
     "c": 'sendAnswer(q.key, "choice", v)',
@@ -149,7 +151,7 @@ class WordKeyTest(unittest.TestCase):
         self.assertEqual(set(WORD_KEYS), set(answers._ITEM_WORDS) | {"z"})
         for k, path in WORD_KEYS.items():
             with self.subTest(key=k):
-                self.assertIn(path, HTML)
+                self.assertIn(path, PAGE)
 
 
 class AnswerFormTest(unittest.TestCase):
@@ -198,8 +200,9 @@ class AnswerFormTest(unittest.TestCase):
 
     def test_the_new_part_path(self):
         self.assertIn('["n", "New part…"]', HTML)
-        self.assertIn('then({key: "parts.new_name", form: "name", answer: n, ok: q => !(q.data && q.data.error)});', HTML)
-        self.assertIn('sendAnswer("parts.staff_numbers", "new-part", "n")', HTML)
+        self.assertIn("send(newPartSteps(n));", HTML)
+        self.assertIn('{key: "parts.staff_numbers", form: "new-part", answer: "n"}', FORMS_JS)
+        self.assertIn('{key: "parts.new_name", form: "name", answer: name, ok: accepted}', FORMS_JS)
 
 
 if __name__ == "__main__":

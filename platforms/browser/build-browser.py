@@ -40,7 +40,7 @@ MAX_FILE = 25 * 1024 * 1024                        # Cloudflare Pages: 25 MiB a 
 # SharedArrayBuffer (the engine's questions, worker.js) needs cross-origin isolation.
 HEADERS = {"Cross-Origin-Opener-Policy": "same-origin",
            "Cross-Origin-Embedder-Policy": "require-corp"}
-WEB_FILES = ("worker.js", "ocr-bridge.js", "kernels.js", "ask.js", "journal.js", "pool.js", "help-search.js", "onetab.js", "index.html", "dev.html")
+WEB_FILES = ("worker.js", "ocr-bridge.js", "kernels.js", "ask.js", "journal.js", "pool.js", "help-search.js", "onetab.js", "forms.js", "index.html", "dev.html")
 # MiniSearch, unchanged in web/vendor/ (NOTICE): the help search of the page (help-search.js).
 VENDOR_FILES = ("minisearch.js", "LICENSE-minisearch.txt")
 # The type of partitor.ca, unchanged in web/vendor/ (NOTICE): 5 woff2 files of @fontsource 5.3.0

@@ -8,6 +8,16 @@ development line (0.1.0 to 0.3.0-dev.42) in its header comment.
 
 ## [Unreleased]
 
+## 1.9.1 — 2026-12-30
+
+One defect of the web app fixed. The engine is the same as in 1.9.0: the parts do not change, and no piece is analysed again.
+
+### Changed
+- Internal: the code that turns the forms of the web app into answers is in a file of its own (`platforms/browser/web/forms.js`). New tests type and click in the real page, with the real menus of the engine behind it, and check the saved piece. The page looks and works as before.
+
+### Fixed
+- Web app, **New part…** for a staff: when partitor refused the name (another part has it) and you gave a second name, the list of that staff showed the old part with the first name. Now it shows the new part.
+
 ## 1.9.0 — 2026-12-30
 
 Six defects fixed, and one new value of a setting (`scale=auto`; therefore MINOR). A part can change where a rest line follows a double barline, where a fingering 5 or 0 stands above the top staff, and on a page with two staff sizes. All other parts stay the same.

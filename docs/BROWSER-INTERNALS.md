@@ -26,6 +26,8 @@ native integer (WebAssembly has 32 bits).
 | `partitor_browser/page.py` | For the test page: the proof to show (drawn as PNG pages with PyMuPDF, before each question, only when the file changed), an item folder into the library (folder or zip) and out (zip), the command line. |
 | `web/onetab.js` | `partitorOneTab`: one tab of the browser runs partitor (the Web Lock `partitor-library`); a second tab waits or takes it (see "Limits"). |
 | `web/ask.js` | `askContext`: the paragraph before a question of the engine (the suggestion, the staves), which the page shows with the question. |
+| `web/forms.js` | The answers of the forms of the musician page: what a form holds goes in, the answers for the engine (or the words why it cannot be sent) come out; and which answer waits for which question. No function reads the page. |
+| `tests/page-dom.mjs`, `tests/test_browser_forms.py` | The real musician page in Node on a small DOM, answered against the real menus of the engine: a test types and clicks, and checks the saved piece. No browser. |
 | `web/index.html` | The musician page (see "The musician page"): pieces, questions as forms, proof, parts. |
 | `web/vendor/` | Third-party files, unchanged (`web/vendor/README.md`): MiniSearch, and the 5 font files of the musician page with their licence texts. |
 | `web/dev.html` | The developer test page: two columns, the engine on the left (buttons, output, question, command line) and the proof on the right (see below). |

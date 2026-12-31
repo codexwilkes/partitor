@@ -36,6 +36,8 @@ try:
 except ImportError:                                  # the tests that need it skip
     pymupdf = None
 
+FORMS_JS = (ROOT / "platforms" / "browser" / "web" / "forms.js").read_text(encoding="utf-8")     # the answers of the forms
+
 
 def make_pdf(path: Path, pages: int = 2) -> None:
     doc = pymupdf.open()
@@ -969,8 +971,8 @@ class NewPartPageTests(unittest.TestCase):
         self.assertIn('button("Add the part", () =>', self.form)
         add = self.form[self.form.index('button("Add the part"'):self.form.index('const cancel')]
         self.assertNotIn(", true)", add)                       # not primary
-        self.assertIn('then({key: "parts.new_name", form: "name", answer: n, ok: q => !(q.data && q.data.error)});', add)
-        self.assertIn('pendingPicks = {system: d.system, picks: picks.map(s => s.value), staff, name: n};', add)
+        self.assertIn("send(newPartSteps(n));", add)            # the answers: test_browser_forms.py
+        self.assertIn('pendingPicks = {system: d.system, picks: picks.map(s => s.value), staff, had: isNew.size};', add)
         self.assertIn("pendingPicks && pendingPicks.system === d.system", self.form)
         self.assertIn('use.disabled = picks.some(s => !s.value || s.value === "n")', self.form)
 
@@ -985,8 +987,8 @@ class NewPartPageTests(unittest.TestCase):
                       self.html)
 
     def test_the_fix_of_a_system_passes_the_names_form(self):
-        self.assertIn('if (f.in === "parts.staff_numbers")             // menu p: Enter passes the names, then the systems are asked\n'
-                      '    then({key: "parts.names", answer: ""});', self.html)
+        self.assertIn('if (f.in === "parts.staff_numbers") after.push(enter("parts.names"));', FORMS_JS)
+        self.assertIn("const steps = fixSteps(f, part);", self.html)       # what it sends: test_browser_forms.py
 
 
 class ActionsPageTests(unittest.TestCase):
@@ -1001,7 +1003,7 @@ class ActionsPageTests(unittest.TestCase):
         return self.js[self.js.index(start):self.js.index(end)]
 
     def test_p1_the_page_turn_options_of_a_part(self):
-        plan = self.part("function planForm", "const shq")
+        plan = self.part("function planForm", "function settingsForm")
         self.assertIn('sendAnswer("plan.option", "number", String(o.n))', plan)
         self.assertIn("if (o.ok && !o.now && !trial)", plan)                  # not possible: its note, no button
         self.assertIn('" (as built now)"', plan)
@@ -1014,7 +1016,8 @@ class ActionsPageTests(unittest.TestCase):
         self.assertIn('someParts(q, "Build some parts…", "r", "Build these parts", all)', self.js)
         some = self.part("function someParts", "// The parts of the last build")
         self.assertIn("(q.data.outputs || []).filter(o => o.extracted)", some)
-        self.assertIn('say.textContent = "Tick a part."', some)
+        self.assertIn("doOrSay(somePartsSteps(key, ", some)
+        self.assertIn('{say: "Tick a part."}', FORMS_JS)
 
     def test_p3_the_history_fold(self):
         h = self.part("function historyFold", "// Some parts")
@@ -1026,16 +1029,17 @@ class ActionsPageTests(unittest.TestCase):
         names = self.part("function namesForm", "function planForm")
         self.assertIn('sendAnswer("parts.names", "ask-system", `s ${x.id}`)', names)
         self.assertIn('"(left out)"', names)
-        self.assertIn('op("parts.names", "join", `${p.number}+${join.value}`)', names)
-        self.assertIn('op("parts.names", "keep-staff", `${p.number}/${keep.value}`)', names)
+        self.assertIn("join: join.value,", names)
+        self.assertIn('keep: keep ? keep.value : ""', names)
+        self.assertIn("nameSteps(fields.map(f => f()), done)", names)
         self.assertIn("most > 1 ?", names)                            # only a part on two staves or more
 
     def test_p5_the_settings_form_quotes_as_shlex_reads(self):
         form = self.part("function settingsForm", "function groupsForm")
         self.assertIn('[["", "All parts"], ...d.parts.map(p => [p.name, p.name])]', form)
-        self.assertIn('sendAnswer("item.set", "part-pairs", p.join(" "))', form)
+        self.assertIn("send(settingSteps(who.value, ", form)
         self.assertIn("if (k.kind === \"choice\")", form)
-        self.assertIn("""const shq = t => /^[\\w@%+=:,./-]+$/.test(t)""", self.js)
+        self.assertIn("""const shq = t => /^[\\w@%+=:,./-]+$/.test(t)""", FORMS_JS)
 
     def test_p8_delete_a_piece_is_a_dialog_and_not_the_main_action(self):
         self.assertIn('      button("Delete this piece…", () => deletePiece(it)));', self.js)
@@ -1101,18 +1105,19 @@ class TypedFormsPageTests(unittest.TestCase):
         self.assertIn("noteCrop(c.view, ", f)
         self.assertIn('el("span", `${c.number}: ${c.pitch}`)', f)       # the number of its ring on the proof
         self.assertIn('sendAnswer("ambitus.check", "off", "off")', f)
-        self.assertIn('sendAnswer("ambitus.check", "range", v)', f)
+        self.assertIn("doOrSay(checkRangeSteps(t.value), say)", f)
         a = self.part("function ambitusForm", "function ambitusCheckForm")
         self.assertIn('[["operator", "by hand"], ["auto", "from the notes"]', a)
+        self.assertIn("send(ambitusHowSteps(p.number, v));", a)
         for v in ("auto", "on", "off"):
-            self.assertIn(f'{{key: "ambitus.value", form: "{v}", answer: "{v}"}}', a)
+            self.assertIn(f'{{key: "ambitus.value", form: "{v}", answer: "{v}"}}', FORMS_JS)
 
     def test_the_unread_form_and_the_note_picture(self):
         u = self.part("function ambitusUnreadForm", "function noteCrop")
         for pin in ('sendAnswer("ambitus.unread", "type", "k")', 'sendAnswer("ambitus.unread", "keep", "keep")',
                     'sendAnswer("ambitus.unread", "off", "off")', 'button("Later", () => answer(""))'):
             self.assertIn(pin, u)
-        self.assertIn('"ambitus.unread": "k"', self.js)                 # the fix opens the ambitus menu
+        self.assertIn('"ambitus.unread": "k"', FORMS_JS)                # the fix opens the ambitus menu
         n = self.part("function noteCrop", "function systemCrop")
         self.assertIn('c.setAttribute("aria-label", alt)', n)
         self.assertIn("@container (min-width: 34rem) { .pick .pair { grid-template-columns: 1fr 1fr; } }", self.html)
@@ -1120,7 +1125,7 @@ class TypedFormsPageTests(unittest.TestCase):
     def test_q2_the_bar_commands_as_forms(self):
         b = self.part("function barNumberForms", "$(\"q\").onsubmit")
         for pin in ('sendAnswer("bars.menu", "pickup", `p ${s.value}`)', 'sendAnswer("bars.menu", "incipit", `i ${s.value}`)',
-                    'sendAnswer("bars.menu", "first-bar", `f ${s.value}=${b.value}`)', 'sendAnswer("bars.menu", "letters", `m ${v}`)',
+                    'doOrSay(firstBarSteps(s.value, b.value), say)', "letterSteps(m.value)", "doOrSay(tempoSteps(tb.value, tt.value), tsay)",
                     'sendAnswer("bars.menu", "completes", s.value)', "sys.filter(x => x.movement)"):
             self.assertIn(pin, b)
         self.assertIn("out.push(...barNumberForms(d));", self.part("function barForms", "function barNumberForms"))
@@ -1128,11 +1133,8 @@ class TypedFormsPageTests(unittest.TestCase):
     def test_q3_the_cue_form_and_also_for_these_parts(self):
         c = self.part("function cuesForm", "// The pages of one built part")
         self.assertIn('sendAnswer("cues.cue", "remove", `d ${c.n}`)', c)
-        self.assertIn('sendAnswer("cues.cue", "word-cue", L)', c)
-        self.assertIn('sendAnswer("cues.cue", "cue", L)', c)
-        self.assertIn('...more.flatMap(n => [{key: "cues.part", answer: n}, {key: "cues.cue", answer: L}, {key: "cues.cue", answer: ""}])', c)
-        self.assertIn('{key: "cues.part", answer: d.target}', c)              # back to the form of the first part
-        self.assertIn('shq(`label=${label.value.trim()}`)', c)
+        self.assertIn("doOrSay(cueSteps(cue(), also.filter(([c]) => c.checked)", c)      # what it sends: test_browser_forms.py
+        self.assertIn("d.target), say)", c)                                     # back to the form of the first part
 
     def test_q4_change_a_group(self):
         g = self.part("function groupsForm", "function ambitusForm")
@@ -1147,7 +1149,7 @@ class TypedFormsPageTests(unittest.TestCase):
 
     def test_q6_the_pages_form(self):
         p = self.part("function pagesForm", "// The pieces of the PDF")
-        self.assertIn('sendAnswer("pages.move", "move", `${pg.value}=${n.value || 1}`)', p)
+        self.assertIn("send(pageDownSteps(pg.value, n.value))", p)
         self.assertIn('sendAnswer("pages.move", "clear", "clear")', p)
         self.assertIn("d.pages.slice(0, -1).filter(r => r.systems > 1)", p)      # the last page moves nothing
 
@@ -1159,8 +1161,8 @@ class TypedFormsPageTests(unittest.TestCase):
         self.assertIn('$("a").hidden = !!(yn || menu || only);', self.js)
         self.assertIn('  s: "Settings",', self.js)
         sh = self.part("function shortForm", "// The cues of one part")
-        self.assertIn('{key: "short.value", form: "text", answer: v}', sh)
-        self.assertIn('{key: "short.value", form: "text", answer: "auto"}', sh)
+        self.assertIn("send(shortNameSteps(p.number, v))", sh)
+        self.assertIn('send(shortNameSteps(p.number, "auto"))', sh)
 
     def test_q8_take_back_a_join(self):
         n = self.part("function namesForm", "function planForm")
@@ -1260,7 +1262,7 @@ class StopPageTests(unittest.TestCase):
         self.assertIn("stopped = true;", self.part('$("halt").onclick', "// The files were of two builds"))
         self.assertIn("stopped = false;", self.part("function start(", "let menuKey"))
         ask = self.part("function showQuestion(", "const yn = q &&")
-        self.assertLess(ask.index("answer(auto.shift().answer); return; }"), ask.index("stopped = false;"))   # an automatic answer is not a question
+        self.assertLess(ask.index("answer(next.answer); return; }"), ask.index("stopped = false;"))   # an automatic answer is not a question
 
     def test_every_form_has_a_way_to_stop(self):
         """A form hides the row with the Stop of a typed answer. Part names and the two ambitus questions of a new score had no
@@ -1429,14 +1431,13 @@ class PageControlsTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "node is not installed")
     def test_done_of_the_ambitus_form_stops_at_a_refused_range(self):
         """Done sent every range and then Enter: the form closed over the error of the engine."""
-        chain = re.search(r"  if \(auto\.length && auto\[0\]\.chain && .*?answer\(auto\.shift\(\)\.answer\); return; \}",
-                          self.js, re.S).group(0)
+        chain = self.part("  const next = nextAnswer(auto, q);", "  stopped = false;                                // a Stop")
         code = """
 let auto = [], sent = [];
 const el = (tag, text) => ({tag, text, value: "", kids: [], setAttribute() {}, append(...k) { this.kids.push(...k); }, addEventListener() {}});
 const button = (text, onclick) => ({text, onclick}), row = (...k) => ({kids: k}), picker = () => el("select"), alertText = t => ({alert: t});
-const answer = t => sent.push(t), sendAnswer = (key, form, text) => answer(text), frameStaff = () => {}, clefName = c => c;
-""" + self.part("function then(...steps)", "// One answer of a form") + self.part("function partRows(d", "function namesForm(d)") \
+const answer = t => sent.push(t), frameStaff = () => {}, clefName = c => c;
+""" + FORMS_JS.replace('"use strict";', "") + self.part("function then(...steps)", "function showQuestion") + self.part("function partRows(d", "function namesForm(d)") \
             + self.part("let ranges = {}", "// One doubtful side of a part") + """
 const deep = x => [x, ...(x.kids || []).flatMap(deep)];
 const open = d => { const all = ambitusForm(d).flatMap(deep);
@@ -1470,7 +1471,7 @@ console.log(JSON.stringify(out));
     def test_g4_bring_the_first_systems_of_the_next_page_up(self):
         from partitor import answers
         f = self.part("function pagesForm", "// The pieces of the PDF")
-        self.assertIn('sendAnswer("pages.move", "move", `${pu.value}=-${v}`)', f)
+        self.assertIn("send(pageUpSteps(pu.value, nu.value, Number(nu.max)))", f)
         self.assertIn('"Bring the first systems of the next page up"', f)
         self.assertIn("d.pages.slice(0, -1).map((r, k) => ({r, max: d.pages[k + 1].systems - 1}))", f)
         self.assertEqual(answers.forms_of("pages.move", "3=-2"), ["move"])
@@ -1478,19 +1479,10 @@ console.log(JSON.stringify(out));
     def test_g8_the_cue_options_with_the_words_of_the_parser(self):
         from partitor import cues
         f = self.part("function cuesForm", "// The pages of one built part")
-        self.assertIn(f"const CUE_SIZE = [{cues.CUE_SIZE_RANGE[0]}, {cues.CUE_SIZE_RANGE[1]}];", self.js)
-        for tok in ('`size=${size.value}`', '`anchor=${anchor.value}`', '`align=${align.value}`', 'el("summary", "More options")'):
-            self.assertIn(tok, f)
-        parts = ["Alto", "Tenor"]
-        # the parser's words, which the page repeats (its templates in optError)
-        self.assertEqual(cues.parse_cue_line(parts, "1=3-4 size=2")[1], "size 2.0: from 0.3 to 1.0")
-        self.assertIn("return `size ${fmt(Number(size.value))}: from ${CUE_SIZE[0]} to ${fmt(CUE_SIZE[1])}`;", f)
-        self.assertEqual(cues.parse_cue_line(parts, "1=3-4 anchor=9")[1], "anchor=9: a bar of the cue, 3 to 4")
-        self.assertIn("return `anchor=${anchor.value}: a bar of the cue, ${f} to ${l}`;", f)
-        msg = "align moves the cue as it is; it does not go with fit or sync"
-        self.assertEqual(cues.parse_cue_line(parts, "1=3-4 fit align=2")[1], msg)
-        self.assertIn(f'return "{msg}";', f)
-        entry_, err = cues.parse_cue_line(parts, "1=3-4 size=0.5 anchor=4 align=2")   # what the form sends
+        self.assertIn(f"const CUE_SIZE = [{cues.CUE_SIZE_RANGE[0]}, {cues.CUE_SIZE_RANGE[1]}];", FORMS_JS)
+        for tok in ("size: size.value", "anchor: anchor.value", "align: align.value", 'el("summary", "More options")'):
+            self.assertIn(tok, f)                       # the words of the parser and what the form sends: test_browser_forms.py
+        entry_, err = cues.parse_cue_line(["Alto", "Tenor"], "1=3-4 size=0.5 anchor=4 align=2")
         self.assertEqual(err, "")
         self.assertEqual((entry_["size"], entry_["anchor"], entry_["align"]), (0.5, 4, 2))
         self.assertIn('opts.hidden = voice.value === "word";', f)              # a word takes no options
@@ -1583,7 +1575,7 @@ class EngineDataPageTests(unittest.TestCase):
         return self.js[self.js.index(start):self.js.index(end)]
 
     def test_g6_the_default_view_and_show_every_option(self):
-        f = self.part("function planForm", "const shq")
+        f = self.part("function planForm", "function settingsForm")
         self.assertIn("d.options.filter(o => o.default !== false).map(o => planRow(o))", f)
         self.assertIn("button(`Show every option (${d.options.length})`", f)
         self.assertIn("ul.replaceChildren(...d.options.map(o => planRow(o)))", f)
@@ -1591,7 +1583,7 @@ class EngineDataPageTests(unittest.TestCase):
     def test_the_sizes_left_out_are_one_line_under_the_options(self):
         """P-579 (0.58.0): the data has no size that the music is too wide for; the page shows the
         `left_out` line of plan_menu under the list, before Show every option."""
-        f = self.part("function planForm", "const shq")
+        f = self.part("function planForm", "function settingsForm")
         self.assertIn('if (d.left_out) out.push(el("p", d.left_out));', f)
         self.assertLess(f.index("out.push(ul);"), f.index("d.left_out"))
         self.assertLess(f.index("d.left_out"), f.index("button(`Show every option"))
@@ -1608,10 +1600,9 @@ class EngineDataPageTests(unittest.TestCase):
         """G7 (0.60.0): Try as a group checks the fields as Make the group does, saves nothing,
         and answers the item menu with f --group NAME=PARTS (Form plan-group)."""
         f = self.part("function groupsForm(d)", "function ambitusForm(d)")
-        self.assertIn('then({key: "item.menu", form: "plan-group", answer: `f --group ${g}`}); answer(""); };', f)
-        self.assertIn('button("Try as a group", tryIt)', f)
+        self.assertIn('button("Try as a group", go("try"))', f)            # what it sends: test_browser_forms.py
         self.assertLess(f.index('button("Make the group"'), f.index('button("Try as a group"'))
-        self.assertNotIn("formSaved", f[f.index("const tryIt"):f.index('out.push(say')])
+        self.assertIn('if (how === "make" && r.steps && r.steps.length) formSaved = "groups.change";', f)     # not for a trial
 
     def test_g7_the_trial_is_read_only_and_keep_makes_the_group(self):
         f = self.part("function trialBox(t)", "// The settings of the piece")
@@ -1619,8 +1610,7 @@ class EngineDataPageTests(unittest.TestCase):
         self.assertNotIn("planRow(o))", f)
         self.assertIn("Not saved.", f)
         self.assertIn("button(`Show every option (${g.options.length})`", f)
-        self.assertIn('then({key: "groups.change", form: "make", answer: g.keep}', f)
-        self.assertIn('answer("g"); }, true)', f)
+        self.assertIn('button("Keep this group", () => send(keepGroupSteps(g.keep)), true)', f)
         row = self.part("function planRow(o, trial = false)", "function trialBox(t)")
         self.assertIn("if (o.ok && !o.now && !trial) li.append(button(\"Use this option\"", row)
         panel = self.part("function problemPanel(q)", "const built = (q.data.built")

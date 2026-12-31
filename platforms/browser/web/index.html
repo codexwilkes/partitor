@@ -319,6 +319,7 @@ systems, parts and bar numbers that partitor found.</p><div id="proof"></div></a
 <script src="onetab.js?v=__BUILD__"></script>
 <script src="minisearch.js?v=__BUILD__"></script>
 <script src="help-search.js?v=__BUILD__"></script>
+<script src="forms.js?v=__BUILD__"></script>
 <script>
 "use strict";
 const $ = i => document.getElementById(i);
@@ -557,9 +558,9 @@ function barSpots(d) {
   const spots = [];
   d.bars.forEach(b => { if (!b.at) return;
     spots.push({...b.at, cls: "spot bar", label: `Split bar ${b.bar} (${b.system})`, act: f => {
-      const pct = Math.round(Math.min(.95, Math.max(.05, f)) * 100);
+      const pct = splitPercent(f);
       propose(`Bar ${b.bar} (${b.system}): add a barline where you tapped, at ${pct} % of the bar?`,
-              "Split the bar", () => sendAnswer("bars.menu", "add-barline", `${b.cmd} ${pct}`)); }}); });
+              "Split the bar", () => send(splitSteps(b.cmd, pct))); }}); });
   d.joins.forEach(j => {
     const b = d.bars.find(b => b.system === j.system && b.bar === j.left);
     if (!b || !b.at) return;
@@ -609,31 +610,16 @@ $("hq").oninput = () => {
     button(helpPlain(h.title), () => { $("qhelpbody").replaceChildren(helpEntry(h.id)); $("hhits").replaceChildren(); })));
 };
 $("hq").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); const b = $("hhits").querySelector("button"); if (b) b.click(); } };
-const MENU_FOR = {"bars.menu": "b", "parts.staff_numbers": "p", "parts.names": "p", "ambitus.check": "k",
-                  "ambitus.part": "k", "ambitus.unread": "k", "layout.pages": "f", "item.set": "s"};
 const SEV = {blocks: "Must be fixed", harm: "May make the parts wrong", look: "Look at it once"};
 let probAt = 0, probItem = "", probLater = new Set(), fixFrom = null;     // fixFrom: {label, item, change}
 // The number of an output (item.menu data.outputs, library.build_names): a name may have a space.
 const outputNumber = (q, name) => { const o = (q.data.outputs || []).find(x => x.name === name); return o && o.number; };
 function fixProblem(f, q, p) {
-  const key = MENU_FOR[f.in];
-  if (!key) return;
-  if (f.answer && f.in === "bars.menu") then({key: "bars.menu", answer: f.answer}, {key: "bars.menu", answer: ""});
-  if (f.answer && f.in === "ambitus.part")        // the part, its answer (clef G2), then out of the menu
-    then({key: "ambitus.part", answer: f.part}, {key: "ambitus.value", form: "clef", answer: f.answer}, {key: "ambitus.part", answer: ""});
-  if (f.in === "ambitus.check" && f.part)         // the part, then Enter: its notes in doubt (AMB-PICK cards)
-    then({key: "ambitus.part", answer: f.part}, {key: "ambitus.value", answer: ""});
-  if (f.answer && f.in === "ambitus.unread")      // keep or off, then out of the menu; k: the ranges form
-    then({key: "ambitus.unread", form: {keep: "keep", off: "off", k: "type"}[f.answer], answer: f.answer},
-         ...(f.answer === "k" ? [] : [{key: "ambitus.part", answer: ""}]));
-  if (f.in === "item.set")                        // menu s: the typed pair (Part:tacet=off), then back to the menu
-    then({key: "item.set", form: "part-pairs", answer: f.answer});
-  if (f.in === "parts.staff_numbers")             // menu p: Enter passes the names, then the systems are asked
-    then({key: "parts.names", answer: ""});
+  const part = p && p.kind === "turn.playing" && p.place && outputNumber(q, p.place.part);     // P1: the options of that part
+  const steps = fixSteps(f, part);
+  if (!steps.length) return;
   fixFrom = {label: f.label, item: q.item, change: q.data.change};
-  const part = p && p.kind === "turn.playing" && p.place && outputNumber(q, p.place.part);
-  if (part) { sendAnswer("item.menu", "plan-table", `f ${part}`); return; }     // P1: the options of that part
-  sendAnswer("item.menu", "choice", key);
+  send(steps);
 }
 // Problems of one kind whose fixes all open the same form ("Staff 2 has no name", "Staff 3 ...")
 // are one card: one form answers them all. A fix with its own answer keeps its problem alone.
@@ -781,13 +767,11 @@ function namesForm(d) {
       ...d.parts.filter(x => x.number !== p.number).map(x => [String(x.number), `same part as ${x.number} · ${x.name}`])]);
     const most = p.staves || 0, keep = most > 1 ? picker(`Keep only staff (part ${p.number})`, [["", "Keep only staff…"],
       ...Array.from({length: most}, (_, i) => [String(i + 1), `keep only staff ${i + 1}`]), ["last", "keep only the lowest staff"]]) : null;
-    fields.push({p, t, c, join, keep}); return [t, cl, join, ...(keep ? [keep] : [])]; }, "names", 2));
-  const ops = () => fields.flatMap(({p, t, c, join, keep}) => [
-    ...(t.value.trim() && t.value.trim() !== p.name ? [op("parts.names", "rename", `${p.number}=${t.value.trim()}`)] : []),
-    ...(c.checked === p.skip ? [c.checked ? op("parts.names", "extract", `${p.number}=+`)
-                                          : op("parts.names", "no-extract", `${p.number}=-`)] : []),
-    ...(join.value ? [op("parts.names", "join", `${p.number}+${join.value}`)] : []),
-    ...(keep && keep.value ? [op("parts.names", "keep-staff", `${p.number}/${keep.value}`)] : [])]);
+    fields.push(() => ({number: p.number, name: p.name, skip: p.skip, typed: t.value, extract: c.checked, join: join.value,
+      keep: keep ? keep.value : ""})); return [t, cl, join, ...(keep ? [keep] : [])]; }, "names", 2));
+  const save = done => { const steps = nameSteps(fields.map(f => f()), done);
+    if (steps[0].answer && !done) formSaved = "parts.names";
+    send(steps); };
   if ((d.systems || []).length) {                 // P4: one system asked again after the names
     const fold = el("details"), ul = el("ul"); ul.className = "systems";
     ul.append(...d.systems.map(x => { const li = el("li", `${places(x.id)}: ${x.dropped ? "(left out)"
@@ -812,9 +796,7 @@ function namesForm(d) {
       fold.append(el("h4", "Split systems"), cl); }
     out.push(fold); }
   if (formSaved === "parts.names" && !d.error) out.push(savedNote("Names saved."));
-  out.push(row(button("Save names", () => { const o = ops(); if (o.length) { formSaved = "parts.names"; sendAnswer("parts.names", "rename", o.join(";")); } else answer(""); }, true),
-               button("Done", () => { const o = ops(); if (o.length) saveThenLeave("parts.names", "rename", o.join(";"));
-                 else answer(""); })));
+  out.push(row(button("Save names", () => save(false), true), button("Done", () => save(true))));
   return out;
 }
 // The page-turn options of one part (plan.option data, P1): a row an option; one that is not
@@ -832,8 +814,7 @@ function planForm(d) {
   if (d.left_out) out.push(el("p", d.left_out));
   // P-057: no turn falls in a rest: the typed command `set ID "Part:strip=on"` (menu s, then the pair)
   if (d.strip) out.push(el("p", d.strip.text + ": "), row(button("Lay the pages side by side", () => {
-    then({key: "item.menu", form: "choice", answer: "s"}, {key: "item.set", form: "part-pairs", answer: d.strip.cmd});
-    answer(""); })));
+    send(stripSteps(d.strip.cmd)); })));
   if (more.length) { const all = button(`Show every option (${d.options.length})`, () => {
       ul.replaceChildren(...d.options.map(o => planRow(o))); all.remove(); });
     out.push(row(all)); }
@@ -864,16 +845,13 @@ function trialBox(t) {
       if (more.length) { const all = button(`Show every option (${g.options.length})`, () => {
           ul.replaceChildren(...g.options.map(o => planRow(o, true))); all.remove(); });
         box.append(row(all)); } }
-    box.append(row(button("Keep this group", () => {
-      then({key: "groups.change", form: "make", answer: g.keep}, {key: "groups.change", answer: "", ok: q => !(q.data && q.data.error)});
-      answer("g"); }, true)));
+    box.append(row(button("Keep this group", () => send(keepGroupSteps(g.keep)), true)));
   }
   box.append(row(button("Close", () => box.remove())));
   return [box];
 }
 // The settings of the piece (item.set data, P5): for all parts or one part, a row a key; Save
-// settings sends the changed pairs as `set` reads them (shlex: quoted where needed).
-const shq = t => /^[\w@%+=:,./-]+$/.test(t) ? t : `'${t.replace(/'/g, "'\"'\"'")}'`;
+// settings sends the changed pairs (settingSteps).
 function settingsForm(d) {
   const out = [el("p", "The settings of the layout of the parts. A changed value is saved; the next build uses it.")];
   if (d.error) out.push(alertText(d.error));          // set refused the value: the form stays (P-590)
@@ -897,11 +875,8 @@ function settingsForm(d) {
     rows.replaceChildren(...fields.map(({k, f}) => { const l = el(k.kind === "langs" ? "div" : "label"), lab = el("span", `${k.key} (${k.text})`);
       lab.className = "lab"; if (k.kind === "langs") l.className = "grp"; l.append(lab, f); return l; })); };
   who.onchange = draw; draw();
-  const pairs = () => fields.filter(x => x.f.value !== x.was && x.f.value.trim())
-    .map(x => shq(`${who.value ? who.value + ":" : ""}${x.k.key}=${x.f.value.trim()}`));
-  out.push(row(el("span", "Settings for"), who), rows, row(button("Save settings", () => { const p = pairs();
-    if (!p.length) answer(""); else if (who.value) sendAnswer("item.set", "part-pairs", p.join(" "));
-    else sendAnswer("item.set", "pairs", p.join(" ")); }, true),
+  out.push(row(el("span", "Settings for"), who), rows, row(button("Save settings",
+    () => send(settingSteps(who.value, fields.map(({k, f, was}) => ({key: k.key, value: f.value, was})))), true),
     button("Cancel", () => answer(""))));
   return out;
 }
@@ -918,21 +893,13 @@ function groupsForm(d) {
   out.push(el("h4", "New group"), el("p", "A group with the same name as a group above replaces it."), row(name), ...partRows(d, p => {
     const c = el("input"); c.type = "checkbox"; boxes.push([p, c]); return [c, ` ${p.name}`]; }));
   const say = el("p"); say.setAttribute("role", "alert");
-  const newGroup = () => { const nums = boxes.filter(([, c]) => c.checked).map(([p]) => p.number), n = name.value.trim();
-    if (!n && !nums.length) return "";
-    if (!n || !nums.length) { say.textContent = n ? `Tick the parts of the group ${n}.` : "Give the new group a name.";
-      return null; }
-    return `${n}=${nums.join(",")}`; };
+  const go = how => () => { const r = groupSteps(how, name.value, boxes.filter(([, c]) => c.checked).map(([p]) => p.number));
+    if (how === "make" && r.steps && r.steps.length) formSaved = "groups.change";
+    doOrSay(r, say); };
   if (formSaved === "groups.change" && !d.error) out.push(savedNote("Group saved."));
   // G7 (0.60.0): Try as a group leaves the groups (nothing saved) and sends f --group at the
   // item menu, as `plan --group`; the next menu shows its options (trialBox) with Keep this group
-  const tryIt = () => { const g = newGroup(); if (g === "") say.textContent = "Give the group a name and tick its parts.";
-    if (!g) return;
-    then({key: "item.menu", form: "plan-group", answer: `f --group ${g}`}); answer(""); };
-  out.push(say, row(button("Make the group", () => { const g = newGroup(); if (g) { formSaved = "groups.change"; sendAnswer("groups.change", "make", g); } }, true),
-    button("Try as a group", tryIt),
-    button("Done", () => { const g = newGroup(); if (g) saveThenLeave("groups.change", "make", g);
-      else if (g === "") answer(""); })));
+  out.push(say, row(button("Make the group", go("make"), true), button("Try as a group", go("try")), button("Done", go("done"))));
   return out;
 }
 let ranges = {};                                  // what was typed in the ambitus form: shown again after a refused range
@@ -950,26 +917,17 @@ function ambitusForm(d) {
     how.value = ["auto", "on", "off"].includes(p.from) ? p.from : "operator";
     how.onchange = () => { const v = how.value;
       if (v === "operator") { t.focus(); return; }
-      then(v === "auto" ? {key: "ambitus.value", form: "auto", answer: "auto"}
-        : v === "on" ? {key: "ambitus.value", form: "on", answer: "on"} : {key: "ambitus.value", form: "off", answer: "off"});
-      sendAnswer("ambitus.part", "part", String(p.number)); };
-    const set = button("Set", () => { if (t.value.trim() && t.value.trim() !== p.range) {
-      ranges = {[p.name]: t.value.trim()};
-      then({key: "ambitus.value", form: "range", answer: t.value.trim()}); sendAnswer("ambitus.part", "part", String(p.number)); } });
+      send(ambitusHowSteps(p.number, v)); };
+    const set = button("Set", () => { const v = t.value.trim();
+      if (v && v !== p.range) { ranges = {[p.name]: v}; send(rangeSteps(p.number, v)); } });
     const items = [el("span", ` ${p.name}`), t, how, set];
     if (p.doubts && p.doubts.length) items.push(el("small", ` ? ${p.doubts.join("; ")}`));
-    if (p.suggest) items.push(button(`Use ${p.suggest}`, () => { then({key: "ambitus.value", form: "range", answer: p.suggest});
-      sendAnswer("ambitus.part", "part", String(p.number)); }));
+    if (p.suggest) items.push(button(`Use ${p.suggest}`, () => send(rangeSteps(p.number, p.suggest))));
     return items; }));
   out.push(row(button("Done", () => {                 // Done sets each changed range first, as Set would
-    const ch = rows.filter(([p, t]) => t.value.trim() && t.value.trim() !== p.range);
-    if (!ch.length) { answer(""); return; }
-    ranges = Object.fromEntries(ch.map(([p, t]) => [p.name, t.value.trim()]));
-    const ok = q => !(q.data && q.data.error);        // a refused range: the form stays, as in saveThenLeave
-    then(...ch.flatMap(([p, t], i) => [{key: "ambitus.value", form: "range", answer: t.value.trim()},
-      ...(i + 1 < ch.length ? [{key: "ambitus.part", answer: String(ch[i + 1][0].number), ok}] : [])]),
-      {key: "ambitus.part", answer: "", ok});
-    sendAnswer("ambitus.part", "part", String(ch[0][0].number)); }, true)));
+    const now = rows.map(([p, t]) => ({number: p.number, name: p.name, range: p.range, typed: t.value})), changed = changedRanges(now);
+    if (changed.length) ranges = Object.fromEntries(changed.map(r => [r.name, r.typed.trim()]));
+    send(ambitusSteps(now)); }, true)));
   return out;
 }
 // One doubtful side of a part (ambitus.check data, AMB-PICK): the range, a picture of the note as
@@ -1015,9 +973,7 @@ function ambitusCheckForm(d) {
   const ty = button("Type a range…", () => { typed.hidden = !typed.hidden; if (!typed.hidden) t.focus(); }); ty.className = "link";
   box.append(row(button(`Use ${dash(en.range || d.range)}`, () => answer(""), true), ty,
                  button("No ambitus", () => sendAnswer("ambitus.check", "off", "off"))));
-  typed.append(row(t, button("Set this range", () => { const v = t.value.trim();
-    if (!/-/.test(v)) { say.textContent = "Give the lowest and the highest note, such as G3-E5."; return; }
-    sendAnswer("ambitus.check", "range", v); })), say);
+  typed.append(row(t, button("Set this range", () => doOrSay(checkRangeSteps(t.value), say))), say);
   box.append(typed); out.push(box);
   return out;
 }
@@ -1041,22 +997,13 @@ function shortForm(d) {
   out.push(...partRows(d, p => {
     const t = el("input"); t.type = "text"; t.value = p.short; t.setAttribute("aria-label", `Short name of ${p.name}`);
     rows.push([p, t]);
-    const set = button("Set", () => { const v = t.value.trim(); if (!v || v === p.short) return;
-      then({key: "short.value", form: "text", answer: v}); sendAnswer("short.part", "part", String(p.number)); });
-    return [el("span", ` ${p.name}`), t, set, ...(p.own ? [button("By the rule", () => {
-      then({key: "short.value", form: "text", answer: "auto"}); sendAnswer("short.part", "part", String(p.number)); })] : [])]; }));
-  out.push(row(button("Done", () => {
-    const ch = rows.filter(([p, t]) => t.value.trim() && t.value.trim() !== p.short);
-    if (!ch.length) { answer(""); return; }
-    then(...ch.flatMap(([p, t], i) => [{key: "short.value", form: "text", answer: t.value.trim()},
-      ...(i + 1 < ch.length ? [{key: "short.part", answer: String(ch[i + 1][0].number)}] : [])]),
-      {key: "short.part", answer: ""});
-    sendAnswer("short.part", "part", String(ch[0][0].number)); }, true)));
+    const set = button("Set", () => { const v = t.value.trim(); if (v && v !== p.short) send(shortNameSteps(p.number, v)); });
+    return [el("span", ` ${p.name}`), t, set, ...(p.own ? [button("By the rule", () => send(shortNameSteps(p.number, "auto")))] : [])]; }));
+  out.push(row(button("Done", () => send(shortSteps(rows.map(([p, t]) => ({number: p.number, short: p.short, typed: t.value})))), true)));
   return out;
 }
 // The cues of one part (cues.cue data, Q3): its long rests, its cues, and a cue to add. Also for
 // these parts: the same line for each part ticked (cues.part, then cues.cue), then back here.
-const CUE_SIZE = [0.3, 1.0];                      // cues.CUE_SIZE_RANGE
 function cuesForm(d) {
   const out = [el("p", "A cue prints another part in small notes over a long rest, so that the player can count in.")];
   if (d.error) out.push(alertText(d.error));
@@ -1083,7 +1030,7 @@ function cuesForm(d) {
   const label = el("input"); label.type = "text"; label.placeholder = "another name"; label.setAttribute("aria-label", "Name above the cue");
   const sync = el("input"); sync.type = "number"; sync.min = "1"; sync.className = "bar"; sync.setAttribute("aria-label", "Note over the first note of the part");
   const also = (d.others || []).map(n => tick(n, `the same cue for ${n}`));
-  // G8: size=, anchor=, align= (cues.parse_cue_line); the page refuses what the parser refuses, in its words
+  // G8: size=, anchor=, align= (cues.parse_cue_line); the page refuses what the parser refuses, in its words (cueError)
   const num = (label, min, step) => { const f = el("input"); f.type = "number"; f.min = min; if (step) f.step = step;
     f.className = "bar"; f.setAttribute("aria-label", label); return f; };
   const size = num("Size of the cue", String(CUE_SIZE[0]), "0.05"); size.max = String(CUE_SIZE[1]); size.placeholder = "0.6";
@@ -1091,34 +1038,13 @@ function cuesForm(d) {
   const opts = el("details"); opts.append(el("summary", "More options"),
     row(el("span", "size (staff = 1):"), size), row(el("span", "bar whose left barline meets the part's:"), anchor),
     row(el("span", "without fit, move the cue sideways: its note over the part's first note:"), align));
-  const fmt = x => Number.isInteger(x) ? x.toFixed(1) : String(x);        // as Python prints a float
-  const optError = () => { const f = Number(from.value), l = Number(to.value || from.value);
-    if (size.value && !(CUE_SIZE[0] <= Number(size.value) && Number(size.value) <= CUE_SIZE[1]))
-      return `size ${fmt(Number(size.value))}: from ${CUE_SIZE[0]} to ${fmt(CUE_SIZE[1])}`;
-    if (anchor.value && !(f <= Number(anchor.value) && Number(anchor.value) <= l)) return `anchor=${anchor.value}: a bar of the cue, ${f} to ${l}`;
-    if (align.value && Number(align.value) < 1) return `align=${align.value}: the number of a note of the cue bar, 1 or more`;
-    if (align.value && (fit.checked || sync.value)) return "align moves the cue as it is; it does not go with fit or sync";
-    return ""; };
   const say = el("p"); say.setAttribute("role", "alert");
-  const line = () => { const f = from.value.trim(), l = to.value.trim();
-    if (!f) { say.textContent = "Give the first bar of the cue."; return ""; }
-    if (voice.value === "word" && !word.value.trim()) { say.textContent = "Give the word."; return ""; }
-    if (voice.value !== "word" && optError()) { say.textContent = optError(); return ""; }
-    const bars = l && l !== f ? `${f}-${l}` : f;
-    const head = voice.value === "word" ? `"${word.value.trim().replace(/"/g, "")}"=${f}` : `${voice.value}=${bars}`;
-    return [head, fit.checked ? "fit" : "", noclef.checked ? "noclef" : "", nolabel.checked ? "nolabel" : "",
-      label.value.trim() ? shq(`label=${label.value.trim()}`) : "", sync.value ? `sync=${sync.value}` : "",
-      ...(voice.value === "word" ? [] : [size.value ? `size=${size.value}` : "", anchor.value ? `anchor=${anchor.value}` : "",
-          align.value ? `align=${align.value}` : ""])].filter(Boolean).join(" "); };
+  const cue = () => ({voice: voice.value, word: word.value, from: from.value, to: to.value, fit: fit.checked, noclef: noclef.checked,
+    nolabel: nolabel.checked, label: label.value, sync: sync.value, size: size.value, anchor: anchor.value, align: align.value});
   out.push(el("h4", "Add a cue"), row(voice, word), row(el("span", "bars"), from, el("span", "to"), to),
     row(fitL, noclefL, nolabelL), row(label, el("span", "note over the part's first note:"), sync), opts,
     ...(also.length ? [el("p", "Also for these parts:"), row(...also.map(([, l]) => l))] : []), say,
-    row(button("Add the cue", () => { const L = line(); if (!L) return;
-      const more = also.filter(([c]) => c.checked).map(([, l]) => l.textContent.trim());
-      if (more.length) then({key: "cues.cue", answer: "", ok: q => !(q.data && q.data.error)},
-        ...more.flatMap(n => [{key: "cues.part", answer: n}, {key: "cues.cue", answer: L}, {key: "cues.cue", answer: ""}]),
-        {key: "cues.part", answer: d.target});
-      if (voice.value === "word") sendAnswer("cues.cue", "word-cue", L); else sendAnswer("cues.cue", "cue", L); }, true),
+    row(button("Add the cue", () => doOrSay(cueSteps(cue(), also.filter(([c]) => c.checked).map(([, l]) => l.textContent.trim()), d.target), say), true),
       button("Done", () => answer(""))));
   return out;
 }
@@ -1137,7 +1063,7 @@ function pagesForm(d) {
     const pg = picker("Page", movable.map(r => [String(r.page).split("/")[0], `page ${r.page}`]));
     const first = movable.find(r => r.move); if (first) pg.value = String(first.page).split("/")[0];
     const n = el("input"); n.type = "number"; n.min = "1"; n.value = "1"; n.className = "bar"; n.setAttribute("aria-label", "Systems to move");
-    out.push(row(pg, n, button("Move the last systems to the next page", () => sendAnswer("pages.move", "move", `${pg.value}=${n.value || 1}`))));
+    out.push(row(pg, n, button("Move the last systems to the next page", () => send(pageDownSteps(pg.value, n.value)))));
   }
   // G4: bring the first systems of the next page up (pages --move PAGE=-N). A page that has a next
   // page; at most the systems of that page less one (cmd_pages: a page keeps at least one system).
@@ -1148,9 +1074,7 @@ function pagesForm(d) {
     const nu = el("input"); nu.type = "number"; nu.min = "1"; nu.value = "1"; nu.className = "bar"; nu.setAttribute("aria-label", "Systems to bring up");
     const lim = () => { nu.max = String(up.find(x => String(x.r.page).split("/")[0] === pu.value).max); };
     pu.onchange = lim; lim();
-    out.push(row(pu, nu, button("Bring the first systems of the next page up", () => {
-      const v = Math.min(Number(nu.max), Math.max(1, Number(nu.value) || 1));
-      sendAnswer("pages.move", "move", `${pu.value}=-${v}`); })));
+    out.push(row(pu, nu, button("Bring the first systems of the next page up", () => send(pageUpSteps(pu.value, nu.value, Number(nu.max))))));
   }
   out.push(row(...(d.pages.some(r => r.manual || r.pin) ? [button("Clear the manual page breaks", () => sendAnswer("pages.move", "clear", "clear"))] : []),
     button("Done", () => answer(""), true)));
@@ -1189,8 +1113,7 @@ function someParts(q, label, key, go, fold) {
       const l = el("label"); l.className = "inline"; l.append(c, ` ${o.name}`); return [c, l]; });
     const say = el("p"); say.setAttribute("role", "alert");
     box.append(el("p", label.replace(/…$/, ":")), ...ticks.map(([, l]) => l), say, row(button(go, () => {
-      const n = ticks.filter(([c]) => c.checked).map(([c]) => c.value);
-      if (n.length) sendAnswer("item.menu", "with-parts", `${key} ${n.join(" ")}`); else say.textContent = "Tick a part."; }),
+      doOrSay(somePartsSteps(key, ticks.filter(([c]) => c.checked).map(([c]) => c.value)), say); }),
       button("Cancel", () => box.remove())));
     fold.append(box); });
 }
@@ -1319,24 +1242,21 @@ function answer(text) {
   Atomics.notify(flag, 0); setMarks([]); $("q").hidden = true; t0 = Date.now(); working(true, "Working…"); halt(true);
 }
 // then(...): answers for the next questions of a form, before the answers that wait (openItem's q).
-// They answer only their own questions: another question (an error took the engine back to its
-// menu) drops them; ok(q) false (the engine refused the answer, data.error) drops them too.
+// They answer only their own questions (nextAnswer in forms.js).
 function then(...steps) { auto = [...steps.map(s => ({...s, chain: true})), ...auto]; }
 // One answer of a form or a button: key and form name the Form of the engine's answer list
 // (lib/partitor/answers.py), which the parity test checks; the answer itself is the typed text.
 function sendAnswer(key, form, text) { answer(text); }
-const op = (key, form, text) => text;           // one item of an answer of several items (parts.names: a;b)
 // "choice": a button of the question's own choices (Question.choices); "box": the text box of a text question
-function saveThenLeave(key, form, text) {       // a form's Done: save what is typed, then Enter
-  then({key, answer: "", ok: q => !(q.data && q.data.error)}); sendAnswer(key, form, text); }
+// send(steps): the steps of a form (forms.js): the first answers the question that waits, the others wait for theirs.
+function send([first, ...rest]) { then(...rest); sendAnswer(first.key, first.form, first.answer); }
+// doOrSay(r, say): what a form gives (forms.js): its steps go to the engine, or the page says why not.
+function doOrSay(r, say) { if (r.say) say.textContent = r.say; else if (r.steps.length) send(r.steps); }
 function showQuestion(q, context) {
   lastQ = q;
   $("qbackrow").hidden = !(q && q.back);          // the new score has an answer to take back (journal)
-  if (auto.length && auto[0].chain && !(q && auto[0].key === q.key && (!auto[0].ok || auto[0].ok(q))))
-    while (auto.length && auto[0].chain) auto.shift();
-  if (auto.length && q && auto[0].key === q.key && (auto[0].prompt === undefined || auto[0].prompt === q.prompt)) {
-    answer(auto.shift().answer); return; }
-  if (auto.length && auto[0].prompt !== undefined) auto = [];   // resume: a question that differs stops the stored answers
+  const next = nextAnswer(auto, q); auto = next.auto;
+  if (next.answer !== null) { answer(next.answer); return; }
   stopped = false;                                // a Stop that leads to one more question did not end the command
   const piece = q && q.item && (info || []).find(x => x.id === q.item);     // the status names the piece (B5)
   working(false, piece && piece.title ? `${piece.title}: partitor asks` : "partitor asks"); $("pg").hidden = true; halt(false);
@@ -1448,9 +1368,9 @@ function showQuestion(q, context) {
       : $("a");
     if (f) f.focus({preventScroll: !!probs});      // the problems stay in view above the menu keys
   }
-  const next = bars && nextCheck; nextCheck = null;     // the next doubtful barline after an answer
-  if (next) { const left = q.data.joins.filter(j => j.doubt && !next.later.has(doubtKey(j)));
-    if (left.length) checkBarline(q.data, left[next.at % left.length], next.later); }
+  const check = bars && nextCheck; nextCheck = null;     // the next doubtful barline after an answer
+  if (check) { const left = q.data.joins.filter(j => j.doubt && !check.later.has(doubtKey(j)));
+    if (left.length) checkBarline(q.data, left[check.at % left.length], check.later); }
 }
 // The bar menu as forms (the question's data, cli_bars.menu_data). Bars are named as the proof on
 // the right shows them; each button answers the engine's own menu command.
@@ -1493,7 +1413,7 @@ function systemCrop(view) {                     // the system, cut from its page
 // part in the list, and the lists get back what was chosen (pendingPicks).
 const STAFF_ROW = ["Top staff", "Second staff", "Third staff", "Fourth staff", "Fifth staff", "Sixth staff",
   "Seventh staff", "Eighth staff", "Ninth staff", "Tenth staff", "Eleventh staff", "Twelfth staff"];
-let pendingPicks = null;                // {system, picks, staff, name}: kept over the question for a new part
+let pendingPicks = null;                // {system, picks, staff, had}: kept over the question for a new part; had: how many new parts there were
 function systemForm(d) {
   const where = el("p", d.where); where.className = "where";
   const isNew = new Set(d.new || []);
@@ -1505,9 +1425,9 @@ function systemForm(d) {
   });
   const back = pendingPicks && pendingPicks.system === d.system ? pendingPicks : null; pendingPicks = null;
   if (back) { back.picks.forEach((v, i) => { if (picks[i] && v !== "n") picks[i].value = v; });
-    const made = d.parts.find(p => p.name === back.name);
+    const made = madePart(d, back.had);
     if (picks[back.staff]) picks[back.staff].value = made ? made.number : ""; }
-  const use = button("", () => sendAnswer("parts.staff_numbers", "numbers", picks.map(s => s.value).join(" ")), true);
+  const use = button("", () => send(systemSteps(picks.map(s => s.value))), true);
   const check = () => { use.disabled = picks.some(s => !s.value || s.value === "n");
     use.textContent = picks.every((s, i) => s.value && s.value === d.staves[i].suggest) ? "Accept the suggestion" : "Use these parts"; };
   // the box for the name of a new part: under the rows; Add the part is not the main action
@@ -1516,9 +1436,8 @@ function systemForm(d) {
   const nlab = el("label", "Name of the new part"); nlab.htmlFor = "newpart";
   let staff = -1;
   const add = button("Add the part", () => { const n = name.value.trim(); if (!n) { name.focus(); return; }
-    pendingPicks = {system: d.system, picks: picks.map(s => s.value), staff, name: n};
-    then({key: "parts.new_name", form: "name", answer: n, ok: q => !(q.data && q.data.error)});
-    sendAnswer("parts.staff_numbers", "new-part", "n"); });
+    pendingPicks = {system: d.system, picks: picks.map(s => s.value), staff, had: isNew.size};
+    send(newPartSteps(n)); });
   const cancel = button("Cancel", () => { box.hidden = true; if (picks[staff]) picks[staff].value = d.staves[staff].suggest; check(); });
   name.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); add.click(); } };
   box.append(nlab, row(name, add, cancel));
@@ -1561,7 +1480,7 @@ function barForms(d) {
     const at = picker("Place of the new barline", [[25, "after a quarter"], [33, "after a third"], [50, "in the middle"],
       [67, "after two thirds"], [75, "after three quarters"]]);
     at.value = "50";
-    out.push(el("h4", "Split a bar"), row(s, at, button("Split", () => sendAnswer("bars.menu", "add-barline", `${s.value} ${at.value}`))));
+    out.push(el("h4", "Split a bar"), row(s, at, button("Split", () => send(splitSteps(s.value, at.value)))));
   }
   out.push(...barNumberForms(d));
   if (d.pending.length) { const list = el("ul");
@@ -1590,19 +1509,16 @@ function barNumberForms(d) {
     const b = el("input"); b.type = "number"; b.className = "bar"; b.setAttribute("aria-label", "Number of its first bar");
     const say = el("p"); say.setAttribute("role", "alert");
     out.push(el("h4", "Number of a system"), row(s, el("span", "first bar:"), b,
-      button("Set the number", () => { if (!b.value) { say.textContent = "Give the number of the first bar."; return; }
-        sendAnswer("bars.menu", "first-bar", `f ${s.value}=${b.value}`); })), say);
+      button("Set the number", () => doOrSay(firstBarSteps(s.value, b.value), say))), say);
   }
   const m = el("input"); m.type = "text"; m.placeholder = "17 33 50"; m.setAttribute("aria-label", "Bars of the rehearsal letters");
   out.push(el("h4", "Rehearsal letters"), el("p", "The bars where a letter (A, B, C…) stands. A bar that has a letter loses it."),
-    row(m, button("Set the letters", () => { const v = m.value.replace(/,/g, " ").trim(); if (v) sendAnswer("bars.menu", "letters", `m ${v}`); })));
+    row(m, button("Set the letters", () => { const steps = letterSteps(m.value); if (steps.length) send(steps); })));
   const tb = el("input"); tb.type = "number"; tb.className = "bar"; tb.setAttribute("aria-label", "Bar of the tempo mark");
   const tt = el("input"); tt.type = "text"; tt.placeholder = "Allegro"; tt.setAttribute("aria-label", "Text of the tempo mark");
   const tsay = el("p"); tsay.setAttribute("role", "alert");
   out.push(el("h4", "Tempo marks"), el("p", "Every part prints a tempo mark. Add one that is missing, or remove a wrong one."),
-    row(el("span", "bar:"), tb, tt, button("Add the mark", () => { const v = tt.value.trim();
-      if (!tb.value || !v) { tsay.textContent = "Give the bar and the text of the mark."; return; }
-      sendAnswer("bars.menu", "tempo", `t ${tb.value} ${v}`); })), tsay);
+    row(el("span", "bar:"), tb, tt, button("Add the mark", () => doOrSay(tempoSteps(tb.value, tt.value), tsay))), tsay);
   if ((d.tempo || []).length) { const list = el("ul");
     list.append(...d.tempo.map(t => { const li = el("li", `bar ${t.bar} (${t.system}): ${t.text} `);
       li.append(button("Remove", () => sendAnswer("bars.menu", "tempo", t.cmd))); return li; }));
